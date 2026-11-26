@@ -197,3 +197,40 @@ test_that("enrich_taxonomy_from_cache returns early when cache file is absent", 
 
   expect_identical(result, taxonomy_table)
 })
+
+test_that("apply_taxonomic_filter matches whole taxon names only", {
+  orgs <- c(
+    "Homo sapiens",
+    "Homonota darwinii",
+    "Gentiana lutea",
+    "Escherichia coli"
+  )
+  table_keys <- tidytable::tidytable(
+    structure_inchikey = c("IK1", "IK2", "IK3", "IK4"),
+    structure_smiles_no_stereo = c("C1", "C2", "C3", "C4"),
+    organism_name = orgs,
+    reference_doi = c("10.1/a", "10.1/b", "10.1/c", "10.1/d")
+  )
+  table_org_tax_ott <- tidytable::tidytable(
+    organism_name = orgs,
+    organism_taxonomy_08genus = c(
+      "Homo",
+      "Homonota",
+      "Gentiana",
+      "notClassified $ Escherichia"
+    )
+  )
+  keep <- function(value) {
+    sort(
+      apply_taxonomic_filter(
+        table_keys,
+        table_org_tax_ott,
+        "genus",
+        value
+      )$structure_inchikey
+    )
+  }
+  expect_identical(keep("Homo"), "IK1")
+  expect_identical(keep("Homo|Gentiana"), c("IK1", "IK3"))
+  expect_identical(keep("Escherichia"), "IK4")
+})

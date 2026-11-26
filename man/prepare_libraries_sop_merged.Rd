@@ -42,9 +42,9 @@ taxonomy}
 (kingdom, phylum,
 family, genus, etc.)}
 
-\item{value}{\link{character} Taxon name(s) to keep (can use |
-for multiple,
-e.g., 'Gentianaceae|Apocynaceae')}
+\item{value}{\link{character} Taxon name(s) to keep, matched as whole names
+at \code{level}; separate several names with \code{|}
+(e.g. 'Gentianaceae|Apocynaceae').}
 
 \item{cache}{\link{character} Path to cache directory for
 processed SMILES}
