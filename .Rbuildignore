@@ -39,7 +39,6 @@
 ^\.ruff_cache$
 ^\.vscode$
 ^\.zed$
-^_pkgdown\.yml$
 ^_quarto$
 ^_targets\.yaml$
 ^altdoc$
@@ -54,7 +53,6 @@
 ^graphify-out/
 ^grateful-refs\.bib$
 ^inst/_targets$
-^pkgdown$
 ^prek[.]toml$
 ^renv$
 ^renv\.lock$
