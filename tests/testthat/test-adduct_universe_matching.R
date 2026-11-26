@@ -7,8 +7,8 @@ mass_h <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
 mass_na <- ATOMIC_MONOISOTOPIC_MASS[["Na"]]
 mass_k <- ATOMIC_MONOISOTOPIC_MASS[["K"]]
 mass_h2o <- 2 * mass_h + ATOMIC_MONOISOTOPIC_MASS[["O"]]
-proton <- mass_h - ELECTRON_MASS_DA
-sodium_ion <- mass_na - ELECTRON_MASS_DA
+proton <- mass_h - ELECTRON_MASS_DALTONS
+sodium_ion <- mass_na - ELECTRON_MASS_DALTONS
 
 # Hand-built typed universe rows (same schema as empty_adduct_universe()).
 universe_rows <- function(
@@ -222,7 +222,7 @@ test_that("calculate_mz_from_lookup uses parsing fallback only when asked", {
   expect_equal(with_fallback[[1L]], m + proton, tolerance = 1e-9)
   expect_equal(
     with_fallback[[2L]],
-    m + mass_k - ELECTRON_MASS_DA,
+    m + mass_k - ELECTRON_MASS_DALTONS,
     tolerance = 1e-9
   )
   expect_true(is.na(with_fallback[[3L]]))
@@ -416,7 +416,7 @@ test_that("adduct_universe_matching and adduct_universe_config cover all edge ca
   # 2. calculate_neutral_mass_from_lookup with fallback = TRUE on unmatched adduct,
   # and calculate_mz_from_lookup with adduct_lookup = NULL
   m_fb <- calculate_neutral_mass_from_lookup(
-    mzs = c(100 + proton, 100 + mass_na - ELECTRON_MASS_DA),
+    mzs = c(100 + proton, 100 + mass_na - ELECTRON_MASS_DALTONS),
     adducts = c("[M+H]+", "[M+Na]+"),
     adduct_lookup = lu_no_ampm,
     fallback = TRUE

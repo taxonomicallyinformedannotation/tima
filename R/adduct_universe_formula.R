@@ -32,7 +32,7 @@ NULL
 
 # ---------------------------------------------------------------------------
 # Element / ion lookup tables (monoisotopic, neutral atoms / radicals)
-# Sources: MetaboCoreUtils element masses / CODATA 2018 (electron mass).
+# Sources: MetaboCoreUtils element masses / CODATA 2022 (electron mass).
 # ---------------------------------------------------------------------------
 
 #' Monoisotopic neutral mass (Da) for the atomic / radical building blocks
@@ -86,10 +86,6 @@ CARRIER_INTRINSIC_CHARGE <- c(
   Br = -1L,
   I = -1L
 )
-
-#' Electron rest mass (Da), CODATA 2018.
-#' @keywords internal
-ELECTRON_MASS_DA <- ELECTRON_MASS_DALTONS
 
 # ---------------------------------------------------------------------------
 # Formula and carrier parsing (regex used ONLY on atomic-formula tokens, never
