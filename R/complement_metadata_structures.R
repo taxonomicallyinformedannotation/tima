@@ -106,8 +106,8 @@ complement_metadata_structures <- function(
     candidate_structure_smiles_no_stereo = sm_ns_keep[s_sel]
   )
 
-  # Fallback: stereo_i_conn for cases where inchikey_no_stereo is unavailable
-  # (e.g., SIRIUS annotations). Keyed by connectivity_layer only.
+  # Last-resort lookup for rows without SMILES or no-stereo InChIKey
+  # (e.g. SIRIUS annotations), keyed by connectivity layer only.
   ic_sel <- !is.na(cl_keep) & !duplicated(cl_keep)
   stereo_i_conn <- tidytable::tidytable(
     candidate_structure_inchikey_connectivity_layer = cl_keep[ic_sel],
@@ -166,10 +166,6 @@ complement_metadata_structures <- function(
   }
   log_debug("Starting key resolution joins on %d rows", nrow(df))
 
-  # Derive candidate_structure_inchikey_no_stereo in df.
-  # All structural identifiers (SMILES, InChIKey variants) are strictly
-  # taken from the stereo reference file when available, ensuring
-  # consistency with process_smiles() output.
   df <- .resolve_structure_identifiers(
     df = df,
     stereo_i_conn = stereo_i_conn,
@@ -562,74 +558,110 @@ complement_metadata_structures <- function(
   list(inchikey = inchikey, smiles = smiles)
 }
 
+#' Resolve candidate structure identifiers against the stereo library
+#'
+#' @description Fills `candidate_structure_smiles_no_stereo`,
+#'     `candidate_structure_inchikey_no_stereo` and
+#'     `candidate_structure_inchikey_connectivity_layer` from the stereo
+#'     library, most specific key first:
+#'     1. exact `smiles_no_stereo`;
+#'     2. `inchikey_no_stereo` (connectivity + protonation), for rows without
+#'        a library SMILES match;
+#'     3. connectivity layer, only for rows that have neither a SMILES nor a
+#'        no-stereo InChIKey (e.g. SIRIUS annotations).
+#'     A row that carries its own SMILES or no-stereo InChIKey is never
+#'     replaced by another structure that only shares its connectivity layer,
+#'     since that would change protonation state, formula and exact mass.
+#'
+#' @param df Annotation table.
+#' @param stereo_i_conn Library rows keyed by connectivity layer.
+#' @param stereo_s Library rows keyed by `smiles_no_stereo`.
+#'
+#' @return `df` with the three identifier columns resolved.
+#' @keywords internal
 .resolve_structure_identifiers <- function(df, stereo_i_conn, stereo_s) {
-  has_ic <- "candidate_structure_inchikey_connectivity_layer" %in%
-    names(df) &&
-    nrow(stereo_i_conn) > 0L
-  has_s <- "candidate_structure_smiles_no_stereo" %in%
-    names(df) &&
-    nrow(stereo_s) > 0L
-
-  if (has_ic) {
-    ic_col <- df$candidate_structure_inchikey_connectivity_layer
-    u_ic <- unique(ic_col)
-    u_ic_idx <- fastmatch::fmatch(
-      u_ic,
-      stereo_i_conn$candidate_structure_inchikey_connectivity_layer
-    )
-    idx <- u_ic_idx[fastmatch::fmatch(ic_col, u_ic)]
-    mapped_smiles <- stereo_i_conn$candidate_structure_smiles_no_stereo_ic[idx]
-    mapped_inchikey <- stereo_i_conn$candidate_structure_inchikey_no_stereo_ic[
-      idx
-    ]
-
-    miss_smiles <- is.na(mapped_smiles)
-    if (any(miss_smiles)) {
-      mapped_smiles[miss_smiles] <- df$candidate_structure_smiles_no_stereo[
-        miss_smiles
-      ]
-    }
-    miss_inchikey <- is.na(mapped_inchikey)
-    if (any(miss_inchikey)) {
-      mapped_inchikey[
-        miss_inchikey
-      ] <- df$candidate_structure_inchikey_no_stereo[miss_inchikey]
-    }
-
-    df$candidate_structure_smiles_no_stereo <- mapped_smiles
-    df$candidate_structure_inchikey_no_stereo <- mapped_inchikey
+  .lookup <- function(keys, ref_keys, ref_vals) {
+    ref_vals[fastmatch::fmatch(keys, ref_keys)]
+  }
+  .fill <- function(current, candidate, rows) {
+    rows <- rows & !is.na(candidate)
+    current[rows] <- candidate[rows]
+    current
   }
 
-  if (has_s) {
-    sm_col <- df$candidate_structure_smiles_no_stereo
-    u_sm <- unique(sm_col)
-    u_sm_idx <- fastmatch::fmatch(
-      u_sm,
-      stereo_s$candidate_structure_smiles_no_stereo
-    )
-    idx <- u_sm_idx[fastmatch::fmatch(sm_col, u_sm)]
-    mapped_conn <- stereo_s$candidate_structure_inchikey_connectivity_layer_s[
-      idx
-    ]
-    mapped_inchikey <- stereo_s$candidate_structure_inchikey_no_stereo_s[idx]
-
-    miss_conn <- is.na(mapped_conn)
-    if (any(miss_conn)) {
-      mapped_conn[
-        miss_conn
-      ] <- df$candidate_structure_inchikey_connectivity_layer[miss_conn]
-    }
-    miss_inchikey <- is.na(mapped_inchikey)
-    if (any(miss_inchikey)) {
-      mapped_inchikey[
-        miss_inchikey
-      ] <- df$candidate_structure_inchikey_no_stereo[miss_inchikey]
-    }
-
-    df$candidate_structure_inchikey_connectivity_layer <- mapped_conn
-    df$candidate_structure_inchikey_no_stereo <- mapped_inchikey
+  smiles <- df$candidate_structure_smiles_no_stereo
+  no_stereo <- df$candidate_structure_inchikey_no_stereo
+  conn <- df$candidate_structure_inchikey_connectivity_layer
+  n <- length(conn)
+  if (is.null(smiles)) {
+    smiles <- rep.int(NA_character_, n)
+  }
+  if (is.null(no_stereo)) {
+    no_stereo <- rep.int(NA_character_, n)
+  }
+  if (is.null(conn)) {
+    conn <- rep.int(NA_character_, n)
   }
 
+  had_smiles <- !is.na(smiles)
+  had_no_stereo <- !is.na(no_stereo)
+
+  if (nrow(stereo_s) > 0L) {
+    s_conn <- .lookup(
+      smiles,
+      stereo_s$candidate_structure_smiles_no_stereo,
+      stereo_s$candidate_structure_inchikey_connectivity_layer_s
+    )
+    s_ns <- .lookup(
+      smiles,
+      stereo_s$candidate_structure_smiles_no_stereo,
+      stereo_s$candidate_structure_inchikey_no_stereo_s
+    )
+    matched_s <- !is.na(s_ns) | !is.na(s_conn)
+    conn <- .fill(conn, s_conn, matched_s)
+    no_stereo <- .fill(no_stereo, s_ns, matched_s)
+
+    ns_rows <- !matched_s & !is.na(no_stereo) & is.na(smiles)
+    if (any(ns_rows)) {
+      smiles <- .fill(
+        smiles,
+        .lookup(
+          no_stereo,
+          stereo_s$candidate_structure_inchikey_no_stereo_s,
+          stereo_s$candidate_structure_smiles_no_stereo
+        ),
+        ns_rows
+      )
+    }
+  }
+
+  if (nrow(stereo_i_conn) > 0L) {
+    ic_rows <- !had_smiles & !had_no_stereo & is.na(no_stereo)
+    if (any(ic_rows)) {
+      smiles <- .fill(
+        smiles,
+        .lookup(
+          conn,
+          stereo_i_conn$candidate_structure_inchikey_connectivity_layer,
+          stereo_i_conn$candidate_structure_smiles_no_stereo_ic
+        ),
+        ic_rows & is.na(smiles)
+      )
+      no_stereo <- .fill(
+        no_stereo,
+        .lookup(
+          conn,
+          stereo_i_conn$candidate_structure_inchikey_connectivity_layer,
+          stereo_i_conn$candidate_structure_inchikey_no_stereo_ic
+        ),
+        ic_rows
+      )
+    }
+  }
+
+  df$candidate_structure_smiles_no_stereo <- smiles
+  df$candidate_structure_inchikey_no_stereo <- no_stereo
+  df$candidate_structure_inchikey_connectivity_layer <- conn
   df
 }
 
@@ -663,12 +695,21 @@ complement_metadata_structures <- function(
 }
 
 .build_stereo_bridge <- function(stereo_k) {
+  ns <- stereo_k$structure_inchikey_no_stereo
   cl <- stereo_k$structure_inchikey_connectivity_layer
-  keep <- !is.na(cl) & !duplicated(cl)
-  tidytable::tidytable(
-    candidate_structure_inchikey_connectivity_layer = cl[keep],
-    .bridge_inchikey = stereo_k$structure_inchikey[keep],
-    .bridge_smiles = stereo_k$structure_smiles[keep]
+  keep_ns <- !is.na(ns) & !duplicated(ns)
+  keep_cl <- !is.na(cl) & !duplicated(cl)
+  list(
+    by_no_stereo = tidytable::tidytable(
+      candidate_structure_inchikey_no_stereo = ns[keep_ns],
+      .bridge_inchikey = stereo_k$structure_inchikey[keep_ns],
+      .bridge_smiles = stereo_k$structure_smiles[keep_ns]
+    ),
+    by_connectivity = tidytable::tidytable(
+      candidate_structure_inchikey_connectivity_layer = cl[keep_cl],
+      .bridge_inchikey = stereo_k$structure_inchikey[keep_cl],
+      .bridge_smiles = stereo_k$structure_smiles[keep_cl]
+    )
   )
 }
 
@@ -795,18 +836,26 @@ complement_metadata_structures <- function(
     lookup_tbl$.enr_candidate_structure_xlogp <- na_norm
   }
 
-  # Stereo bridge - keyed by connectivity_layer
-  if (nrow(stereo_bridge) > 0L) {
-    idx <- fastmatch::fmatch(
-      sk_connectivity,
-      stereo_bridge$candidate_structure_inchikey_connectivity_layer
-    )
-    lookup_tbl$.bridge_inchikey <- stereo_bridge$.bridge_inchikey[idx]
-    lookup_tbl$.bridge_smiles <- stereo_bridge$.bridge_smiles[idx]
-  } else {
-    lookup_tbl$.bridge_inchikey <- NA_character_
-    lookup_tbl$.bridge_smiles <- NA_character_
-  }
+  # Stereo bridge: no-stereo InChIKey first, connectivity layer only for
+  # keys without a no-stereo match, so a protonation variant does not take
+  # the classification of another structure with the same skeleton.
+  bridge_ns <- stereo_bridge$by_no_stereo
+  bridge_cl <- stereo_bridge$by_connectivity
+  idx_ns <- fastmatch::fmatch(
+    sk_inchikey_no_stereo,
+    bridge_ns$candidate_structure_inchikey_no_stereo
+  )
+  idx_cl <- fastmatch::fmatch(
+    sk_connectivity,
+    bridge_cl$candidate_structure_inchikey_connectivity_layer
+  )
+  use_cl <- is.na(idx_ns) & is.na(sk_inchikey_no_stereo)
+  lookup_tbl$.bridge_inchikey <- bridge_ns$.bridge_inchikey[idx_ns]
+  lookup_tbl$.bridge_smiles <- bridge_ns$.bridge_smiles[idx_ns]
+  lookup_tbl$.bridge_inchikey[use_cl] <- bridge_cl$.bridge_inchikey[
+    idx_cl[use_cl]
+  ]
+  lookup_tbl$.bridge_smiles[use_cl] <- bridge_cl$.bridge_smiles[idx_cl[use_cl]]
 
   # ClassyFire taxonomy - keyed by full inchikey (via .bridge_inchikey)
   if (
