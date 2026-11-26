@@ -95,7 +95,7 @@ decorate_bio <- function(
   validate_numeric_range(
     score_biological_biota,
     0,
-    1.007277,
+    1,
     param_name = "score_biological_biota"
   )
   .validate_score_ranges(

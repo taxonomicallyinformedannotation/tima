@@ -85,6 +85,14 @@ test_that("docopt options round-trip through parse_cli_params", {
   )
   expect_identical(res_wt$weights$chemical$cla$kingdom, 0.9)
 
+  args_biota <- docopt::docopt(doc_wt, args = "--wei-bio-16=0.5")
+  res_biota <- parse_cli_params(
+    arguments = args_biota,
+    parameters = list(weights = list(biological = list(biota = 1)))
+  )
+  expect_identical(res_biota$weights$biological$biota, 0.5)
+  expect_null(res_biota$weights$biological$Biota)
+
   doc_rt <- paste(
     readLines(
       system.file(

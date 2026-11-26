@@ -715,7 +715,7 @@ default_bio_scores <- function(
     score_biological_species = 0.9,
     score_biological_subspecies = 0.95,
     score_biological_variety = 1.0,
-    score_biological_biota = 1.007276
+    score_biological_biota = 1.0
   )
   if (!include_domain) {
     defaults$score_biological_domain <- NULL

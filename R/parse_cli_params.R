@@ -475,7 +475,7 @@ parse_cli_params <- function(arguments, parameters) {
       type = as.numeric
     ),
     wei_bio_16 = list(
-      path = c("weights", "biological", "Biota"),
+      path = c("weights", "biological", "biota"),
       type = as.numeric
     ),
     wei_che11 = list(
