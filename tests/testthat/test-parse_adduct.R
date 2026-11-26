@@ -920,3 +920,25 @@ test_that("parse_adduct keeps the sign of a nominal isotope shift", {
     ISOTOPE_MASS_SHIFT_DALTONS
   )
 })
+
+test_that("parse_adduct distinguishes isotope mass numbers from counts", {
+  m <- ISOTOPE_MONOISOTOPIC_MASS
+  expect_equal(
+    parse_adduct("[M+13C2+H]+")[["los_add_clu"]],
+    2 * m[["13C"]] + m[["H"]],
+    tolerance = 1e-9
+  )
+  expect_equal(
+    parse_adduct("[M+13C+H]+")[["los_add_clu"]],
+    m[["13C"]] + m[["H"]],
+    tolerance = 1e-9
+  )
+  ten_h <- parse_adduct("[M+10H]10+")
+  expect_equal(ten_h[["los_add_clu"]], 10 * m[["H"]], tolerance = 1e-9)
+  expect_identical(ten_h[["n_charges"]], 10)
+  expect_equal(
+    parse_adduct("[M+2H]2+")[["los_add_clu"]],
+    2 * m[["H"]],
+    tolerance = 1e-9
+  )
+})
