@@ -17,7 +17,7 @@
 #' @param score_final_min Numeric minimum final (chemical) score threshold
 #'     (default: 0.75). Range: 0-1
 #' @param error_rt_max Numeric maximum retention time error in minutes (default:
-#'     0.05). Must be > 0
+#'     0.15). Must be > 0
 #' @param confidence_sirius_min Numeric minimum SIRIUS confidence score
 #'     threshold (optional).
 #' Range: 0-1. If provided, candidates WITH a evidence score below this
@@ -51,7 +51,7 @@
 #'     allowed)
 #' - candidate_score_sirius_confidence (optional, NA values allowed)
 #' - candidate_similarity (optional, NA values allowed, 0 always filtered)
-#' - candidate_matched_peaks (optional, NA values allowed)
+#' - candidate_count_similarity_peaks_matched (optional, NA values allowed)
 #'
 #' Missing score columns are treated as absent for that criterion and do not
 #' cause errors; at least one of the three primary scores must satisfy its
@@ -84,7 +84,7 @@
 #'   score_bio_min = 0.8,
 #'   score_ini_min = 0.9,
 #'   score_final_min = 0.75,
-#'   error_rt_max = 0.05,
+#'   error_rt_max = 0.15,
 #'   context = "final_filtered"
 #' )
 #'

@@ -3,9 +3,10 @@
 annotations:
   #' Number of candidates to keep per feature.
   candidates:
-    #' Best percentile threshold for keeping top candidates.
-    #' Keeps candidates with scores >= percentile * max_score per feature.
-    #' FLOAT between 0 and 1 (default: 0.9 = top 10%)
+    #' Relative score threshold for keeping top candidates.
+    #' Keeps candidates with score >= best_percentile * max_score per feature
+    #' (a fraction of the best score, not a percentile); 0 keeps all.
+    #' FLOAT between 0 and 1
     best_percentile: 0.0
 
     #' Number of final candidates. INTEGER
@@ -487,13 +488,13 @@ ms:
     # - "C2H3NaO2"     # (sodium acetate)               ~82.003
     # - "C2H3KO2"      # (potassium acetate)            ~97.977
     # - "H2PO4"      # (phosphoric acid)                ~96.969
-    - "C2HF3O2" # (trifluoroacetic acid)         ~78.014
+    - "C2HF3O2" # (trifluoroacetic acid)         ~113.993
 
   #' List of solvents to be used. STRING
   solvents:
     # - "H2O"          # (water)                        ~18.011
     # - "CH4O"         # (methanol)                     ~32.026
-    - "C2H3N" # (acetonitrile)                 ~41.053
+    - "C2H3N" # (acetonitrile)                 ~41.027
     # - "C2H6O"        # (ethanol)                      ~46.042
     # - "C3H8O"        # (isopropanol)                  ~60.058
     # - "C2H6OS"       # (dmso)                         ~78.014
@@ -559,11 +560,11 @@ ms:
     - "C22H34O (EPA acyl)" # ~314.261
     - "C22H36O (docosadienoyl)" # ~316.277
     - "C12H20O10 (2xhexose-H2O)" # ~324.106
-    - "C18H30O15 (3xhexose-H2O)" # ~486.169
+    - "C18H30O15 (3xhexose-H2O)" # ~486.158
     # less common ones
     - "CH3N (methanimine)" # ~29.027
     - "H2S (dihydrosulphur)" # ~33.988
-    - "H2O2" # ~33.997
+    - "H2O2" # ~34.005
     - "C3H6 (propene)" # ~42.047
     - "CHON" # ~43.006
     - "CHN" # ~27.011
@@ -579,11 +580,11 @@ ms:
     - "C3H7NO2 (alanine)" # ~89.048
     - "C5H10O2 (valeric)" # ~102.068
     - "C3H4O4 (malonic)" # ~104.011
-    - "C2H2O5 (CO2-CO2-H2O)" # ~105.986
+    - "C2H2O5 (CO2-CO2-H2O)" # ~105.990
     - "C3H8O4 (combination)" # ~108.042
     - "C5H9NO2 (proline)" # ~115.063
     - "C4O4H6 (CO2-CO2-CH3-CH3)" # ~118.027
-    - "C2H4O6 (CO2-CO2-H2O-H2O)" # ~123.981
+    - "C2H4O6 (CO2-CO2-H2O-H2O)" # ~124.001
     # Plants-related
     - "C9H6O2 (coumaroyl)" # ~146.037
     - "C9H8O2 (cinnamoyl)" # ~148.052
@@ -594,14 +595,14 @@ ms:
     - "C7H12O6 (quinoyl)" # ~192.063
     - "C6H15NO6 (hexose-H2N-H2O)" # ~197.090
     - "C6H14O7 (hexose-H2O)" # ~198.074
-    - "C8H12O6 (acetylhexose-H2O)" # ~204.074
-    - "C9H12O8 (malonylhexose)" # ~264.058
+    - "C8H12O6 (acetylhexose-H2O)" # ~204.063
+    - "C9H12O8 (malonylhexose)" # ~248.053
     - "C13H14O6 (benzoylhexose)" # ~266.079
-    - "C15H16O7 (coumaroylhexose)" # ~324.085
-    - "C13H14O9 (galloylhexose)" # ~330.058
-    - "C15H16O8 (caffeoylhexose)" # ~340.080
-    - "C16H18O8 (feruloylhexose)" # ~354.095
-    - "C17H20O9 (sinapoylhexose)" # ~384.106
+    - "C15H16O7 (coumaroylhexose)" # ~308.090
+    - "C13H14O9 (galloylhexose)" # ~314.064
+    - "C15H16O8 (caffeoylhexose)" # ~324.085
+    - "C16H18O8 (feruloylhexose)" # ~338.100
+    - "C17H20O9 (sinapoylhexose)" # ~368.111
     # PFAS-related
     - "SO2F (sulfonyl fluoride)" # ~82.960
     - "CF2 (perfluoroalkyl)" # ~49.997

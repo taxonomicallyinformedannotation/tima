@@ -65,27 +65,25 @@ tima::run_tima()
 During `weight_annotations()`, candidate structures are scored in three steps:
 
 1. **Initial spectral score (`weight_bio`):**
-   - SIRIUS CSI:FingerID log-scores (`<= 0`) are mapped to `(0, 1)` via a
-     logistic transform (`K = 100`, `scale = 20`) and optionally modulated by
-     SIRIUS Zodiac formula confidence.
-   - When both library MS^2^ similarity and SIRIUS scores are present, they are
-     combined via `spectral_fusion` (`"mean"`, `"corroborated"`, or
-     `"noisy_or"`).
+   - SIRIUS CSI:FingerID log-scores (`<= 0`) are mapped to `(0, 1)` by the
+     logistic transform `1 / (1 + exp(-(score + K) / scale))` with `K = 100` and
+     `scale = 20`.
+   - When both a library MS^2^ similarity and a SIRIUS score are present, the
+     initial score is their mean.
 2. **Biological source weighting (`weight_bio` & `clean_bio`):**
    - Taxonomic matches are scored across all 15 ranks from `domain` to `variety`
      (including `infraorder`, `subfamily`, `subtribe`, `subgenus`, and
-     `subspecies`), with universal core metabolites (`domain == "Biota"`)
-     receiving the `biota` score.
+     `subspecies`); the deepest rank shared with the sample organism gives the
+     score. Universal core metabolites (`domain == "Biota"`) receive the `biota`
+     score.
    - Network neighbor consistency (`clean_bio`) weights each neighbor's chemical
-     class vote by its edge similarity score rather than treating weak and
-     strong edges equally.
+     class vote by its edge similarity score; edges with similarity `<= 0` are
+     ignored.
 3. **Chemical class weighting (`weight_chemo`):**
    - ClassyFire and NPClassifier agreement with the component's consensus
-     chemical class is combined with the spectral and biological scores.
-   - Each weighted combination tracks per-row evidence `coverage` (fraction of
-     total weight backed by non-`NA` evidence in `[0, 1]`), supports optional
-     Empirical Bayes shrinkage (`na_prior = "mean"`), and can apply a smooth
-     Cauchy penalty for RT and `m/z` errors (`compute_rt_mz_penalty()`).
+     chemical class is combined with the spectral and biological scores as a
+     weighted mean, with weights summing to 1 and missing evidence counted as
+     0.
 
 ## Avoiding duplicate final candidates across retention times
 

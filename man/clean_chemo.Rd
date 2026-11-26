@@ -51,10 +51,9 @@ Required columns: structure_inchikey_connectivity_layer}
 \item{candidates_final}{Integer, number of top candidates to retain per
 feature (>= 1)}
 
-\item{best_percentile}{Numeric (0-1), percentile threshold for score
-filtering.
-Candidates with scores >= percentile * max_score are kept. Default: 0.9 (90th
-percentile)}
+\item{best_percentile}{Numeric (0-1), relative score threshold: candidates
+with score >= \code{best_percentile} * the feature's maximum score are kept
+(a fraction of the best score, not a percentile). 0 keeps all.}
 
 \item{minimal_ms1_bio}{Numeric (0-1), minimum biological score for MS1-only
 annotations}
