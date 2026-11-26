@@ -581,3 +581,11 @@ test_that(".filter_top_intensity_samples handles zero intensity columns, >16 all
   )
   expect_identical(res_partial$feature_id, c("f2", "f2"))
 })
+
+test_that("prepare_features_tables default candidates comes from the YAML", {
+  expect_identical(
+    eval(formals(prepare_features_tables)$candidates),
+    get_params(step = "prepare_features_tables")$annotations$candidates$samples
+  )
+  expect_false(is.null(eval(formals(prepare_features_tables)$candidates)))
+})
