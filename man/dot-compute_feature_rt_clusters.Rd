@@ -7,7 +7,7 @@
 .compute_feature_rt_clusters(
   fids,
   row_rt,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 )
 }
 \description{

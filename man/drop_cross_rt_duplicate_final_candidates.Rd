@@ -6,7 +6,7 @@
 \usage{
 drop_cross_rt_duplicate_final_candidates(
   df_filtered,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 )
 }
 \arguments{

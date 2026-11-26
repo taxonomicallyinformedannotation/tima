@@ -1439,3 +1439,25 @@ test_that("clean_chemo_candidates helpers cover edge cases, complete linkage, an
   )
   expect_false(is.null(opt_no_rt))
 })
+
+test_that("resolve_cross_rt_duplicate_candidates treats peaks 0.1 min apart as distinct", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2", "F2"),
+    rt = c(2.0, 2.0, 2.1, 2.1),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_A",
+      "IK_B"
+    ),
+    score_weighted_chemo = c(0.9, 0.5, 0.8, 0.7),
+    rank_final = c(1L, 2L, 1L, 2L)
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  rank1 <- out[out$rank_final == 1L, ]
+  rank1 <- rank1[order(rank1$feature_id), ]
+  expect_identical(
+    rank1$candidate_structure_inchikey_connectivity_layer,
+    c("IK_A", "IK_B")
+  )
+})
