@@ -301,7 +301,6 @@ test_that("formula token validation and legacy universe edge cases return expect
 
   expect_null(.parse_single_legacy_adduct_row("not_an_adduct"))
   expect_null(.parse_single_legacy_adduct_row("[0M+H]+"))
-
   empty_u <- empty_adduct_universe()
   expect_identical(.assemble_legacy_universe(list()), empty_u)
   expect_identical(
@@ -347,4 +346,16 @@ test_that("formula token validation and legacy universe edge cases return expect
   expect_true(is.na(carrier_token_mass(NULL)))
   expect_true(is.na(carrier_token_mass(list(symbols = c(UnknownEl = 1L)))))
   expect_identical(.format_neutrals(c(H2O = 0L), "+"), "")
+})
+
+test_that(".parse_single_legacy_adduct_row takes the charge sign from parse_adduct()", {
+  me <- ELECTRON_MASS_DALTONS
+  m_h <- ISOTOPE_MONOISOTOPIC_MASS[["H"]]
+  for (a in c("[M-2H]-2", "[M-2H]2-")) {
+    row <- .parse_single_legacy_adduct_row(a)
+    expect_identical(row$z, -2L)
+    expect_equal(row$adduct_mass, -2 * m_h + 2 * me, tolerance = 1e-9)
+  }
+  row_cl <- .parse_single_legacy_adduct_row("[M+Cl]-*")
+  expect_identical(row_cl$z, -1L)
 })
