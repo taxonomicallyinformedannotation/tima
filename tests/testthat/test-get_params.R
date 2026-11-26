@@ -118,14 +118,12 @@ test_that("get_params reports missing default parameter files", {
   )
 })
 
-test_that("get_params reports missing docopt files", {
+test_that("get_params returns YAML parameters for steps without a CLI", {
   mocked_paths <- make_mock_paths()
-  mocked_root <- make_mock_pkg_root(steps = "prepare_params")
-  state <- new.env(parent = emptyenv())
-  state$docopt_calls <- 0L
+  mocked_root <- make_mock_pkg_root(steps = character(0))
 
   write_mock_file(
-    file.path(mocked_root, "params", "prepare_params.yaml"),
+    file.path(mocked_root, "params", "default", "yaml_only_step.yaml"),
     "x: 1"
   )
 
@@ -138,27 +136,22 @@ test_that("get_params reports missing docopt files", {
       if (length(pieces) == 0L) {
         return(mocked_root)
       }
-      if (identical(pieces, "scripts/docopt")) {
-        state$docopt_calls <- state$docopt_calls + 1L
-        if (state$docopt_calls >= 2L) {
-          unlink(file.path(
-            mocked_root,
-            "scripts",
-            "docopt",
-            "prepare_params.txt"
-          ))
-        }
-      }
       file.path(mocked_root, pieces)
     },
     {
-      expect_error(
-        get_params(step = "prepare_params"),
-        "docopt documentation not found",
-        class = "tima_runtime_error"
-      )
+      expect_identical(get_params(step = "yaml_only_step"), list(x = 1L))
     }
   )
+})
+
+test_that("get_params resolves steps that have a default YAML but no docopt", {
+  for (step in c(
+    "write_mztab",
+    "prepare_annotations_mztab",
+    "prepare_libraries_sop_pubchemlite"
+  )) {
+    expect_type(get_params(step = step), "list")
+  }
 })
 
 test_that("get_params wraps docopt file read failures", {
