@@ -11,7 +11,8 @@
   clusters, preserves exact ties without random tie-breaking, and records
   promotions in `annotation_note` (`full`/`filtered`) and `note` (`mini`)
 - Expanded MS1 neutral-loss defaults with PFAS-relevant losses (`HF`, `CF2`,
-  `CF2O`, `CF3`, `CHF2`, `C2F2`, `C2F4`, `C3F6`, `C2F3O`) and `SO2` / `SO3`
+  `CF2O`, `CF3`, `CHF2`, `C2F2`, `C2F4`, `C3F6`, `C4F8`, `C5F10`, `C6F12`) and
+  `SO2` / `SO3`
 - MS1 neutral losses no longer need adduct-graph support on the precursor: a
   loss edge to a precursor that only has baseline ions now gives the product ion
   the loss from the precursor's plain baseline ions (single charge, monomer, no
@@ -81,19 +82,20 @@
     strings
   - Taxon and chemical class names are matched as exact tokens rather than
     substrings (`Ara` no longer matches `Arabidopsis`)
-  - High-evidence filtering uses anchor scores for cluster-promoted rows and
-    requires sufficient score coverage; `high_evidence` only toggles the `full`
-    table (`filtered` and `mini` always filter to high evidence)
+  - High-evidence filtering uses anchor scores for cluster-promoted rows;
+    `high_evidence` only toggles the `full` table (`filtered` and `mini` always
+    filter to high evidence)
   - Default Biota biological score is capped at `1.0` (was `1.007276`)
-  - Computed real per-row evidence `coverage` (`present_weight / weight_sum`) in
-    `compute_weighted_components()`, added optional `na_prior` shrinkage and
-    Cauchy RT/`m/z` error decay (`compute_rt_mz_penalty()`), supported
-    `"corroborated"` and `"noisy_or"` spectral score fusion plus SIRIUS Zodiac
-    modulation, scored all 15 taxonomic ranks (including `infraorder`,
-    `subfamily`, `subtribe`, `subgenus`, `subspecies`), weighted neighbor
-    consistency in `clean_bio()` by edge similarity, used complete-linkage 1D RT
-    clustering in `resolve_cross_rt_duplicate_candidates()`, and filtered trace
-    sample attributions in `prepare_taxa()` via `min_rel_intensity`
+  - Added helpers for per-row evidence `coverage`
+    (`present_weight / weight_sum`, `compute_weighted_components()`), `na_prior`
+    shrinkage, Cauchy RT/`m/z` error decay (`compute_rt_mz_penalty()`),
+    `"corroborated"` and `"noisy_or"` spectral score fusion, and SIRIUS Zodiac
+    modulation; these are not yet wired into `weight_annotations()`. Scored all
+    15 taxonomic ranks (including `infraorder`, `subfamily`, `subtribe`,
+    `subgenus`, `subspecies`), weighted neighbor consistency in `clean_bio()` by
+    edge similarity, used complete-linkage 1D RT clustering in
+    `resolve_cross_rt_duplicate_candidates()`, and filtered trace sample
+    attributions in `prepare_taxa()` via `min_rel_intensity`
 - **Masses and spectra**:
   - Applied signed electron-mass correction (`z * m_e`, CODATA 2018
     `ELECTRON_MASS_DALTONS`) consistently across `calculate_mass_of_m()`,

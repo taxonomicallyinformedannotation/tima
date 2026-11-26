@@ -3,9 +3,10 @@
 annotations:
   #' Number of candidates to keep per feature.
   candidates:
-    #' Best percentile threshold for keeping top candidates.
-    #' Keeps candidates with scores >= percentile * max_score per feature.
-    #' FLOAT between 0 and 1 (default: 0.9 = top 10%)
+    #' Relative score threshold for keeping top candidates.
+    #' Keeps candidates with score >= best_percentile * max_score per feature
+    #' (a fraction of the best score, not a percentile); 0 keeps all.
+    #' FLOAT between 0 and 1
     best_percentile: 0.0
 
     #' Number of final candidates. INTEGER

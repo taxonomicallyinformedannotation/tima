@@ -36,9 +36,9 @@ bibentry(
   doi      = "10.3389/FPLS.2019.01329",
   issn     = "1664-462X",
   pmc      = "PMC6824209",
-  pmid     = "1708947",
+  pmid     = "31708947",
   qid      = "Q91218352",
   textVersion = paste(
-  "Adriano Rutz; Miwa Dounoue-Kubo; et al. (25 October 2019). Taxonomically Informed Scoring Enhances Confidence in Natural Products Annotation. Frontiers in Plant Science. 10: 1329. doi:10.3389/FPLS.2019.01329. issn:1664-462X. pmc:PMC6824209. pmid:1708947. qid:Q91218352."
+  "Adriano Rutz; Miwa Dounoue-Kubo; et al. (25 October 2019). Taxonomically Informed Scoring Enhances Confidence in Natural Products Annotation. Frontiers in Plant Science. 10: 1329. doi:10.3389/FPLS.2019.01329. issn:1664-462X. pmc:PMC6824209. pmid:31708947. qid:Q91218352."
   )
 )
