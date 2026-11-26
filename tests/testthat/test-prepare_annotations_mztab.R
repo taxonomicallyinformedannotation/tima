@@ -197,3 +197,15 @@ test_that("prepare_annotations_mztab maps pipe-separated SME_ID_REFS, handles fa
   tbl_smf <- tidytable::fread(out_smf)
   expect_identical(as.character(tbl_smf$feature_id), "SMF_42")
 })
+
+test_that(".mztab_inchikey_connectivity keeps only InChIKey identifiers", {
+  expect_identical(
+    .mztab_inchikey_connectivity(c(
+      "RYYVLZVUVIJVGH",
+      "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+      "chebi:15377",
+      NA
+    )),
+    c("RYYVLZVUVIJVGH", "RYYVLZVUVIJVGH", NA, NA)
+  )
+})

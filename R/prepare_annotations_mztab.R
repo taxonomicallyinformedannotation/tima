@@ -220,23 +220,17 @@ prepare_annotations_mztab <- function(
       c("smiles", "SMILES")
     ),
     candidate_structure_inchi = .mztab_pick_col(src, c("inchi", "InChI")),
-    candidate_structure_inchikey_connectivity_layer = .mztab_pick_col(
-      src,
-      c("database_identifier", "database_id")
+    candidate_structure_inchikey_connectivity_layer = .mztab_inchikey_connectivity(
+      .mztab_pick_col(src, c("database_identifier", "database_id"))
     ),
     candidate_structure_molecular_formula = .mztab_pick_col(
       src,
       c("chemical_formula", "formula")
     ),
-    candidate_structure_exact_mass = suppressWarnings(as.numeric(.mztab_pick_col(
-      src,
-      c(
-        "theoretical_neutral_mass",
-        "theoretical_mass_to_charge",
-        "calc_mass_to_charge",
-        "exp_mass_to_charge"
-      )
-    ))),
+    # Neutral mass only: an ion m/z is not an exact mass.
+    candidate_structure_exact_mass = suppressWarnings(as.numeric(
+      .mztab_pick_col(src, "theoretical_neutral_mass")
+    )),
     candidate_adduct = .mztab_pick_col(
       src,
       c("adduct_ion", "adduct_ions", "adduct")
@@ -272,6 +266,24 @@ prepare_annotations_mztab <- function(
 }
 
 #' @keywords internal
+#' Extract an InChIKey connectivity layer from mzTab database identifiers
+#'
+#' @description Returns the first 14 characters of values that are an InChIKey
+#'     or its connectivity layer, and `NA` for other identifiers
+#'     (e.g. "chebi:15377"), which do not denote a connectivity layer.
+#'
+#' @param x Character vector of `database_identifier` values.
+#'
+#' @return Character vector of connectivity layers or `NA`.
+#' @keywords internal
+.mztab_inchikey_connectivity <- function(x) {
+  is_ik <- !is.na(x) &
+    grepl("^[A-Z]{14}(-[A-Z]{10}-[A-Z])?$", x, perl = TRUE)
+  out <- rep.int(NA_character_, length(x))
+  out[is_ik] <- substr(x[is_ik], 1L, 14L)
+  out
+}
+
 .mztab_pick_col <- function(df, candidates) {
   col <- candidates[candidates %in% names(df)]
   if (length(col) == 0L) {
