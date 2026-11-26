@@ -102,10 +102,7 @@ build_adduct_universe <- function(
   if (n_mer == 0L || n_charges == 0L) {
     return(NULL)
   }
-  sign_char <- regmatches(a, regexpr("[+-]+$", a))
-  sign_char <- if (length(sign_char) == 0L) "+" else sign_char[[1L]]
-  z_sign <- if (startsWith(sign_char, "-")) -1L else 1L
-  z <- z_sign * as.integer(n_charges)
+  z <- as.integer(parsed[["charge"]]) * as.integer(n_charges)
   # Physically correct electron correction.
   adduct_mass <- parsed[["los_add_clu"]] - (z * ELECTRON_MASS_DA)
   list(
