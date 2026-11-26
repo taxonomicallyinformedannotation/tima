@@ -59,9 +59,9 @@ build_adduct_universe <- function(
 
 #' Validate and clean a vector of atomic formula modifier tokens.
 #'
-#' Keeps only tokens parseable as bare atomic formulas (e.g. "H2O", "C2H3N").
-#' Strips comment suffixes ("H2O (water)" -> "H2O") and drops anything
-#' unparseable, returning a clean character vector.
+#' Keeps only tokens parseable as bare atomic formulas (e.g. "H2O", "C2H3N")
+#' over the elements of `ATOMIC_MONOISOTOPIC_MASS`. Strips comment suffixes
+#' ("H2O (water)" -> "H2O") and logs a warning for every dropped token.
 #'
 #' @keywords internal
 .validate_formula_tokens <- function(x) {
@@ -81,6 +81,12 @@ build_adduct_universe <- function(
     },
     logical(1L)
   )
+  if (!all(ok)) {
+    log_warn(
+      "Ignoring cluster/loss formulas with unsupported elements: %s",
+      paste(clean[!ok], collapse = ", ")
+    )
+  }
   clean[ok]
 }
 

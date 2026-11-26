@@ -359,3 +359,17 @@ test_that(".parse_single_legacy_adduct_row takes the charge sign from parse_addu
   row_cl <- .parse_single_legacy_adduct_row("[M+Cl]-*")
   expect_identical(row_cl$z, -1L)
 })
+
+test_that(".validate_formula_tokens warns about dropped formulas", {
+  msgs <- new.env(parent = emptyenv())
+  msgs$x <- character()
+  testthat::local_mocked_bindings(
+    log_warn = function(fmt, ...) {
+      msgs$x <- c(msgs$x, sprintf(fmt, ...))
+      invisible(NULL)
+    }
+  )
+  expect_identical(.validate_formula_tokens(c("H2O", "C2Tc")), "H2O")
+  expect_length(msgs$x, 1L)
+  expect_match(msgs$x, "C2Tc", fixed = TRUE)
+})
