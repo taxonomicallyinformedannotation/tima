@@ -28,12 +28,13 @@
 #'     Non-negative numeric or NULL for dynamic thresholding.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained
-#' @param resolution [numeric] Resolution parameter for the Leiden/Louvain algorithm
-#'    (higher values -> more, smaller communities). Default: 0.1.
+#' @param resolution [numeric] Starting resolution for Leiden community
+#'    detection; see [build_components_from_edges()] for how the final
+#'    resolution is selected. Default: 0.1.
 #' @param n_iterations [integer] Number of iterations for the Leiden algorithm.
 #'    Ignored for Louvain. Default: 2.
-#' @param seed [integer] Random seed for reproducible clustering. If `NULL`,
-#'    a random seed is used. Default: NULL.
+#' @param seed [integer] Random seed for the community detection. `NULL`
+#'    uses the session RNG state, so results vary between runs. Default: 42.
 #'
 #' @return Character string path to the created spectral edges file.
 #'
@@ -76,7 +77,7 @@ create_edges_spectra <- function(
   )$ms$thresholds$ms2$min_fragments,
   resolution = 0.1,
   n_iterations = 2L,
-  seed = NULL
+  seed = 42L
 ) {
   ctx <- log_operation(
     "create_edges_spectra",

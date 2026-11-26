@@ -613,3 +613,22 @@ test_that("create_components helpers cover large character dedup, dual peak cols
   ))
   expect_equal(w_sym, 1.0, tolerance = 1e-12)
 })
+
+test_that("build_components_from_edges is reproducible with the default seed", {
+  set.seed(1L)
+  n <- 60L
+  edges <- unique(data.frame(
+    feature_source = paste0("f", sample.int(n, 240L, replace = TRUE)),
+    feature_target = paste0("f", sample.int(n, 240L, replace = TRUE)),
+    weight = stats::runif(240L)
+  ))
+  edges <- edges[edges$feature_source != edges$feature_target, ]
+  memberships <- lapply(1:3, function(i) {
+    set.seed(i)
+    res <- build_components_from_edges(edges)
+    tab <- res$components_table
+    tab[order(tab[[1L]]), ]
+  })
+  expect_identical(memberships[[1L]], memberships[[2L]])
+  expect_identical(memberships[[1L]], memberships[[3L]])
+})
