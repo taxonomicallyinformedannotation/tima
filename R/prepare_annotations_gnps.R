@@ -87,17 +87,13 @@ prepare_annotations_gnps <- function(
       seq_along(input)
     ) |>
       tidytable::bind_rows() |>
-      tidytable::mutate(
-        candidate_structure_error_mz = as.numeric(MZErrorPPM) *
-          1E-6 *
-          as.numeric(Precursor_MZ)
-      ) |>
+      .add_gnps_error_mz() |>
       tidytable::select(
         tidyselect::any_of(
           x = c(
             "feature_id" = "#Scan#",
             "candidate_adduct" = "Adduct",
-            "candidate_structure_error_mz" = "MassDiff",
+            "candidate_structure_error_mz" = "candidate_structure_error_mz",
             "candidate_library" = "LibraryName",
             "candidate_structure_name" = "Compound_Name",
             "candidate_score_similarity" = "MQScore",
@@ -110,10 +106,10 @@ prepare_annotations_gnps <- function(
             "candidate_structure_tax_npc_01pat" = "npclassifier_pathway",
             "candidate_structure_tax_npc_02sup" = "npclassifier_superclass",
             "candidate_structure_tax_npc_03cla" = "npclassifier_class",
-            ## Only partially present
+            ## Only partially present. GNPS "subclass" has no TIMA column
+            ## (level 4 is the ClassyFire direct parent).
             "candidate_structure_tax_cla_02sup" = "superclass",
-            "candidate_structure_tax_cla_03cla" = "class",
-            "candidate_structure_tax_cla_04dirpar" = "subclass"
+            "candidate_structure_tax_cla_03cla" = "class"
           )
         )
       ) |>
@@ -143,4 +139,25 @@ prepare_annotations_gnps <- function(
   )
   export_output(x = table, file = output[[1L]])
   output[[1L]]
+}
+
+#' Compute the GNPS precursor m/z error in Da
+#'
+#' @description `MZErrorPPM * 1e-6 * Precursor_MZ`, in Da. GNPS `MassDiff` is
+#'     not used: it is the unsigned query - library precursor difference and
+#'     includes adduct differences. `NA` when either column is absent.
+#'
+#' @param df GNPS library-hit table read as character columns.
+#'
+#' @return `df` with `candidate_structure_error_mz`.
+#' @keywords internal
+.add_gnps_error_mz <- function(df) {
+  if (!all(c("MZErrorPPM", "Precursor_MZ") %in% names(df))) {
+    df$candidate_structure_error_mz <- rep.int(NA_real_, nrow(df))
+    return(df)
+  }
+  df$candidate_structure_error_mz <- suppressWarnings(
+    as.numeric(df$MZErrorPPM) * 1E-6 * as.numeric(df$Precursor_MZ)
+  )
+  df
 }
