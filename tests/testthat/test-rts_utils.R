@@ -57,9 +57,14 @@ test_that("normalize_rt_to_minutes errors on non-numeric non-character", {
   )
 })
 
-test_that("normalize_rt_to_minutes: min > 2 triggers seconds detection", {
-  # All values > 2 → should be treated as seconds
-  x <- c(3, 5, 10, 15, 20)
+test_that("normalize_rt_to_minutes keeps minute-scale runs that start after 2 min", {
+  x <- c(2.5, 5.1, 12.3, 18.7, 58.9)
+  out <- normalize_rt_to_minutes(x, unit = "auto", quiet = TRUE)
+  expect_equal(out, x)
+})
+
+test_that("normalize_rt_to_minutes: all RT > 120 triggers seconds detection", {
+  x <- c(121, 130, 150)
   out <- normalize_rt_to_minutes(x, unit = "auto", quiet = TRUE)
   expect_equal(out, x / 60)
 })

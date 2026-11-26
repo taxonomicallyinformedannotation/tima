@@ -1,11 +1,11 @@
 #' @title Normalize retention times to minutes
-#' @description Converts a numeric retention time vector to minutes based on a
-#'     specified
-#' unit or automatic heuristic detection. Automatic detection treats values as
-#'     seconds
-#' if all non-missing RTs are > 120 or if the 95th percentile exceeds 180
-#'     (common upper
-#' bound for minutes in typical gradients). Otherwise assumes minutes.
+#' @description Converts a numeric retention time vector to minutes, either
+#'     from an explicit `unit` or by detection (`unit = "auto"`). Detection
+#'     treats values as seconds if every non-missing RT is > 120 or the 95th
+#'     percentile is > 180, i.e. if read as minutes the run would start after
+#'     2 h or mostly elute after 3 h. Otherwise values are taken as minutes.
+#'     Seconds-scale runs shorter than 3 min are therefore read as minutes;
+#'     pass an explicit `unit` for those.
 #'
 #' @include logs_utils.R
 #' @param rt_vec [numeric] Vector (character allowed; will be coerced)
@@ -51,10 +51,7 @@ normalize_rt_to_minutes <- function(
   if (unit == "auto") {
     q95 <- stats::quantile(x = rts_non_na, probs = 0.95, na.rm = TRUE, type = 7)
     min_val <- min(rts_non_na, na.rm = TRUE)
-    max_val <- max(rts_non_na, na.rm = TRUE)
-    # Heuristic: treat as seconds if all RT > 2 OR 95th percentile > 45 OR max >
-    # 180
-    if ((min_val > 2) || (q95 > 45) || (max_val > 180)) {
+    if ((min_val > 120) || (q95 > 180)) {
       decided_unit <- "seconds"
     } else {
       decided_unit <- "minutes"
