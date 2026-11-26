@@ -24,12 +24,12 @@ decisions.}
 Numeric vector of RTs in minutes.
 }
 \description{
-Converts a numeric retention time vector to minutes based on a
-specified
-unit or automatic heuristic detection. Automatic detection treats values as
-seconds
-if all non-missing RTs are > 120 or if the 95th percentile exceeds 180
-(common upper
-bound for minutes in typical gradients). Otherwise assumes minutes.
+Converts a numeric retention time vector to minutes, either
+from an explicit \code{unit} or by detection (\code{unit = "auto"}). Detection
+treats values as seconds if every non-missing RT is > 120 or the 95th
+percentile is > 180, i.e. if read as minutes the run would start after
+2 h or mostly elute after 3 h. Otherwise values are taken as minutes.
+Seconds-scale runs shorter than 3 min are therefore read as minutes;
+pass an explicit \code{unit} for those.
 }
 \keyword{internal}
