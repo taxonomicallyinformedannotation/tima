@@ -5,7 +5,7 @@
 #'     isotopes, and adduct modifications.
 #'
 #'     The calculation follows the formula:
-#'     M = (|z| * (m/z - iso_shift) - modifications + z * e_mass) / n_mer
+#'     M = (|z| * m/z - iso_shift - modifications + z * e_mass) / n_mer
 #'
 #'     where:
 #'     - |z| = absolute number of charges
@@ -139,6 +139,9 @@ calculate_mass_of_m <- function(
       )
       return(0)
     }
+    if (neutral_mass < 0) {
+      return(NA_real_)
+    }
 
     return(neutral_mass)
   }
@@ -200,6 +203,9 @@ calculate_mass_of_m <- function(
       mz
     )
     return(0)
+  }
+  if (neutral_mass < 0) {
+    return(NA_real_)
   }
 
   neutral_mass
