@@ -195,7 +195,8 @@ weight_bio <- function(
     score_biological_tribe = score_biological_tribe,
     score_biological_genus = score_biological_genus,
     score_biological_species = score_biological_species,
-    score_biological_variety = score_biological_variety
+    score_biological_variety = score_biological_variety,
+    score_biological_biota = score_biological_biota
   ))
 
   annotation_table_taxed <- select_weight_annotations_working_columns(

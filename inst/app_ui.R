@@ -1126,9 +1126,9 @@ ui <- shiny::fluidPage(
             inputId = "wei_bio_16",
             label = "Score for a biological Biota match",
             min = 0,
-            max = 1.007276,
-            value = 1.007276,
-            step = 0.000001,
+            max = 1,
+            value = 1,
+            step = 0.001,
             ticks = FALSE
           ) |>
             .with_help(c(

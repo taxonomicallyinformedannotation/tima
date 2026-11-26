@@ -124,6 +124,24 @@ test_that("weight_bio rejects out-of-range score parameters", {
   )
 })
 
+test_that("weight_bio rejects a Biota score above 1", {
+  ann <- create_test_annotation("F1", "IK1")
+  sop <- sop_for("IK1")
+  expect_error(
+    do.call(
+      weight_bio,
+      c(
+        list(
+          annotation_table_taxed = ann,
+          structure_organism_pairs_table = sop
+        ),
+        modifyList(DEFAULT_BIO_SCORES, list(score_biological_biota = 1.007276))
+      )
+    ),
+    "between 0 and 1"
+  )
+})
+
 # ---- empty input -------------------------------------------------------------
 
 test_that("weight_bio returns 0-row data frame for empty annotation table", {
@@ -205,7 +223,7 @@ test_that("weight_bio gives max score (biota) to Biota domain candidates", {
     species = NA_character_
   )
   out <- call_wb(ann, sop)
-  expect_equal(out$score_biological[[1L]], 1.007276)
+  expect_equal(out$score_biological[[1L]], 1.0)
   expect_equal(
     out$candidate_structure_organism_occurrence_closest[[1L]],
     "Biota"
@@ -232,7 +250,7 @@ test_that("Biota score beats exact species match", {
     sop_for(ik) # exact match
   )
   out <- call_wb(ann, sop)
-  expect_true(max(out$score_biological, na.rm = TRUE) == 1.007276)
+  expect_true(max(out$score_biological, na.rm = TRUE) == 1.0)
 })
 
 # ---- output columns ----------------------------------------------------------
