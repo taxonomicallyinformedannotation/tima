@@ -269,7 +269,7 @@ prepare_annotations_mztab <- function(
 #'
 #' @description Returns the first 14 characters of values that are an InChIKey
 #'     or its connectivity layer, and `NA` for other identifiers
-#'     (e.g. "chebi:15377"), which do not denote a connectivity layer.
+#'     (e.g. `chebi:15377`), which do not denote a connectivity layer.
 #'
 #' @param x Character vector of `database_identifier` values.
 #'

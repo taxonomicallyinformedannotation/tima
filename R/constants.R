@@ -1,5 +1,5 @@
 #' Electron mass in Daltons (CODATA 2022 recommended value,
-#'     https://physics.nist.gov/cgi-bin/cuu/Value?meu)
+#'     <https://physics.nist.gov/cgi-bin/cuu/Value?meu>)
 #' @keywords internal
 ELECTRON_MASS_DALTONS <- 0.000548579909441
 
@@ -7,7 +7,7 @@ ELECTRON_MASS_DALTONS <- 0.000548579909441
 #' @description Mass difference 13C - 12C, used for every nominal isotope
 #'     shift `n_iso` in adduct notation (`[M+1+H]+` is M + 1.00335 Da).
 #'     Value from the AME2020 atomic mass evaluation (13C = 13.00335483507 u;
-#'     Wang et al. 2021, doi:10.1088/1674-1137/abddaf). Heavier isotopes of
+#'     Wang et al. 2021, \doi{10.1088/1674-1137/abddaf}). Heavier isotopes of
 #'     other elements (37Cl, 34S) differ by up to ~10 mDa at M+2.
 #' @keywords internal
 ISOTOPE_MASS_SHIFT_DALTONS <- 1.00335483507

@@ -15,6 +15,6 @@ Character vector of connectivity layers or \code{NA}.
 \description{
 Returns the first 14 characters of values that are an InChIKey
 or its connectivity layer, and \code{NA} for other identifiers
-(e.g. "chebi:15377"), which do not denote a connectivity layer.
+(e.g. \code{chebi:15377}), which do not denote a connectivity layer.
 }
 \keyword{internal}

@@ -3,12 +3,12 @@
 \name{ELECTRON_MASS_DALTONS}
 \alias{ELECTRON_MASS_DALTONS}
 \title{Electron mass in Daltons (CODATA 2022 recommended value,
-https://physics.nist.gov/cgi-bin/cuu/Value?meu)}
+\url{https://physics.nist.gov/cgi-bin/cuu/Value?meu})}
 \usage{
 ELECTRON_MASS_DALTONS
 }
 \description{
 Electron mass in Daltons (CODATA 2022 recommended value,
-https://physics.nist.gov/cgi-bin/cuu/Value?meu)
+\url{https://physics.nist.gov/cgi-bin/cuu/Value?meu})
 }
 \keyword{internal}
