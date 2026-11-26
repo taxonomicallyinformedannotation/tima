@@ -121,7 +121,26 @@ read_mgf_opti <- function(
   }
   begins <- which(lines == "BEGIN IONS")
   ends <- which(lines == "END IONS")
-  n_blocks <- min(length(begins), length(ends))
+  n_blocks <- length(begins)
+  balanced <- n_blocks == length(ends) &&
+    all(begins < ends) &&
+    all(utils::head(ends, -1L) < utils::tail(begins, -1L))
+  if (!balanced) {
+    cli::cli_abort(
+      c(
+        "unbalanced BEGIN IONS / END IONS blocks in MGF file",
+        "x" = f,
+        "i" = paste0(
+          length(begins),
+          " BEGIN IONS and ",
+          length(ends),
+          " END IONS; every BEGIN IONS needs an END IONS before the next one"
+        )
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
 
   log_info("Total spectra read: %s", n_blocks)
 

@@ -272,3 +272,26 @@ test_that("read_mgf_metadata parses fields without peaks and keeps first duplica
   expect_equal(res_pm_extra$precursorMz[[1L]], 150.0)
   expect_equal(res_pm_extra$precursorIntensity[[1L]], 200.0)
 })
+
+test_that("read_mgf_opti aborts on a block without END IONS", {
+  tf <- withr::local_tempfile(fileext = ".mgf")
+  writeLines(
+    c(
+      "BEGIN IONS",
+      "FEATURE_ID=1",
+      "PEPMASS=100",
+      "50 10",
+      "BEGIN IONS",
+      "FEATURE_ID=2",
+      "PEPMASS=200",
+      "60 20",
+      "END IONS"
+    ),
+    tf
+  )
+  expect_error(
+    read_mgf_opti(tf),
+    "unbalanced BEGIN IONS",
+    class = "tima_validation_error"
+  )
+})
