@@ -695,3 +695,18 @@ test_that("clean_bio internal helpers cover merge, taxonomy extraction, and simi
   )
   expect_equal(length(cons_cw), 7L)
 })
+
+test_that(".filter_edges_for_consistency drops edges with non-positive similarity", {
+  edges <- tidytable::tidytable(
+    feature_source = c("F1", "F1", "F1", "F1"),
+    feature_target = c("F2", "F3", "F4", "F5"),
+    feature_spectrum_entropy = c(0.5, 0.5, 0.5, 0.5),
+    candidate_score_similarity = c(0.9, 0, -0.2, NA_real_)
+  )
+  ef <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
+  expect_setequal(ef$feature_target, c("F2", "F5"))
+  expect_identical(
+    ef$candidate_score_similarity[ef$feature_target == "F2"],
+    0.9
+  )
+})

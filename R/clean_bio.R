@@ -440,6 +440,14 @@ clean_bio <- function(
   }
 
   has_sim_col <- "candidate_score_similarity" %in% colnames(edges_table)
+  if (has_sim_col) {
+    # A finite similarity <= 0 is evidence of dissimilarity, not a neighbor.
+    # Edges without a similarity (e.g. labelled MS1 edges) stay unweighted.
+    sim_all <- suppressWarnings(as.double(
+      edges_table$candidate_score_similarity
+    ))
+    keep <- keep & !(is.finite(sim_all) & sim_all <= 0)
+  }
 
   if (!any(keep)) {
     return(tidytable::select(
@@ -458,7 +466,7 @@ clean_bio <- function(
     s_num <- suppressWarnings(as.double(
       edges_table$candidate_score_similarity[keep]
     ))
-    bad_s <- is.na(s_num) | !is.finite(s_num) | s_num <= 0
+    bad_s <- !is.finite(s_num)
     if (any(bad_s)) {
       s_num[bad_s] <- 1
     }
@@ -593,7 +601,7 @@ clean_bio <- function(
     w_num <- suppressWarnings(as.double(
       edges_filtered$candidate_score_similarity[keep_edge]
     ))
-    bad_w <- is.na(w_num) | !is.finite(w_num) | w_num <= 0
+    bad_w <- !is.finite(w_num) | w_num <= 0
     if (any(bad_w)) {
       w_num[bad_w] <- 1
     }
