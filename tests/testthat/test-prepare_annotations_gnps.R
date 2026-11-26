@@ -70,7 +70,7 @@ test_that("test-prepare_annotations_gnps processes minimal valid GNPS file", {
   gnps <- tidytable::tidytable(
     `#Scan#` = c("F1"),
     Adduct = c("[M+H]+"),
-    MassDiff = c("0.0"),
+    MassDiff = c("1.007"),
     LibraryName = c("GNPS"),
     Compound_Name = c("Cmpd"),
     MQScore = c("0.9"),
@@ -86,7 +86,7 @@ test_that("test-prepare_annotations_gnps processes minimal valid GNPS file", {
     class = c("Class"),
     subclass = c("Subclass"),
     Precursor_MZ = c("100.0"),
-    MZErrorPPM = c("0")
+    MZErrorPPM = c("10")
   )
   gnps_path <- temp_test_path("gnps_in.tsv")
   tidytable::fwrite(x = gnps, file = gnps_path, sep = "\t")
@@ -102,4 +102,19 @@ test_that("test-prepare_annotations_gnps processes minimal valid GNPS file", {
   expect_true(file.exists(out))
   df <- tidytable::fread(out)
   expect_true("feature_id" %in% names(df))
+  expect_equal(df$candidate_structure_error_mz, 0.001)
+})
+
+test_that(".add_gnps_error_mz converts MZErrorPPM to Da and ignores MassDiff", {
+  df <- data.frame(
+    MZErrorPPM = c("2", "-4"),
+    Precursor_MZ = c("500", "250"),
+    MassDiff = c("1.007", "0.001")
+  )
+  expect_equal(
+    .add_gnps_error_mz(df)$candidate_structure_error_mz,
+    c(0.001, -0.001)
+  )
+  no_ppm <- .add_gnps_error_mz(data.frame(Precursor_MZ = "500"))
+  expect_true(is.na(no_ppm$candidate_structure_error_mz))
 })
