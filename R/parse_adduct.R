@@ -374,22 +374,20 @@ extract_multimer_count <- function(match_value) {
 }
 
 #' Extract isotope shift from regex match
+#'
+#' @description Returns the signed nominal isotope shift `n_iso` of the
+#'     notation `[M+n...]` / `[M-n...]` (e.g. `+1` for M+1, `-2` for M-2).
+#'     An unsigned number (`[M1+H]+`) is read as positive.
 #' @keywords internal
 extract_isotope_shift <- function(match_value) {
   if (is.na(match_value) || match_value == "") {
     return(0L)
   }
-
-  # Remove +/- signs and convert to integer
-  # Isotope shifts are always positive (M+1, M+2, etc.)
-  isotope_num <- as.integer(gsub("[+-]", "", match_value))
-
+  isotope_num <- suppressWarnings(as.integer(match_value))
   if (is.na(isotope_num)) {
     return(0L)
   }
-
-  # Return absolute value in case of negative notation
-  as.integer(abs(isotope_num))
+  isotope_num
 }
 
 #' Extract charge information from regex matches

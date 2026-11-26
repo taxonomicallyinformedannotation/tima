@@ -761,7 +761,7 @@ test_that("parse_adduct helper branches handle failures and normalization", {
   expect_identical(extract_isotope_shift(NA_character_), 0L)
   expect_identical(extract_isotope_shift(""), 0L)
   expect_identical(extract_isotope_shift("+2"), 2L)
-  expect_identical(extract_isotope_shift("-2"), 2L)
+  expect_identical(extract_isotope_shift("-2"), -2L)
   expect_identical(
     extract_charge_info(NA_character_, NA_character_),
     list(n_charges = 1L, charge_sign = 1L)
@@ -909,5 +909,14 @@ test_that("parse_modification_components handles stri_split_regex errors and exc
       expect_true(res2$valid)
       expect_identical(res2$elements, c("H", "Na"))
     }
+  )
+})
+
+test_that("parse_adduct keeps the sign of a nominal isotope shift", {
+  expect_identical(parse_adduct("[M-1+H]+")[["n_iso"]], -1)
+  expect_identical(parse_adduct("[M+2+H]+")[["n_iso"]], 2)
+  expect_equal(
+    calculate_mass_of_m(100, "[M-1+H]+") - calculate_mass_of_m(100, "[M+H]+"),
+    ISOTOPE_MASS_SHIFT_DALTONS
   )
 })
