@@ -89,27 +89,6 @@ test_that("validate_all_single_strings stops on invalid input", {
   )
 })
 
-test_that("count_if counts correctly", {
-  # Numeric predicate
-  expect_equal(count_if(1:10, function(x) x > 5), 5L)
-  expect_equal(count_if(1:10, function(x) x %% 2 == 0), 5L)
-  expect_equal(count_if(1:10, function(x) x < 0), 0L)
-  expect_equal(count_if(1:10, function(x) TRUE), 10L)
-
-  # Type predicate
-  mixed <- list("a", 1, "b", 2, "c")
-  expect_equal(count_if(mixed, is.character), 3L)
-  expect_equal(count_if(mixed, is.numeric), 2L)
-
-  # Custom predicate with extra args
-  is_greater <- function(x, threshold) x > threshold
-  expect_equal(count_if(1:10, is_greater, threshold = 7), 3L)
-
-  # Empty input
-  expect_equal(count_if(integer(0), function(x) TRUE), 0L)
-  expect_equal(count_if(list(), function(x) TRUE), 0L)
-})
-
 test_that("is_single_string edge cases", {
   # Factor is not character
   expect_false(is_single_string(factor("text")))
@@ -141,45 +120,10 @@ test_that("validate_all_single_strings edge cases", {
   )
 })
 
-test_that("count_if with complex predicates", {
-  # Predicate using external variable
-  threshold <- 5
-  result <- count_if(1:10, function(x) x > threshold)
-  expect_equal(result, 5L)
-
-  # Predicate with multiple conditions (handles NA gracefully)
-  is_valid_score <- function(x) {
-    !is.na(x) && is.numeric(x) && x >= 0 && x <= 1
-  }
-  scores <- c(0.5, 1.2, -0.1, 0.8, NA, 0.0)
-  expect_equal(count_if(scores, is_valid_score), 3L)
-
-  # Using built-in predicates
-  vals <- list(1, "text", NULL, TRUE, 3.14)
-  expect_equal(count_if(vals, is.null), 1L)
-  expect_equal(count_if(vals, is.logical), 1L)
-})
-
-test_that("is_null_or_proportion validates NULL and probabilities", {
-  expect_true(is_null_or_proportion(NULL))
-  expect_true(is_null_or_proportion(0))
-  expect_true(is_null_or_proportion(0.5))
-  expect_true(is_null_or_proportion(1))
-
-  expect_false(is_null_or_proportion(-0.1))
-  expect_false(is_null_or_proportion(1.1))
-  expect_false(is_null_or_proportion("0.5"))
-  expect_false(is_null_or_proportion(c(0.2, 0.3)))
-  expect_false(is_null_or_proportion(NA_real_))
-})
-
 test_that("validate_all_with_predicate rejects unnamed inputs", {
   expect_error(
     validate_all_with_predicate("not a list", is_single_string),
     "must be a named list",
     class = "tima_validation_error"
   )
-  expect_true(is_numeric_in_range(5, 0, 10))
-  expect_false(is_numeric_in_range(-1, 0, 10))
-  expect_false(is_numeric_in_range(NA_real_, 0, 10))
 })

@@ -114,7 +114,6 @@ Collate:
     'pkg_system_file.R'
     'get_path.R'
     'get_params.R'
-    'dists_utils.R'
     'decorate_masses.R'
     'annotate_masses_covariance.R'
     'annotate_masses.R'

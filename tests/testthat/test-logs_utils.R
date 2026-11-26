@@ -472,41 +472,6 @@ test_that("log_failed handles character messages", {
   expect_no_error(log_failed(ctx, "Failed"))
 })
 
-test_that("accumulate_similarity_bins returns zero counts for empty input", {
-  counts <- accumulate_similarity_bins(numeric(0))
-  expect_type(counts, "integer")
-  expect_equal(sum(counts), 0L)
-  expect_equal(length(counts), 10L) # 10 bins for [0,1] by 0.1
-})
-
-test_that("accumulate_similarity_bins handles all NA values", {
-  counts <- accumulate_similarity_bins(c(NA, NA, NA))
-  expect_type(counts, "integer")
-  expect_equal(sum(counts), 0L)
-})
-
-test_that("accumulate_similarity_bins clamps values to [0,1]", {
-  # Values outside [0,1] should be clamped
-  counts <- accumulate_similarity_bins(c(-0.5, 0.5, 1.5, 2))
-  expect_true(sum(counts) == 4L)
-})
-
-test_that("accumulate_similarity_bins correctly bins values", {
-  # Scores: 0.05 (bin 1), 0.15 (bin 2), 0.55 (bin 6), 0.99 (bin 10)
-  counts <- accumulate_similarity_bins(c(0.05, 0.15, 0.55, 0.99))
-  expect_equal(sum(counts), 4L)
-  # All bins should be named
-  expect_type(names(counts), "character")
-  expect_equal(length(names(counts)), 10L)
-})
-
-test_that("accumulate_similarity_bins handles Inf and NaN", {
-  counts <- accumulate_similarity_bins(c(Inf, -Inf, NaN, 0.5))
-  expect_equal(sum(counts), 1L) # Only 0.5 should count
-})
-
-## log_similarity_distribution_counts ----
-
 test_that("log_similarity_distribution_counts handles empty counts", {
   expect_no_error(log_similarity_distribution_counts(integer(0), "Test title"))
   expect_no_error(log_similarity_distribution_counts(NULL, "Test title"))
@@ -521,8 +486,10 @@ test_that("log_similarity_distribution_counts logs populated counts", {
 })
 
 test_that("log_similarity_distribution_counts preserves bin order", {
-  # This is an implicit test - if bins get reordered, the output table would be wrong
-  counts <- accumulate_similarity_bins(c(0.05, 0.25, 0.55, 0.85))
+  counts <- stats::setNames(
+    c(1L, 0L, 1L, 0L, 0L, 1L, 0L, 0L, 1L, 0L),
+    paste0("[", 0:9 / 10, ",", 1:10 / 10, ")")
+  )
   expect_no_error(log_similarity_distribution_counts(counts, "Distribution"))
 })
 
@@ -599,44 +566,6 @@ test_that("log_metadata accumulates multiple calls", {
   expect_equal(ctx$metadata$a, 1)
   expect_equal(ctx$metadata$b, 2)
 })
-
-## with_logging ----
-
-test_that("with_logging executes expression and returns result", {
-  result <- with_logging("arithmetic", 2 + 2)
-  expect_equal(result, 4)
-})
-
-test_that("with_logging returns scalar unchanged", {
-  result <- with_logging("scalar", 42L)
-  expect_equal(result, 42L)
-})
-
-test_that("with_logging propagates errors properly", {
-  expect_error(
-    with_logging("failing_op", stop("intentional failure")),
-    class = "tima_error"
-  )
-})
-
-test_that("with_logging error message includes operation name", {
-  expect_error(
-    with_logging("my_operation", stop("boom")),
-    "my_operation"
-  )
-})
-
-test_that("with_logging accepts parameters", {
-  result <- with_logging("op_with_params", 42, x = 100, y = "test")
-  expect_equal(result, 42)
-})
-
-test_that("with_logging handles vector result", {
-  result <- with_logging("vector_op", 1:10)
-  expect_equal(result, 1:10)
-})
-
-## log_complete ----
 
 test_that("log_complete validates context object", {
   expect_error(
@@ -747,7 +676,7 @@ test_that("log_operation returns tima_log_context class", {
   expect_invisible(ensure_logging_initialized())
   expect_true(is_logging_initialized())
 
-  # log_fatal, add_percentage_column, log_failed with fatal error, with_logging df/list
+  # log_fatal, add_percentage_column, log_failed with fatal error
   expect_invisible(log_fatal("fatal %s", "test"))
   expect_identical(add_percentage_column("not_df", "n"), "not_df")
   expect_identical(
@@ -759,9 +688,4 @@ test_that("log_operation returns tima_log_context class", {
     class = c("tima_fatal_error", "error", "condition")
   )
   expect_invisible(log_failed(ctx, fatal_err))
-
-  df_res <- with_logging("df_op", data.frame(x = 1:2))
-  expect_equal(nrow(df_res), 2L)
-  lst_res <- with_logging("list_op", list(a = 1, b = 2))
-  expect_equal(length(lst_res), 2L)
 })

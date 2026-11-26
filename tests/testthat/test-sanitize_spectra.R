@@ -410,7 +410,7 @@ test_that(".clean_noise_peak_matrix removes low-intensity values repeated > 5 ti
   expect_equal(nrow(kept), 11L)
 })
 
-test_that(".fast_median_no_na, .compute_dynamic_thresholds, and .has_nan_values match base semantics", {
+test_that(".fast_median_no_na and .compute_dynamic_thresholds match base semantics", {
   expect_equal(.fast_median_no_na(c(5, 1, 9)), stats::median(c(5, 1, 9)))
   expect_equal(.fast_median_no_na(c(8, 2, 4, 6)), stats::median(c(8, 2, 4, 6)))
 
@@ -423,12 +423,6 @@ test_that(".fast_median_no_na, .compute_dynamic_thresholds, and .has_nan_values 
   expect_equal(th[[3L]], 0)
   expect_true(th[[4L]] >= 0)
 
-  expect_false(.has_nan_values(pm_const))
-  expect_false(.has_nan_values(cbind(
-    mz = c(100, NA_real_),
-    intensity = c(1, 2)
-  )))
-  expect_true(.has_nan_values(pm_mixed))
   expect_equal(
     nrow(.strip_nan_peak_rows(cbind(
       mz = c(100, NA_real_),

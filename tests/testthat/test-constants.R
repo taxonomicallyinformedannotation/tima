@@ -61,26 +61,6 @@ test_that("test-constants ADDUCT_REGEX_PATTERN matches valid adducts", {
   expect_true(grepl(ADDUCT_REGEX_PATTERN, "[M+15N+H]+", perl = TRUE))
 })
 
-test_that("test-constants MODIFICATION_REGEX_PATTERN matches individual modifications", {
-  expect_type(MODIFICATION_REGEX_PATTERN, "character")
-
-  # Simple additions
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "+H", perl = TRUE))
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "+Na", perl = TRUE))
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "+K", perl = TRUE))
-
-  # Losses
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "-H2O", perl = TRUE))
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "-NH3", perl = TRUE))
-
-  # Coefficients
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "+2Na", perl = TRUE))
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "-2H2O", perl = TRUE))
-
-  # Complex formulas
-  expect_true(grepl(MODIFICATION_REGEX_PATTERN, "+C6H12O6", perl = TRUE))
-})
-
 ## Constants consistency ----
 
 test_that("test-constants mass values are ordered correctly", {
@@ -98,33 +78,4 @@ test_that("test-constants all major constants are accessible", {
 
   # Patterns
   expect_true(exists("ADDUCT_REGEX_PATTERN"))
-  expect_true(exists("MODIFICATION_REGEX_PATTERN"))
-})
-
-test_that("get_constant returns existing constant", {
-  val <- get_constant("DEFAULT_HE_SCORE_BIO_MIN")
-  expect_equal(val, 0.8)
-})
-
-test_that("get_constant falls back to default when missing", {
-  expect_warning(
-    missing_val <- get_constant("NON_EXISTING_CONSTANT", default = 123),
-    NA
-  )
-  expect_equal(missing_val, 123)
-})
-
-test_that("get_constant errors if missing and no default", {
-  expect_error(get_constant("NON_EXISTING_CONSTANT"), "not found")
-})
-
-test_that("validate_against_constant succeeds for valid ms mode", {
-  expect_true(validate_against_constant("pos", "VALID_MS_MODES"))
-})
-
-test_that("validate_against_constant errors for invalid ms mode", {
-  expect_error(
-    validate_against_constant("invalid", "VALID_MS_MODES"),
-    "invalid value"
-  )
 })

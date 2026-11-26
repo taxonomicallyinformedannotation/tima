@@ -311,5 +311,3 @@ sanitize_spectra <- function(
   )
   spectra[n_peaks >= min_fragments]
 }
-
-.has_nan_values <- function(x) anyNA(x) && any(is.nan(x))

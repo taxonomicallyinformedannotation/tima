@@ -34,7 +34,6 @@
 #' @include annotate_masses_covariance.R
 #' @include calculate_mass_of_m.R
 #' @include decorate_masses.R
-#' @include dists_utils.R
 #' @include get_params.R
 #' @include harmonize_adducts.R
 #' @include mass_evidence.R
