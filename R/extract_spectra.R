@@ -41,7 +41,7 @@ extract_spectra <- function(object) {
 
   # Define expected types for problematic columns
   incoherent_logical <- "predicted"
-  incoherent_integer <- "spectrum_id"
+  incoherent_character <- "spectrum_id"
   incoherent_numeric <- "PrecursorMZ"
 
   spectra <- as.data.frame(object@backend@spectraData)
@@ -56,11 +56,13 @@ extract_spectra <- function(object) {
     spectra[[incoherent_logical]] <- as.logical(spectra[[incoherent_logical]])
   }
   if (
-    incoherent_integer %in%
+    incoherent_character %in%
       s_names &&
-      !is.integer(spectra[[incoherent_integer]])
+      !is.character(spectra[[incoherent_character]])
   ) {
-    spectra[[incoherent_integer]] <- as.integer(spectra[[incoherent_integer]])
+    spectra[[incoherent_character]] <- as.character(
+      spectra[[incoherent_character]]
+    )
   }
   if (
     incoherent_numeric %in% s_names && !is.double(spectra[[incoherent_numeric]])
