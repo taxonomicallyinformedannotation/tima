@@ -3,12 +3,7 @@ library(testthat)
 build_meta <- .mztab_build_metadata_table
 write_meta <- .mztab_write_metadata
 write_section <- .mztab_write_section
-mtd <- .mtd
 opt_colname <- .mztab_opt_colname
-
-test_that(".mtd builds tab-separated metadata line", {
-  expect_equal(mtd("mzTab-version", "2.1.0-M"), "MTD\tmzTab-version\t2.1.0-M")
-})
 
 test_that(".mztab_opt_colname normalizes names", {
   expect_equal(opt_colname("Candidate Score!"), "opt_global_candidate_score")

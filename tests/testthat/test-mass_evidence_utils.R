@@ -56,14 +56,6 @@ test_that(".has_library_match_within_tolerance uses combined dalton+ppm toleranc
   )
 })
 
-test_that("backward compatible .has_library_match_within_ppm works", {
-  lib <- c(100.0, 200.0)
-  hit <- .has_library_match_within_ppm(c(100.0005, 100.02), lib, 10)
-  expect_equal(hit, c(TRUE, FALSE))
-})
-
-# --- implied_neutral_mass -------------------------------------------------
-
 test_that("implied_neutral_mass inverts the neutral-mass formula exactly", {
   # [M+H]+ of glucose: M = mz - m(H+)
   expect_equal(
@@ -164,70 +156,6 @@ test_that("implied_neutral_mass applies the per-monomer adduct loss", {
 test_that("EVIDENCE_ISOTOPE_SHIFT_DA is the 13C/12C difference", {
   expect_identical(EVIDENCE_ISOTOPE_SHIFT_DA, ISOTOPE_MASS_SHIFT_DALTONS)
 })
-
-# --- .nearest_exact_mass_ppm ---------------------------------------------
-
-test_that(".nearest_exact_mass_ppm reports ppm error against the closer mass", {
-  lib <- c(100.0, 200.0, 500.0)
-
-  expect_equal(.nearest_exact_mass_ppm(100.0, lib), 0)
-  # 0.0005 Da at 100 Da = 5 ppm
-  expect_equal(.nearest_exact_mass_ppm(100.0005, lib), 5, tolerance = 1e-6)
-  # 0.001 Da at 100 Da = 10 ppm
-  expect_equal(.nearest_exact_mass_ppm(100.001, lib), 10, tolerance = 1e-6)
-  # The denominator is the *library* mass of the closer match, not the query:
-  # 150.0 is 50 Da from both 100 and 200; ties resolve to the lower one, so
-  # 50 / 100 * 1e6.
-  expect_equal(.nearest_exact_mass_ppm(150.0, lib), 5e5)
-  # 600 is 100 Da from 500 and 400 from nothing -> 100 / 500 * 1e6
-  expect_equal(.nearest_exact_mass_ppm(600.0, lib), 2e5)
-  # Below the library range the first entry is used
-  expect_equal(.nearest_exact_mass_ppm(50.0, lib), 5e5)
-  # A query *between* two library masses: 400 is 200 Da from 200 but only
-  # 100 Da from 500, so the closer one (500) is both the numerator's reference
-  # and the distance measure. 100 / 500 * 1e6.
-  expect_equal(.nearest_exact_mass_ppm(400.0, lib), 2e5)
-  # Mirror case: 300 is 100 Da from 200 and 200 Da from 500 -> 100 / 200 * 1e6
-  expect_equal(.nearest_exact_mass_ppm(300.0, lib), 5e5)
-  # The upstream neighbour must not be measured with a positive offset: 190 is
-  # 10 Da from 200, not 390 Da.
-  expect_equal(.nearest_exact_mass_ppm(190.0, c(100.0, 200.0)), 5e4)
-  expect_equal(.nearest_exact_mass_ppm(110.0, c(100.0, 200.0)), 1e5)
-})
-
-test_that(".nearest_exact_mass_ppm returns Inf when no library mass exists", {
-  lib <- c(100.0, 200.0)
-  expect_equal(.nearest_exact_mass_ppm(c(1, 2), numeric(0)), c(Inf, Inf))
-  expect_identical(.nearest_exact_mass_ppm(numeric(0), lib), numeric(0))
-  expect_identical(.nearest_exact_mass_ppm(numeric(0), numeric(0)), numeric(0))
-})
-
-# --- .nearest_exact_mass_index -------------------------------------------
-
-test_that(".nearest_exact_mass_index indexes the closest library mass", {
-  lib <- c(100.0, 200.0, 500.0)
-
-  expect_equal(
-    .nearest_exact_mass_index(c(100.0, 150.0, 400.0), lib),
-    c(1L, 1L, 3L)
-  )
-  # Ties resolve to the lower index.
-  expect_equal(.nearest_exact_mass_index(150.0, lib), 1L)
-  # Out-of-range queries clamp to the first / last library entry.
-  expect_equal(.nearest_exact_mass_index(c(50.0, 600.0), lib), c(1L, 3L))
-  # A query just below an entry still maps to that entry.
-  expect_equal(.nearest_exact_mass_index(99.999, lib), 1L)
-  # Single-entry library: every query maps to it.
-  expect_equal(.nearest_exact_mass_index(c(1, 99, 1e6), 42.0), c(1L, 1L, 1L))
-})
-
-test_that(".nearest_exact_mass_index returns 0 for an empty library", {
-  lib <- c(100.0, 200.0)
-  expect_identical(.nearest_exact_mass_index(numeric(0), lib), integer(0))
-  expect_equal(.nearest_exact_mass_index(c(1, 2), numeric(0)), c(0L, 0L))
-})
-
-# --- .ppm_cluster_sorted --------------------------------------------------
 
 test_that(".ppm_cluster_sorted splits on gaps beyond the ppm tolerance", {
   v <- c(100, 100.0005, 100.002)

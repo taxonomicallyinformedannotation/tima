@@ -460,36 +460,6 @@ add_percentage_column <- function(df, count_col, out_col = "Pct") {
 }
 
 #' @keywords internal
-#' @title Accumulate similarity score bins
-#' @description Build or update 0.1-binned counts for scores in \[0,1\].
-#' @param scores Numeric vector of scores (NA/Inf ignored; values clamped to
-#'     \[0,1\]).
-#' @return Named integer vector of counts for each bin label (all bins present).
-accumulate_similarity_bins <- function(scores) {
-  breaks <- seq(0, 1, by = 0.1)
-  sc <- as.numeric(scores)
-  sc <- sc[is.finite(sc)]
-  if (length(sc) == 0L) {
-    tmp <- cut(
-      breaks[-length(breaks)],
-      breaks = breaks,
-      include.lowest = TRUE,
-      right = TRUE
-    )
-    out <- integer(nlevels(tmp))
-    names(out) <- levels(tmp)
-    return(out)
-  }
-  sc <- pmin(pmax(sc, 0), 1)
-  bins <- cut(x = sc, breaks = breaks, include.lowest = TRUE, right = TRUE)
-  lvl <- levels(bins)
-  tab <- table(bins)
-  counts <- as.integer(tab[lvl])
-  names(counts) <- lvl
-  counts
-}
-
-#' @keywords internal
 #' @title Log similarity distribution from counts
 #' @description Log a pre-accumulated distribution (named counts) in the
 #'     standard table style.
@@ -691,57 +661,4 @@ log_metadata <- function(ctx, ...) {
   log_debug("  %s: %s", ctx$operation, metadata_str)
 
   invisible(ctx)
-}
-
-#' @title Wrap an operation with automatic logging
-#'
-#' @description
-#' Wraps an expression with automatic start/complete/failed logging.
-#' This is the recommended way to add operation logging - it handles
-#' errors gracefully and ensures cleanup.
-#'
-#' @param operation_name Character, name of the operation
-#' @param expr Expression to evaluate
-#' @param ... Parameters to log with operation start
-#'
-#' @return Result of expr, or throws error if expr fails
-#' @keywords internal
-#' @examples
-#' \dontrun{
-#' result <- with_logging("classify", n = 100, {
-#'   # Your code here
-#'   classify_structures(df)
-#' })
-#' }
-with_logging <- function(operation_name, expr, ...) {
-  ctx <- log_operation(operation_name, ...)
-
-  tryCatch(
-    {
-      result <- force(expr)
-
-      # Try to extract meaningful result metadata
-      result_meta <- list()
-      if (is.data.frame(result)) {
-        result_meta$n_rows <- nrow(result)
-        result_meta$n_cols <- ncol(result)
-      } else if (is.list(result) && !is.data.frame(result)) {
-        result_meta$n_elements <- length(result)
-      }
-
-      do.call(log_complete, c(list(ctx), result_meta))
-      result
-    },
-    error = function(e) {
-      log_failed(ctx, e)
-      cli::cli_abort(
-        c(
-          paste0(operation_name, " failed"),
-          "x" = conditionMessage(e)
-        ),
-        class = c("tima_runtime_error", "tima_error"),
-        call = NULL
-      )
-    }
-  )
 }

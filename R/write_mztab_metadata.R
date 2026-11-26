@@ -494,12 +494,6 @@
 
 # ── Micro-helpers ─────────────────────────────────────────────────────────────
 
-#' Build one MTD line
-#' @keywords internal
-.mtd <- function(key, value) {
-  paste("MTD", key, value, sep = "\t")
-}
-
 #' Convert a source column name into an mzTab optional column name.
 #' @keywords internal
 .mztab_opt_colname <- function(x) {

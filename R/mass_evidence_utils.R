@@ -94,60 +94,6 @@ implied_neutral_mass <- function(
   in_bounds & (exact_masses_sorted[next_idx] <= hi)
 }
 
-# Deprecated alias for backward compatibility
-.has_library_match_within_ppm <- function(
-  masses,
-  exact_masses_sorted,
-  tolerance_ppm
-) {
-  .has_library_match_within_tolerance(
-    masses,
-    exact_masses_sorted,
-    tolerance_ppm,
-    NULL
-  )
-}
-
-#' Minimum ppm error to nearest exact mass for each query mass. Vectorized
-#' binary search via [findInterval()].
-#' @keywords internal
-.nearest_exact_mass_ppm <- function(masses, exact_masses_sorted) {
-  n <- length(masses)
-  if (n == 0L || length(exact_masses_sorted) == 0L) {
-    return(rep(Inf, n))
-  }
-  idx <- findInterval(masses, exact_masses_sorted, all.inside = FALSE)
-  L <- length(exact_masses_sorted)
-  lo_idx <- pmax.int(1L, idx)
-  hi_idx <- pmin.int(L, idx + 1L)
-  lo <- exact_masses_sorted[lo_idx]
-  hi <- exact_masses_sorted[hi_idx]
-  d_lo <- abs(masses - lo)
-  d_hi <- abs(masses - hi)
-  d <- pmin.int(d_lo, d_hi)
-  # ppm relative to the closer library mass
-  ref <- ifelse(d_lo <= d_hi, lo, hi)
-  d / pmax.int(ref, 1e-9) * 1e6
-}
-
-#' Closest exact-mass index for each query mass.
-#' @keywords internal
-.nearest_exact_mass_index <- function(masses, exact_masses_sorted) {
-  n <- length(masses)
-  if (n == 0L || length(exact_masses_sorted) == 0L) {
-    return(integer(n))
-  }
-  idx <- findInterval(masses, exact_masses_sorted, all.inside = FALSE)
-  L <- length(exact_masses_sorted)
-  lo_idx <- pmax.int(1L, idx)
-  hi_idx <- pmin.int(L, idx + 1L)
-  lo <- exact_masses_sorted[lo_idx]
-  hi <- exact_masses_sorted[hi_idx]
-  d_lo <- abs(masses - lo)
-  d_hi <- abs(masses - hi)
-  ifelse(d_lo <= d_hi, lo_idx, hi_idx)
-}
-
 #' Greedy ppm-tolerance clustering of a sorted numeric vector. NA values
 #' each get their own singleton cluster.
 #'

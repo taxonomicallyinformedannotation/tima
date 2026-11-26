@@ -92,23 +92,6 @@ NEUTRAL_MASS_MATCH_TOLERANCE_DA <- 5E-3
 #' @keywords internal
 ADDUCT_REGEX_PATTERN <- "^\\[(\\d*)M(?![a-z])((?:[+-]?\\d+(?!\\d*[A-Za-z]))?)([+-][\\w\\d].*)?.*\\](\\d*)([+-])?$"
 
-#' Regular expression for individual adduct modifications
-#'
-#' @details Pattern breakdown:
-#' \describe{
-#'   \item{\code{([+-])}}{Group 1: Addition (+) or loss (-) sign}
-#' \item{\code{(\\d*)}}{Group 2: Optional stoichiometric coefficient (e.g., "2"
-#'     in +2H)}
-#' \item{\code{([A-Z][a-z]?\\d*(?:[A-Z][a-z]?\\d*)*)}}{Group 3: Element formula
-#'     (e.g., "H", "H2O", "NaCl")}
-#' }
-#'
-#' @examples
-#' # Matches: +H, -H2O, +2Na, +C6H12O6
-#' @keywords internal
-MODIFICATION_REGEX_PATTERN <-
-  "([+-])(\\d*)([A-Z][a-z]?\\d*(?:[A-Z][a-z]?\\d*)*)"
-
 
 #' Temporary file prefix for write tests
 #' @keywords internal
@@ -133,14 +116,6 @@ VALID_MS_MODES <- c("pos", "neg")
 #' Valid similarity method values
 #' @keywords internal
 VALID_SIMILARITY_METHODS <- c("entropy", "cosine", "gnps")
-
-#' Default batch size for parallel processing
-#' @keywords internal
-DEFAULT_BATCH_SIZE <- 1000
-
-#' Default progress reporting interval (number of items)
-#' @keywords internal
-DEFAULT_PROGRESS_INTERVAL <- 10000
 
 
 #' Default minimum biological score threshold for high-evidence filter
@@ -180,59 +155,3 @@ DEFAULT_HE_MAX_RT_ERROR_MIN <- 0.15
 #'     stereochemistry
 #' @keywords internal
 INCHI_NO_STEREO_PATTERN <- "-UHFFFAOYSA-"
-
-
-#' Get a constant value by name with validation
-#'
-#' @include logs_utils.R
-#' @param name Character string name of the constant
-#' @param default Default value to return if constant not found
-#'
-#' @return The constant value
-#'
-#' @keywords internal
-get_constant <- function(name, default = NULL) {
-  if (!exists(name, mode = "any")) {
-    if (is.null(default)) {
-      cli::cli_abort(
-        c(
-          "constant not found and no default provided",
-          "x" = name
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    log_warn(
-      "Constant %s not found, using default: %s",
-      name,
-      default
-    )
-    return(default)
-  }
-  get(name)
-}
-
-#' Validate that a value matches a constant
-#'
-#' @param value The value to validate
-#' @param constant_name Name of the constant to compare against
-#'
-#' @return TRUE if valid, stops with error otherwise
-#'
-#' @keywords internal
-validate_against_constant <- function(value, constant_name) {
-  constant_value <- get_constant(constant_name)
-  if (!value %in% constant_value) {
-    cli::cli_abort(
-      c(
-        "invalid value",
-        "x" = as.character(value),
-        "i" = paste("must be one of:", paste(constant_value, collapse = ", "))
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  TRUE
-}
