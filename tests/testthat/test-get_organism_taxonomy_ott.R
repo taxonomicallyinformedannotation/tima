@@ -343,7 +343,17 @@ test_that("get_organism_taxonomy_ott cleans, deduplicates and trims names", {
     sort(calls$tnrs[[1L]]$names),
     c("Homo sapiens", "Mentha piperita")
   )
-  expect_setequal(result$organism_name, c("Homo sapiens", "Mentha piperita"))
+  # Output keeps the (trimmed) input names so callers can join back on them
+  expect_setequal(
+    result$organism_name,
+    c("Homo sapiens", "Mentha x piperita", "\u00D7 Mentha piperita")
+  )
+  expect_identical(
+    unique(result$organism_taxonomy_ottid[
+      result$organism_name != "Homo sapiens"
+    ]),
+    result$organism_taxonomy_ottid[result$organism_name == "Mentha x piperita"]
+  )
 })
 
 test_that("get_organism_taxonomy_ott keeps the input name of synonyms", {

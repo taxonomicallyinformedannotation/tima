@@ -257,28 +257,27 @@ get_organism_taxonomy_ott <- function(
   if (length(u_org) == 0L) {
     return(.empty_organism_taxonomy_table())
   }
-  u_org <- trimws(as.character(u_org))
-  # Remove hybrid indicators (x and ×)
-  u_org <- stri_replace_all_fixed(
+  u_org <- unique(trimws(as.character(u_org)))
+  # Hybrid markers (" x ", "\u00D7 ") are removed for the OTT query only;
+  # the output keeps the input name so callers can join back on it.
+  query_org <- stri_replace_all_fixed(
     str = u_org,
     pattern = " x ",
     replacement = " ",
     vectorize_all = FALSE
   )
-  u_org <- stri_replace_all_fixed(
-    str = u_org,
+  query_org <- stri_replace_all_fixed(
+    str = query_org,
     pattern = "\u00D7 ",
     replacement = "",
     vectorize_all = FALSE
   )
-  u_org <- unique(u_org)
-  search_str <- tolower(u_org)
   organism_table <- tidytable::tidytable(
     canonical_name = u_org,
-    search_string = search_str
+    search_string = tolower(query_org)
   )
 
-  organisms <- organism_table$canonical_name
+  organisms <- unique(query_org)
   n_unique <- length(organisms)
 
   log_debug("Cleaned to %d unique organism name(s)", n_unique)
