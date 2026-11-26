@@ -530,16 +530,14 @@ parse_modification_components <- function(modifications_clean) {
     no = 1L
   )
 
-  # Handle isotopic labels: when the coefficient is >= 10 and the element is a
-  # simple element symbol (e.g., "C", "N", "O"), the digits represent an isotope
-  # mass number (e.g., 13C, 15N, 18O), NOT a stoichiometric count. Merge the
-  # coefficient into the element string so calculate_formula_mass
-  # resolves the exact isotope mass (e.g., 13.00335 for 13C) instead of
-  # computing count * average mass (e.g., 13 * 12.0 = 156).
-  # Per IUPAC and PSI-OBO conventions, digits >= 10 immediately before an
-  # element symbol in adduct notation denote an isotopic label, not a count.
+  # A leading number >= 10 that forms a known isotope with the following
+  # element symbol (13C, 15N, 18O, 34S, ...) is a mass number, not a count:
+  # "+13C2" is two 13C atoms, "+10H" is ten protons. Numbers < 10 are always
+  # counts, so "+2H" stays two hydrogen atoms rather than deuterium.
+  lead_symbol <- sub("^([A-Z][a-z]?).*$", "\\1", mod_elements, perl = TRUE)
   iso_mask <- mod_multiplicities >= 10L &
-    grepl("^[A-Z][a-z]?$", mod_elements, perl = TRUE)
+    paste0(mod_multiplicities, lead_symbol) %in%
+      names(ISOTOPE_MONOISOTOPIC_MASS)
   mod_elements[iso_mask] <- paste0(
     mod_multiplicities[iso_mask],
     mod_elements[iso_mask]
