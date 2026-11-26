@@ -543,3 +543,20 @@ test_that("create_edges sanitizes unsorted spectra on-demand and handles NULL th
   )
   expect_identical(nrow(res_na), 2L)
 })
+
+test_that("create_edges keeps entropy edges under the default matched_peaks filter", {
+  frags <- rep(list(create_test_spectrum(seed = 1L)), 3L)
+  n_peaks <- nrow(frags[[1L]])
+  result <- create_edges(
+    frags = frags,
+    nspecs = 3L,
+    precs = c(200, 250, 300),
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.1,
+    matched_peaks = 1L
+  )
+  expect_equal(nrow(result), 3L)
+  expect_true(all(result$candidate_count_similarity_peaks_matched == n_peaks))
+})
