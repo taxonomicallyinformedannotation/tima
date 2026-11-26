@@ -62,17 +62,29 @@ NULL
   )
 }
 
+#' Remove a leading UTF-8 byte order mark
+#'
+#' @description Matches the BOM bytes `EF BB BF` with `useBytes = TRUE`, so the
+#'     result does not depend on the session locale. A `"\\ufeff"` pattern
+#'     fails to match, or errors, when `LC_CTYPE` is not UTF-8.
+#'
+#' @param lines [character] Lines read with `encoding = "UTF-8"`.
+#'
+#' @return `lines` with the BOM removed from every element that starts with it.
+#' @keywords internal
+.strip_utf8_bom <- function(lines) {
+  has_bom <- !is.na(lines) & grepl("^\xef\xbb\xbf", lines, useBytes = TRUE)
+  lines[has_bom] <- substring(lines[has_bom], 2L)
+  lines
+}
+
 #' @keywords internal
 .normalize_mztab_prefix_sep <- function(lines) {
   if (length(lines) == 0L) {
     return(character(0))
   }
 
-  out <- as.character(lines)
-  has_bom <- !is.na(out) & startsWith(out, "\ufeff")
-  if (any(has_bom)) {
-    out[has_bom] <- sub("^\ufeff", "", out[has_bom])
-  }
+  out <- .strip_utf8_bom(as.character(lines))
 
   already_ok <- !is.na(out) &
     grepl(
