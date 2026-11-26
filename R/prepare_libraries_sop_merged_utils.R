@@ -182,7 +182,13 @@ apply_taxonomic_filter <- function(
   tax_vals <- table_org_tax_ott[[level_col[[1L]]]]
   u_tax <- unique(tax_vals)
   u_tax <- u_tax[!is.na(u_tax)]
-  u_match <- u_tax[grepl(pattern = value, x = u_tax, perl = TRUE)]
+  # Whole-name match ("Homo" must not keep "Homonota"); a cell may hold
+  # several names joined by " $ ", and `value` may list names with "|".
+  u_match <- u_tax[grepl(
+    pattern = paste0("(?:^| \\$ )(?:", value, ")(?:$| \\$ )"),
+    x = u_tax,
+    perl = TRUE
+  )]
   if (length(u_match) == 0L) {
     matching_orgs <- character(0L)
   } else {

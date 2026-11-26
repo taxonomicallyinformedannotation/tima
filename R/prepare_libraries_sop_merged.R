@@ -23,9 +23,9 @@
 #' @param level [character] Taxonomic rank for filtering
 #'     (kingdom, phylum,
 #'     family, genus, etc.)
-#' @param value [character] Taxon name(s) to keep (can use |
-#'     for multiple,
-#'     e.g., 'Gentianaceae|Apocynaceae')
+#' @param value [character] Taxon name(s) to keep, matched as whole names
+#'     at `level`; separate several names with `|`
+#'     (e.g. 'Gentianaceae|Apocynaceae').
 #' @param cache [character] Path to cache directory for
 #'     processed SMILES
 #' @param npc_cache [character] Optional path to an additional NPClassifier
