@@ -265,7 +265,6 @@ prepare_annotations_mztab <- function(
   output
 }
 
-#' @keywords internal
 #' Extract an InChIKey connectivity layer from mzTab database identifiers
 #'
 #' @description Returns the first 14 characters of values that are an InChIKey
@@ -284,6 +283,7 @@ prepare_annotations_mztab <- function(
   out
 }
 
+#' @keywords internal
 .mztab_pick_col <- function(df, candidates) {
   col <- candidates[candidates %in% names(df)]
   if (length(col) == 0L) {
