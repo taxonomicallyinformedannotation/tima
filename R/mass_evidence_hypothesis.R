@@ -253,9 +253,11 @@ build_evidence_supported_hypotheses <- function(
     ref_em <- hi_em
     ref_em[use_lo] <- lo_em[use_lo]
     ppm_err <- d_min / pmax.int(ref_em, 1e-9) * 1e6
-    da_ok <- !is.null(tolerance_dalton) &&
-      is.finite(tolerance_dalton) &
-      (d_min <= tolerance_dalton)
+    da_ok <- if (!is.null(tolerance_dalton) && is.finite(tolerance_dalton)) {
+      d_min <= tolerance_dalton
+    } else {
+      rep.int(FALSE, length(d_min))
+    }
     m_idx <- hi_idx
     m_idx[use_lo] <- lo_idx[use_lo]
     m_idx[ppm_err > tol_ppm_num & !da_ok] <- NA_integer_

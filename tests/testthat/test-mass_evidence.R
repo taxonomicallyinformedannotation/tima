@@ -612,3 +612,31 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
   )
   expect_gt(nrow(res_chain_nopre), 0L)
 })
+
+test_that("library prefilter rejects masses outside tolerance_ppm when tolerance_dalton is NULL", {
+  uni <- build_adduct_universe(
+    list(pos = c("[M+H]+", "[M+Na]+")),
+    character(),
+    character(),
+    "pos"
+  )
+  feats <- data.frame(
+    feature_id = c("a", "b", "c"),
+    rt = c(1, 1.01, 5),
+    mz = c(301.5, 301.6, 181.0707),
+    sample = "s"
+  )
+  r <- build_evidence_supported_hypotheses(
+    feats,
+    uni,
+    tolerance_ppm = 10,
+    tolerance_dalton = NULL,
+    tolerance_rt = 0.02,
+    ms_mode = "pos",
+    exact_masses = c(180.0634, 300)
+  )
+  # a and b imply M ~ 300.49 and 300.59, > 1600 ppm from 300
+  far <- r$feature_id %in% c("a", "b")
+  expect_false(any(r$candidate_adduct_origin[far] == "supported"))
+  expect_true(all(r$evidence_count[far] == 0L))
+})
