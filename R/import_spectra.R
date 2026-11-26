@@ -240,26 +240,7 @@ import_spectra <- function(
     )
   }
 
-  # Filter by polarity if specified (fallback to precursorCharge only)
-  if (!is.na(polarity)) {
-    n_before <- length(spectra)
-    charge_values <- if (polarity == "pos") {
-      c(0L, 1L, 2L, 3L)
-    } else {
-      c(0L, -1L, -2L, -3L)
-    }
-    spectra <- Spectra::filterPrecursorCharge(
-      object = spectra,
-      z = charge_values
-    )
-    n_after <- length(spectra)
-    log_debug(
-      "Filtered to %s polarity: %d -> %d spectra",
-      polarity,
-      n_before,
-      n_after
-    )
-  }
+  spectra <- .filter_spectra_polarity(spectra, polarity)
 
   # Combine replicate spectra if requested
   if (combine && length(spectra) > 0L) {
@@ -331,18 +312,38 @@ import_spectra <- function(
 
   spectra <- .harmonize_legacy_spectra_metadata(spectra)
 
-  if (!is.na(polarity)) {
-    charge_values <- if (polarity == "pos") {
-      c(0L, 1L, 2L, 3L)
-    } else {
-      c(0L, -1L, -2L, -3L)
-    }
-    spectra <- Spectra::filterPrecursorCharge(
-      object = spectra,
-      z = charge_values
+  .filter_spectra_polarity(spectra, polarity)
+}
+
+#' Keep spectra whose precursor charge matches the requested polarity
+#'
+#' @description Keeps spectra whose precursor charge has the sign of
+#'     `polarity` (any magnitude), and spectra with charge 0 or `NA` (no
+#'     `CHARGE=` line), which carry no polarity information. Logs a warning
+#'     with the number of dropped spectra.
+#'
+#' @param spectra Spectra object.
+#' @param polarity "pos", "neg", or `NA` (no filtering).
+#'
+#' @return Filtered Spectra object.
+#' @keywords internal
+.filter_spectra_polarity <- function(spectra, polarity) {
+  if (is.na(polarity)) {
+    return(spectra)
+  }
+  n_before <- length(spectra)
+  z <- Spectra::precursorCharge(spectra)
+  want <- if (polarity == "pos") 1L else -1L
+  spectra <- spectra[is.na(z) | z == 0L | sign(z) == want]
+  n_dropped <- n_before - length(spectra)
+  if (n_dropped > 0L) {
+    log_warn(
+      "Dropped %d of %d spectra with a precursor charge sign opposite to %s polarity",
+      n_dropped,
+      n_before,
+      polarity
     )
   }
-
   spectra
 }
 

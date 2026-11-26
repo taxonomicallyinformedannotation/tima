@@ -328,3 +328,29 @@ test_that("import_spectra covers precursorCharge=0, TITLE id extraction, msLevel
   )
   expect_equal(length(out_slaw), 1L)
 })
+
+test_that("import_spectra keeps uncharged and higher-charge spectra of the right sign", {
+  spec_rds <- withr::local_tempfile(fileext = ".rds")
+  spectra <- make_test_spectra(data.frame(
+    precursorMz = c(111.1, 222.2, 333.3, 444.4),
+    precursorCharge = c(NA_integer_, 4L, -1L, 0L),
+    mz = I(list(c(10, 20), c(30, 40), c(50, 60), c(70, 80))),
+    intensity = I(list(c(1, 2), c(1, 2), c(1, 2), c(1, 2)))
+  ))
+  base::saveRDS(spectra, file = spec_rds)
+
+  pos <- import_spectra(
+    file = spec_rds,
+    polarity = "pos",
+    sanitize = FALSE,
+    combine = FALSE
+  )
+  neg <- import_spectra(
+    file = spec_rds,
+    polarity = "neg",
+    sanitize = FALSE,
+    combine = FALSE
+  )
+  expect_equal(pos$precursorMz, c(111.1, 222.2, 444.4))
+  expect_equal(neg$precursorMz, c(111.1, 333.3, 444.4))
+})
