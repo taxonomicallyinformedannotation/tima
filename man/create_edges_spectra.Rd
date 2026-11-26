@@ -18,7 +18,7 @@ create_edges_spectra(
     "create_edges_spectra")$ms$thresholds$ms2$min_fragments,
   resolution = 0.1,
   n_iterations = 2L,
-  seed = NULL
+  seed = 42L
 )
 }
 \arguments{
@@ -44,14 +44,15 @@ Non-negative numeric or NULL for dynamic thresholding.}
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained}
 
-\item{resolution}{\link{numeric} Resolution parameter for the Leiden/Louvain algorithm
-(higher values -> more, smaller communities). Default: 0.1.}
+\item{resolution}{\link{numeric} Starting resolution for Leiden community
+detection; see \code{\link[=build_components_from_edges]{build_components_from_edges()}} for how the final
+resolution is selected. Default: 0.1.}
 
 \item{n_iterations}{\link{integer} Number of iterations for the Leiden algorithm.
 Ignored for Louvain. Default: 2.}
 
-\item{seed}{\link{integer} Random seed for reproducible clustering. If \code{NULL},
-a random seed is used. Default: NULL.}
+\item{seed}{\link{integer} Random seed for the community detection. \code{NULL}
+uses the session RNG state, so results vary between runs. Default: 42.}
 }
 \value{
 Character string path to the created spectral edges file.

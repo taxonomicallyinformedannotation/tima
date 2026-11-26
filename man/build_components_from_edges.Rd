@@ -10,7 +10,7 @@ build_components_from_edges(
   name_target = "feature_target",
   resolution = 0.1,
   n_iterations = 2L,
-  seed = NULL,
+  seed = 42L,
   label_column = "componentindex",
   cut_to_communities = FALSE
 )
@@ -23,12 +23,17 @@ an optional weight column.}
 
 \item{name_target}{Column name containing target feature identifiers.}
 
-\item{resolution}{Resolution parameter for weighted community detection.}
+\item{resolution}{Starting resolution for weighted Leiden community
+detection. Partitions are computed on a grid around this value plus
+fixed values up to 1, and the one with the highest weighted modularity
+(resolution 1) is kept, so the selected resolution can differ from
+this value.}
 
 \item{n_iterations}{Number of iterations for the community-detection
 algorithm.}
 
-\item{seed}{Random seed for reproducible clustering.}
+\item{seed}{Random seed for the community detection. \code{NULL} uses the
+session RNG state, so results vary between runs.}
 
 \item{label_column}{Column name used for pre-labelled components.}
 
