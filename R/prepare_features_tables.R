@@ -47,7 +47,7 @@ prepare_features_tables <- function(
   )$files$features$prepared,
   candidates = get_params(
     step = "prepare_features_tables"
-  )$annotations$canidates$samples,
+  )$annotations$candidates$samples,
   name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
   name_features = get_params(step = "prepare_features_tables")$names$features,
   name_rt = get_params(step = "prepare_features_tables")$names$rt$features,

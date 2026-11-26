@@ -7,7 +7,8 @@
 prepare_features_tables(
   features = get_params(step = "prepare_features_tables")$files$features$raw,
   output = get_params(step = "prepare_features_tables")$files$features$prepared,
-  candidates = get_params(step = "prepare_features_tables")$annotations$canidates$samples,
+  candidates = get_params(step =
+    "prepare_features_tables")$annotations$candidates$samples,
   name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
   name_features = get_params(step = "prepare_features_tables")$names$features,
   name_rt = get_params(step = "prepare_features_tables")$names$rt$features,
