@@ -53,14 +53,22 @@ get_params <- function(step) {
 
   paths <- get_default_paths()
 
-  available_steps <- list.files(
-    path = pkg_system_file("scripts/docopt")
-  ) |>
-    stri_replace_all_fixed(
-      pattern = ".txt",
+  # Steps are defined by a default YAML; a docopt file exists only for
+  # steps that also have a CLI script.
+  available_steps <- c(
+    "prepare_params",
+    sub(
+      pattern = "\\.yaml$",
       replacement = "",
-      vectorize_all = FALSE
+      x = list.files(
+        path = file.path(
+          pkg_system_file(),
+          get_path(paths$params$default$path)
+        ),
+        pattern = "\\.yaml$"
+      )
     )
+  )
 
   # Normalize step name (remove _advanced suffix for validation)
   step_normalized <- gsub(
@@ -117,35 +125,26 @@ get_params <- function(step) {
     paste0(step_normalized, ".txt")
   )
 
-  if (!file.exists(docopt_path)) {
-    cli::cli_abort(
-      c(
-        "docopt documentation not found",
-        "x" = step_normalized,
-        "i" = docopt_path
+  docopt_text <- if (file.exists(docopt_path)) {
+    tryCatch(
+      readChar(
+        con = docopt_path,
+        nchars = file.info(docopt_path)$size
       ),
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      error = function(e) {
+        cli::cli_abort(
+          c(
+            "failed to read docopt file",
+            "x" = conditionMessage(e)
+          ),
+          class = c("tima_runtime_error", "tima_error"),
+          call = NULL
+        )
+      }
     )
+  } else {
+    NULL
   }
-
-  # Read docopt documentation with error handling
-  docopt_text <- tryCatch(
-    readChar(
-      con = docopt_path,
-      nchars = file.info(docopt_path)$size
-    ),
-    error = function(e) {
-      cli::cli_abort(
-        c(
-          "failed to read docopt file",
-          "x" = conditionMessage(e)
-        ),
-        class = c("tima_runtime_error", "tima_error"),
-        call = NULL
-      )
-    }
-  )
 
   # Check for user-specified parameters
   user_param_path <- file.path(
@@ -179,6 +178,10 @@ get_params <- function(step) {
       class = c("tima_runtime_error", "tima_error"),
       call = NULL
     )
+  }
+
+  if (is.null(docopt_text)) {
+    return(params)
   }
 
   # Parse CLI arguments with error handling
