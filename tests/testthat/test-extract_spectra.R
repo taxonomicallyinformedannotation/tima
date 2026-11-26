@@ -111,17 +111,15 @@ test_that("extract_spectra converts column types correctly", {
   df <- data.frame(
     msLevel = 2L,
     precursorMz = 100.0,
-    spectrum_id = "123", # Should be integer
+    spectrum_id = "CCMSLIB00000001",
     predicted = "TRUE" # Should be logical
   )
 
   spectra <- Spectra::Spectra(object = df)
   result <- extract_spectra(object = spectra)
 
-  # spectrum_id should be converted to integer
-  if ("spectrum_id" %in% names(result)) {
-    expect_type(result$spectrum_id, "integer")
-  }
+  # Library identifiers such as GNPS CCMSLIB accessions are not integers
+  expect_identical(result$spectrum_id, "CCMSLIB00000001")
 
   # predicted should be converted to logical
   if ("predicted" %in% names(result)) {
