@@ -669,7 +669,7 @@ test_that("prepare_taxa strips known MS file extensions when extension is FALSE"
     paste(
       "filename\torganism",
       "fileA.mzML\tOrg1",
-      "fileB.mzxML\tOrg2",
+      "fileB.mzXML\tOrg2",
       sep = "\n"
     ),
     metadata
@@ -682,6 +682,53 @@ test_that("prepare_taxa strips known MS file extensions when extension is FALSE"
       taxon = NULL,
       metadata = metadata,
       name_filename = "filename",
+      colname = "organism",
+      output = output,
+      extension = FALSE
+    )
+  )
+
+  df <- tidytable::fread(output)
+  expect_equal(nrow(df), 2L)
+  expect_true("Org1" %in% df$sample_organism_name)
+  expect_true("Org2" %in% df$sample_organism_name)
+})
+
+test_that("prepare_taxa strips extensions from a custom filename column", {
+  input <- temp_test_path("features-extension-strip.tsv")
+  ott <- temp_test_path("ott-extension-strip.tsv")
+  metadata <- temp_test_path("metadata-extension-strip.tsv")
+  output <- temp_test_path("output-extension-strip.tsv")
+
+  writeLines(
+    paste(
+      "feature_id\trt\tmz\tsample",
+      "FT001\t1.5\t200\tfileA",
+      "FT002\t2.0\t300\tfileB",
+      sep = "\n"
+    ),
+    input
+  )
+
+  write_two_org_ott(ott)
+
+  writeLines(
+    paste(
+      "file\torganism",
+      "fileA.mzML\tOrg1",
+      "fileB.mzXML\tOrg2",
+      sep = "\n"
+    ),
+    metadata
+  )
+
+  expect_no_error(
+    prepare_taxa(
+      input = input,
+      org_tax_ott = ott,
+      taxon = NULL,
+      metadata = metadata,
+      name_filename = "file",
       colname = "organism",
       output = output,
       extension = FALSE

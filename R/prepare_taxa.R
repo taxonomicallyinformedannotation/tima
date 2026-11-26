@@ -327,26 +327,17 @@ prepare_taxa <- function(
   biological_metadata <- .ensure_ott_subrank_cols(biological_metadata)
   rm(organism_table_filled, organism_table_missing)
 
-  if (is.null(taxon)) {
-    if (!extension) {
-      metadata_table <- metadata_table |>
-        tidytable::mutate(
-          filename = stri_replace_all_fixed(
-            str = filename,
-            pattern = ".mzML",
-            replacement = "",
-            vectorize_all = FALSE
-          )
-        ) |>
-        tidytable::mutate(
-          filename = stri_replace_all_fixed(
-            str = filename,
-            pattern = ".mzxML",
-            replacement = "",
-            vectorize_all = FALSE
-          )
-        )
-    }
+  if (
+    is.null(taxon) &&
+      !extension &&
+      name_filename %in% names(metadata_table)
+  ) {
+    metadata_table[[name_filename]] <- sub(
+      pattern = "\\.(mzML|mzXML)$",
+      replacement = "",
+      x = metadata_table[[name_filename]],
+      ignore.case = TRUE
+    )
   }
   collapse_cols <- c(
     "sample_organism_name",
