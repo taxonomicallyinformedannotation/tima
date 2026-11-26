@@ -825,7 +825,7 @@ int gnps_chain_dp_core_api(
  *         are invalid.
  * @note Requires `-fopenmp` (or the package's `SHLIB_OPENMP_CFLAGS`
  *       equivalent) at compile time to actually run in parallel; without
- *       it the pragma is simply ignored and this runs serially.
+ *       it the pragma is ignored and this runs serially.
  */
 int gnps_chain_dp_batch_core_api(
     const double *x_mz, const double *x_int, int nx, double x_pre,

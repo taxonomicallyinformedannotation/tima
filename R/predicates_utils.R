@@ -1,8 +1,6 @@
 #' @title Utility predicates for validation
 #'
-#' @description Collection of reusable predicate functions for common
-#'     validation patterns. These predicates follow SOLID principles and
-#'     can be easily composed and tested.
+#' @description Predicate functions for common validation patterns.
 #'
 #' @name predicates_utils
 #' @keywords internal

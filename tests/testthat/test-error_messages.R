@@ -233,7 +233,7 @@ test_that("fuzzy_match finds close matches", {
   expect_null(match)
 })
 
-test_that("validate_ms_mode uses enhanced errors", {
+test_that("validate_ms_mode uses structured errors", {
   expect_error(
     validate_ms_mode("positive"),
     "Invalid ms_mode: 'positive'",
@@ -252,7 +252,7 @@ test_that("validate_ms_mode uses enhanced errors", {
   expect_invisible(validate_ms_mode("neg"))
 })
 
-test_that("validate_tolerances uses enhanced errors", {
+test_that("validate_tolerances uses structured errors", {
   expect_warning(
     validate_tolerances(tolerance_ppm = 500),
     "Orbitrap",
@@ -278,7 +278,7 @@ test_that("validate_tolerances uses enhanced errors", {
   )
 })
 
-test_that("validate_dataframe uses enhanced errors", {
+test_that("validate_dataframe uses structured errors", {
   df <- data.frame(a = 1:3, b = 4:6)
 
   expect_error(
@@ -293,7 +293,7 @@ test_that("validate_dataframe uses enhanced errors", {
   )
 })
 
-test_that("validate_choice uses enhanced errors", {
+test_that("validate_choice uses structured errors", {
   expect_error(
     validate_choice("invalid", c("valid1", "valid2"), "option"),
     "Invalid option",

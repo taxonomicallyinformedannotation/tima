@@ -4,7 +4,7 @@ library(testthat)
 
 # Test Fixtures ----
 
-#' Create comprehensive test fixture for clean_chemo tests
+#' Create the test fixture for clean_chemo tests
 #' @keywords internal
 make_clean_chemo_fixture <- function(
   n_features = 5,

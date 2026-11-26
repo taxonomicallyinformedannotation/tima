@@ -201,7 +201,7 @@
   parsed/net summed modifications so reordered loss/cluster text forms are
   treated as equivalent
 
-- Enhanced `sanitize_spectra()` with adaptive noise filtering:
+- `sanitize_spectra()` gained adaptive noise filtering:
   - Dynamic intensity thresholds (MAD-based, now default when `cutoff = NULL`)
   - Low noise removal targets repetitive instrumental artifacts
 

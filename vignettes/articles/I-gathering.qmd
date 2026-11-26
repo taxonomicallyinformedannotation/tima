@@ -280,11 +280,11 @@ implemented *by default*.
 ##### Other libraries
 
 As we want our tool to be flexible, you can also add your own library to LOTUS.
-You just need to format it in order to be compatible. As example, we prepared
-some ways to format closed, *in house* libraries. If you need help formatting
-your library or would like to share it with us for it to be implemented, feel
-free to contact us. Before running the corresponding code, do not forget to
-modify `params/user/prepare_libraries_sop_closed.yaml`.
+It must be formatted to be compatible. As example, we prepared some ways to
+format closed, *in house* libraries. If you need help formatting your library or
+would like to share it with us for it to be implemented, feel free to contact
+us. Before running the corresponding code, do not forget to modify
+`params/user/prepare_libraries_sop_closed.yaml`.
 
 ##### Merging
 

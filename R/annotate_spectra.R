@@ -503,7 +503,7 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
 #' Classify pre-flight MGF issues as recoverable or fatal.
 #'
 #' "No spectra" / "No MS2 spectra found" are recoverable: spectral
-#' annotation simply has nothing to match, so the caller emits a single
+#' annotation has nothing to match, so the caller emits a single
 #' user-facing warning and returns an empty template. Any other issue
 #' (mismatched BEGIN/END IONS, missing PEPMASS, parse failures) is fatal.
 #'
