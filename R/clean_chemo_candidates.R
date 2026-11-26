@@ -288,7 +288,7 @@ sample_candidates_per_group <- function(
       }
 
       tol <- NEUTRAL_MASS_MATCH_TOLERANCE_DA
-      rt_tol <- DEFAULT_HE_MAX_RT_ERROR_MIN
+      rt_tol <- COELUTION_RT_TOLERANCE_MIN
       # Only match TIED rows to cross-feature anchors
       # Non-tied rows (rank-1 singletons) should not be affected by cross-feature anchors
       tied_idx <- which(n_per_score > 1L)
@@ -1464,7 +1464,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     rt_s <- row_rt[ord_rt]
     rt_sub_id[ord_rt] <- .cluster_1d_complete_linkage(
       x_sorted = rt_s,
-      tol = DEFAULT_HE_MAX_RT_ERROR_MIN,
+      tol = COELUTION_RT_TOLERANCE_MIN,
       group_sorted = bcm_s
     )
   }
@@ -1670,7 +1670,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
 .compute_feature_rt_clusters <- function(
   fids,
   row_rt,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
   n <- length(fids)
   if (n == 0L || !any(is.finite(row_rt))) {
@@ -1935,7 +1935,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   row_prio_rank,
   row_weights,
   row_rt = NULL,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
   base_rt_cid <- rt_cid
   r1_rows <- which(col_rk == 1L & valid_ik & !is.na(base_rt_cid))
@@ -2360,7 +2360,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
 #' }
 resolve_cross_rt_duplicate_candidates <- function(
   df_ranked,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
   n <- nrow(df_ranked)
   if (n == 0L) {
@@ -2660,7 +2660,7 @@ resolve_cross_rt_duplicate_candidates <- function(
 #' @keywords internal
 drop_cross_rt_duplicate_final_candidates <- function(
   df_filtered,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
   n <- nrow(df_filtered)
   if (n < 2L) {

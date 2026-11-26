@@ -27,6 +27,14 @@ MAX_TOLERANCE_PPM <- 20
 #' @keywords internal
 MAX_TOLERANCE_RT_ADDUCTS <- 0.05
 
+#' Retention time window (minutes) within which features are treated as
+#'     co-eluting ions of one chromatographic peak when resolving duplicate
+#'     rank-1 structures across retention times
+#'     (`resolve_cross_rt_duplicate_candidates()`): a 1D complete-linkage
+#'     cluster has diameter <= this value.
+#' @keywords internal
+COELUTION_RT_TOLERANCE_MIN <- 0.05
+
 #' Minimum mass value (Da) - used for validation
 #' @keywords internal
 MIN_MASS_DALTONS <- 0

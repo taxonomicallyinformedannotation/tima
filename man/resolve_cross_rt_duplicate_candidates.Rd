@@ -6,7 +6,7 @@
 \usage{
 resolve_cross_rt_duplicate_candidates(
   df_ranked,
-  rt_tolerance = DEFAULT_HE_MAX_RT_ERROR_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 )
 }
 \arguments{
