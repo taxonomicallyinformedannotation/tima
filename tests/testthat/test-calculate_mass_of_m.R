@@ -1148,3 +1148,12 @@ test_that("validate_electron_mass bounds the electron mass", {
     tolerance = 1e-10
   )
 })
+
+test_that("calculate_mass_of_m returns NA for a negative neutral mass", {
+  expect_true(is.na(calculate_mass_of_m(mz = 10, adduct_string = "[M+K]+")))
+  expect_true(is.na(calculate_mass_of_m(
+    mz = 10,
+    adduct_string = "[M+K]+",
+    electron_mass = ELECTRON_MASS_DALTONS * (1 + 1e-12)
+  )))
+})

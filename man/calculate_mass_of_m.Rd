@@ -28,7 +28,7 @@ m/z value and adduct notation. It accounts for charge, multimers,
 isotopes, and adduct modifications.
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{The calculation follows the formula:
-M = (|z| * (m/z - iso_shift) - modifications + z * e_mass) / n_mer
+M = (|z| * m/z - iso_shift - modifications + z * e_mass) / n_mer
 
 where:
 - |z| = absolute number of charges
