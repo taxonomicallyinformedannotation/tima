@@ -33,12 +33,6 @@
 #' @name mass_evidence
 NULL
 
-#' Isotope mass unit (Da) for `Mn` isotopologues — set to the 13C/12C mass
-#' difference; an alias of `ISOTOPE_MASS_SHIFT_DALTONS` so that every code
-#' path uses the same value.
-#' @keywords internal
-EVIDENCE_ISOTOPE_SHIFT_DA <- ISOTOPE_MASS_SHIFT_DALTONS
-
 #' Compute implied neutral mass for a (feature mz, adduct row) pair, taking
 #' isotopologue shifts, per-monomer cluster/loss attachment (the "inside-
 #' multimer" variants such as `[2(M-H2O)+H]+`), and signed charge into account.
@@ -58,7 +52,7 @@ implied_neutral_mass <- function(
   n_iso = 0L,
   adduct_mass_per_monomer = 0
 ) {
-  iso_shift <- as.integer(n_iso) * EVIDENCE_ISOTOPE_SHIFT_DA
+  iso_shift <- as.integer(n_iso) * ISOTOPE_MASS_SHIFT_DALTONS
   (abs(as.integer(z)) * as.numeric(mz) - iso_shift - adduct_mass) /
     as.integer(n_mer) -
     adduct_mass_per_monomer

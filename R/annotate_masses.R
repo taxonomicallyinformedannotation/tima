@@ -1525,11 +1525,7 @@ build_adduct_lookup_from_strings <- function(adducts) {
       loss_key = character()
     ))
   }
-  isotope_shift <- get0(
-    x = "EVIDENCE_ISOTOPE_SHIFT_DA",
-    ifnotfound = ISOTOPE_MASS_SHIFT_DALTONS,
-    inherits = TRUE
-  )
+  isotope_shift <- ISOTOPE_MASS_SHIFT_DALTONS
   parsed |>
     tidytable::mutate(
       adduct_mass_per_monomer = 0,

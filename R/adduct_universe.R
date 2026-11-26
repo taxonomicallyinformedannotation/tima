@@ -110,7 +110,7 @@ build_adduct_universe <- function(
   }
   z <- as.integer(parsed[["charge"]]) * as.integer(n_charges)
   # Physically correct electron correction.
-  adduct_mass <- parsed[["los_add_clu"]] - (z * ELECTRON_MASS_DA)
+  adduct_mass <- parsed[["los_add_clu"]] - (z * ELECTRON_MASS_DALTONS)
   list(
     adduct = a,
     n_mer = as.integer(n_mer),

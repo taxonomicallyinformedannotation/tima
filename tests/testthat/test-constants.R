@@ -5,8 +5,8 @@ library(testthat)
 ## Physical constants ----
 
 test_that("test-constants ELECTRON_MASS_DALTONS is correct", {
-  # CODATA 2018 recommended value
-  expect_equal(ELECTRON_MASS_DALTONS, 0.000548579909065)
+  # CODATA 2022 recommended value
+  expect_equal(ELECTRON_MASS_DALTONS, 0.000548579909441)
   expect_type(ELECTRON_MASS_DALTONS, "double")
   expect_true(ELECTRON_MASS_DALTONS > 0)
 })

@@ -1,5 +1,5 @@
 test_that("typed adduct lookup recovers inside-multimer neutral mass", {
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   h2o <- 2 * ATOMIC_MONOISOTOPIC_MASS[["H"]] + ATOMIC_MONOISOTOPIC_MASS[["O"]]
   M <- 212.0874
   mz_inside <- 2 * (M - h2o) + proton

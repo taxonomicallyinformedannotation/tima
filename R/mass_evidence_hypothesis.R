@@ -135,7 +135,7 @@ build_evidence_supported_hypotheses <- function(
   # preserves m/z ordering locality and avoids allocating an (n_feat x K) matrix.
   t_loop <- Sys.time()
   slope_v <- abs(z_v) / n_mer_v
-  offset_v <- (niso_v * EVIDENCE_ISOTOPE_SHIFT_DA + am_v) / n_mer_v + am_pm_v
+  offset_v <- (niso_v * ISOTOPE_MASS_SHIFT_DALTONS + am_v) / n_mer_v + am_pm_v
   adduct_hits <- lapply(seq_len(K), function(k) {
     implied_m <- feature_mzs * slope_v[[k]] - offset_v[[k]]
     ok <- which(
@@ -218,7 +218,7 @@ build_evidence_supported_hypotheses <- function(
     have_b[f_idx_vec[a_idx_vec == b]] <- TRUE
     missing_feats <- which(!have_b)
     if (length(missing_feats) > 0L) {
-      iso_shift_b <- niso_v[b] * EVIDENCE_ISOTOPE_SHIFT_DA
+      iso_shift_b <- niso_v[b] * ISOTOPE_MASS_SHIFT_DALTONS
       implied_b <- (abs(z_v[b]) *
         feature_mzs[missing_feats] -
         iso_shift_b -
@@ -584,7 +584,7 @@ build_evidence_supported_hypotheses <- function(
     return(empty_evidence_table())
   }
   base_row <- base_row[1L]
-  iso_shift <- base_row$n_iso * EVIDENCE_ISOTOPE_SHIFT_DA
+  iso_shift <- base_row$n_iso * ISOTOPE_MASS_SHIFT_DALTONS
   implied <- (abs(base_row$z) *
     feature_mzs -
     iso_shift -

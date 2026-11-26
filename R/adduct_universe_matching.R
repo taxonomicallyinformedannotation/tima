@@ -169,11 +169,7 @@ build_adduct_lookup <- function(universe) {
     ))
   }
 
-  isotope_shift <- get0(
-    x = "EVIDENCE_ISOTOPE_SHIFT_DA",
-    ifnotfound = ISOTOPE_MASS_SHIFT_DALTONS,
-    inherits = TRUE
-  )
+  isotope_shift <- ISOTOPE_MASS_SHIFT_DALTONS
 
   u_add <- universe$adduct
   ord <- order(u_add, method = "radix")
@@ -260,11 +256,7 @@ calculate_mz_from_lookup <- function(
   out <- rep(NA_real_, length(adducts))
 
   if (!is.null(adduct_lookup) && nrow(adduct_lookup) > 0L) {
-    isotope_shift <- get0(
-      x = "EVIDENCE_ISOTOPE_SHIFT_DA",
-      ifnotfound = ISOTOPE_MASS_SHIFT_DALTONS,
-      inherits = TRUE
-    )
+    isotope_shift <- ISOTOPE_MASS_SHIFT_DALTONS
     idx <- match(adducts, adduct_lookup$adduct)
     matched <- !is.na(idx)
     if (any(matched)) {

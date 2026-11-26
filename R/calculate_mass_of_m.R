@@ -24,7 +24,7 @@
 #' @param adduct_string [character] Adduct notation string
 #'     (e.g., \code{[M+H]+}, \code{[2M+Na]+}, \code{[M-H2O+H]+})
 #' @param electron_mass [numeric] Electron mass in Daltons
-#'     (default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2018 value)
+#'     (default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2022 value)
 #'
 #' @return Numeric neutral mass (M) in Daltons. Returns 0 if:
 #'     - Adduct parsing fails
@@ -432,7 +432,7 @@ validate_electron_mass <- function(electron_mass) {
   if (relative_diff > 0.01) {
     # More than 1% difference
     log_warn(
-      "electron_mass (%s) differs from CODATA 2018 value (%s) by %.2f%%. %s",
+      "electron_mass (%s) differs from CODATA 2022 value (%s) by %.2f%%. %s",
       electron_mass,
       expected_value,
       relative_diff * 100,

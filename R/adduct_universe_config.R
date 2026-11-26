@@ -454,7 +454,7 @@ generate_adduct_hypotheses <- function(
   per_monomer_v <- ifelse(clus_in_v, cl_m, 0) - ifelse(loss_in_v, lo_m, 0)
   outside_v <- ifelse(clus_in_v, 0, cl_m) - ifelse(loss_in_v, 0, lo_m)
 
-  carrier_offset_signed <- base_carrier_offset - (z_val * ELECTRON_MASS_DA)
+  carrier_offset_signed <- base_carrier_offset - (z_val * ELECTRON_MASS_DALTONS)
   adduct_mass_v <- carrier_offset_signed + outside_v
   mz_high <- as.numeric(plausible_mz_range[[2L]])
   neutral_high_v <- (z_abs * mz_high - adduct_mass_v) / m_val - per_monomer_v

@@ -98,12 +98,12 @@ test_that("adduct_mass applies electron-mass correction with signed charge", {
   mass_h <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
   expect_equal(
     u_pos$adduct_mass[u_pos$adduct == "[M+H]+"],
-    mass_h - ELECTRON_MASS_DA,
+    mass_h - ELECTRON_MASS_DALTONS,
     tolerance = 1e-12
   )
   expect_equal(
     u_neg$adduct_mass[u_neg$adduct == "[M-H]-"],
-    -mass_h + ELECTRON_MASS_DA,
+    -mass_h + ELECTRON_MASS_DALTONS,
     tolerance = 1e-12
   )
 })

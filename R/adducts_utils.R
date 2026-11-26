@@ -177,7 +177,7 @@ canonicalize_adducts_vectorized <- function(adducts) {
 
 # Exact IUPAC/NIST monoisotopic atomic and isotopic masses (Da)
 ISOTOPE_MONOISOTOPIC_MASS <- c(
-  `13C` = 13.00335484,
+  `13C` = 13.00335483507,
   C = 12,
   `2H` = 2.014101778,
   H = 1.007825032,

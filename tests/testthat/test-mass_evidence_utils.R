@@ -85,7 +85,7 @@ test_that("implied_neutral_mass subtracts the 13C isotope shift per n_iso", {
   # must recover exactly the same neutral mass as the monoisotopic peak.
   mono <- implied_neutral_mass(181.0707, 1L, 1L, 1.00728, n_iso = 0L)
   m1 <- implied_neutral_mass(
-    181.0707 + EVIDENCE_ISOTOPE_SHIFT_DA,
+    181.0707 + ISOTOPE_MASS_SHIFT_DALTONS,
     1L,
     1L,
     1.00728,
@@ -97,20 +97,20 @@ test_that("implied_neutral_mass subtracts the 13C isotope shift per n_iso", {
   # exactly one isotope unit (kills any wrong arithmetic on the shift).
   expect_equal(
     implied_neutral_mass(181.0707, 1L, 1L, 1.00728, n_iso = 1L),
-    mono - EVIDENCE_ISOTOPE_SHIFT_DA,
+    mono - ISOTOPE_MASS_SHIFT_DALTONS,
     tolerance = 1e-9
   )
   # The shift is multiplicative in n_iso, not additive.
   expect_equal(
     implied_neutral_mass(181.0707, 1L, 1L, 1.00728, n_iso = 2L),
-    mono - 2 * EVIDENCE_ISOTOPE_SHIFT_DA,
+    mono - 2 * ISOTOPE_MASS_SHIFT_DALTONS,
     tolerance = 1e-9
   )
   # ... and in m/z space the isotope shift scales by 1/|z| (and 1/n_mer per monomer):
   # for a doubly-charged monomer [M+2H]2+ (n_mer = 1, z = 2), +1 13C shifts m/z by delta/2
   expect_equal(
     implied_neutral_mass(
-      95.0 + EVIDENCE_ISOTOPE_SHIFT_DA / 2,
+      95.0 + ISOTOPE_MASS_SHIFT_DALTONS / 2,
       1L,
       2L,
       2.01456,
@@ -122,7 +122,7 @@ test_that("implied_neutral_mass subtracts the 13C isotope shift per n_iso", {
   # for [2M+2H]2+ (n_mer = 2, z = 2), +1 13C shifts m/z by delta/2 and M by delta/2
   expect_equal(
     implied_neutral_mass(
-      190.0 + EVIDENCE_ISOTOPE_SHIFT_DA / 2,
+      190.0 + ISOTOPE_MASS_SHIFT_DALTONS / 2,
       2L,
       2L,
       2.01456,
@@ -153,8 +153,14 @@ test_that("implied_neutral_mass applies the per-monomer adduct loss", {
   )
 })
 
-test_that("EVIDENCE_ISOTOPE_SHIFT_DA is the 13C/12C difference", {
-  expect_identical(EVIDENCE_ISOTOPE_SHIFT_DA, ISOTOPE_MASS_SHIFT_DALTONS)
+test_that("ISOTOPE_MASS_SHIFT_DALTONS is the 13C - 12C mass difference", {
+  # AME2020 (Wang et al. 2021, doi:10.1088/1674-1137/abddaf): 13C = 13.00335483507 u
+  expect_equal(ISOTOPE_MASS_SHIFT_DALTONS, 1.00335483507, tolerance = 1e-12)
+  expect_equal(
+    ISOTOPE_MONOISOTOPIC_MASS[["13C"]] - ISOTOPE_MONOISOTOPIC_MASS[["C"]],
+    ISOTOPE_MASS_SHIFT_DALTONS,
+    tolerance = 1e-12
+  )
 })
 
 test_that(".ppm_cluster_sorted splits on gaps beyond the ppm tolerance", {

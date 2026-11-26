@@ -71,7 +71,7 @@ test_that("Two features with [M-H]- and [M-H2+Na]- delta (~21 Da) both appear in
 
   H_mass <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
   Na_mass <- ATOMIC_MONOISOTOPIC_MASS[["Na"]]
-  electron_mass <- getFromNamespace("ELECTRON_MASS_DA", "tima")
+  electron_mass <- ELECTRON_MASS_DALTONS
 
   M <- 100.0 # Arbitrary neutral mass
   mz_neg <- M - H_mass - electron_mass # [M-H]-
@@ -113,7 +113,7 @@ test_that("Two features with [M-H]- and [M-H+C2HF3O2]- delta (~114 Da) both appe
   C_mass <- ATOMIC_MONOISOTOPIC_MASS[["C"]]
   F_mass <- ATOMIC_MONOISOTOPIC_MASS[["F"]]
   O_mass <- ATOMIC_MONOISOTOPIC_MASS[["O"]]
-  electron_mass <- getFromNamespace("ELECTRON_MASS_DA", "tima")
+  electron_mass <- ELECTRON_MASS_DALTONS
 
   M <- 150.0
   TFA_mass <- 2 * C_mass + H_mass + 3 * F_mass + 2 * O_mass
@@ -156,7 +156,7 @@ test_that("Three feature pair with [M-H]-, [M-H2+Na]-, [M-H+C2HF3O2]- in same RT
   C_mass <- ATOMIC_MONOISOTOPIC_MASS[["C"]]
   F_mass <- ATOMIC_MONOISOTOPIC_MASS[["F"]]
   O_mass <- ATOMIC_MONOISOTOPIC_MASS[["O"]]
-  electron_mass <- getFromNamespace("ELECTRON_MASS_DA", "tima")
+  electron_mass <- ELECTRON_MASS_DALTONS
 
   M <- 200.0
   TFA_mass <- 2 * C_mass + H_mass + 3 * F_mass + 2 * O_mass
@@ -209,7 +209,7 @@ test_that("Ion pair edges correctly link [M-H]- and [M-H2+Na]- as same compound"
   # Verify that edge generation recognizes these are same compound
   H_mass <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
   Na_mass <- ATOMIC_MONOISOTOPIC_MASS[["Na"]]
-  electron_mass <- getFromNamespace("ELECTRON_MASS_DA", "tima")
+  electron_mass <- ELECTRON_MASS_DALTONS
 
   M <- 180.0
   mz_neg <- M - H_mass - electron_mass
@@ -248,7 +248,7 @@ test_that("Two features with [M-H]- and [M+COONa]- show sodium carboxylate adduc
   C_mass <- ATOMIC_MONOISOTOPIC_MASS[["C"]]
   O_mass <- ATOMIC_MONOISOTOPIC_MASS[["O"]]
   Na_mass <- ATOMIC_MONOISOTOPIC_MASS[["Na"]]
-  electron_mass <- getFromNamespace("ELECTRON_MASS_DA", "tima")
+  electron_mass <- ELECTRON_MASS_DALTONS
 
   M <- 150.0 # Arbitrary neutral mass
   COONa_mass <- C_mass + 2 * O_mass + Na_mass # Sodium carboxylate group mass

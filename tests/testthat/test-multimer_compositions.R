@@ -77,7 +77,7 @@ test_that("adduct_to_string ignores the inside flag for monomers (no-op)", {
 
 test_that("inside-multimer loss yields a different implied mass than outside", {
   # Using a hypothetical neutral mass M = 200 Da and water (H2O ~ 18.0106).
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   h2o <- 2 * ATOMIC_MONOISOTOPIC_MASS[["H"]] + ATOMIC_MONOISOTOPIC_MASS[["O"]]
   M <- 200
 
@@ -109,7 +109,7 @@ test_that("inside-multimer loss yields a different implied mass than outside", {
 })
 
 test_that("inside-multimer cluster yields a different implied mass than outside", {
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   nacl <- ATOMIC_MONOISOTOPIC_MASS[["Na"]] + ATOMIC_MONOISOTOPIC_MASS[["Cl"]]
   M <- 300
 
@@ -206,7 +206,7 @@ test_that("monomers never get an inside-multimer duplicate", {
 # ---------------------------------------------------------------------------
 
 test_that("evidence engine annotates [2(M-H2O)+H]+ back to the same neutral M", {
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   h2o <- 2 * ATOMIC_MONOISOTOPIC_MASS[["H"]] + ATOMIC_MONOISOTOPIC_MASS[["O"]]
   M <- 199.0925
   mz_inside <- 2 * (M - h2o) + proton
@@ -237,7 +237,7 @@ test_that("evidence engine annotates [2(M-H2O)+H]+ back to the same neutral M", 
 })
 
 test_that("evidence engine annotates [2(M+NaCl)+H]+ back to the same neutral M", {
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   nacl <- ATOMIC_MONOISOTOPIC_MASS[["Na"]] + ATOMIC_MONOISOTOPIC_MASS[["Cl"]]
   M <- 300.123
   mz_inside <- 2 * (M + nacl) + proton
@@ -268,7 +268,7 @@ test_that("evidence engine annotates [2(M+NaCl)+H]+ back to the same neutral M",
 })
 
 test_that("outside- and inside-variants both round-trip distinct m/z values", {
-  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DA
+  proton <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
   h2o <- 2 * ATOMIC_MONOISOTOPIC_MASS[["H"]] + ATOMIC_MONOISOTOPIC_MASS[["O"]]
   M <- 250
 

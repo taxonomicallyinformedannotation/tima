@@ -13,7 +13,7 @@ calculate_mass_of_m(mz, adduct_string, electron_mass = ELECTRON_MASS_DALTONS)
 (e.g., \code{[M+H]+}, \code{[2M+Na]+}, \code{[M-H2O+H]+})}
 
 \item{electron_mass}{\link{numeric} Electron mass in Daltons
-(default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2018 value)}
+(default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2022 value)}
 }
 \value{
 Numeric neutral mass (M) in Daltons. Returns 0 if:
