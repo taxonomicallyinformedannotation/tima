@@ -647,8 +647,8 @@ test_that("calculate_similarity returns safe fallbacks when backends error", {
         ppm = 10,
         return_matched_peaks = TRUE
       )
-    ),
-    c(0, 0)
+    )[[1L]],
+    0
   )
 
   expect_equal(

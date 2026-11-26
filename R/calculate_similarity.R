@@ -63,15 +63,16 @@
 #' @param dalton [numeric] Dalton tolerance for peak matching
 #' @param ppm [numeric] PPM tolerance for peak matching
 #' @param return_matched_peaks [logical] Return matched peaks count?
-#'     Not compatible with 'entropy' method. Default: FALSE
+#'     Default: FALSE
 #' @param ... Additional arguments (currently unused)
 #'
 #' @return Scalar numeric similarity score (0-1) when
 #'     `return_matched_peaks = FALSE`. When `return_matched_peaks = TRUE`,
 #'     methods `"gnps"` and `"cosine"` return a numeric vector of length 4
 #'     `c(score, matches, score_forward, score_reverse)` (or `c(0.0, 0)` when
-#'     an input spectrum has zero rows), while `"entropy"` returns the scalar
-#'     similarity score from `msentropy` (or `c(0.0, 0)` on zero rows or error).
+#'     an input spectrum has zero rows), while `"entropy"` returns
+#'     `c(score, matches)`, with `matches` the number of one-to-one unshifted
+#'     peak matches.
 #'     Falls back to `0.0` (or zero-vector) if calculation fails.
 #'
 #' @family mass-spectrometry
@@ -143,14 +144,26 @@ calculate_similarity <- function(
   }
 
   if (method == "entropy") {
-    result <- tryCatch(
+    score <- tryCatch(
       .entropy_similarity_call(query_spectrum, target_spectrum, dalton, ppm),
       error = function(e) {
         log_warn("Entropy calculation failed: %s", e$message)
-        if (return_matched_peaks) c(0.0, 0) else 0.0
+        0.0
       }
     )
-    return(result)
+    if (!return_matched_peaks) {
+      return(score)
+    }
+    # msentropy reports no match count; count one-to-one unshifted matches
+    matched <- .gnps_chain_dp_call(
+      query_spectrum = query_spectrum,
+      target_spectrum = target_spectrum,
+      query_precursor = NA_real_,
+      target_precursor = NA_real_,
+      dalton = dalton,
+      ppm = ppm
+    )[[2L]]
+    return(c(score, matched))
   }
 
   if (method == "gnps") {
