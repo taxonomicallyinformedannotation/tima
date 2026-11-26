@@ -4,8 +4,6 @@
 \alias{predicates_utils}
 \title{Utility predicates for validation}
 \description{
-Collection of reusable predicate functions for common
-validation patterns. These predicates follow SOLID principles and
-can be easily composed and tested.
+Predicate functions for common validation patterns.
 }
 \keyword{internal}

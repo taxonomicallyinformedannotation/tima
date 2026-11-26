@@ -34,8 +34,8 @@ future version.
 }
 \details{
 This function is deprecated as of TIMA version 2.12.0 (November 2025).
-It now simply calls \code{\link{run_tima}} with all arguments passed through,
-but issues a deprecation warning.
+It calls \code{\link{run_tima}} with all arguments passed through and
+issues a deprecation warning.
 
 \strong{Migration Guide:}
 \itemize{
