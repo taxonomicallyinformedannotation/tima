@@ -174,7 +174,7 @@ test_that("parse mzTab section table fast-path handles uniform rows and multi-ta
     "SMF\t2\tnull\t[M+Na]+"
   )
   tmp <- tempfile(fileext = ".mztab")
-  writeLines(lines, tmp)
+  writeLines(lines, tmp, useBytes = TRUE)
   on.exit(unlink(tmp), add = TRUE)
 
   tabs <- read_mztab_tables(tmp)
@@ -184,4 +184,19 @@ test_that("parse mzTab section table fast-path handles uniform rows and multi-ta
   expect_identical(tabs$smf$SMF_ID, c("1", "2"))
   expect_identical(tabs$smf$exp_mass_to_charge, c("150.1234", NA_character_))
   expect_identical(tabs$smf$adduct_ion, c("[M+H]+", "[M+Na]+"))
+})
+
+test_that(".strip_utf8_bom removes the BOM regardless of LC_CTYPE", {
+  withr::local_locale(c(LC_CTYPE = "C"))
+  tf <- withr::local_tempfile(fileext = ".mztab")
+  writeLines(c("﻿MTD\tmzTab-version\t2.1.0-M", "MTD\tk\tv"), tf, useBytes = TRUE)
+  lines <- readLines(tf, warn = FALSE, encoding = "UTF-8")
+
+  stripped <- .strip_utf8_bom(lines)
+  expect_identical(charToRaw(stripped[[1L]])[1:3], charToRaw("MTD"))
+  expect_identical(stripped[[2L]], lines[[2L]])
+  expect_identical(
+    read_mztab_tables(tf)$metadata$key,
+    c("mzTab-version", "k")
+  )
 })

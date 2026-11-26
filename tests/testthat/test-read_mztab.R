@@ -753,7 +753,7 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
   expect_equal(nrow(.read_mztab_json_tables(tf_scalar_json)$metadata), 0L)
 
   tf_bom <- withr::local_tempfile(fileext = ".mztab")
-  writeLines("\ufeffMTD\tmzTab-version\t2.0.0-M", tf_bom)
+  writeLines("\ufeffMTD\tmzTab-version\t2.0.0-M", tf_bom, useBytes = TRUE)
   bom_res <- read_mztab_tables(tf_bom)
   expect_equal(nrow(bom_res$metadata), 1L)
 
@@ -830,7 +830,7 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
 
   # .extract_embedded_mgf edge cases
   tf_no_com <- withr::local_tempfile(fileext = ".mztab")
-  writeLines("\ufeffMTD\ttitle\tT", tf_no_com)
+  writeLines("\ufeffMTD\ttitle\tT", tf_no_com, useBytes = TRUE)
   expect_null(.extract_embedded_mgf(
     tf_no_com,
     data.frame(feature_id = "1"),

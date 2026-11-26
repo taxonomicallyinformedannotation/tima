@@ -21,7 +21,7 @@
 
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   if (length(lines) > 0L) {
-    lines[[1L]] <- sub("^\ufeff", "", lines[[1L]])
+    lines[[1L]] <- .strip_utf8_bom(lines[[1L]])
   }
 
   lines_norm <- .normalize_mztab_prefix_sep(lines)
