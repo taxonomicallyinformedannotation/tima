@@ -540,3 +540,14 @@ test_that("harmonize_adducts and helpers cover factor input, logging, Hill rebui
     "[M+H+(H2O)]+"
   )
 })
+
+test_that("harmonize_adducts drops trailing comments instead of fusing them", {
+  df <- data.frame(a = c("[M-H]- (deprot)", "[M+H]+ (x/y)", "[M + K]+"))
+  out <- harmonize_adducts(
+    df,
+    adducts_colname = "a",
+    adducts_translations = c("[M+H]+" = "[M+H]+")
+  )
+  expect_identical(out$a, c("[M-H]-", "[M+H]+", "[M+K]+"))
+  expect_false(any(vapply(out$a, \(x) is_parse_failed(parse_adduct(x)), TRUE)))
+})

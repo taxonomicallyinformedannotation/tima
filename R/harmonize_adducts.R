@@ -132,8 +132,14 @@ harmonize_adducts <- function(
     if (any(non_missing_unique)) {
       unique_non_missing <- unique_adducts[non_missing_unique]
 
-      # Normalize internal spaces (e.g., "[M + K]+" -> "[M+K]+")
-      unique_non_missing <- gsub("\\s+", "", unique_non_missing)
+      # Drop trailing comments ("[M-H]- (deprot)") before removing spaces
+      # inside the notation ("[M + K]+" -> "[M+K]+"); remove_comments()
+      # needs the space that precedes the comment.
+      unique_non_missing <- gsub(
+        "\\s+",
+        "",
+        remove_comments(unique_non_missing)
+      )
 
       # Fast exact-match lookup via fmatch()
       idx <- fastmatch::fmatch(unique_non_missing, names(adducts_translations))
