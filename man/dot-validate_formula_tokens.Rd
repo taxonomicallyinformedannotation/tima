@@ -7,8 +7,8 @@
 .validate_formula_tokens(x)
 }
 \description{
-Keeps only tokens parseable as bare atomic formulas (e.g. "H2O", "C2H3N").
-Strips comment suffixes ("H2O (water)" -> "H2O") and drops anything
-unparseable, returning a clean character vector.
+Keeps only tokens parseable as bare atomic formulas (e.g. "H2O", "C2H3N")
+over the elements of \code{ATOMIC_MONOISOTOPIC_MASS}. Strips comment suffixes
+("H2O (water)" -> "H2O") and logs a warning for every dropped token.
 }
 \keyword{internal}

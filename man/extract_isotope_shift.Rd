@@ -7,6 +7,8 @@
 extract_isotope_shift(match_value)
 }
 \description{
-Extract isotope shift from regex match
+Returns the signed nominal isotope shift \code{n_iso} of the
+notation \verb{[M+n...]} / \verb{[M-n...]} (e.g. \code{+1} for M+1, \code{-2} for M-2).
+An unsigned number (\verb{[M1+H]+}) is read as positive.
 }
 \keyword{internal}
