@@ -16,7 +16,7 @@ create_edges_spectra(
   cutoff = get_params(step = "create_edges_spectra")$ms$thresholds$ms2$intensity,
   min_fragments = get_params(step =
     "create_edges_spectra")$ms$thresholds$ms2$min_fragments,
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
   seed = 42L
 )
@@ -44,9 +44,9 @@ Non-negative numeric or NULL for dynamic thresholding.}
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained}
 
-\item{resolution}{\link{numeric} Starting resolution for Leiden community
-detection; see \code{\link[=build_components_from_edges]{build_components_from_edges()}} for how the final
-resolution is selected. Default: 0.1.}
+\item{resolution}{\link{numeric} Resolution of the weighted modularity
+optimised by Leiden community detection; 1 is standard modularity,
+higher values give more, smaller communities. Default: 1.}
 
 \item{n_iterations}{\link{integer} Number of iterations for the Leiden algorithm.
 Ignored for Louvain. Default: 2.}

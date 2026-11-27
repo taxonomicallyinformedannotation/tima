@@ -28,9 +28,9 @@
 #'     Non-negative numeric or NULL for dynamic thresholding.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained
-#' @param resolution [numeric] Starting resolution for Leiden community
-#'    detection; see [build_components_from_edges()] for how the final
-#'    resolution is selected. Default: 0.1.
+#' @param resolution [numeric] Resolution of the weighted modularity
+#'    optimised by Leiden community detection; 1 is standard modularity,
+#'    higher values give more, smaller communities. Default: 1.
 #' @param n_iterations [integer] Number of iterations for the Leiden algorithm.
 #'    Ignored for Louvain. Default: 2.
 #' @param seed [integer] Random seed for the community detection. `NULL`
@@ -75,7 +75,7 @@ create_edges_spectra <- function(
   min_fragments = get_params(
     step = "create_edges_spectra"
   )$ms$thresholds$ms2$min_fragments,
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
   seed = 42L
 ) {

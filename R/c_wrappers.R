@@ -6,8 +6,8 @@
 #' @title Wrapper for the C function "gnps"
 #'
 #' @description Calculates GNPS-style spectral similarity score between
-#'     two matched peak matrices using a chain-DP optimal assignment
-#'     algorithm (O(n+m) time).
+#'     two matched peak matrices (closest-match join as in MsCoreUtils, with
+#'     exact resolution of direct/shifted conflicts; O(n+m) time).
 #'
 #'     **Spectra must be sanitized** before calling this function:
 #'     no two peaks in the same spectrum should have m/z values close enough
@@ -95,7 +95,8 @@ join_gnps_wrapper <- function(
 #'
 #' @description Fused GNPS join + score in a single C call. Performs
 #'     peak matching and scoring internally without R-level allocation.
-#'     Uses chain-DP optimal assignment (O(n+m) time).
+#'     Uses the closest-match join of MsCoreUtils with exact resolution of
+#'     direct/shifted conflicts (O(n+m) time).
 #'
 #'     **Spectra must be sanitized** before calling this function:
 #'     no two peaks in the same spectrum should have m/z values close enough

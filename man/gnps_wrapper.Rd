@@ -22,8 +22,8 @@ A numeric vector of length 4:
 }
 \description{
 Calculates GNPS-style spectral similarity score between
-two matched peak matrices using a chain-DP optimal assignment
-algorithm (O(n+m) time).
+two matched peak matrices (closest-match join as in MsCoreUtils, with
+exact resolution of direct/shifted conflicts; O(n+m) time).
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{**Spectra must be sanitized** before calling this function:
 no two peaks in the same spectrum should have m/z values close enough
