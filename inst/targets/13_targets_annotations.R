@@ -32,7 +32,9 @@ targets_section_annotations <- function() {
           neutral_losses_list = par_ann_mas$ms$neutral_losses,
           ms_mode = par_ann_mas$ms$polarity,
           tolerance_ppm = par_ann_mas$ms$tolerances$mass$ppm$ms1,
-          tolerance_rt = par_ann_mas$ms$tolerances$rt$adducts
+          tolerance_dalton = par_ann_mas$ms$tolerances$mass$dalton$ms1,
+          tolerance_rt = par_ann_mas$ms$tolerances$rt$adducts,
+          correlation_p_threshold = par_ann_mas$ms$tolerances$correlation$p_value
         )
       },
       format = "file",

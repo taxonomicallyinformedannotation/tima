@@ -90,3 +90,15 @@ test_that("prepare_params accepts explicit fixture lists", {
     step = "annotate_masses"
   ))
 })
+
+test_that("prepare_params copies the correlation p-value into annotate_masses", {
+  withr::local_dir(new = temp_test_dir("prepare_params_correlation"))
+  stage_installed_params()
+
+  adv <- get_params(step = "prepare_params_advanced")
+  adv$ms$tolerances$correlation$p_value <- 0.01
+  paths <- prepare_params(params_advanced = adv)
+  am <- yaml::read_yaml(paths[grepl("annotate_masses", paths)][[1L]])
+  expect_identical(am$ms$tolerances$correlation$p_value, 0.01)
+  expect_null(am$ms$tolerances$intensity)
+})
