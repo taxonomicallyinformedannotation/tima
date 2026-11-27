@@ -7,6 +7,8 @@
 adduct_to_state_key(adduct)
 }
 \description{
-Convert adduct notation to a canonical state key
+Key of signed charge \code{z}, multimer count, isotope shift and
+modification mass, so notations of the same ion share a key and
+ions of opposite polarity do not.
 }
 \keyword{internal}

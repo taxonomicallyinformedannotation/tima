@@ -564,3 +564,11 @@ test_that("annotate_masses_consistency helpers cover empty, NA, fallback adduct 
   ))
   expect_true(nrow(eg_multi) >= 2L)
 })
+
+test_that("adduct_to_state_key separates opposite polarities", {
+  expect_false(identical(
+    adduct_to_state_key("[M]+"),
+    adduct_to_state_key("[M]-")
+  ))
+  expect_match(adduct_to_state_key("[M-H]-"), "^z:-1\\|")
+})
