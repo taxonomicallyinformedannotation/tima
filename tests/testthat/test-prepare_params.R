@@ -102,3 +102,16 @@ test_that("prepare_params copies the correlation p-value into annotate_masses", 
   expect_identical(am$ms$tolerances$correlation$p_value, 0.01)
   expect_null(am$ms$tolerances$intensity)
 })
+
+test_that("prepare_params copies the edge thresholds into create_edges_spectra", {
+  withr::local_dir(new = temp_test_dir("prepare_params_edge_thresholds"))
+  stage_installed_params()
+
+  adv <- get_params(step = "prepare_params_advanced")
+  adv$similarities$thresholds$edges <- 0.7
+  adv$similarities$thresholds$matched_peaks <- 6L
+  paths <- prepare_params(params_advanced = adv)
+  ce <- yaml::read_yaml(paths[grepl("create_edges_spectra", paths)][[1L]])
+  expect_identical(ce$similarities$thresholds$edges, 0.7)
+  expect_identical(ce$similarities$thresholds$matched_peaks, 6L)
+})

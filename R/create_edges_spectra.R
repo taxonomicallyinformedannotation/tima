@@ -21,6 +21,8 @@
 #' @param name_source [character] Name of source feature column
 #' @param name_target [character] Name of target feature column
 #' @param method [character] Similarity method to use
+#' @param threshold [numeric] Minimal similarity score of an edge.
+#' @param matched_peaks [integer] Minimal number of matched peaks of an edge.
 #' @param ppm [numeric] Relative mass tolerance in ppm
 #' @param dalton [numeric] Absolute mass tolerance in Daltons
 #' @param cutoff [numeric] Intensity cutoff below which MS2 fragments are
@@ -65,6 +67,12 @@ create_edges_spectra <- function(
   name_source = get_params(step = "create_edges_spectra")$names$source,
   name_target = get_params(step = "create_edges_spectra")$names$target,
   method = get_params(step = "create_edges_spectra")$similarities$methods$edges,
+  threshold = get_params(
+    step = "create_edges_spectra"
+  )$similarities$thresholds$edges,
+  matched_peaks = get_params(
+    step = "create_edges_spectra"
+  )$similarities$thresholds$matched_peaks,
   ppm = get_params(step = "create_edges_spectra")$ms$tolerances$mass$ppm$ms2,
   dalton = get_params(
     step = "create_edges_spectra"
@@ -307,6 +315,8 @@ create_edges_spectra <- function(
     method = method,
     ms2_tolerance = dalton,
     ppm_tolerance = ppm,
+    threshold = threshold,
+    matched_peaks = matched_peaks,
     assume_sanitized = TRUE
   )
 

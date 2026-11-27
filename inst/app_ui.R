@@ -678,10 +678,10 @@ ui <- shiny::fluidPage(
           shiny::sliderInput(
             inputId = "sim_thr_edg",
             label = "Minimal similarity score (edges)",
-            min = 0.5,
+            min = 0,
             max = 1,
             step = 0.05,
-            value = 0.7,
+            value = 0.1,
             ticks = FALSE
           ) |>
             .with_help(c(
@@ -694,7 +694,7 @@ ui <- shiny::fluidPage(
             min = 0,
             max = 100,
             step = 1,
-            value = 6,
+            value = 1,
             ticks = FALSE
           ) |>
             .with_help(c(

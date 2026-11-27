@@ -57,3 +57,11 @@ similarities:
     #' Similarity method used to create edges.
     #' Currently "gnps" or "entropy" supported. STRING
     edges: gnps
+
+  #' Thresholds used to keep spectral network edges.
+  thresholds:
+    #' Minimal similarity score of an edge. FLOAT
+    edges: 0.1
+
+    #' Minimal number of matched peaks of an edge. INTEGER
+    matched_peaks: 1
