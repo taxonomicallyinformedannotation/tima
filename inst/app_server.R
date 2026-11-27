@@ -368,6 +368,10 @@
     input$sim_met_edg
   yaml_advanced$similarities$thresholds$annotations <-
     input$sim_thr_ann
+  yaml_advanced$similarities$thresholds$edges <-
+    input$sim_thr_edg
+  yaml_advanced$similarities$thresholds$matched_peaks <-
+    input$sim_thr_mat
   yaml_advanced$tools$sirius$version <-
     input$too_sir_ver
   yaml_advanced$tools$sirius$max_analog_abs_mz_error <-

@@ -397,3 +397,18 @@ test_that("create_edges_spectra uses precursor_mz metadata when present", {
     )
   )
 })
+
+test_that("create_edges_spectra applies the edge score and matched-peak thresholds", {
+  withr::local_dir(new = temp_test_dir("create_edges_spectra_thresholds"))
+  mgf_file <- .write_two_spec_mgf(
+    mz2 = 101,
+    peaks2 = c("50 15", "75 25", "100 35")
+  )
+  n_edges <- function(...) {
+    out <- create_edges_spectra(input = mgf_file, ...)
+    df <- tidytable::fread(out)
+    sum(!is.na(df$candidate_score_similarity))
+  }
+  expect_gt(n_edges(threshold = 0, matched_peaks = 1L), 0L)
+  expect_identical(n_edges(threshold = 0, matched_peaks = 10L), 0L)
+})

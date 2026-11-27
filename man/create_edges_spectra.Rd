@@ -11,6 +11,9 @@ create_edges_spectra(
   name_source = get_params(step = "create_edges_spectra")$names$source,
   name_target = get_params(step = "create_edges_spectra")$names$target,
   method = get_params(step = "create_edges_spectra")$similarities$methods$edges,
+  threshold = get_params(step = "create_edges_spectra")$similarities$thresholds$edges,
+  matched_peaks = get_params(step =
+    "create_edges_spectra")$similarities$thresholds$matched_peaks,
   ppm = get_params(step = "create_edges_spectra")$ms$tolerances$mass$ppm$ms2,
   dalton = get_params(step = "create_edges_spectra")$ms$tolerances$mass$dalton$ms2,
   cutoff = get_params(step = "create_edges_spectra")$ms$thresholds$ms2$intensity,
@@ -32,6 +35,10 @@ containing spectra}
 \item{name_target}{\link{character} Name of target feature column}
 
 \item{method}{\link{character} Similarity method to use}
+
+\item{threshold}{\link{numeric} Minimal similarity score of an edge.}
+
+\item{matched_peaks}{\link{integer} Minimal number of matched peaks of an edge.}
 
 \item{ppm}{\link{numeric} Relative mass tolerance in ppm}
 

@@ -808,6 +808,12 @@ similarities:
     #' For annotations. FLOAT
     annotations: 0.0
 
+    #' Minimal similarity score of a spectral network edge. FLOAT
+    edges: 0.1
+
+    #' Minimal number of matched peaks of a spectral network edge. INTEGER
+    matched_peaks: 1
+
 #' Tools used for each step.
 tools:
   #' Tool used to store metadata.
