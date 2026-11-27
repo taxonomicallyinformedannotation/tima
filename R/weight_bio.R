@@ -53,12 +53,10 @@ corroborate_spectral_scores <- function(
 #'     similarity results in higher biological scores.
 #'
 #'     **Special case: Biota domain** - Candidates from the "Biota" domain
-#'     (organism_taxonomy_01domain == "Biota") represent shared core metabolism
-#'     found across all life forms. These candidates ALWAYS receive the maximum
-#'     biological score, ensuring they are considered in all annotations
-#' regardless of sample taxonomy. This recognizes universal metabolic pathways
-#' like glycolysis, citric acid cycle, and other fundamental biochemical
-#'     processes.
+#'     (organism_taxonomy_01domain == "Biota") represent core metabolism shared
+#'     across all life forms. They receive `score_biological_biota` whenever
+#'     the sample organism is known; without sample taxonomy no candidate,
+#'     Biota included, receives a biological score.
 #'
 #'     Internal helper for weight_annotations().
 #'
@@ -610,7 +608,9 @@ weight_bio <- function(
         c(list(sc_bio), sr_scores_list, list(na.rm = TRUE))
       )
     }
-    is_biota <- !is.na(df2$candidate_organism_01_domain) &
+    # Biota is taxonomic evidence only relative to a known sample organism
+    is_biota <- valid_pair &
+      !is.na(df2$candidate_organism_01_domain) &
       df2$candidate_organism_01_domain == "Biota"
     sc_bio[is_biota] <- score_biological_biota
 

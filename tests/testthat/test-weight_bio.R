@@ -420,3 +420,23 @@ test_that("corroborate_spectral_scores and weight_bio cover subranks, zodiac mod
   )
   expect_true(all(is.na(out_multi_empty$score_biological)))
 })
+
+test_that("Biota candidates get no biological score without sample taxonomy", {
+  ik <- "SHARED_IK"
+  ann <- create_test_annotation("F1", ik, sample_organism = "ND")
+  sop <- sop_for(
+    ik,
+    organism = "Biota",
+    ottid = "0",
+    domain = "Biota",
+    kingdom = NA_character_,
+    phylum = NA_character_,
+    class_tax = NA_character_,
+    order_tax = NA_character_,
+    family = NA_character_,
+    genus = NA_character_,
+    species = NA_character_
+  )
+  out <- call_wb(ann, sop)
+  expect_true(all(is.na(out$score_biological) | out$score_biological == 0))
+})

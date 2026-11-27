@@ -101,16 +101,12 @@ organisms with the sample's organism taxonomy. Higher taxonomic
 similarity results in higher biological scores.
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{**Special case: Biota domain** - Candidates from the "Biota" domain
-(organism_taxonomy_01domain == "Biota") represent shared core metabolism
-found across all life forms. These candidates ALWAYS receive the maximum
-biological score, ensuring they are considered in all annotations
-}\if{html}{\out{</div>}}
+(organism_taxonomy_01domain == "Biota") represent core metabolism shared
+across all life forms. They receive `score_biological_biota` whenever
+the sample organism is known; without sample taxonomy no candidate,
+Biota included, receives a biological score.
 
-regardless of sample taxonomy. This recognizes universal metabolic pathways
-like glycolysis, citric acid cycle, and other fundamental biochemical
-processes.
-
-\if{html}{\out{<div class="sourceCode">}}\preformatted{Internal helper for weight_annotations().
+Internal helper for weight_annotations().
 }\if{html}{\out{</div>}}
 }
 \details{
