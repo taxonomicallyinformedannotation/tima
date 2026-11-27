@@ -219,9 +219,9 @@ test_that("recompute_structure_fields_from_smiles updates fields without join ar
     candidate_structure_smiles_no_stereo = c("CCO", "", NA_character_),
     candidate_structure_inchikey_connectivity_layer = c("old1", "old2", "old3"),
     candidate_structure_inchikey_no_stereo = c("old_ns1", "old_ns2", "old_ns3"),
-    candidate_structure_molecular_formula = c("old_f1", "old_f2", "old_f3"),
-    candidate_structure_exact_mass = c("old_m1", "old_m2", "old_m3"),
-    candidate_structure_xlogp = c("old_x1", "old_x2", "old_x3")
+    candidate_structure_molecular_formula = c("old_f1", "C6H12O6", NA),
+    candidate_structure_exact_mass = c("1", "180.0634", NA),
+    candidate_structure_xlogp = c("1", "-3", NA)
   )
 
   result <- recompute_structure_fields_from_smiles(df)
@@ -240,8 +240,12 @@ test_that("recompute_structure_fields_from_smiles updates fields without join ar
   expect_true(is.numeric(result$candidate_structure_xlogp))
   expect_true(is.finite(result$candidate_structure_xlogp[[1]]))
 
-  expect_true(is.na(result$candidate_structure_molecular_formula[[2]]))
+  # No SMILES: supplied values are kept, missing ones stay NA
+  expect_equal(result$candidate_structure_molecular_formula[[2]], "C6H12O6")
+  expect_equal(result$candidate_structure_exact_mass[[2]], 180.0634)
+  expect_equal(result$candidate_structure_xlogp[[2]], -3)
   expect_true(is.na(result$candidate_structure_molecular_formula[[3]]))
+  expect_true(is.na(result$candidate_structure_exact_mass[[3]]))
   expect_false(any(grepl("^\\.recomputed_", names(result))))
 })
 

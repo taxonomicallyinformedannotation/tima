@@ -356,20 +356,31 @@ recompute_structure_fields_from_smiles <- function(df, cache = NULL) {
       df$candidate_structure_inchikey_no_stereo
     )
   )
+  # Rows without a SMILES RDKit accepts keep their supplied values, as for
+  # the identifier columns above.
   data.table::set(
     df,
     j = "candidate_structure_molecular_formula",
-    value = lookup$.recomputed_molecular_formula[idx]
+    value = .coalesce_recomputed(
+      lookup$.recomputed_molecular_formula[idx],
+      df$candidate_structure_molecular_formula
+    )
   )
   data.table::set(
     df,
     j = "candidate_structure_exact_mass",
-    value = lookup$.recomputed_exact_mass[idx]
+    value = .coalesce_recomputed(
+      lookup$.recomputed_exact_mass[idx],
+      suppressWarnings(as.numeric(df$candidate_structure_exact_mass))
+    )
   )
   data.table::set(
     df,
     j = "candidate_structure_xlogp",
-    value = lookup$.recomputed_xlogp[idx]
+    value = .coalesce_recomputed(
+      lookup$.recomputed_xlogp[idx],
+      suppressWarnings(as.numeric(df$candidate_structure_xlogp))
+    )
   )
 
   rm(
