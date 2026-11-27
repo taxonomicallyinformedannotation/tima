@@ -447,6 +447,7 @@ test_that("prepare_libraries_sop_bigg attaches organism taxonomy and DOI", {
       "organism_taxonomy_01domain",
       "organism_taxonomy_02kingdom",
       "organism_taxonomy_06family",
+      "organism_taxonomy_08genus",
       "organism_taxonomy_09species",
       "reference_doi"
     )
@@ -456,6 +457,7 @@ test_that("prepare_libraries_sop_bigg attaches organism taxonomy and DOI", {
     c(
       "organism_taxonomy_ottid",
       "organism_taxonomy_02kingdom",
+      "organism_taxonomy_05order",
       "organism_taxonomy_08genus",
       "reference_doi"
     )
@@ -466,12 +468,14 @@ test_that("prepare_libraries_sop_bigg attaches organism taxonomy and DOI", {
   expect_equal(ecoli$organism_taxonomy_01domain, "Bacteria")
   expect_true(is.na(ecoli$organism_taxonomy_02kingdom))
   expect_equal(ecoli$organism_taxonomy_06family, "Enterobacteriaceae")
+  expect_equal(ecoli$organism_taxonomy_08genus, "Escherichia")
   expect_equal(ecoli$organism_taxonomy_09species, "Escherichia coli")
   expect_equal(ecoli$reference_doi, "10.1038/nbt.3956")
 
   expect_equal(nrow(yeast), 1L)
   expect_equal(yeast$organism_taxonomy_ottid, "356221")
   expect_equal(yeast$organism_taxonomy_02kingdom, "Fungi")
+  expect_equal(yeast$organism_taxonomy_05order, "Saccharomycetales")
   expect_equal(yeast$organism_taxonomy_08genus, "Saccharomyces")
   expect_equal(yeast$reference_doi, "10.1186/1752-0509-3-37")
 })

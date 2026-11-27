@@ -88,7 +88,7 @@ prepare_libraries_sop_ecmdb <- function(
           organism_taxonomy_05order = "Enterobacteriales",
           organism_taxonomy_06family = "Enterobacteriaceae",
           organism_taxonomy_07tribe = NA_character_,
-          organism_taxonomy_08genus = NA_character_,
+          organism_taxonomy_08genus = "Escherichia",
           organism_taxonomy_09species = "Escherichia coli",
           organism_taxonomy_10varietas = NA_character_
         ),

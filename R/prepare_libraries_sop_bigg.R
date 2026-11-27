@@ -189,7 +189,7 @@ prepare_libraries_sop_bigg <- function(
             order = "Enterobacteriales",
             family = "Enterobacteriaceae",
             tribe = NA_character_,
-            genus = NA_character_,
+            genus = "Escherichia",
             species = "Escherichia coli",
             varietas = NA_character_
           ),
@@ -212,7 +212,7 @@ prepare_libraries_sop_bigg <- function(
             kingdom = "Fungi",
             phylum = "Ascomycota",
             class = "Saccharomycetes",
-            order = NA_character_,
+            order = "Saccharomycetales",
             family = "Saccharomycetaceae",
             tribe = NA_character_,
             genus = "Saccharomyces",
