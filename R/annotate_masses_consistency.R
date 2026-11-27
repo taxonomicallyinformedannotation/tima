@@ -669,6 +669,10 @@ build_adduct_state_key_map <- function(adducts) {
 }
 
 #' Convert adduct notation to a canonical state key
+#'
+#' @description Key of signed charge `z`, multimer count, isotope shift and
+#'     modification mass, so notations of the same ion share a key and
+#'     ions of opposite polarity do not.
 #' @keywords internal
 adduct_to_state_key <- function(adduct) {
   parsed <- tryCatch(
@@ -681,7 +685,7 @@ adduct_to_state_key <- function(adduct) {
   if (!is.null(parsed) && !is_parse_failed(parsed)) {
     return(sprintf(
       "z:%d|m:%d|i:%d|d:%.6f",
-      parsed[["n_charges"]],
+      as.integer(parsed[["n_charges"]] * parsed[["charge"]]),
       parsed[["n_mer"]],
       parsed[["n_iso"]],
       parsed[["los_add_clu"]]
