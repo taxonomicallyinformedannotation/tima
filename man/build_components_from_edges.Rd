@@ -8,7 +8,7 @@ build_components_from_edges(
   edges,
   name_source = "feature_source",
   name_target = "feature_target",
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
   seed = 42L,
   label_column = "componentindex",
@@ -23,11 +23,10 @@ an optional weight column.}
 
 \item{name_target}{Column name containing target feature identifiers.}
 
-\item{resolution}{Starting resolution for weighted Leiden community
-detection. Partitions are computed on a grid around this value plus
-fixed values up to 1, and the one with the highest weighted modularity
-(resolution 1) is kept, so the selected resolution can differ from
-this value.}
+\item{resolution}{Resolution of the weighted modularity optimised by
+Leiden community detection (Traag et al. 2019,
+\doi{10.1038/s41598-019-41695-z}). 1 is standard modularity; higher
+values give more, smaller communities.}
 
 \item{n_iterations}{Number of iterations for the community-detection
 algorithm.}

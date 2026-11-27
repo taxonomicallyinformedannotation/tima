@@ -40,7 +40,8 @@ Reverse uses all library peaks (normalized by matched query + all library).
 \description{
 Fused GNPS join + score in a single C call. Performs
 peak matching and scoring internally without R-level allocation.
-Uses chain-DP optimal assignment (O(n+m) time).
+Uses the closest-match join of MsCoreUtils with exact resolution of
+direct/shifted conflicts (O(n+m) time).
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{**Spectra must be sanitized** before calling this function:
 no two peaks in the same spectrum should have m/z values close enough

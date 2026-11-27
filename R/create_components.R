@@ -175,7 +175,7 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   edges,
   name_source = "feature_source",
   name_target = "feature_target",
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
   seed = 42L,
   label_column = "componentindex",
@@ -289,112 +289,27 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
       igraph::E(network_graph)$weight <- edge_weights
     }
 
-    resolution_grid <- if (nrow(edges) > max_edges) {
-      unique(c(resolution, 1))
-    } else {
-      unique(c(
-        resolution,
-        resolution / 2,
-        resolution / 4,
-        resolution * 2,
-        resolution * 4,
-        0.025,
-        0.05,
-        0.1,
-        0.2,
-        0.5,
-        1
-      ))
-    }
-    resolution_grid <- resolution_grid[
-      is.finite(resolution_grid) & resolution_grid > 0
-    ]
-    resolution_grid <- unique(round(resolution_grid, 6))
-    resolution_grid <- resolution_grid[order(
-      abs(resolution_grid - round(resolution, 6)),
-      resolution_grid
-    )]
     eff_iterations <- if (nrow(edges) > max_edges) 1L else n_iterations
-
-    detect_communities <- function(resolution_value) {
-      # Re-seed per call so each resolution is reproducible on its own
-      if (!is.null(seed)) {
-        set.seed(seed)
-      }
-      tryCatch(
-        {
-          # Optimise modularity, the same criterion used below to pick
-          # the resolution (igraph's default objective is CPM)
-          igraph::cluster_leiden(
-            network_graph,
-            objective_function = "modularity",
-            weights = igraph::E(network_graph)$weight,
-            resolution = resolution_value,
-            n_iterations = eff_iterations
-          )
-        },
-        error = function(e) {
-          log_warn(
-            "Weighted community detection failed at resolution %.3f (%s)",
-            resolution_value,
-            conditionMessage(e)
-          )
-          NULL
-        }
-      )
+    if (!is.null(seed)) {
+      set.seed(seed)
     }
-
-    grid_results <- lapply(resolution_grid, function(resolution_value) {
-      cd <- detect_communities(resolution_value)
-      if (is.null(cd)) {
-        return(list(
-          partition = NULL,
-          modularity = -Inf,
-          res = resolution_value
-        ))
-      }
-      mod_val <- igraph::modularity(
+    community_detection <- tryCatch(
+      igraph::cluster_leiden(
         network_graph,
-        membership = igraph::membership(cd),
-        weights = igraph::E(network_graph)$weight
-      )
-      list(
-        partition = cd,
-        modularity = if (is.finite(mod_val)) mod_val else -Inf,
-        res = resolution_value
-      )
-    })
-
-    best_st <- Reduce(
-      function(best, cur) {
-        if (
-          !is.null(cur$partition) &&
-            cur$modularity > best$modularity + 1e-8
-        ) {
-          cur
-        } else {
-          best
-        }
-      },
-      grid_results,
-      init = list(partition = NULL, modularity = -Inf, res = resolution)
-    )
-    best_partition <- best_st$partition
-    best_modularity <- best_st$modularity
-    best_resolution <- best_st$res
-
-    if (!is.null(best_partition)) {
-      community_detection <- best_partition
-      if (best_resolution != resolution) {
-        log_info(
-          "Selected community partition at resolution %.3f (modularity %.3f)",
-          best_resolution,
-          best_modularity
+        objective_function = "modularity",
+        weights = igraph::E(network_graph)$weight,
+        resolution = resolution,
+        n_iterations = eff_iterations
+      ),
+      error = function(e) {
+        log_warn(
+          "Weighted community detection failed at resolution %.3f (%s); using connected components",
+          resolution,
+          conditionMessage(e)
         )
+        NULL
       }
-    } else {
-      community_detection <- NULL
-    }
+    )
 
     if (is.null(community_detection)) {
       connected_components <- igraph::components(network_graph, mode = "weak")
@@ -478,11 +393,10 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
 #'     an optional weight column.
 #' @param name_source Column name containing source feature identifiers.
 #' @param name_target Column name containing target feature identifiers.
-#' @param resolution Starting resolution for weighted Leiden community
-#'     detection. Partitions are computed on a grid around this value plus
-#'     fixed values up to 1, and the one with the highest weighted modularity
-#'     (resolution 1) is kept, so the selected resolution can differ from
-#'     this value.
+#' @param resolution Resolution of the weighted modularity optimised by
+#'     Leiden community detection (Traag et al. 2019,
+#'     \doi{10.1038/s41598-019-41695-z}). 1 is standard modularity; higher
+#'     values give more, smaller communities.
 #' @param n_iterations Number of iterations for the community-detection
 #'     algorithm.
 #' @param seed Random seed for the community detection. `NULL` uses the
@@ -511,7 +425,7 @@ build_components_from_edges <- function(
   edges,
   name_source = "feature_source",
   name_target = "feature_target",
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
   seed = 42L,
   label_column = "componentindex",

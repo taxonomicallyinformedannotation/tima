@@ -632,3 +632,26 @@ test_that("build_components_from_edges is reproducible with the default seed", {
   expect_identical(memberships[[1L]], memberships[[2L]])
   expect_identical(memberships[[1L]], memberships[[3L]])
 })
+
+test_that("build_components_from_edges honours the requested resolution", {
+  # Two 5-cliques joined by one edge
+  a <- paste0("a", 1:5)
+  b <- paste0("b", 1:5)
+  pairs <- rbind(t(utils::combn(a, 2L)), t(utils::combn(b, 2L)), c("a1", "b1"))
+  edges <- data.frame(
+    feature_source = pairs[, 1L],
+    feature_target = pairs[, 2L],
+    weight = 1
+  )
+  n_comm <- function(res) {
+    length(unique(
+      build_components_from_edges(
+        edges,
+        resolution = res
+      )$components_table$componentindex
+    ))
+  }
+  expect_identical(n_comm(1), 2L)
+  expect_identical(n_comm(0.01), 1L)
+  expect_gt(n_comm(10), 2L)
+})

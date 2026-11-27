@@ -90,17 +90,18 @@
  * (per CRAN's portable-OpenMP recommendation in Writing R Extensions).
  *
  * ─────────────────────────────────────────────────────────────────────────
- * ALGORITHM - chain-DP optimal assignment
+ * ALGORITHM - closest-match join with chain-DP conflict resolution
  * ─────────────────────────────────────────────────────────────────────────
  *
- * When spectra are sanitized, the bipartite match graph between two
- * spectra decomposes into simple chains rather than an arbitrary network.
- * Example: x = [100, 200, 300], y = [100.01, 200.02, 300.01], tol = 0.05.
- * Direct pass matches x[0]-y[0], x[1]-y[1], x[2]-y[2]: three independent
- * chains, no branching. That's because if two x-peaks could both reach
- * the same y-peak, they'd have to be within tolerance of each other - but
- * sanitized spectra rule that out by construction. So each y-peak has at
- * most one direct claimant and at most one shifted claimant, giving:
+ * Peak matching follows MsCoreUtils join_gnps(): each y-peak takes its
+ * closest x-peak within tolerance. Sanitization guarantees that two peaks
+ * of one spectrum are more than `tol` apart, which prevents two x-peaks
+ * from matching each other but not from both lying within `tol` of the
+ * same y-peak when they are between tol and 2*tol apart; in that case the
+ * farther pair is dropped, as in MsCoreUtils, and the score can be lower
+ * than that of the optimal one-to-one assignment. Example: x = (100,
+ * 100.015), y = (100.008, 100.025), tol = 0.01 gives 1 match (score 0.5)
+ * where the optimal assignment gives 2 (score 1).
  *
  *   Step 1 - direct match   [O(n+m)] - closest one-to-one, y-centric
  *            sliding window on sorted x, tolerance = tol + ppm*mz*1e-6
@@ -109,8 +110,8 @@
  *            measurement noise (no real neutral loss to look for)
  *   Step 3 - scoring        [O(n) typical, O(n + k^3) worst]
  *            no conflicts (~99% of real pairs): greedy max(direct,shifted)
- *            per x-peak is already the global optimum, since no y-peak is
- *            claimed twice.
+ *            per x-peak is the optimum over the matched pairs, since no
+ *            y-peak is claimed twice.
  *            conflicts (~1%): a shifted match and a direct match land on
  *            the same y-peak. Score everything outside that cluster
  *            greedily (still safe), then solve the small (k~3-5) cluster
