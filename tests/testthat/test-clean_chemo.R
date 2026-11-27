@@ -2383,3 +2383,20 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
     df_f_na
   )
 })
+
+test_that(".slice_top_n_by_feature does not depend on input row order", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1"),
+    candidate_structure_inchikey_connectivity_layer = c("C", "A", "B"),
+    rank_final = c(1L, 1L, 1L)
+  )
+  pick <- function(d) {
+    .slice_top_n_by_feature(
+      d,
+      n_keep = 2L
+    )$candidate_structure_inchikey_connectivity_layer
+  }
+  expect_identical(pick(df), c("A", "B"))
+  expect_identical(pick(df[c(2L, 3L, 1L), ]), c("A", "B"))
+  expect_identical(pick(df[c(3L, 1L, 2L), ]), c("A", "B"))
+})
