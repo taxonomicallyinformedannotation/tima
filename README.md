@@ -206,7 +206,7 @@ General: <https://doi.org/10.1038/s41592-019-0344-8>
 - YMDB 2.0: <https://doi.org/10.1093/nar/gkw1058>
 - Enveda-180: <https://doi.org/10.5281/zenodo.21346580>
 - MassBank: <https://doi.org/10.5281/zenodo.3378723>
-- Merlin: <https://doi.org/10.5281/zenodo.13911806>
+- MERLIN (MSnLib): <https://doi.org/10.5281/zenodo.16984129>
 - MultiMS2: <https://doi.org/10.5281/zenodo.17417088>
 - NPClassifier: <https://doi.org/10.1021/acs.jnatprod.1c00399>
 - ISDB-NormanSusDat: <https://zenodo.org/records/14854025>
