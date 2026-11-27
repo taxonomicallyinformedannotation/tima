@@ -448,3 +448,16 @@ test_that(".fast_median_no_na and .compute_dynamic_thresholds match base semanti
   )
   expect_equal(length(res_noise), 1L)
 })
+
+test_that("sanitize_spectra drops zero-intensity peaks for any cutoff", {
+  sp <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 500,
+    mz = I(list(c(100, 150, 200, 250, 300))),
+    intensity = I(list(c(10, 0, 30, 40, 50)))
+  ))
+  for (cutoff in list(0, NULL)) {
+    out <- sanitize_spectra(sp, cutoff = cutoff, min_fragments = 1L)
+    expect_true(all(Spectra::intensity(out)[[1L]] > 0))
+  }
+})

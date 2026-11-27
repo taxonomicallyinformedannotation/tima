@@ -267,9 +267,6 @@ import_spectra <- function(
         Spectra::combinePeaks(tolerance = dalton, ppm = ppm)
       n_after <- length(spectra)
       log_info("Combined replicates: %d -> %d spectra", n_before, n_after)
-    } else {
-      #  "No replicate grouping field found, skipping combination"
-      # )
     }
   }
 

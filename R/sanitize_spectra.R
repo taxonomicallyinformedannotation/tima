@@ -90,11 +90,11 @@ sanitize_spectra <- function(
     )
   } else {
     spectra <- spectra |>
-      Spectra::filterIntensity(intensity = c(cutoff, Inf))
+      # Peaks must be strictly positive for the similarity kernels
+      Spectra::filterIntensity(
+        intensity = c(max(cutoff, .Machine$double.xmin), Inf)
+      )
   }
-  # dynamic_thresholds (one double per spectrum) is a small object, but it's
-  # done its job the moment either branch above finishes -- nothing later
-  # reads it, so it doesn't need to ride along for the rest of the function.
   rm(dynamic_thresholds)
 
   spectra <- spectra |>
@@ -246,7 +246,8 @@ sanitize_spectra <- function(
     if (is.null(peak_matrix) || nrow(peak_matrix) == 0L) {
       return(peak_matrix)
     }
-    keep_idx <- peak_matrix[, 2L] >= dynamic_thresholds[[i]]
+    keep_idx <- peak_matrix[, 2L] >= dynamic_thresholds[[i]] &
+      peak_matrix[, 2L] > 0
     peak_matrix[keep_idx, , drop = FALSE]
   })
 }
