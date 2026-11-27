@@ -44,6 +44,31 @@
 
 ## Bug fixes
 
+- **Scientific consistency audit** (changed numeric outputs; see `AUDIT.md`):
+  - Automatic RT unit detection treats values as seconds only if every RT is
+    `> 120` or the 95th percentile is `> 180` (minute-scale runs starting after
+    2 min were divided by 60)
+  - Candidate structure identifiers resolve by exact SMILES, then no-stereo
+    InChIKey, and only then by connectivity layer (a candidate no longer takes
+    the formula and mass of a same-skeleton library entry)
+  - Biota score bounded to `[0, 1]` (app default was `1.007276`) and applied
+    only when the sample organism is known; `--wei-bio-16` writes the `biota`
+    key
+  - Adducts: legacy charge sign from the parser (`[M-2H]-2`), signed isotope
+    shifts (`[M-1+H]+`), isotope labels with counts (`[M+13C2+H]+`),
+    `[M+10H]10+`, trailing comments, and charge sign in adduct state keys
+  - Library prefilter keeps its ppm gate when `tolerance_dalton` is `NULL`
+  - Spectra: no polarity filtering of spectra without a charge, character
+    `spectrum_id`, strictly positive peaks, unbalanced MGF blocks abort
+  - Networks: entropy edges report matched peaks, Leiden is seeded and honors
+    `resolution` (default `1`), edges with similarity `<= 0` are ignored, and
+    edge score / matched-peak thresholds are configurable
+  - Cross-RT duplicate resolution uses the documented `0.05` min co-elution
+    window; ties at `candidates_final` are broken by InChIKey, not row order
+  - Imports: GNPS m/z error from `MZErrorPPM`, mzTab exact mass only from
+    `theoretical_neutral_mass`, hybrid organism names and `.mzXML` samples
+    receive taxonomy, taxonomic filters match whole names
+  - Constants: 13C shift from AME2020, electron mass from CODATA 2022
 - **Adduct harmonization and MS1 attribution**:
   - Folded neutral ammonia + proton notations (`[M+NH3+H]+`, `[M+H3N+H]+`,
     `[nM+H3N+H]+`) into canonical `[M+H4N]+` (`[nM+H4N]+`) and aligned carrier

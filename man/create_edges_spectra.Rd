@@ -52,7 +52,7 @@ Non-negative numeric or NULL for dynamic thresholding.}
 must have after cleaning to be retained}
 
 \item{resolution}{\link{numeric} Resolution of the weighted modularity
-optimised by Leiden community detection; 1 is standard modularity,
+optimized by Leiden community detection; 1 is standard modularity,
 higher values give more, smaller communities. Default: 1.}
 
 \item{n_iterations}{\link{integer} Number of iterations for the Leiden algorithm.
