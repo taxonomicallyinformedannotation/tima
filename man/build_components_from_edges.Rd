@@ -23,7 +23,7 @@ an optional weight column.}
 
 \item{name_target}{Column name containing target feature identifiers.}
 
-\item{resolution}{Resolution of the weighted modularity optimised by
+\item{resolution}{Resolution of the weighted modularity optimized by
 Leiden community detection (Traag et al. 2019,
 \doi{10.1038/s41598-019-41695-z}). 1 is standard modularity; higher
 values give more, smaller communities.}
