@@ -330,9 +330,29 @@ clean_chemo <- function(
   results_list
 }
 
+#' Keep the `n_keep` best-ranked rows per feature
+#'
+#' @description Rows are ordered by `rank_final`, then by connectivity-layer
+#'     InChIKey and adduct, so candidates tied in `rank_final` across the
+#'     cutoff are chosen independently of input row order.
+#'
+#' @param df Candidate table with `feature_id` and `rank_final`.
+#' @param n_keep Maximum rows kept per feature.
+#'
+#' @return `df` restricted to the kept rows.
+#' @keywords internal
 .slice_top_n_by_feature <- function(df, n_keep) {
   n <- nrow(df)
-  ord1 <- order(df$rank_final, na.last = TRUE, method = "radix")
+  tie_key <- function(col) {
+    if (col %in% names(df)) as.character(df[[col]]) else rep.int("", n)
+  }
+  ord1 <- order(
+    df$rank_final,
+    tie_key("candidate_structure_inchikey_connectivity_layer"),
+    tie_key("candidate_adduct"),
+    na.last = TRUE,
+    method = "radix"
+  )
   fids_ord1 <- df$feature_id[ord1]
   u_fids <- unique(fids_ord1)
   fid_id <- fastmatch::fmatch(fids_ord1, u_fids)
