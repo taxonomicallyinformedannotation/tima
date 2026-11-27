@@ -276,18 +276,8 @@ create_edges <- function(
     )
   }
 
-  bin_labels <- c(
-    "[0,0.1]",
-    "(0.1,0.2]",
-    "(0.2,0.3]",
-    "(0.3,0.4]",
-    "(0.4,0.5]",
-    "(0.5,0.6]",
-    "(0.6,0.7]",
-    "(0.7,0.8]",
-    "(0.8,0.9]",
-    "(0.9,1]"
-  )
+  # Bins are floor(10 * score), with 1 folded into the last bin
+  bin_labels <- c(paste0("[", 0:8 / 10, ",", 1:9 / 10, ")"), "[0.9,1]")
   names(bin_counts) <- bin_labels
   log_similarity_distribution_counts(
     counts = bin_counts,
