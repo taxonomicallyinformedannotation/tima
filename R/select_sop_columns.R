@@ -120,3 +120,32 @@ select_sop_columns <- function(df) {
   out_list <- c(out_list, lapply(organism_taxonomy, rep.int, times = n_c))
   select_sop_columns(tidytable::as_tidytable(out_list))
 }
+
+#' Standardize a raw SOP table (LOTUS / closed) into canonical columns
+#' @keywords internal
+.standardize_sop_table <- function(df, add_na_doi = FALSE) {
+  n_rows <- nrow(df)
+  data.table::set(
+    df,
+    j = "structure_inchikey_2D",
+    value = rep.int(NA_character_, n_rows)
+  )
+  if ("structure_nameTraditional" %in% names(df)) {
+    data.table::setnames(
+      df,
+      old = "structure_nameTraditional",
+      new = "structure_name"
+    )
+  }
+  if (isTRUE(add_na_doi)) {
+    data.table::set(
+      df,
+      j = "reference_doi",
+      value = rep.int(NA, n_rows)
+    )
+  }
+  df |>
+    select_sop_columns() |>
+    round_reals() |>
+    tidytable::distinct()
+}

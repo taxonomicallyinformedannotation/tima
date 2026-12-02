@@ -240,26 +240,7 @@ filter_ms1_annotations <- function(
   data.table::set(annot_table_wei_chemo, j = "score_biological", value = sb)
   data.table::set(annot_table_wei_chemo, j = "score_chemical", value = sc)
 
-  has_ms2 <- if (
-    "candidate_score_similarity" %in% names(annot_table_wei_chemo)
-  ) {
-    sim <- .parse_numeric_vector(
-      annot_table_wei_chemo$candidate_score_similarity
-    )
-    !is.na(sim) & sim > 0
-  } else {
-    rep.int(FALSE, n)
-  }
-  if ("candidate_score_sirius_csi" %in% names(annot_table_wei_chemo)) {
-    has_ms2 <- has_ms2 |
-      !is.na(annot_table_wei_chemo$candidate_score_sirius_csi)
-  }
-  if ("candidate_score_sirius_confidence" %in% names(annot_table_wei_chemo)) {
-    conf <- .parse_numeric_vector(
-      annot_table_wei_chemo$candidate_score_sirius_confidence
-    )
-    has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
-  }
+  has_ms2 <- .has_ms2_evidence(annot_table_wei_chemo)
 
   bio_ok <- !is.na(sb) & (sb >= minimal_ms1_bio)
   chemo_ok <- !is.na(sc) & (sc >= minimal_ms1_chemo)
@@ -671,4 +652,30 @@ compute_candidate_M <- function(mz, adduct_string) {
   m_vec[!is.finite(m_vec) | m_vec == 0] <- NA_real_
   out[v_idx] <- m_vec
   out
+}
+
+#' Detect per-row MS2 evidence (spectral similarity or SIRIUS CSI/confidence)
+#' @keywords internal
+.has_ms2_evidence <- function(df, sim_vec = NULL) {
+  n <- nrow(df)
+  nms <- names(df)
+  sim <- sim_vec %||%
+    if ("candidate_score_similarity" %in% nms) {
+      .parse_numeric_vector(df$candidate_score_similarity)
+    } else {
+      NULL
+    }
+  has_ms2 <- if (!is.null(sim)) {
+    !is.na(sim) & sim > 0
+  } else {
+    rep.int(FALSE, n)
+  }
+  if ("candidate_score_sirius_csi" %in% nms) {
+    has_ms2 <- has_ms2 | !is.na(df$candidate_score_sirius_csi)
+  }
+  if ("candidate_score_sirius_confidence" %in% nms) {
+    conf <- .parse_numeric_vector(df$candidate_score_sirius_confidence)
+    has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
+  }
+  has_ms2
 }

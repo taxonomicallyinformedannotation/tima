@@ -91,14 +91,7 @@ NULL
   sim_w <- sim
   sim_w[!is.finite(sim_w) | sim_w < 0] <- 0
 
-  has_ms2 <- !is.na(sim) & sim > 0
-  if ("candidate_score_sirius_csi" %in% names(df)) {
-    has_ms2 <- has_ms2 | !is.na(df$candidate_score_sirius_csi)
-  }
-  if ("candidate_score_sirius_confidence" %in% names(df)) {
-    conf <- .parse_numeric_vector(df$candidate_score_sirius_confidence)
-    has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
-  }
+  has_ms2 <- .has_ms2_evidence(df, sim_vec = sim)
   swc <- if ("score_weighted_chemo" %in% names(df)) {
     .parse_numeric_vector(df$score_weighted_chemo)
   } else {

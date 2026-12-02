@@ -53,24 +53,7 @@ prepare_libraries_sop_lotus <- function(
       na.strings = c("", "NA"),
       colClasses = "character"
     )
-    ## InChIKey connectivity layer is recomputed from SMILES
-    ## via process_smiles() in split_tables_sop().
-    data.table::set(
-      lotus_raw,
-      j = "structure_inchikey_2D",
-      value = rep.int(NA_character_, nrow(lotus_raw))
-    )
-    if ("structure_nameTraditional" %in% names(lotus_raw)) {
-      data.table::setnames(
-        lotus_raw,
-        old = "structure_nameTraditional",
-        new = "structure_name"
-      )
-    }
-    lotus_prepared <- lotus_raw |>
-      select_sop_columns() |>
-      round_reals() |>
-      tidytable::distinct()
+    lotus_prepared <- .standardize_sop_table(lotus_raw)
     rm(lotus_raw)
 
     log_complete(ctx, n_pairs = nrow(lotus_prepared))
