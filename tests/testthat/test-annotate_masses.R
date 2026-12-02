@@ -42,6 +42,18 @@ setup_minimal_fixtures <- function() {
   )
 }
 
+run_annotate_with_fixtures <- function(fixtures, ...) {
+  annotate_masses(
+    features = fixtures$features,
+    library = fixtures$library,
+    str_stereo = fixtures$str_stereo,
+    str_met = fixtures$str_met,
+    str_tax_cla = fixtures$str_tax_cla,
+    str_tax_npc = fixtures$str_tax_npc,
+    ...
+  )
+}
+
 test_that("derive_primary_secondary_annotations keeps the best supported structure per feature", {
   annotations <- tidytable::tidytable(
     feature_id = c("F1", "F1", "F2"),
@@ -67,128 +79,62 @@ test_that("derive_primary_secondary_annotations keeps the best supported structu
 
 test_that("annotate_masses validates ms_mode correctly", {
   fixtures <- setup_minimal_fixtures()
+  on.exit(fixtures$cleanup(), add = TRUE)
 
-  # Invalid mode should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
-      ms_mode = "invalid_mode"
-    ),
+    run_annotate_with_fixtures(fixtures, ms_mode = "invalid_mode"),
     "Fix: Choose one of: pos, neg",
     class = "tima_validation_error",
     fixed = TRUE
   )
 
-  # Blank mode should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
-      ms_mode = ""
-    ),
+    run_annotate_with_fixtures(fixtures, ms_mode = ""),
     "Did you mean 'pos'?",
     class = "tima_validation_error",
     fixed = TRUE
   )
-
-  fixtures$cleanup()
-  # NULL mode should error (handled by parameter default or earlier validation)
-  # Note: NULL will use default from get_params, so we test with invalid value instead
 })
 
 test_that("annotate_masses validates tolerance_ppm correctly", {
   fixtures <- setup_minimal_fixtures()
+  on.exit(fixtures$cleanup(), add = TRUE)
 
-  # Zero tolerance should error
   expect_error(
-    annotate_masses(
-      tolerance_ppm = 0,
-      ms_mode = "pos",
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc
-    ),
+    run_annotate_with_fixtures(fixtures, tolerance_ppm = 0, ms_mode = "pos"),
     "Fix: Use a positive value appropriate for your instrument",
     class = "tima_validation_error",
     fixed = TRUE
   )
 
-  # Negative tolerance should error
   expect_error(
-    annotate_masses(
-      tolerance_ppm = -5,
-      ms_mode = "pos",
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc
-    ),
+    run_annotate_with_fixtures(fixtures, tolerance_ppm = -5, ms_mode = "pos"),
     "Fix: Use a positive value appropriate for your instrument",
     class = "tima_validation_error",
     fixed = TRUE
   )
 
-  # Too large tolerance should warn (and then error on missing output dir)
   expect_warning(
-    annotate_masses(
-      tolerance_ppm = 25,
-      ms_mode = "pos",
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc
-    ),
+    run_annotate_with_fixtures(fixtures, tolerance_ppm = 25, ms_mode = "pos"),
     "Received: 25 ppm",
     fixed = TRUE
   )
 
-  # Non-numeric tolerance should error
   expect_error(
-    annotate_masses(
-      tolerance_ppm = "10",
-      ms_mode = "pos",
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc
-    ),
+    run_annotate_with_fixtures(fixtures, tolerance_ppm = "10", ms_mode = "pos"),
     "Fix: Provide a numeric tolerance value in parts per million (ppm)",
     class = "tima_validation_error",
     fixed = TRUE
   )
-  fixtures$cleanup()
 })
 
 test_that("annotate_masses validates tolerance_rt correctly", {
   fixtures <- setup_minimal_fixtures()
+  on.exit(fixtures$cleanup(), add = TRUE)
 
-  # Negative tolerance should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       tolerance_rt = -0.01,
       tolerance_ppm = 10,
       ms_mode = "pos"
@@ -197,15 +143,9 @@ test_that("annotate_masses validates tolerance_rt correctly", {
     class = "tima_validation_error"
   )
 
-  # Too large tolerance should error
   expect_warning(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       tolerance_rt = 1.0,
       tolerance_ppm = 10,
       ms_mode = "pos"
@@ -213,21 +153,15 @@ test_that("annotate_masses validates tolerance_rt correctly", {
     "Large values may group unrelated features together",
     fixed = TRUE
   )
-  fixtures$cleanup()
 })
 
 test_that("annotate_masses validates adducts_list structure", {
   fixtures <- setup_minimal_fixtures()
+  on.exit(fixtures$cleanup(), add = TRUE)
 
-  # Missing mode in adducts_list should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       adducts_list = list(neg = c("[M-H]-")),
       ms_mode = "pos",
       tolerance_ppm = 10,
@@ -238,15 +172,9 @@ test_that("annotate_masses validates adducts_list structure", {
     fixed = TRUE
   )
 
-  # NULL adducts for mode should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       adducts_list = list(pos = NULL),
       ms_mode = "pos",
       tolerance_ppm = 10,
@@ -257,15 +185,9 @@ test_that("annotate_masses validates adducts_list structure", {
     fixed = TRUE
   )
 
-  # Non-list adducts should error
   expect_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       adducts_list = c("[M+H]+"),
       ms_mode = "pos",
       tolerance_ppm = 10,
@@ -275,19 +197,14 @@ test_that("annotate_masses validates adducts_list structure", {
     class = "tima_validation_error",
     fixed = TRUE
   )
-  fixtures$cleanup()
 })
 
 test_that("annotate_masses accepts flat clusters_list and solvents_list", {
   fixtures <- setup_minimal_fixtures()
+  on.exit(fixtures$cleanup(), add = TRUE)
   expect_no_error(
-    annotate_masses(
-      features = fixtures$features,
-      library = fixtures$library,
-      str_stereo = fixtures$str_stereo,
-      str_met = fixtures$str_met,
-      str_tax_cla = fixtures$str_tax_cla,
-      str_tax_npc = fixtures$str_tax_npc,
+    run_annotate_with_fixtures(
+      fixtures,
       adducts_list = list(pos = c("[M+H]+")),
       clusters_list = c("[M]"),
       solvents_list = c("H2O"),
@@ -296,7 +213,6 @@ test_that("annotate_masses accepts flat clusters_list and solvents_list", {
       tolerance_rt = 0.02
     )
   )
-  fixtures$cleanup()
 })
 
 test_that("annotate_masses validates file existence", {
@@ -810,52 +726,6 @@ test_that("annotate_masses keeps direct modifier edges when adduct-pair edges ar
   expect_true(any(edges$label == "H2O loss"))
   expect_true(any(edges$label == "+Na cluster"))
   expect_false(any(grepl(" _ ", edges$label, fixed = TRUE)))
-})
-
-test_that("join_multi_with_addlossed preserves observed matched mass", {
-  df_multi <- tidytable::tidytable(
-    feature_id = "F1",
-    adduct = "[2M+Na]+",
-    rt = 5,
-    mz = 500,
-    rt_min = 4.9,
-    rt_max = 5.1,
-    mass_min = 100,
-    mass_max = 110
-  )
-  df_addlossed_rdy <- tidytable::tidytable(
-    feature_id = "X",
-    rt = 5.0,
-    mz = 250,
-    adduct = "[M+H]+",
-    mass = 105.4321
-  )
-
-  out <- join_multi_with_addlossed(df_multi, df_addlossed_rdy)
-
-  expect_equal(nrow(out), 1L)
-  expect_equal(out$feature_id[[1L]], "F1")
-  expect_equal(out$mass[[1L]], 105.4321, tolerance = 1e-8)
-})
-
-test_that("build_adduct_pair_differences preserves multiple adduct mappings for same delta", {
-  add_clu_table <- tidytable::tidytable(
-    adduct = c("A", "B", "C"),
-    adduct_mass = c(0, 10, 20)
-  )
-
-  out <- build_adduct_pair_differences(
-    add_clu_table = add_clu_table,
-    tolerance_ppm = 1,
-    max_mz = 1000
-  )
-
-  delta_10 <- out |>
-    tidytable::filter(abs(Distance - 10) < 1e-10)
-
-  expect_equal(nrow(delta_10), 2L)
-  expect_true(any(delta_10$Group1 == "A" & delta_10$Group2 == "B"))
-  expect_true(any(delta_10$Group1 == "B" & delta_10$Group2 == "C"))
 })
 
 test_that("canonicalize_adduct_notation keeps carrier terms last", {
@@ -2099,7 +1969,7 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   )
   expect_true(nrow(hyps_unlabeled) >= 3L)
 
-  # 4. .simplify_adduct_after_modifier, .apply_modifier_column_fast, propagate_modifier_*, expand_with_modifier
+  # 4. .simplify_adduct_after_modifier, .apply_modifier_column_fast, propagate_modifier_*
   expect_identical(.simplify_adduct_after_modifier(character(0)), character(0))
   expect_identical(
     .simplify_adduct_after_modifier(NA_character_),
@@ -2162,27 +2032,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
       mod_sign = "-",
       strip_label = TRUE,
       source_label = NULL
-    )) >=
-      1L
-  )
-  expect_identical(
-    nrow(expand_with_modifier(
-      base_hyps = base_h[0L, ],
-      edges = tidytable::tidytable(feature_id = "F1", loss = "H2O"),
-      edge_feature_col = "feature_id",
-      mod_col = "loss",
-      mod_sign = "-"
-    )),
-    0L
-  )
-  expect_true(
-    nrow(expand_with_modifier(
-      base_hyps = base_h,
-      edges = tidytable::tidytable(feature_id = "F1", loss = "H2O (water)"),
-      edge_feature_col = "feature_id",
-      mod_col = "loss",
-      mod_sign = "-",
-      strip_label = TRUE
     )) >=
       1L
   )
@@ -3240,8 +3089,6 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
   )
   expect_false(any(grepl("loss", edg_red$label)))
 
-  expect_null(log_consistency_audit(NULL))
-  expect_null(log_consistency_audit(list(n_kept = 3L, n_dropped = 1L)))
   # Without loss_term column (uses adduct requirements)
   ann_no_lt <- tidytable::tidytable(
     feature_id = c("F1", "F2"),

@@ -69,7 +69,6 @@ Suggests:
     shinyvalidate (>= 0.1.3),
     spelling,
     testthat (>= 3.3.2),
-    visNetwork (>= 2.1.4),
     withr (>= 3.0.2)
 SystemRequirements:
     python (>= 3.12, < 3.16)
@@ -106,7 +105,6 @@ Collate:
     'adduct_universe_formula.R'
     'harmonize_adducts.R'
     'annotate_masses_features.R'
-    'calculate_mass_of_m.R'
     'annotate_masses_consistency.R'
     'adduct_universe_matching.R'
     'annotate_masses_modifiers.R'
@@ -122,6 +120,7 @@ Collate:
     'get_path.R'
     'get_params.R'
     'decorate_masses.R'
+    'calculate_mass_of_m.R'
     'annotate_masses_covariance.R'
     'annotate_masses.R'
     'adduct_universe_config.R'
@@ -138,7 +137,6 @@ Collate:
     'calculate_similarity.R'
     'calculate_entropy_and_similarity.R'
     'annotate_spectra.R'
-    'benchmark_metrics_utils.R'
     'benchmark_taxize_spectra.R'
     'load_yaml_files.R'
     'go_to_cache.R'

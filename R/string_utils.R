@@ -127,10 +127,6 @@ stri_match_first_regex <- function(str, pattern) {
   out
 }
 
-stri_split_fixed <- function(str, pattern) {
-  strsplit(str, split = pattern, fixed = TRUE)
-}
-
 stri_split_regex <- function(str, pattern) {
   strsplit(str, split = pattern, perl = TRUE)
 }

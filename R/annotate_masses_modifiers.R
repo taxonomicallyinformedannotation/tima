@@ -370,9 +370,9 @@ is_plain_monomer_ion <- function(adduct) {
 #' Propagate a modifier from the SOURCE feature's hypothesis to the DESTINATION
 #' feature, creating a new hypothesis for the destination.
 #'
-#' Unlike `expand_with_modifier` (which appends the modifier to the destination
-#' feature's EXISTING hypothesis), this function takes the SOURCE feature's
-#' hypothesis, appends the modifier, and assigns the result to the DESTINATION.
+#' Unlike appending the modifier to the destination feature's EXISTING hypothesis,
+#' this function takes the SOURCE feature's hypothesis, appends the modifier,
+#' and assigns the result to the DESTINATION.
 #'
 #' This handles multi-hop cases such as:
 #'   source \[M-H2+Na\]-  + cluster CH2O2  →  destination gets \[M+CO2+Na\]-
@@ -421,52 +421,4 @@ propagate_modifier_dest_to_src <- function(
     source_label = source_label,
     reverse = TRUE
   )
-}
-
-#' Add +mod or -mod suffix to existing adduct strings on selected features
-#' @keywords internal
-expand_with_modifier <- function(
-  base_hyps,
-  edges,
-  edge_feature_col,
-  mod_col,
-  mod_sign,
-  strip_label = FALSE
-) {
-  if (nrow(edges) == 0L || nrow(base_hyps) == 0L) {
-    return(base_hyps[0L, ])
-  }
-
-  targets <- edges |>
-    tidytable::distinct(
-      feature_id = !!as.name(edge_feature_col),
-      !!as.name(mod_col)
-    )
-
-  if (strip_label) {
-    targets <- targets |>
-      tidytable::mutate(
-        !!as.name(mod_col) := gsub(" .*", "", !!as.name(mod_col))
-      )
-  }
-
-  out <- base_hyps |>
-    tidytable::inner_join(targets, by = "feature_id") |>
-    tidytable::mutate(
-      adduct = .apply_modifier_column_fast(
-        adduct,
-        !!as.name(mod_col),
-        mod_sign
-      ),
-      source = if (mod_sign == "+") "cluster" else "loss"
-    )
-
-  if (identical(mod_col, "loss")) {
-    out <- out |>
-      tidytable::mutate(loss_term = as.character(!!as.name(mod_col)))
-  }
-
-  out |>
-    tidytable::select(-tidyselect::all_of(mod_col)) |>
-    harmonize_adducts(adducts_translations = adducts_translations)
 }

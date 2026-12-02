@@ -1,4 +1,4 @@
-#' Add external reference identifiers (xrefs) to final annotation tables
+#' Helper: Add xrefs to a single data frame
 #'
 #' Enriches annotation results with external database identifiers (xrefs)
 #' from Wikidata/QLever query by joining on InChIKey, adding one column
@@ -8,71 +8,6 @@
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include validations_params.R
-#'
-#' @param results_list List with elements full, filtered, mini (data frames)
-#' @param xrefs_file Character path to xrefs file from [get_compounds_xrefs()]
-#'
-#' @return Same list structure with xref columns added to each data frame
-#'   (only if not all rows are empty for each xref ID)
-#'
-#' @keywords internal
-add_xrefs_to_annotations <- function(results_list, xrefs_file) {
-  if (
-    !is.list(results_list) ||
-      !all(c("full", "filtered", "mini") %in% names(results_list))
-  ) {
-    cli::cli_abort(
-      "results_list must be a list with elements: full, filtered, mini",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  validate_dataframe(results_list$full, param_name = "results_list$full")
-  validate_dataframe(
-    results_list$filtered,
-    param_name = "results_list$filtered"
-  )
-  validate_dataframe(results_list$mini, param_name = "results_list$mini")
-
-  if (!file.exists(xrefs_file)) {
-    log_warn("xrefs_file not found: %s. Skipping xref enrichment", xrefs_file)
-    return(results_list)
-  }
-
-  xrefs <- safe_fread(xrefs_file)
-
-  if (nrow(xrefs) == 0L) {
-    log_info("No xrefs available. Skipping enrichment")
-    return(results_list)
-  }
-
-  required_cols <- c("inchikey", "prefix", "id")
-  if (!all(required_cols %in% names(xrefs))) {
-    cli::cli_abort(
-      c(
-        "xrefs file must contain required columns",
-        "x" = paste(required_cols, collapse = ", ")
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  log_info("Enriching %d result tables with xrefs", length(results_list))
-
-  results_list <- lapply(
-    X = results_list,
-    FUN = function(df) {
-      .add_xrefs_to_df(df, xrefs)
-    }
-  )
-
-  results_list
-}
-
-#' Helper: Add xrefs to a single data frame
-#'
 #' @keywords internal
 #' @noRd
 .add_xrefs_to_df <- function(df, xrefs) {

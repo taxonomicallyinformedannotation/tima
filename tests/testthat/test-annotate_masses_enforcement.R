@@ -171,11 +171,6 @@ test_that("build_output_edges combines edge sets and preserves isolated features
   expect_true(any(edges$CLUSTERID1 == "E" & edges$CLUSTERID2 == "E"))
 })
 
-test_that("log_consistency_audit is safe for null and populated audits", {
-  expect_no_error(log_consistency_audit(NULL))
-  expect_no_error(log_consistency_audit(list(n_kept = 1L, n_dropped = 2L)))
-})
-
 test_that("propagate_annotations_across_m_cliques only propagates to adduct-compatible targets", {
   annotations <- tidytable::tidytable(
     feature_id = "F1",

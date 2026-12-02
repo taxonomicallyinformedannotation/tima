@@ -44,7 +44,7 @@
 
 ## Bug fixes
 
-- **Scientific consistency audit** (changed numeric outputs; see `AUDIT.md`):
+- **Scientific consistency audit** (changed numeric outputs):
   - Automatic RT unit detection treats values as seconds only if every RT is
     `> 120` or the 95th percentile is `> 180` (minute-scale runs starting after
     2 min were divided by 60)

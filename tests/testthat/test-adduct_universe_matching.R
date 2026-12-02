@@ -264,106 +264,6 @@ test_that("lookup m/z and neutral-mass conversions are mutual inverses", {
   expect_equal(back, rep(m, nrow(lookup)), tolerance = 1e-9)
 })
 
-## build_universe_transition_tables ----
-
-test_that("transition tables are empty for an empty universe", {
-  tr <- build_universe_transition_tables(empty_adduct_universe())
-  expect_identical(nrow(tr$adduct_diffs), 0L)
-  expect_identical(nrow(tr$cluster_transitions), 0L)
-  expect_identical(nrow(tr$loss_transitions), 0L)
-})
-
-test_that("transition tables are empty for a single-adduct universe", {
-  tr <- build_universe_transition_tables(
-    structured_universe(carriers = "H")
-  )
-  expect_identical(nrow(tr$adduct_diffs), 0L)
-  expect_identical(nrow(tr$cluster_transitions), 0L)
-  expect_identical(nrow(tr$loss_transitions), 0L)
-})
-
-test_that("adduct diffs equal the carrier mass difference at any M", {
-  uni <- structured_universe(clusters = c("H2O"), losses = c("CO2"))
-  lookup <- build_adduct_lookup(uni)
-  tr <- build_universe_transition_tables(uni)
-  diffs <- tr$adduct_diffs
-
-  # [M+H]+ -> [M+Na]+ is present with Distance = Na - H.
-  hit <- diffs[diffs$Group1 == "[M+H]+" & diffs$Group2 == "[M+Na]+", ]
-  expect_identical(nrow(hit), 1L)
-  expect_equal(hit$Distance, mass_na - mass_h, tolerance = 1e-9)
-
-  # One H -> Na edge per decoration (none, +H2O, -CO2, -CO2+H2O), and every
-  # edge only swaps the carrier while keeping the cluster/loss decoration.
-  expect_identical(nrow(diffs), 4L)
-  key <- stats::setNames(
-    paste(lookup$cluster_key, lookup$loss_key),
-    lookup$adduct
-  )
-  expect_identical(
-    unname(key[diffs$Group1]),
-    unname(key[diffs$Group2])
-  )
-
-  # Distance is the m/z difference for any neutral mass (slope 1).
-  for (m in c(150, 600)) {
-    mz1 <- calculate_mz_from_lookup(m, diffs$Group1, lookup, fallback = FALSE)
-    mz2 <- calculate_mz_from_lookup(m, diffs$Group2, lookup, fallback = FALSE)
-    expect_equal(mz2 - mz1, diffs$Distance, tolerance = 1e-9)
-  }
-})
-
-test_that("adduct diffs do not depend on alphabetical order of adducts", {
-  uni <- structured_universe(carriers = c("Na", "K"))
-  tr <- build_universe_transition_tables(uni)
-  hit <- tr$adduct_diffs[
-    tr$adduct_diffs$Group1 == "[M+Na]+" &
-      tr$adduct_diffs$Group2 == "[M+K]+",
-  ]
-  expect_identical(nrow(hit), 1L)
-  expect_equal(hit$Distance, mass_k - mass_na, tolerance = 1e-9)
-})
-
-test_that("cluster transitions keep only single-term cluster increments", {
-  # z = 2 keeps the bare adduct sorting before the clustered one.
-  uni <- structured_universe(
-    carriers = "H",
-    charges = 2L,
-    clusters = c("H2O", "H4N")
-  )
-  tr <- build_universe_transition_tables(uni)
-  ct <- tr$cluster_transitions
-
-  # The two clustered variants differ by a swap (-H2O +H4N), which is not a
-  # single +1 increment, so every edge starts from the bare ion.
-  expect_true(all(ct$adduct == "[M+2H]2+"))
-  expect_setequal(ct$cluster, c("H2O", "H4N"))
-  h4n <- 4 * mass_h + ATOMIC_MONOISOTOPIC_MASS[["N"]]
-  expect_equal(
-    ct$mass[match(c("H2O", "H4N"), ct$cluster)],
-    c(mass_h2o, h4n) / 2,
-    tolerance = 1e-9
-  )
-})
-
-test_that("singly charged cluster transitions are found regardless of order", {
-  uni <- structured_universe(carriers = "H", clusters = c("H2O"))
-  ct <- build_universe_transition_tables(uni)$cluster_transitions
-  hit <- ct[ct$adduct == "[M+H]+" & ct$adduct_dest == "[M+H2O+H]+", ]
-  expect_identical(nrow(hit), 1L)
-  expect_identical(hit$cluster, "H2O")
-  expect_equal(hit$mass, mass_h2o, tolerance = 1e-9)
-})
-
-test_that("loss transitions link the loss ion to its intact parent", {
-  uni <- structured_universe(carriers = "H", losses = c("H2O"))
-  lt <- build_universe_transition_tables(uni)$loss_transitions
-  hit <- lt[lt$adduct == "[M-H2O+H]+" & lt$adduct_dest == "[M+H]+", ]
-  expect_identical(nrow(hit), 1L)
-  expect_identical(hit$loss, "H2O")
-  expect_equal(hit$mass, mass_h2o, tolerance = 1e-9)
-})
-
 test_that(".fast_component_count_keys and .fast_single_component_increments match scalar helpers", {
   comp_list <- list(
     integer(),
@@ -398,7 +298,6 @@ test_that(".fast_component_count_keys and .fast_single_component_increments matc
     character(0L)
   )
 
-  # Negative component count returns NA_integer_ in tots and falls back to single_component_increment
   comp_neg <- list(c(H2O = -1L), c(H2O = 1L))
   expect_identical(
     .fast_single_component_increments(comp_neg, 1L, 2L),
@@ -430,36 +329,7 @@ test_that("adduct_universe_matching and adduct_universe_config cover all edge ca
   )
   expect_equal(mz_null_lu, 100 + proton, tolerance = 1e-6)
 
-  # 3. build_universe_transition_tables when cluster/loss transitions have multi-step diffs only (keep_labels empty)
-  uni_multi_cl <- tidytable::tidytable(
-    adduct = c("[M+H2O+H]+", "[M+CH3OH+H]+"),
-    n_mer = c(1L, 1L),
-    n_iso = c(0L, 0L),
-    z = c(1L, 1L),
-    adduct_mass = c(18.01 + proton, 32.04 + proton),
-    adduct_mass_per_monomer = c(0, 0),
-    carriers = list(c(H = 1L), c(H = 1L)),
-    clusters = list(c(H2O = 1L), c(CH3OH = 1L)),
-    losses = list(integer(), integer())
-  )
-  tr_multi_cl <- build_universe_transition_tables(uni_multi_cl)
-  expect_identical(nrow(tr_multi_cl$cluster_transitions), 0L)
-
-  uni_multi_lo <- tidytable::tidytable(
-    adduct = c("[M-H2O+H]+", "[M-CH3OH+H]+"),
-    n_mer = c(1L, 1L),
-    n_iso = c(0L, 0L),
-    z = c(1L, 1L),
-    adduct_mass = c(-18.01 + proton, -32.04 + proton),
-    adduct_mass_per_monomer = c(0, 0),
-    carriers = list(c(H = 1L), c(H = 1L)),
-    clusters = list(integer(), integer()),
-    losses = list(c(H2O = 1L), c(CH3OH = 1L))
-  )
-  tr_multi_lo <- build_universe_transition_tables(uni_multi_lo)
-  expect_identical(nrow(tr_multi_lo$loss_transitions), 0L)
-
-  # 4. adduct_to_string validation and generate_adduct_hypotheses edge cases
+  # 3. adduct_to_string validation and generate_adduct_hypotheses edge cases
   expect_error(
     adduct_to_string(0L, c(H = 1L), integer(), integer(), 1L),
     "n_mer must be a positive integer",
