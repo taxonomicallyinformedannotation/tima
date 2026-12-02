@@ -123,13 +123,22 @@ verify_directory_writable <- function(dir_path) {
     paste0(TEMP_FILE_PREFIX, Sys.getpid())
   )
 
+  if (!file.create(test_file, showWarnings = FALSE)) {
+    log_warn(
+      "Directory exists but may not be writable: %s. This may cause failures in Docker/restricted environments.",
+      dir_path
+    )
+    return(invisible(FALSE))
+  }
+
   write_ok <- tryCatch(
     {
-      suppressWarnings(writeLines("test", test_file))
+      writeLines("test", test_file)
       unlink(test_file, force = TRUE)
       TRUE
     },
     error = function(e) {
+      unlink(test_file, force = TRUE)
       log_warn(
         "Directory exists but may not be writable: %s. This may cause failures in Docker/restricted environments.",
         dir_path

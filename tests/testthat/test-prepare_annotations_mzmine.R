@@ -156,3 +156,91 @@ test_that("test-prepare_annotations_mzmine handles multiple input files", {
   df <- tidytable::fread(out)
   expect_true(nrow(df) >= 2)
 })
+
+test_that("prepare_annotations_mzmine preserves optional MZmine fields and fallback identifiers", {
+  s <- stage_structure_fixtures("prep_mzmine_structures")
+  withr::local_dir(new = as.character(s$root))
+
+  out_direct <- temp_test_path("mzmine_opt_direct.tsv")
+  mz_direct <- tidytable::tidytable(
+    id = "F10",
+    compound_name = "TestCmpd",
+    inchi_key = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+    smiles = NA_character_,
+    mol_formula = "C2H6O",
+    adduct = "[M+H]+",
+    score = "0.91",
+    library = "MassBank",
+    mz_diff = "0.0012",
+    rt_diff = "-0.04",
+    matched_signals = "7"
+  )
+  in_direct <- temp_test_path("mzmine_opt_direct_in.tsv")
+  tidytable::fwrite(x = mz_direct, file = in_direct, sep = "\t")
+
+  prepare_annotations_mzmine(
+    input = in_direct,
+    output = out_direct,
+    str_stereo = s$stereo,
+    str_met = s$met,
+    str_tax_cla = s$cla,
+    str_tax_npc = s$npc
+  )
+  df_direct <- tidytable::fread(out_direct, colClasses = "character")
+  expect_identical(df_direct$candidate_library[[1L]], "MassBank")
+  expect_equal(as.numeric(df_direct$candidate_structure_error_mz[[1L]]), 0.0012)
+  expect_equal(as.numeric(df_direct$candidate_structure_error_rt[[1L]]), -0.04)
+  expect_identical(
+    as.integer(df_direct$candidate_count_similarity_peaks_matched[[1L]]),
+    7L
+  )
+  expect_identical(
+    df_direct$candidate_structure_molecular_formula[[1L]],
+    "C2H6O"
+  )
+  expect_identical(
+    df_direct$candidate_structure_inchikey_connectivity_layer[[1L]],
+    "LFQSCWFLJHTTHZ"
+  )
+
+  out_ppm <- temp_test_path("mzmine_opt_ppm.tsv")
+  mz_ppm <- tidytable::tidytable(
+    id = "F11",
+    compound_name = "TestCmpd2",
+    inchi_key = "not-an-inchikey",
+    smiles = NA_character_,
+    mol_formula = "CH4O",
+    adduct = "[M+H]+",
+    score = "bad_score",
+    library = "",
+    mz_diff_ppm = "10",
+    precursor_mz = "200.0",
+    rt_diff = "invalid_rt",
+    matched_signals = "not_int"
+  )
+  in_ppm <- temp_test_path("mzmine_opt_ppm_in.tsv")
+  tidytable::fwrite(x = mz_ppm, file = in_ppm, sep = "\t")
+
+  expect_no_warning(
+    prepare_annotations_mzmine(
+      input = in_ppm,
+      output = out_ppm,
+      str_stereo = s$stereo,
+      str_met = s$met,
+      str_tax_cla = s$cla,
+      str_tax_npc = s$npc
+    )
+  )
+  df_ppm <- tidytable::fread(
+    out_ppm,
+    colClasses = "character",
+    na.strings = c("", "NA")
+  )
+  expect_identical(df_ppm$candidate_library[[1L]], "mzmine")
+  expect_equal(as.numeric(df_ppm$candidate_structure_error_mz[[1L]]), 0.002)
+  expect_true(is.na(df_ppm$candidate_structure_error_rt[[1L]]))
+  expect_true(is.na(df_ppm$candidate_count_similarity_peaks_matched[[1L]]))
+  expect_true(is.na(df_ppm$candidate_structure_inchikey_connectivity_layer[[
+    1L
+  ]]))
+})

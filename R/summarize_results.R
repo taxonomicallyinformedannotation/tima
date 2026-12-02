@@ -4,6 +4,7 @@
 #'     filtering/collapsing columns, and optionally removing tied scores or
 #'     summarizing to one row per feature. Creates final results table.
 #'
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include validations_utils.R
 #' @include logs_utils.R
@@ -364,7 +365,7 @@ summarize_results <- function(
 
   # Summarize if requested
   if (summarize) {
-    rank_num <- suppressWarnings(as.integer(df_joined$rank_final))
+    rank_num <- .parse_integer_vector(df_joined$rank_final)
 
     score_final_num <- if ("score_weighted_chemo" %in% names(df_joined)) {
       -.as_numeric_dedup(df_joined$score_weighted_chemo)
@@ -850,7 +851,7 @@ summarize_results <- function(
     if (is.double(sc_col)) {
       sc_col
     } else {
-      suppressWarnings(.as_numeric_dedup(sc_col))
+      .parse_numeric_vector(sc_col)
     }
   } else {
     rep.int(NA_real_, n_src)
@@ -861,7 +862,7 @@ summarize_results <- function(
     if (is.numeric(rk_col)) {
       rk_col
     } else {
-      suppressWarnings(.as_numeric_dedup(rk_col))
+      .parse_numeric_vector(rk_col)
     }
   } else {
     rep.int(NA_real_, n_src)

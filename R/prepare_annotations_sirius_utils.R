@@ -16,6 +16,8 @@
 #' @param max_analog_abs_mz_error [numeric] Maximum allowed absolute m/z
 #'     deviation (Da) for keeping SIRIUS spectral analog hits.
 #'
+#' @include coerce_utils.R
+#'
 #' @return NULL (invisible). Stops on validation failure.
 #' @keywords internal
 validate_sirius_inputs <- function(
@@ -124,7 +126,7 @@ load_sirius_tables <- function(input_directory, version) {
   if (
     version == "6" && nrow(canopus) > 0L && "formulaRank" %in% names(canopus)
   ) {
-    fr_can <- suppressWarnings(as.integer(canopus$formulaRank))
+    fr_can <- .parse_integer_vector(canopus$formulaRank)
     canopus <- canopus[which(!is.na(fr_can) & fr_can == 1L), ]
   }
 
@@ -132,7 +134,7 @@ load_sirius_tables <- function(input_directory, version) {
   if (
     version == "6" && nrow(formulas) > 0L && "formulaRank" %in% names(formulas)
   ) {
-    fr_for <- suppressWarnings(as.integer(formulas$formulaRank))
+    fr_for <- .parse_integer_vector(formulas$formulaRank)
     formulas <- formulas[which(!is.na(fr_for) & fr_for == 1L), ]
   }
 

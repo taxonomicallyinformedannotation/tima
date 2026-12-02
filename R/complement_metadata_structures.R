@@ -4,6 +4,7 @@
 #'     metadata, and chemical taxonomy from reference libraries.
 #'     Enriches annotation results with reference structure metadata and chemical taxonomy.
 #'
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include validations_utils.R
 #' @include safe_fread.R
@@ -1258,9 +1259,7 @@ complement_metadata_structures <- function(
     return(out)
   }
   v_chr <- as.character(vals[ok_str])
-  u_chr <- unique(v_chr)
-  u_num <- suppressWarnings(as.numeric(u_chr))
-  nums <- u_num[fastmatch::fmatch(v_chr, u_chr)]
+  nums <- .parse_numeric_vector(v_chr)
   fin <- which(!is.na(nums) & is.finite(nums))
   if (length(fin) == 0L) {
     return(out)

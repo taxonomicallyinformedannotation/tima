@@ -175,6 +175,11 @@ MZTAB_TERM_FALLBACKS <- list(
   terms <- tryCatch(
     yaml::read_yaml(terms_path),
     error = function(e) {
+      log_warn(
+        "Failed to parse mzTab term catalog '%s': %s; using defaults",
+        terms_path,
+        conditionMessage(e)
+      )
       NULL
     }
   )

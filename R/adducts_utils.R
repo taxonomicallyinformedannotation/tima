@@ -480,7 +480,7 @@ ISOTOPE_MONOISOTOPIC_MASS <- c(
 #' Calculate monoisotopic exact mass from chemical formulas
 #' @concept EDAM:format_1198 mf
 #' @keywords internal
-calculate_formula_mass <- function(x) {
+calculate_formula_mass <- function(x, warn_invalid = TRUE) {
   if (!is.character(x)) {
     stop("x must be a character vector of chemical formulas.", call. = FALSE)
   }
@@ -561,7 +561,7 @@ calculate_formula_mass <- function(x) {
 
   m_idx <- fastmatch::fmatch(x_sub, u_x)
   res[non_na] <- u_mass[m_idx]
-  if (!all(u_valid)) {
+  if (isTRUE(warn_invalid) && !all(u_valid)) {
     bad_pos <- which(!u_valid[m_idx])
     lapply(
       x_sub[bad_pos],

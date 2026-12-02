@@ -1,0 +1,134 @@
+# Test Suite: coerce_utils ----
+
+library(testthat)
+
+test_that(".parse_numeric_vector handles fast paths, sentinels, and malformed inputs", {
+  expect_identical(.parse_numeric_vector(character(0)), numeric(0))
+  expect_identical(
+    .parse_numeric_vector(c(1L, 2L, NA_integer_)),
+    c(1, 2, NA_real_)
+  )
+  expect_identical(.parse_numeric_vector(c(TRUE, FALSE, NA)), c(1, 0, NA_real_))
+  expect_identical(
+    .parse_numeric_vector(c(1.5, NaN, Inf, -Inf)),
+    c(1.5, NaN, Inf, -Inf)
+  )
+
+  vals <- c(
+    " 1.25 ",
+    "-3e-4",
+    ".5",
+    "10.",
+    "Inf",
+    "-Inf",
+    "NaN",
+    "",
+    "NA",
+    "null",
+    "NULL",
+    "ND",
+    "N/A",
+    "not_a_number",
+    " 1.25 "
+  )
+  expect_no_warning(
+    res <- .parse_numeric_vector(vals)
+  )
+  expect_identical(
+    res,
+    c(
+      1.25,
+      -3e-4,
+      0.5,
+      10,
+      Inf,
+      -Inf,
+      NaN,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      1.25
+    )
+  )
+
+  expect_warning(
+    res_warn <- .parse_numeric_vector(
+      c("1.0", "bad_val", "NA"),
+      warn_invalid = TRUE,
+      context = "test_col"
+    ),
+    "Invalid numeric value\\(s\\) in test_col: bad_val"
+  )
+  expect_identical(res_warn, c(1.0, NA_real_, NA_real_))
+})
+
+test_that(".parse_integer_vector handles integer/numeric inputs, overflow, and malformed text", {
+  expect_identical(.parse_integer_vector(character(0)), integer(0))
+  expect_identical(
+    .parse_integer_vector(c(1L, NA_integer_)),
+    c(1L, NA_integer_)
+  )
+  expect_identical(
+    .parse_integer_vector(c(TRUE, FALSE, NA)),
+    c(1L, 0L, NA_integer_)
+  )
+
+  expect_no_warning(
+    num_res <- .parse_integer_vector(c(1.0, 2.5, Inf, NA_real_, 1e12))
+  )
+  expect_identical(
+    num_res,
+    c(1L, NA_integer_, NA_integer_, NA_integer_, NA_integer_)
+  )
+
+  expect_warning(
+    .parse_integer_vector(
+      c(1.0, 2.5),
+      warn_invalid = TRUE,
+      context = "num_col"
+    ),
+    "Invalid integer value\\(s\\) in num_col: 2.5"
+  )
+
+  chr_vals <- c(
+    " 42 ",
+    "-7",
+    "+0",
+    "",
+    "NA",
+    "ND",
+    "3.14",
+    "9999999999999",
+    "abc"
+  )
+  expect_no_warning(
+    chr_res <- .parse_integer_vector(chr_vals)
+  )
+  expect_identical(
+    chr_res,
+    c(
+      42L,
+      -7L,
+      0L,
+      NA_integer_,
+      NA_integer_,
+      NA_integer_,
+      NA_integer_,
+      NA_integer_,
+      NA_integer_
+    )
+  )
+
+  expect_warning(
+    .parse_integer_vector(
+      c("5", "abc", "9999999999999"),
+      warn_invalid = TRUE,
+      context = "chr_col"
+    ),
+    "Invalid integer value\\(s\\) in chr_col: abc, 9999999999999"
+  )
+})

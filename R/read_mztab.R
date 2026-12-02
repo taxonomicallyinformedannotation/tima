@@ -15,6 +15,7 @@
 #'     to the feature identifier.}
 #' }
 #'
+#' @include coerce_utils.R
 #' @include export_output.R
 #' @include mztab_parser.R
 #' @include mztab_validate.R
@@ -286,7 +287,7 @@ read_mztab <- function(
       smf_vals <- smf_lookup[[smf_field]][smf_match_idx]
       idx <- if (smf_field == "mz") {
         # Also replace zero m/z placeholders from SML with SMF values
-        vals_num <- suppressWarnings(as.numeric(vals))
+        vals_num <- .parse_numeric_vector(vals)
         is.na(vals) | (!is.na(vals_num) & vals_num == 0)
       } else {
         is.na(vals)
@@ -341,11 +342,11 @@ read_mztab <- function(
 
   out <- data.frame(row.names = seq_len(n))
   out[[name_features]] <- as.character(src[[id_col]])
-  out[[name_mz]] <- suppressWarnings(as.numeric(mz_vals))
+  out[[name_mz]] <- .parse_numeric_vector(mz_vals)
 
-  rt_vals_sec <- suppressWarnings(as.numeric(rt_secs_vals))
+  rt_vals_sec <- .parse_numeric_vector(rt_secs_vals)
   rt_vals <- rt_vals_sec / 60
-  rt_vals_min <- suppressWarnings(as.numeric(rt_mins_vals))
+  rt_vals_min <- .parse_numeric_vector(rt_mins_vals)
   idx_missing_rt <- is.na(rt_vals)
   rt_vals[idx_missing_rt] <- rt_vals_min[idx_missing_rt]
   out[[name_rt]] <- rt_vals
@@ -712,7 +713,7 @@ read_mztab <- function(
   }
 
   prec_mz_raw <- extract_col_vec("prec_mz")
-  prec_mz_all <- suppressWarnings(as.numeric(prec_mz_raw))
+  prec_mz_all <- .parse_numeric_vector(prec_mz_raw)
   valid_spec <- which(!is.na(prec_mz_all) & prec_mz_all > 0)
   n_entries <- length(valid_spec)
   if (n_entries == 0L) {
@@ -721,9 +722,7 @@ read_mztab <- function(
 
   mgf_id_all <- extract_col_vec("mgf_id")[valid_spec]
   prec_mz <- prec_mz_all[valid_spec]
-  prec_rt <- suppressWarnings(
-    as.numeric(extract_col_vec("prec_rt")[valid_spec])
-  )
+  prec_rt <- .parse_numeric_vector(extract_col_vec("prec_rt")[valid_spec])
   ms_level <- extract_col_vec("level")[valid_spec]
   title <- extract_col_vec("title")[valid_spec]
   spec_mz_raw <- extract_col_vec("spec_mz")[valid_spec]
@@ -905,8 +904,8 @@ read_mztab <- function(
       flat_int_chr <- unlist(int_sp[has_peaks], use.names = FALSE)
       rm(mz_sp, int_sp)
 
-      flat_mz_num <- suppressWarnings(as.numeric(flat_mz_chr))
-      flat_int_num <- suppressWarnings(as.numeric(flat_int_chr))
+      flat_mz_num <- .parse_numeric_vector(flat_mz_chr)
+      flat_int_num <- .parse_numeric_vector(flat_int_chr)
       rm(flat_mz_chr, flat_int_chr)
 
       valid_p <- !is.na(flat_mz_num) &

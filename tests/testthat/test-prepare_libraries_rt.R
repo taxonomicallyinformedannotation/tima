@@ -228,7 +228,10 @@ test_that("prepare_libraries_rt filters out invalid entries", {
   )
   export_output(x = exp_data, file = csv_exp)
 
-  result <- call_prepare_libraries_rt(temp_exp = csv_exp, dir = dir)
+  expect_warning(
+    result <- call_prepare_libraries_rt(temp_exp = csv_exp, dir = dir),
+    "without InChIKey"
+  )
 
   # Check RT library - should filter out NA rt and NA inchikey
   rt_table <- tidytable::fread(result["rt"], colClasses = "character")
@@ -423,11 +426,13 @@ test_that("prepare_libraries_rt handles missing InChIKeys", {
     file = csv_exp
   )
 
-  # Should warn about missing InChIKeys
-  # TODO the WARN is as log, not as real warning
-  expect_no_error({
-    result <- call_prepare_libraries_rt(temp_exp = csv_exp, dir = dir)
-  })
+  # Emits a real R warning when entries lack InChIKeys
+  expect_warning(
+    expect_no_error({
+      result <- call_prepare_libraries_rt(temp_exp = csv_exp, dir = dir)
+    }),
+    "without InChIKey"
+  )
 
   expect_type(result, "character")
 })
@@ -507,15 +512,21 @@ test_that("read_mgf_metadata reads every block's fields", {
   writeLines("other_col\n1", csv_no_rt)
   out_rt_edge <- file.path(dir, "rt_edge.tsv")
   out_sop_edge <- file.path(dir, "sop_edge.tsv")
-  res_edge <- call_prepare_libraries_rt(
-    mgf_is = list(mgf_is_file),
-    temp_exp = list(csv_no_rt),
-    col_ik = "INCHIKEY",
-    col_na = "NAME",
-    col_rt = "rtime",
-    col_sm = "smiles",
-    output_rt = out_rt_edge,
-    output_sop = out_sop_edge
+  expect_warning(
+    expect_warning(
+      res_edge <- call_prepare_libraries_rt(
+        mgf_is = list(mgf_is_file),
+        temp_exp = list(csv_no_rt),
+        col_ik = "INCHIKEY",
+        col_na = "NAME",
+        col_rt = "rtime",
+        col_sm = "smiles",
+        output_rt = out_rt_edge,
+        output_sop = out_sop_edge
+      ),
+      "without InChIKey"
+    ),
+    "no InChIKey could be found"
   )
   expect_true(file.exists(res_edge["rt"]))
 })

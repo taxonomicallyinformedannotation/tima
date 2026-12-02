@@ -4,6 +4,7 @@
 #' filtering to top-intensity samples per feature, and formatting for
 #' downstream analysis. Supports multiple formats (mzmine, SLAW, SIRIUS).
 #'
+#' @include coerce_utils.R
 #' @include get_params.R
 #' @include rts_utils.R
 #' @include logs_utils.R
@@ -261,7 +262,7 @@ prepare_features_tables <- function(
       if (length(vals) == 0L) {
         return(FALSE)
       }
-      ratio_numeric <- mean(!is.na(suppressWarnings(as.numeric(vals))))
+      ratio_numeric <- mean(!is.na(.parse_numeric_vector(vals)))
       ratio_numeric >= 0.8
     }
 
@@ -402,7 +403,7 @@ prepare_features_tables <- function(
 
   feature_values <- tbl[[name_features]]
   feature_ids <- as.character(feature_values)
-  feature_order <- suppressWarnings(as.numeric(feature_ids))
+  feature_order <- .parse_numeric_vector(feature_ids)
   feature_order_is_numeric <- !all(is.na(feature_order))
 
   tbl_names <- names(tbl)
@@ -422,7 +423,7 @@ prepare_features_tables <- function(
         intensity_cols,
         function(col_nm) {
           col <- tbl[[col_nm]]
-          if (is.double(col)) col else suppressWarnings(as.numeric(col))
+          if (is.double(col)) col else .parse_numeric_vector(col)
         },
         numeric(n_feat)
       ),
@@ -535,7 +536,7 @@ prepare_features_tables <- function(
     ) |>
     tidytable::mutate(
       feature_id = as.character(.data[[name_features]]),
-      value_num = suppressWarnings(as.numeric(value))
+      value_num = .parse_numeric_vector(value)
     )
 
   # Collect all unfiltered intensities per feature before top-N filtering

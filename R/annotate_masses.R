@@ -33,6 +33,7 @@
 #' @include adduct_universe.R
 #' @include annotate_masses_covariance.R
 #' @include calculate_mass_of_m.R
+#' @include coerce_utils.R
 #' @include decorate_masses.R
 #' @include get_params.R
 #' @include harmonize_adducts.R
@@ -1633,18 +1634,15 @@ build_modifier_mass_table <- function(modifiers, out_col, strip_label = FALSE) {
   }
   formula <- trimws(sub(" .*", "", modifiers))
   labels <- if (isTRUE(strip_label)) formula else modifiers
-  mass <- vapply(
-    X = formula,
-    FUN = function(f) {
-      suppressWarnings(tryCatch(
-        calculate_formula_mass(f),
-        error = function(.err) {
-          invisible(.err)
-          NA_real_
-        }
-      ))
-    },
-    FUN.VALUE = numeric(1L)
+  mass <- tryCatch(
+    unname(calculate_formula_mass(formula, warn_invalid = FALSE)),
+    error = function(e) {
+      log_warn(
+        "Failed to compute modifier formula mass: %s",
+        conditionMessage(e)
+      )
+      rep.int(NA_real_, length(formula))
+    }
   )
   out <- tidytable::tidytable(mass = as.numeric(mass))
   out[[out_col]] <- as.character(labels)
@@ -2500,10 +2498,8 @@ build_annotate_masses_candidate_hypotheses <- function(
   # expansion can produce adducts that map to a different M than the one the
   # network has determined; removing these prevents inflated candidate counts.
   if (!is.null(feature_m_map) && nrow(feature_m_map) > 0L) {
-    .tol_ppm <- suppressWarnings(as.numeric(tolerance_ppm))
-    .tol_da <- suppressWarnings(as.numeric(
-      tolerance_dalton %||% 0
-    ))
+    .tol_ppm <- .parse_numeric_vector(tolerance_ppm)
+    .tol_da <- .parse_numeric_vector(tolerance_dalton %||% 0)
 
     if (!is.finite(.tol_ppm) || !is.finite(.tol_da)) {
       log_warn(
@@ -2522,7 +2518,7 @@ build_annotate_masses_candidate_hypotheses <- function(
           by = "feature_id"
         ) |>
         tidytable::mutate(
-          .consensus_m = suppressWarnings(as.numeric(.consensus_m))
+          .consensus_m = .parse_numeric_vector(.consensus_m)
         ) |>
         tidytable::filter(
           is.na(.consensus_m) |

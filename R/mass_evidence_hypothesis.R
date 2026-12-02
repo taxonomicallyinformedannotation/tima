@@ -1,5 +1,6 @@
 #' Build the evidence-supported hypothesis table (scalable).
 #'
+#' @include coerce_utils.R
 #' @include logs_utils.R
 #' @include mass_evidence.R
 #' @include mass_evidence_utils.R
@@ -99,7 +100,7 @@ build_evidence_supported_hypotheses <- function(
     cap_eff <- Inf
     cap_in <- Inf
   } else {
-    cap_in <- suppressWarnings(as.integer(max_hypotheses_per_feature))
+    cap_in <- .parse_integer_vector(max_hypotheses_per_feature)
     if (is.na(cap_in) || cap_in < 1L) {
       cap_in <- 64L
     }

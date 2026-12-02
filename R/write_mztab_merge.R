@@ -6,7 +6,7 @@
 #' Passthrough lines are emitted before the TIMA-managed metadata section.
 #'
 #' @keywords internal
-#' @include mztab_parser.R read_mztab.R
+#' @include coerce_utils.R mztab_parser.R read_mztab.R
 .mztab_read_base <- function(path) {
   if (.mztab_is_json_path(path)) {
     tabs <- read_mztab_tables(path)
@@ -726,7 +726,7 @@
 #' Find next numeric ID from an ID column
 #' @keywords internal
 .mztab_next_numeric_id <- function(ids) {
-  nums <- suppressWarnings(as.integer(ids))
+  nums <- .parse_integer_vector(ids)
   nums <- nums[!is.na(nums)]
   if (length(nums) == 0L) 1L else max(nums) + 1L
 }
@@ -753,7 +753,7 @@
     library,
     ignore.case = TRUE
   )
-  score <- suppressWarnings(as.numeric(score))
+  score <- .parse_numeric_vector(score)
   is_na_score <- is.na(score)
 
   out <- rep(4L, length(score))

@@ -253,8 +253,8 @@ test_that("feature_m_map shows consistent M per component", {
   m_map <- result$feature_m_map
 
   # Component 1: f1, f2 should have ~same M (~99)
-  comp1 <- m_map %>%
-    tidytable::filter(feature_id %in% c("f1", "f2")) %>%
+  comp1 <- m_map |>
+    tidytable::filter(feature_id %in% c("f1", "f2")) |>
     tidytable::pull(neutral_mass)
 
   if (length(comp1) == 2) {
@@ -263,8 +263,8 @@ test_that("feature_m_map shows consistent M per component", {
   }
 
   # Component 2: f3, f4 should have ~same M (~150)
-  comp2 <- m_map %>%
-    tidytable::filter(feature_id %in% c("f3", "f4")) %>%
+  comp2 <- m_map |>
+    tidytable::filter(feature_id %in% c("f3", "f4")) |>
     tidytable::pull(neutral_mass)
 
   if (length(comp2) == 2) {
@@ -375,7 +375,7 @@ test_that("global consistency preserves original edge structure", {
   for (i in seq_len(nrow(result))) {
     row <- result[i, ]
     # Check that this edge exists in original edges
-    matches <- edges %>%
+    matches <- edges |>
       tidytable::filter(
         feature_id == row$feature_id,
         feature_id_dest == row$feature_id_dest,

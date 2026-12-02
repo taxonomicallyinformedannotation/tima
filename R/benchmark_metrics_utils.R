@@ -2,6 +2,7 @@
 #'
 #' @description Internal helpers to evaluate benchmark predictions against
 #' feature-level truth and compute top-k/threshold metrics including MCC.
+#' @include coerce_utils.R
 #' @keywords internal
 #' @name benchmark_metrics_utils
 NULL
@@ -187,8 +188,8 @@ benchmark_evaluate_predictions <- function(
       correct = !is.na(candidate_ik) &
         !is.na(truth_ik) &
         candidate_ik == truth_ik,
-      rank_num = suppressWarnings(as.integer(rank_final)),
-      score_num = suppressWarnings(as.numeric(score_final))
+      rank_num = .parse_integer_vector(rank_final),
+      score_num = .parse_numeric_vector(score_final)
     ) |>
     tidytable::arrange(prediction, feature_id, rank_num, desc(score_num)) |>
     tidytable::mutate(

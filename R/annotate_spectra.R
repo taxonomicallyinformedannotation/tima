@@ -35,6 +35,7 @@
 #' @include adducts_utils.R
 #' @include calculate_entropy_and_similarity.R
 #' @include calculate_mass_of_m.R
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include export_output.R
 #' @include export_params.R
@@ -957,7 +958,7 @@ resolve_ms1_query_adduct_map <- function(
   }
 
   err_rank <- if ("candidate_structure_error_mz" %in% names(ms1_tbl)) {
-    abs(suppressWarnings(as.numeric(ms1_tbl$candidate_structure_error_mz)))
+    abs(.parse_numeric_vector(ms1_tbl$candidate_structure_error_mz))
   } else {
     rep.int(NA_real_, n)
   }
@@ -1086,7 +1087,7 @@ init_ms1_zero_tracker <- function(
   env$pair_tol <- pmax(as.numeric(dalton), q_mz * 1e-6 * as.numeric(ppm))
   env$query_adduct <- q_add
   env$error_mz <- if ("candidate_structure_error_mz" %in% names(ms1_tbl)) {
-    suppressWarnings(as.numeric(ms1_tbl$candidate_structure_error_mz))
+    .parse_numeric_vector(ms1_tbl$candidate_structure_error_mz)
   } else {
     rep.int(NA_real_, n_pairs)
   }

@@ -238,7 +238,23 @@ test_that("go_to_cache is idempotent", {
 
 ## Error Handling Tests ----
 
-# TODO Error is in log, not as message
+test_that("go_to_cache and helpers abort with tima_runtime_error on filesystem errors", {
+  tmp_root <- withr::local_tempdir()
+  blocking_file <- file.path(tmp_root, "not_a_dir")
+  writeLines("blocking", blocking_file)
+
+  expect_error(
+    ensure_cache_exists(file.path(blocking_file, "sub")),
+    "cannot create cache directory",
+    class = "tima_runtime_error"
+  )
+
+  expect_error(
+    change_to_cache(file.path(tmp_root, "does_not_exist")),
+    "cannot change to cache directory",
+    class = "tima_runtime_error"
+  )
+})
 
 ## Helper Function Tests ----
 # Note: These test internal functions using  to access them

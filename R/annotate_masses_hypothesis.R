@@ -1,4 +1,5 @@
 #' Match feature pairs against pairwise adduct-mass differences
+#' @include coerce_utils.R
 #' @keywords internal
 match_pairs_to_adduct_diffs <- function(pairs, adduct_diffs) {
   if (nrow(pairs) == 0L || nrow(adduct_diffs) == 0L) {
@@ -2177,9 +2178,9 @@ propagate_annotations_across_m_cliques <- function(
       by = c("target_feature", "adduct")
     ) |>
     tidytable::mutate(
-      target_mass = suppressWarnings(as.numeric(target_mass)),
-      mass = suppressWarnings(as.numeric(mass)),
-      structure_exact_mass = suppressWarnings(as.numeric(structure_exact_mass))
+      target_mass = .parse_numeric_vector(target_mass),
+      mass = .parse_numeric_vector(mass),
+      structure_exact_mass = .parse_numeric_vector(structure_exact_mass)
     ) |>
     tidytable::filter(
       !is.na(target_mass) & !is.na(mass) & !is.na(structure_exact_mass)

@@ -76,9 +76,9 @@ NULL
     return(NULL)
   }
   c(
-    major = suppressWarnings(as.integer(hit[[2L]])),
-    minor = suppressWarnings(as.integer(hit[[3L]])),
-    patch = suppressWarnings(as.integer(hit[[4L]]))
+    major = as.integer(hit[[2L]]),
+    minor = as.integer(hit[[3L]]),
+    patch = as.integer(hit[[4L]])
   )
 }
 

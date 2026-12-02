@@ -6,6 +6,7 @@
 #'     consistency within network components results in higher chemical scores.
 #'     Internal helper for weight_annotations().
 #'
+#' @include coerce_utils.R
 #' @include validations_utils.R
 #' @include weights_utils.R
 #' @include logs_utils.R
@@ -226,7 +227,7 @@ weight_chemo <- function(
                   lvl$fscore %in% df_names
               ) {
                 sc_raw <- annot_table_wei_chemo[[lvl$fscore]][hit_idx]
-                sc_num <- suppressWarnings(as.double(sc_raw))
+                sc_num <- .parse_numeric_vector(sc_raw)
                 ok_sc <- !is.na(sc_num) & is.finite(sc_num)
                 w_vec <- rep.int(w_val, length(hit_idx))
                 if (any(ok_sc)) {
