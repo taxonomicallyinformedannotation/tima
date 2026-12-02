@@ -688,7 +688,7 @@ Integer, number of top candidates to retain per feature (&gt;= 1)
 <code id="best_percentile">best_percentile</code>
 </td>
 <td>
-Numeric (0-1), percentile threshold for score filtering. Candidates with scores &gt;= percentile * max_score are kept. Default: 0.9 (90th percentile)
+Numeric (0-1), relative score threshold: candidates with score &gt;= <code>best_percentile</code> * the feature’s maximum score are kept (a fraction of the best score, not a percentile). 0 keeps all.
 </td>
 </tr>
 <tr>

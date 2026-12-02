@@ -614,7 +614,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>This function calculates the neutral mass (M) from an observed m/z value and adduct notation. It accounts for charge, multimers, isotopes, and adduct modifications.</p>
 <div class="sourceCode">
 <pre>The calculation follows the formula:
-M = (|z| * (m/z - iso_shift) - modifications + z * e_mass) / n_mer
+M = (|z| * m/z - iso_shift - modifications + z * e_mass) / n_mer
 
 where:
 - |z| = absolute number of charges
@@ -656,7 +656,7 @@ character Adduct notation string (e.g., <code>[M+H]+</code>, <code>[2M+Na]+</cod
 <code id="electron_mass">electron_mass</code>
 </td>
 <td>
-numeric Electron mass in Daltons (default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2018 value)
+numeric Electron mass in Daltons (default: ELECTRON_MASS_DALTONS from constants.R - CODATA 2022 value)
 </td>
 </tr>
 </tbody></table>

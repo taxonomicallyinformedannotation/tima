@@ -625,7 +625,7 @@ ul.task-list li input[type="checkbox"] {
 <h2 class="anchored" data-anchor-id="new-features">New features</h2>
 <ul>
 <li>Cross-RT duplicate final candidate disambiguation (<code>resolve_cross_rt_duplicate_candidates()</code>, <code>drop_cross_rt_duplicate_final_candidates()</code>): peaks eluting at distinct retention times (<code>&gt; 0.05</code> min apart) no longer keep the same planar structure (<code>candidate_structure_inchikey_connectivity_layer</code>) at <code>rank_final = 1</code>. TIMA solves the global maximum-weight assignment (Hungarian algorithm) across RT clusters, preserves exact ties without random tie-breaking, and records promotions in <code>annotation_note</code> (<code>full</code>/<code>filtered</code>) and <code>note</code> (<code>mini</code>)</li>
-<li>Expanded MS1 neutral-loss defaults with PFAS-relevant losses (<code>HF</code>, <code>CF2</code>, <code>CF2O</code>, <code>CF3</code>, <code>CHF2</code>, <code>C2F2</code>, <code>C2F4</code>, <code>C3F6</code>, <code>C2F3O</code>) and <code>SO2</code> / <code>SO3</code></li>
+<li>Expanded MS1 neutral-loss defaults with PFAS-relevant losses (<code>HF</code>, <code>CF2</code>, <code>CF2O</code>, <code>CF3</code>, <code>CHF2</code>, <code>C2F2</code>, <code>C2F4</code>, <code>C3F6</code>, <code>C4F8</code>, <code>C5F10</code>, <code>C6F12</code>) and <code>SO2</code> / <code>SO3</code></li>
 <li>MS1 neutral losses no longer need adduct-graph support on the precursor: a loss edge to a precursor that only has baseline ions now gives the product ion the loss from the precursor’s plain baseline ions (single charge, monomer, no modifier), so a lone <code>[M-H]-</code> and its co-eluting water loss give <code>[M-H-H2O]-</code>. These hypotheses keep the <code>baseline</code> origin and tie with the primary baseline ion in conflict resolution, so a chance loss partner never evicts it. Previously such losses were detected as edges and then dropped</li>
 <li>MS1 clusters no longer need adduct-graph support on the base ion either: a cluster edge from a base ion that only has baseline ions now gives the cluster ion the cluster from the base ion’s plain baseline ions, at baseline strength (e.g.&nbsp;a lone <code>[M-H]-</code> and its co-eluting acetate cluster give <code>[M-H+C2H4O2]-</code>). On the same labelled benchmark, acetate-cluster features had their compound among the candidates 56 % of the time instead of 16 %</li>
 <li>The acetic-acid cluster (<code>C2H4O2</code>) is on by default (YAML params and Shiny app)</li>
@@ -644,6 +644,19 @@ ul.task-list li input[type="checkbox"] {
 <section id="bug-fixes" class="level2">
 <h2 class="anchored" data-anchor-id="bug-fixes">Bug fixes</h2>
 <ul>
+<li><strong>Scientific consistency audit</strong> (changed numeric outputs; see <code>AUDIT.md</code>):
+<ul>
+<li>Automatic RT unit detection treats values as seconds only if every RT is <code>&gt; 120</code> or the 95th percentile is <code>&gt; 180</code> (minute-scale runs starting after 2 min were divided by 60)</li>
+<li>Candidate structure identifiers resolve by exact SMILES, then no-stereo InChIKey, and only then by connectivity layer (a candidate no longer takes the formula and mass of a same-skeleton library entry)</li>
+<li>Biota score bounded to <code>[0, 1]</code> (app default was <code>1.007276</code>) and applied only when the sample organism is known; <code>--wei-bio-16</code> writes the <code>biota</code> key</li>
+<li>Adducts: legacy charge sign from the parser (<code>[M-2H]-2</code>), signed isotope shifts (<code>[M-1+H]+</code>), isotope labels with counts (<code>[M+13C2+H]+</code>), <code>[M+10H]10+</code>, trailing comments, and charge sign in adduct state keys</li>
+<li>Library prefilter keeps its ppm gate when <code>tolerance_dalton</code> is <code>NULL</code></li>
+<li>Spectra: no polarity filtering of spectra without a charge, character <code>spectrum_id</code>, strictly positive peaks, unbalanced MGF blocks abort</li>
+<li>Networks: entropy edges report matched peaks, Leiden is seeded and honors <code>resolution</code> (default <code>1</code>), edges with similarity <code>&lt;= 0</code> are ignored, and edge score / matched-peak thresholds are configurable</li>
+<li>Cross-RT duplicate resolution uses the documented <code>0.05</code> min co-elution window; ties at <code>candidates_final</code> are broken by InChIKey, not row order</li>
+<li>Imports: GNPS m/z error from <code>MZErrorPPM</code>, mzTab exact mass only from <code>theoretical_neutral_mass</code>, hybrid organism names and <code>.mzXML</code> samples receive taxonomy, taxonomic filters match whole names</li>
+<li>Constants: 13C shift from AME2020, electron mass from CODATA 2022</li>
+</ul></li>
 <li><strong>Adduct harmonization and MS1 attribution</strong>:
 <ul>
 <li>Folded neutral ammonia + proton notations (<code>[M+NH3+H]+</code>, <code>[M+H3N+H]+</code>, <code>[nM+H3N+H]+</code>) into canonical <code>[M+H4N]+</code> (<code>[nM+H4N]+</code>) and aligned carrier multiplicities (<code>[M+2H]2+</code> vs <code>[M+H2]2+</code>) with the configured adduct list</li>
@@ -663,9 +676,9 @@ ul.task-list li input[type="checkbox"] {
 <li>User-defined spectral weight is respected when combining scores (was hardcoded to <code>0.3</code>)</li>
 <li>Similarity and entropy columns are compared numerically rather than as strings</li>
 <li>Taxon and chemical class names are matched as exact tokens rather than substrings (<code>Ara</code> no longer matches <code>Arabidopsis</code>)</li>
-<li>High-evidence filtering uses anchor scores for cluster-promoted rows and requires sufficient score coverage; <code>high_evidence</code> only toggles the <code>full</code> table (<code>filtered</code> and <code>mini</code> always filter to high evidence)</li>
+<li>High-evidence filtering uses anchor scores for cluster-promoted rows; <code>high_evidence</code> only toggles the <code>full</code> table (<code>filtered</code> and <code>mini</code> always filter to high evidence)</li>
 <li>Default Biota biological score is capped at <code>1.0</code> (was <code>1.007276</code>)</li>
-<li>Computed real per-row evidence <code>coverage</code> (<code>present_weight / weight_sum</code>) in <code>compute_weighted_components()</code>, added optional <code>na_prior</code> shrinkage and Cauchy RT/<code>m/z</code> error decay (<code>compute_rt_mz_penalty()</code>), supported <code>"corroborated"</code> and <code>"noisy_or"</code> spectral score fusion plus SIRIUS Zodiac modulation, scored all 15 taxonomic ranks (including <code>infraorder</code>, <code>subfamily</code>, <code>subtribe</code>, <code>subgenus</code>, <code>subspecies</code>), weighted neighbor consistency in <code>clean_bio()</code> by edge similarity, used complete-linkage 1D RT clustering in <code>resolve_cross_rt_duplicate_candidates()</code>, and filtered trace sample attributions in <code>prepare_taxa()</code> via <code>min_rel_intensity</code></li>
+<li>Added helpers for per-row evidence <code>coverage</code> (<code>present_weight / weight_sum</code>, <code>compute_weighted_components()</code>), <code>na_prior</code> shrinkage, Cauchy RT/<code>m/z</code> error decay (<code>compute_rt_mz_penalty()</code>), <code>"corroborated"</code> and <code>"noisy_or"</code> spectral score fusion, and SIRIUS Zodiac modulation; these are not yet wired into <code>weight_annotations()</code>. Scored all 15 taxonomic ranks (including <code>infraorder</code>, <code>subfamily</code>, <code>subtribe</code>, <code>subgenus</code>, <code>subspecies</code>), weighted neighbor consistency in <code>clean_bio()</code> by edge similarity, used complete-linkage 1D RT clustering in <code>resolve_cross_rt_duplicate_candidates()</code>, and filtered trace sample attributions in <code>prepare_taxa()</code> via <code>min_rel_intensity</code></li>
 </ul></li>
 <li><strong>Masses and spectra</strong>:
 <ul>
@@ -729,7 +742,7 @@ ul.task-list li input[type="checkbox"] {
 <li><p>Added Sirius spectral results support</p></li>
 <li><p>Added special “Biota” superdomain handling for shared core metabolism</p></li>
 <li><p><code>annotate_masses()</code> now enforces graph-level adduct consistency across connected edge hypotheses (removing globally impossible combinations while preserving consistent exotic states) and canonicalizes adduct states by parsed/net summed modifications so reordered loss/cluster text forms are treated as equivalent</p></li>
-<li><p>Enhanced <code>sanitize_spectra()</code> with adaptive noise filtering:</p>
+<li><p><code>sanitize_spectra()</code> gained adaptive noise filtering:</p>
 <ul>
 <li>Dynamic intensity thresholds (MAD-based, now default when <code>cutoff = NULL</code>)</li>
 <li>Low noise removal targets repetitive instrumental artifacts</li>

@@ -622,14 +622,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   name_source = get_params(step = "create_edges_spectra")\$names\$source,
   name_target = get_params(step = "create_edges_spectra")\$names\$target,
   method = get_params(step = "create_edges_spectra")\$similarities\$methods\$edges,
+  threshold = get_params(step = "create_edges_spectra")\$similarities\$thresholds\$edges,
+  matched_peaks = get_params(step =
+    "create_edges_spectra")\$similarities\$thresholds\$matched_peaks,
   ppm = get_params(step = "create_edges_spectra")\$ms\$tolerances\$mass\$ppm\$ms2,
   dalton = get_params(step = "create_edges_spectra")\$ms\$tolerances\$mass\$dalton\$ms2,
   cutoff = get_params(step = "create_edges_spectra")\$ms\$thresholds\$ms2\$intensity,
   min_fragments = get_params(step =
     "create_edges_spectra")\$ms\$thresholds\$ms2\$min_fragments,
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
-  seed = NULL
+  seed = 42L
 )
 </code></pre>
 </section>
@@ -678,6 +681,22 @@ character Similarity method to use
 </tr>
 <tr>
 <td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="threshold">threshold</code>
+</td>
+<td>
+numeric Minimal similarity score of an edge.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="matched_peaks">matched_peaks</code>
+</td>
+<td>
+integer Minimal number of matched peaks of an edge.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
 <code id="ppm">ppm</code>
 </td>
 <td>
@@ -713,7 +732,7 @@ integer Minimum number of fragment peaks a spectrum must have after cleaning to 
 <code id="resolution">resolution</code>
 </td>
 <td>
-numeric Resolution parameter for the Leiden/Louvain algorithm (higher values -&gt; more, smaller communities). Default: 0.1.
+numeric Resolution of the weighted modularity optimized by Leiden community detection; 1 is standard modularity, higher values give more, smaller communities. Default: 1.
 </td>
 </tr>
 <tr>
@@ -729,7 +748,7 @@ integer Number of iterations for the Leiden algorithm. Ignored for Louvain. Defa
 <code id="seed">seed</code>
 </td>
 <td>
-integer Random seed for reproducible clustering. If <code>NULL</code>, a random seed is used. Default: NULL.
+integer Random seed for the community detection. <code>NULL</code> uses the session RNG state, so results vary between runs. Default: 42.
 </td>
 </tr>
 </tbody></table>

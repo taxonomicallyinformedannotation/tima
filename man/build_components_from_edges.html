@@ -616,9 +616,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   edges,
   name_source = "feature_source",
   name_target = "feature_target",
-  resolution = 0.1,
+  resolution = 1,
   n_iterations = 2L,
-  seed = NULL,
+  seed = 42L,
   label_column = "componentindex",
   cut_to_communities = FALSE
 )
@@ -656,7 +656,7 @@ Column name containing target feature identifiers.
 <code id="resolution">resolution</code>
 </td>
 <td>
-Resolution parameter for weighted community detection.
+Resolution of the weighted modularity optimized by Leiden community detection (Traag et al.&nbsp;2019, <a href="https://doi.org/10.1038/s41598-019-41695-z">doi:10.1038/s41598-019-41695-z</a>). 1 is standard modularity; higher values give more, smaller communities.
 </td>
 </tr>
 <tr>
@@ -672,7 +672,7 @@ Number of iterations for the community-detection algorithm.
 <code id="seed">seed</code>
 </td>
 <td>
-Random seed for reproducible clustering.
+Random seed for the community detection. <code>NULL</code> uses the session RNG state, so results vary between runs.
 </td>
 </tr>
 <tr>

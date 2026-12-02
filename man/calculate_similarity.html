@@ -699,7 +699,7 @@ numeric PPM tolerance for peak matching
 <code id="return_matched_peaks">return_matched_peaks</code>
 </td>
 <td>
-logical Return matched peaks count? Not compatible with ‘entropy’ method. Default: FALSE
+logical Return matched peaks count? Default: FALSE
 </td>
 </tr>
 <tr>
@@ -714,7 +714,7 @@ Additional arguments (currently unused)
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
-<p>Scalar numeric similarity score (0-1) when <code>return_matched_peaks = FALSE</code>. When <code>return_matched_peaks = TRUE</code>, methods <code>“gnps”</code> and <code>“cosine”</code> return a numeric vector of length 4 <code>c(score, matches, score_forward, score_reverse)</code> (or <code>c(0.0, 0)</code> when an input spectrum has zero rows), while <code>“entropy”</code> returns the scalar similarity score from <code>msentropy</code> (or <code>c(0.0, 0)</code> on zero rows or error). Falls back to <code>0.0</code> (or zero-vector) if calculation fails.</p>
+<p>Scalar numeric similarity score (0-1) when <code>return_matched_peaks = FALSE</code>. When <code>return_matched_peaks = TRUE</code>, methods <code>“gnps”</code> and <code>“cosine”</code> return a numeric vector of length 4 <code>c(score, matches, score_forward, score_reverse)</code> (or <code>c(0.0, 0)</code> when an input spectrum has zero rows), while <code>“entropy”</code> returns <code>c(score, matches)</code>, with <code>matches</code> the number of one-to-one unshifted peak matches. Falls back to <code>0.0</code> (or zero-vector) if calculation fails.</p>
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
