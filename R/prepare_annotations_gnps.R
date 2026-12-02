@@ -7,6 +7,7 @@
 #' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include get_params.R
+#' @include prepare_annotations_utils.R
 #' @include select_annotations_columns.R
 #' @include logs_utils.R
 #' @include safe_fread.R
@@ -61,33 +62,18 @@ prepare_annotations_gnps <- function(
 ) {
   .assert_single_char(output, "output")
 
-  validate_file_existence(
-    file_list = list(
-      str_stereo = str_stereo,
-      str_met = str_met,
-      str_tax_cla = str_tax_cla,
-      str_tax_npc = str_tax_npc
-    ),
-    allow_null = FALSE
+  .validate_structure_files(
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
   )
 
   ctx <- log_operation("prepare_annotations_gnps", n_files = length(input))
 
   if (length(input) > 0L && all(file.exists(unlist(input)))) {
     ## See https://github.com/CCMS-UCSD/GNPS_Workflows/issues/747
-    table <- Map(
-      function(x, y) {
-        safe_fread(
-          file = x,
-          file_type = paste0("GNPS results file ", y),
-          na.strings = c("", "NA"),
-          colClasses = "character"
-        )
-      },
-      input,
-      seq_along(input)
-    ) |>
-      tidytable::bind_rows() |>
+    table <- .read_annotation_tables(input, "GNPS results file") |>
       .add_gnps_error_mz() |>
       tidytable::select(
         tidyselect::any_of(
@@ -134,12 +120,11 @@ prepare_annotations_gnps <- function(
 
   log_complete(ctx, n_annotations = nrow(table))
 
-  export_params(
-    parameters = get_params(step = "prepare_annotations_gnps"),
+  .export_prepared_annotations(
+    table = table,
+    output = output,
     step = "prepare_annotations_gnps"
   )
-  export_output(x = table, file = output[[1L]])
-  output[[1L]]
 }
 
 #' Compute the GNPS precursor m/z error in Da

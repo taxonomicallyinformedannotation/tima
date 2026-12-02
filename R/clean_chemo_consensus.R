@@ -122,19 +122,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   fids <- df_out$feature_id
   row_comp <- comp_ids[fastmatch::fmatch(fids, comp_fids)]
 
-  has_ms2 <- if ("candidate_score_similarity" %in% names(df_out)) {
-    sim <- .parse_numeric_vector(df_out$candidate_score_similarity)
-    !is.na(sim) & sim > 0
-  } else {
-    rep.int(FALSE, n)
-  }
-  if ("candidate_score_sirius_csi" %in% names(df_out)) {
-    has_ms2 <- has_ms2 | !is.na(df_out$candidate_score_sirius_csi)
-  }
-  if ("candidate_score_sirius_confidence" %in% names(df_out)) {
-    conf <- .parse_numeric_vector(df_out$candidate_score_sirius_confidence)
-    has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
-  }
+  has_ms2 <- .has_ms2_evidence(df_out)
 
   has_mz_adduct_fallback <- has_mz_col && has_adduct_col
   if (!has_exact_mass_col) {

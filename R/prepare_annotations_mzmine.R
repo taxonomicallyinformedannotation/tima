@@ -7,6 +7,7 @@
 #' @include columns_utils.R
 #' @include coerce_utils.R
 #' @include get_params.R
+#' @include prepare_annotations_utils.R
 #' @include select_annotations_columns.R
 #' @include logs_utils.R
 #' @include safe_fread.R
@@ -61,32 +62,17 @@ prepare_annotations_mzmine <- function(
 ) {
   .assert_single_char(output, "output")
 
-  validate_file_existence(
-    file_list = list(
-      str_stereo = str_stereo,
-      str_met = str_met,
-      str_tax_cla = str_tax_cla,
-      str_tax_npc = str_tax_npc
-    ),
-    allow_null = FALSE
+  .validate_structure_files(
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
   )
 
   ctx <- log_operation("prepare_annotations_mzmine", n_files = length(input))
 
   if (length(input) > 0L && all(file.exists(unlist(input)))) {
-    table <- Map(
-      function(x, y) {
-        safe_fread(
-          file = x,
-          file_type = paste0("mzmine results file ", y),
-          na.strings = c("", "NA"),
-          colClasses = "character"
-        )
-      },
-      input,
-      seq_along(input)
-    ) |>
-      tidytable::bind_rows() |>
+    table <- .read_annotation_tables(input, "mzmine results file") |>
       .prepare_mzmine_raw_table() |>
       select_annotations_columns(
         str_stereo = str_stereo,
@@ -103,12 +89,11 @@ prepare_annotations_mzmine <- function(
 
   log_complete(ctx, n_annotations = nrow(table))
 
-  export_params(
-    parameters = get_params(step = "prepare_annotations_mzmine"),
+  .export_prepared_annotations(
+    table = table,
+    output = output,
     step = "prepare_annotations_mzmine"
   )
-  export_output(x = table, file = output[[1L]])
-  output[[1L]]
 }
 
 #' Map raw MZmine columns onto TIMA annotation schema
@@ -117,53 +102,56 @@ prepare_annotations_mzmine <- function(
   n_rows <- nrow(raw_df)
   na_chr <- rep.int(NA_character_, n_rows)
 
-  pick_col <- function(candidates) {
-    hit <- candidates[candidates %in% names(raw_df)]
-    if (length(hit) == 0L) {
-      return(na_chr)
-    }
-    as.character(raw_df[[hit[[1L]]]])
-  }
-
-  cand_lib <- trimws(pick_col(c("library", "spectral_db", "database")))
+  cand_lib <- trimws(.pick_first_col(
+    raw_df,
+    c("library", "spectral_db", "database")
+  ))
   cand_lib[is.na(cand_lib) | !nzchar(cand_lib)] <- "mzmine"
 
-  mz_err <- .parse_numeric_vector(pick_col(c("mz_diff", "mz_error")))
+  mz_err <- .parse_numeric_vector(.pick_first_col(
+    raw_df,
+    c("mz_diff", "mz_error")
+  ))
   if (all(is.na(mz_err))) {
-    ppm_err <- .parse_numeric_vector(pick_col(c("mz_diff_ppm", "mz_error_ppm")))
-    prec_mz <- .parse_numeric_vector(pick_col(c("precursor_mz", "mz")))
+    ppm_err <- .parse_numeric_vector(.pick_first_col(
+      raw_df,
+      c("mz_diff_ppm", "mz_error_ppm")
+    ))
+    prec_mz <- .parse_numeric_vector(.pick_first_col(
+      raw_df,
+      c("precursor_mz", "mz")
+    ))
     mz_err <- ppm_err * 1E-6 * prec_mz
   }
 
-  rt_err <- .parse_numeric_vector(pick_col(c("rt_diff", "rt_error")))
+  rt_err <- .parse_numeric_vector(.pick_first_col(
+    raw_df,
+    c("rt_diff", "rt_error")
+  ))
   matched_peaks <- .parse_integer_vector(
-    pick_col(c("matched_signals", "matched_peaks"))
+    .pick_first_col(raw_df, c("matched_signals", "matched_peaks"))
   )
 
-  raw_ik <- trimws(pick_col(c("inchi_key", "inchikey")))
-  valid_ik <- !is.na(raw_ik) &
-    grepl("^[A-Z]{14}-[A-Z]{10}-[A-Z]$", raw_ik, perl = TRUE)
-  ik_conn <- na_chr
-  ik_no_stereo <- na_chr
-  ik_conn[valid_ik] <- substr(raw_ik[valid_ik], 1L, 14L)
-  ik_no_stereo[valid_ik] <- paste0(
-    ik_conn[valid_ik],
-    "-",
-    substr(raw_ik[valid_ik], 27L, 27L)
-  )
+  ik_parts <- .extract_inchikey_parts(.pick_first_col(
+    raw_df,
+    c("inchi_key", "inchikey")
+  ))
 
   tidytable::tidytable(
-    feature_id = pick_col(c("id", "feature_id")),
-    candidate_structure_name = pick_col("compound_name"),
-    candidate_structure_smiles_no_stereo = pick_col("smiles"),
-    candidate_structure_inchikey_connectivity_layer = ik_conn,
-    candidate_structure_inchikey_no_stereo = ik_no_stereo,
-    candidate_structure_molecular_formula = pick_col(c(
-      "mol_formula",
-      "formula"
-    )),
-    candidate_adduct = pick_col("adduct"),
-    candidate_score_similarity = pick_col("score"),
+    feature_id = .pick_first_col(raw_df, c("id", "feature_id")),
+    candidate_structure_name = .pick_first_col(raw_df, "compound_name"),
+    candidate_structure_smiles_no_stereo = .pick_first_col(raw_df, "smiles"),
+    candidate_structure_inchikey_connectivity_layer = ik_parts$connectivity,
+    candidate_structure_inchikey_no_stereo = ik_parts$no_stereo,
+    candidate_structure_molecular_formula = .pick_first_col(
+      raw_df,
+      c(
+        "mol_formula",
+        "formula"
+      )
+    ),
+    candidate_adduct = .pick_first_col(raw_df, "adduct"),
+    candidate_score_similarity = .pick_first_col(raw_df, "score"),
     candidate_library = cand_lib,
     candidate_structure_error_mz = mz_err,
     candidate_structure_error_rt = rt_err,

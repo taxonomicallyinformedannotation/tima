@@ -7,6 +7,7 @@
 #'
 #' @include get_params.R
 #' @include predicates_utils.R
+#' @include prepare_annotations_utils.R
 #' @include select_annotations_columns.R
 #' @include logs_utils.R
 #' @include safe_fread.R
@@ -105,29 +106,13 @@ prepare_annotations_spectra <- function(
 
   .assert_single_char(output, "output")
 
-  str_files <- list(
+  .validate_structure_files(
     str_stereo = str_stereo,
     str_met = str_met,
     str_tax_cla = str_tax_cla,
-    str_tax_npc = str_tax_npc
+    str_tax_npc = str_tax_npc,
+    missing_header = "structure file(s) not found"
   )
-
-  # Check all are single strings
-  validate_all_single_strings(str_files, "Structure file parameter(s)")
-
-  # Check all files exist
-  str_files_vec <- unlist(str_files)
-  missing_str_files <- str_files_vec[!file.exists(str_files_vec)]
-  if (length(missing_str_files) > 0L) {
-    cli::cli_abort(
-      c(
-        "structure file(s) not found",
-        "x" = paste(missing_str_files, collapse = ", ")
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
 
   log_info(
     "Preparing spectral matching annotations from %d file(s)",
@@ -195,13 +180,11 @@ prepare_annotations_spectra <- function(
     ) |>
     tidytable::filter(!is.na(candidate_structure_inchikey_connectivity_layer))
 
-  export_params(
-    parameters = get_params(step = "prepare_annotations_spectra"),
+  .export_prepared_annotations(
+    table = table,
+    output = output,
     step = "prepare_annotations_spectra"
   )
-  export_output(x = table, file = output[[1L]])
-
-  output[[1L]]
 }
 
 prepare_spectral_annotation_chunk <- function(file, annotation_cols) {

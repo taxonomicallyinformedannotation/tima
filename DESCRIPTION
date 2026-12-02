@@ -187,6 +187,7 @@ Collate:
     'mztab_parser.R'
     'mztab_validate.R'
     'pre_harmonize_names_sirius.R'
+    'prepare_annotations_utils.R'
     'prepare_annotations_gnps.R'
     'prepare_annotations_mzmine.R'
     'read_mztab.R'

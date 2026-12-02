@@ -15,6 +15,7 @@
 #'
 #' @include coerce_utils.R
 #' @include get_params.R
+#' @include prepare_annotations_utils.R
 #' @include read_mztab.R
 #' @include export_output.R
 #' @include select_annotations_columns.R
@@ -71,14 +72,11 @@ prepare_annotations_mztab <- function(
   validate_character(output, param_name = "output")
   assert_flag(strict, "strict")
 
-  validate_file_existence(
-    list(
-      str_stereo = str_stereo,
-      str_met = str_met,
-      str_tax_cla = str_tax_cla,
-      str_tax_npc = str_tax_npc
-    ),
-    allow_null = FALSE
+  .validate_structure_files(
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
   )
 
   if (
@@ -277,18 +275,10 @@ prepare_annotations_mztab <- function(
 #' @return Character vector of connectivity layers or `NA`.
 #' @keywords internal
 .mztab_inchikey_connectivity <- function(x) {
-  is_ik <- !is.na(x) &
-    grepl("^[A-Z]{14}(-[A-Z]{10}-[A-Z])?$", x, perl = TRUE)
-  out <- rep.int(NA_character_, length(x))
-  out[is_ik] <- substr(x[is_ik], 1L, 14L)
-  out
+  .extract_inchikey_parts(x)$connectivity
 }
 
 #' @keywords internal
 .mztab_pick_col <- function(df, candidates) {
-  col <- candidates[candidates %in% names(df)]
-  if (length(col) == 0L) {
-    return(rep(NA_character_, nrow(df)))
-  }
-  as.character(df[[col[[1L]]]])
+  .pick_first_col(df = df, candidates = candidates)
 }
