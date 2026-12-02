@@ -1,6 +1,7 @@
 # ── Internal helpers ──
 
 #' Expand summarized (pipe-separated) results to one row per candidate
+#' @include coerce_utils.R
 #' @keywords internal
 .mztab_expand_summarized <- function(results) {
   # Heuristic: if any candidate/rank/score column contains "|", the table was
@@ -174,7 +175,7 @@
     },
     charge = "null",
     retention_time_in_seconds = if ("feature_rt" %in% colnames(first_rows)) {
-      suppressWarnings(as.character(as.numeric(first_rows$feature_rt) * 60))
+      as.character(.parse_numeric_vector(first_rows$feature_rt) * 60)
     } else {
       rep("null", length(feature_ids))
     },
@@ -324,9 +325,9 @@
     .mztab_norm_scalar(x)
   }
 
-  exact_mass_raw <- suppressWarnings(as.numeric(.mztab_safe_scalar(ann[[
+  exact_mass_raw <- .parse_numeric_vector(.mztab_safe_scalar(ann[[
     "candidate_structure_exact_mass"
-  ]])))
+  ]]))
   adduct_raw <- .mztab_safe_scalar(ann[["candidate_adduct"]])
   theo_mz <- rep.int("null", n_ann_rows)
   valid_idx <- which(
@@ -351,7 +352,7 @@
       adducts = ad_v[first_p]
     )
     u_theo[!is.finite(u_theo)] <- NA_real_
-    u_theo_chr <- suppressWarnings(as.character(round(u_theo, 6)))
+    u_theo_chr <- as.character(round(u_theo, 6))
     u_theo_chr[is.na(u_theo_chr) | !nzchar(u_theo_chr)] <- "null"
     theo_mz[valid_idx] <- u_theo_chr[fastmatch::fmatch(pair_key, u_keys)]
   }
@@ -570,7 +571,7 @@
     valid_res <- which(!is.na(res_fid_idx))
     if (length(valid_res) > 0L) {
       if ("score_final" %in% colnames(results_src)) {
-        rs <- suppressWarnings(as.numeric(results_src$score_final[valid_res]))
+        rs <- .parse_numeric_vector(results_src$score_final[valid_res])
         rs[is.na(rs)] <- -Inf
         ord_res <- order(res_fid_idx[valid_res], -rs, method = "radix")
         valid_res_sorted <- valid_res[ord_res]
@@ -580,8 +581,8 @@
       } else {
         first_res <- valid_res[!duplicated(res_fid_idx[valid_res])]
       }
-      em <- suppressWarnings(
-        as.numeric(results_src$candidate_structure_exact_mass[first_res])
+      em <- .parse_numeric_vector(
+        results_src$candidate_structure_exact_mass[first_res]
       )
       fin <- is.finite(em)
       if (any(fin)) {
@@ -617,9 +618,7 @@
   ad_vec <- .mztab_norm_scalar(sme_src$adduct_ion)
   sme_id_vec <- .mztab_norm_scalar(sme_src$SME_ID)
   method_vec <- .mztab_norm_scalar(sme_src$identification_method)
-  score_raw <- suppressWarnings(
-    as.numeric(sme_src[["id_confidence_measure[1]"]])
-  )
+  score_raw <- .parse_numeric_vector(sme_src[["id_confidence_measure[1]"]])
 
   score_and_reliability <- function(idx) {
     best_score <- score_raw[idx]
@@ -671,15 +670,11 @@
   }
 
   # General case: sort all rows by (fid_idx, rank_num, -score_num, sme_num)
-  rank_num <- suppressWarnings(as.numeric(sme_src$rank))
+  rank_num <- .parse_numeric_vector(sme_src$rank)
   rank_num[is.na(rank_num)] <- Inf
   score_num <- score_raw
   score_num[!is.finite(score_num)] <- -Inf
-  sme_num <- if (is.integer(sme_src$SME_ID)) {
-    sme_src$SME_ID
-  } else {
-    suppressWarnings(as.integer(sme_src$SME_ID))
-  }
+  sme_num <- .parse_integer_vector(sme_src$SME_ID)
   sme_num[is.na(sme_num)] <- .Machine$integer.max
 
   ord <- order(fid_idx, rank_num, -score_num, sme_num, method = "radix")

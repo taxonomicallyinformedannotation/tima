@@ -1,6 +1,7 @@
 #' Resolve tied candidates via cross-feature neutral-mass anchors
 #'
 #' @include clean_chemo_preprocessing.R
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include constants.R
 #' @include logs_utils.R
@@ -1071,7 +1072,7 @@ build_mini_results_table <- function(
   if (
     nrow(results_filtered) > 0L && "feature_id" %in% names(results_filtered)
   ) {
-    rank_num <- suppressWarnings(as.integer(results_filtered$rank_final))
+    rank_num <- .parse_integer_vector(results_filtered$rank_final)
     score_final_num <- if ("score_final" %in% names(results_filtered)) {
       -.as_numeric_dedup(results_filtered$score_final)
     } else if ("score_weighted_chemo" %in% names(results_filtered)) {
@@ -1363,9 +1364,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   row_comp <- comp_ids[fastmatch::fmatch(fids, comp_fids)]
 
   has_ms2 <- if ("candidate_score_similarity" %in% names(df_out)) {
-    sim <- suppressWarnings(
-      .as_numeric_dedup(df_out$candidate_score_similarity)
-    )
+    sim <- .parse_numeric_vector(df_out$candidate_score_similarity)
     !is.na(sim) & sim > 0
   } else {
     rep.int(FALSE, n)
@@ -1374,9 +1373,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     has_ms2 <- has_ms2 | !is.na(df_out$candidate_score_sirius_csi)
   }
   if ("candidate_score_sirius_confidence" %in% names(df_out)) {
-    conf <- suppressWarnings(.as_numeric_dedup(
-      df_out$candidate_score_sirius_confidence
-    ))
+    conf <- .parse_numeric_vector(df_out$candidate_score_sirius_confidence)
     has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
   }
 
@@ -1446,9 +1443,9 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   base_cm_key <- (c_id - 1L) * n_m + m_id
 
   row_rt <- if ("rt" %in% names(df_out)) {
-    suppressWarnings(.as_numeric_dedup(df_out$rt))
+    .parse_numeric_vector(df_out$rt)
   } else if ("feature_rt" %in% names(df_out)) {
-    suppressWarnings(.as_numeric_dedup(df_out$feature_rt))
+    .parse_numeric_vector(df_out$feature_rt)
   } else {
     rep.int(NA_real_, n)
   }
@@ -1702,7 +1699,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
 .cross_rt_row_priority_and_weights <- function(df) {
   n <- nrow(df)
   sim <- if ("candidate_score_similarity" %in% names(df)) {
-    suppressWarnings(.as_numeric_dedup(df$candidate_score_similarity))
+    .parse_numeric_vector(df$candidate_score_similarity)
   } else {
     rep.int(NA_real_, n)
   }
@@ -1714,13 +1711,11 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     has_ms2 <- has_ms2 | !is.na(df$candidate_score_sirius_csi)
   }
   if ("candidate_score_sirius_confidence" %in% names(df)) {
-    conf <- suppressWarnings(
-      .as_numeric_dedup(df$candidate_score_sirius_confidence)
-    )
+    conf <- .parse_numeric_vector(df$candidate_score_sirius_confidence)
     has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
   }
   swc <- if ("score_weighted_chemo" %in% names(df)) {
-    suppressWarnings(.as_numeric_dedup(df$score_weighted_chemo))
+    .parse_numeric_vector(df$score_weighted_chemo)
   } else {
     rep.int(0, n)
   }
@@ -1730,7 +1725,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   swc_w[!is.finite(swc_w)] <- 0
 
   spi <- if ("candidate_score_pseudo_initial" %in% names(df)) {
-    suppressWarnings(.as_numeric_dedup(df$candidate_score_pseudo_initial))
+    .parse_numeric_vector(df$candidate_score_pseudo_initial)
   } else {
     rep.int(0, n)
   }
@@ -1740,7 +1735,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   spi_w[!is.finite(spi_w)] <- 0
 
   err_rt <- if ("candidate_structure_error_rt" %in% names(df)) {
-    abs(suppressWarnings(.as_numeric_dedup(df$candidate_structure_error_rt)))
+    abs(.parse_numeric_vector(df$candidate_structure_error_rt))
   } else {
     rep.int(Inf, n)
   }
@@ -1748,7 +1743,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   q_rt <- ifelse(is.finite(err_rt), 1 / (1 + err_rt), 0)
 
   err_mz <- if ("candidate_structure_error_mz" %in% names(df)) {
-    abs(suppressWarnings(.as_numeric_dedup(df$candidate_structure_error_mz)))
+    abs(.parse_numeric_vector(df$candidate_structure_error_mz))
   } else {
     rep.int(Inf, n)
   }
@@ -2375,9 +2370,9 @@ resolve_cross_rt_duplicate_candidates <- function(
     return(df_ranked)
   }
   row_rt <- if ("rt" %in% names(df_ranked)) {
-    suppressWarnings(.as_numeric_dedup(df_ranked$rt))
+    .parse_numeric_vector(df_ranked$rt)
   } else if ("feature_rt" %in% names(df_ranked)) {
-    suppressWarnings(.as_numeric_dedup(df_ranked$feature_rt))
+    .parse_numeric_vector(df_ranked$feature_rt)
   } else {
     return(df_ranked)
   }
@@ -2675,9 +2670,9 @@ drop_cross_rt_duplicate_final_candidates <- function(
     return(df_filtered)
   }
   row_rt <- if ("rt" %in% names(df_filtered)) {
-    suppressWarnings(.as_numeric_dedup(df_filtered$rt))
+    .parse_numeric_vector(df_filtered$rt)
   } else if ("feature_rt" %in% names(df_filtered)) {
-    suppressWarnings(.as_numeric_dedup(df_filtered$feature_rt))
+    .parse_numeric_vector(df_filtered$feature_rt)
   } else {
     return(df_filtered)
   }

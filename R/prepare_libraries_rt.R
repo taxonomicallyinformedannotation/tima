@@ -6,6 +6,7 @@
 #'     structures, and creates both RT libraries and pseudo structure-organism
 #'     pairs for RT-based annotation.
 #'
+#' @include coerce_utils.R
 #' @include get_params.R
 #' @include read_mgf_opti.R
 #' @include process_smiles.R
@@ -211,7 +212,7 @@ prepare_libraries_rt <- function(
       data.table::set(df_tmp, j = "rt", value = NA_real_)
     }
 
-    rt_num <- suppressWarnings(as.numeric(df_tmp$rt))
+    rt_num <- .parse_numeric_vector(df_tmp$rt)
     data.table::set(df_tmp, j = "rt", value = rt_num)
     data.table::set(df_tmp, j = "type", value = type)
 
@@ -248,12 +249,15 @@ prepare_libraries_rt <- function(
     missing_n <- nrow(df_missing)
 
     if (missing_n > 0L) {
-      log_warn(
-        "There are %d entries without InChIKey.
-        We would recommend you adding them but will try completing.
-        We will query them on the fly, this might take some time.",
+      msg <- sprintf(
+        paste(
+          "There are %d entries without InChIKey.",
+          "We would recommend adding them; querying them on the fly."
+        ),
         missing_n
       )
+      log_warn(msg)
+      warning(msg, call. = FALSE)
 
       smiles <- unique(df_missing$smiles)
       smiles_df <- tidytable::tidytable(
@@ -303,10 +307,12 @@ prepare_libraries_rt <- function(
     missing_n2 <- sum(is.na(df_completed$structure_inchikey))
 
     if (missing_n2 > 0L) {
-      log_warn(
+      msg2 <- sprintf(
         "There were still %d entries for which no InChIKey could be found.",
         missing_n2
       )
+      log_warn(msg2)
+      warning(msg2, call. = FALSE)
     }
 
     df_completed

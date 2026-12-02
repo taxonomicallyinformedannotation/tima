@@ -222,14 +222,15 @@ calculate_mass_of_m <- function(
   vapply(
     adducts,
     function(a) {
-      p <- tryCatch(
-        if (suppress_warn) {
-          suppressWarnings(parse_adduct(a))
+      p <- if (is.character(a) && length(a) == 1L && !is.na(a) && nzchar(a)) {
+        if (isTRUE(suppress_warn)) {
+          .with_quiet_adduct_parse(parse_adduct(a))
         } else {
           parse_adduct(a)
-        },
-        error = function(...) NULL
-      )
+        }
+      } else {
+        NULL
+      }
       if (
         is.null(p) ||
           all(p == 0L) ||

@@ -4,7 +4,7 @@
 \alias{calculate_formula_mass}
 \title{Calculate monoisotopic exact mass from chemical formulas}
 \usage{
-calculate_formula_mass(x)
+calculate_formula_mass(x, warn_invalid = TRUE)
 }
 \description{
 Calculate monoisotopic exact mass from chemical formulas

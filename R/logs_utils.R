@@ -442,12 +442,13 @@ log_similarity_distribution <- function(scores, title) {
 #' @param count_col Name of the count column to use as denominator.
 #' @param out_col Name of the output percentage column.
 #' @return Data frame with a new percentage column (formatted as xx.xx%).
+#' @include coerce_utils.R
 add_percentage_column <- function(df, count_col, out_col = "Pct") {
   if (!is.data.frame(df) || !count_col %in% names(df)) {
     return(df)
   }
 
-  counts <- suppressWarnings(as.numeric(df[[count_col]]))
+  counts <- .parse_numeric_vector(df[[count_col]])
   total <- sum(counts, na.rm = TRUE)
   pct <- if (is.finite(total) && total > 0) {
     100 * counts / total

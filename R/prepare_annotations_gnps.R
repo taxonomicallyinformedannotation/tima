@@ -4,6 +4,7 @@
 #'     by standardizing column names, integrating structure metadata, and
 #'     formatting for downstream TIMA annotation workflows.
 #'
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include get_params.R
 #' @include select_annotations_columns.R
@@ -156,8 +157,9 @@ prepare_annotations_gnps <- function(
     df$candidate_structure_error_mz <- rep.int(NA_real_, nrow(df))
     return(df)
   }
-  df$candidate_structure_error_mz <- suppressWarnings(
-    as.numeric(df$MZErrorPPM) * 1E-6 * as.numeric(df$Precursor_MZ)
-  )
+  df$candidate_structure_error_mz <-
+    .parse_numeric_vector(df$MZErrorPPM) *
+    1E-6 *
+    .parse_numeric_vector(df$Precursor_MZ)
   df
 }

@@ -353,19 +353,26 @@ prepare_annotations_sirius <-
 }
 
 read_sirius_internal_file <- function(input_directory, internal_file) {
-  from_zip <- tryCatch(
-    {
-      con <- unz(description = input_directory, filename = internal_file)
-      suppressWarnings(.read_sirius_tabular(con))
-    },
-    error = function(e) {
-      invisible(e)
-      NULL
-    }
-  )
+  if (!dir.exists(input_directory)) {
+    from_zip <- tryCatch(
+      {
+        con <- unz(description = input_directory, filename = internal_file)
+        .read_sirius_tabular(con)
+      },
+      error = function(e) {
+        log_debug(
+          "Could not read '%s' from archive '%s': %s",
+          internal_file,
+          input_directory,
+          conditionMessage(e)
+        )
+        NULL
+      }
+    )
 
-  if (!is.null(from_zip)) {
-    return(from_zip)
+    if (!is.null(from_zip)) {
+      return(from_zip)
+    }
   }
 
   path <- file.path(input_directory, internal_file)

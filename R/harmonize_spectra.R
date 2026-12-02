@@ -4,6 +4,7 @@
 #'     column names to standardized field names. Handles different naming
 #'     conventions across spectral libraries.
 #'
+#' @include coerce_utils.R
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include process_smiles.R
@@ -151,7 +152,7 @@ harmonize_spectra <- function(
   po_vec <- spectra[[col_po]]
   u_po <- unique(po_vec)
   u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
-    (suppressWarnings(as.numeric(u_po)) %in% target_num_po)
+    (.parse_numeric_vector(u_po) %in% target_num_po)
   m_po <- fastmatch::fmatch(po_vec, u_po)
   keep_idx <- which(u_keep[m_po])
 

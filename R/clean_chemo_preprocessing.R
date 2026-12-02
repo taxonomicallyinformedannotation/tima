@@ -23,6 +23,7 @@
 #'     clean_chemo.
 #'     Checks data types, ranges, and logical consistency.
 #'
+#' @include coerce_utils.R
 #' @include errors_utils.R
 #' @include parse_adduct.R
 #' @include rank_candidates.R
@@ -242,8 +243,8 @@ filter_ms1_annotations <- function(
   has_ms2 <- if (
     "candidate_score_similarity" %in% names(annot_table_wei_chemo)
   ) {
-    sim <- suppressWarnings(
-      .as_numeric_dedup(annot_table_wei_chemo$candidate_score_similarity)
+    sim <- .parse_numeric_vector(
+      annot_table_wei_chemo$candidate_score_similarity
     )
     !is.na(sim) & sim > 0
   } else {
@@ -254,8 +255,8 @@ filter_ms1_annotations <- function(
       !is.na(annot_table_wei_chemo$candidate_score_sirius_csi)
   }
   if ("candidate_score_sirius_confidence" %in% names(annot_table_wei_chemo)) {
-    conf <- suppressWarnings(
-      as.numeric(annot_table_wei_chemo$candidate_score_sirius_confidence)
+    conf <- .parse_numeric_vector(
+      annot_table_wei_chemo$candidate_score_sirius_confidence
     )
     has_ms2 <- has_ms2 | (!is.na(conf) & conf > 0)
   }
@@ -345,7 +346,7 @@ rank_and_deduplicate <- function(df) {
   fids <- df_result$feature_id
   u_fids <- unique(fids)
   fid_id <- fastmatch::fmatch(fids, u_fids)
-  si <- suppressWarnings(as.numeric(df_result$candidate_score_pseudo_initial))
+  si <- .parse_numeric_vector(df_result$candidate_score_pseudo_initial)
   n_res <- nrow(df_result)
 
   valid <- !is.na(si)
@@ -634,10 +635,10 @@ compute_candidate_M <- function(mz, adduct_string) {
   u_add <- unique(add_sub)
   add_id <- fastmatch::fmatch(add_sub, u_add)
 
-  p_mat <- vapply(
+  p_mat <- .with_quiet_adduct_parse(vapply(
     u_add,
     function(add) {
-      p <- suppressWarnings(parse_adduct(add))
+      p <- parse_adduct(add)
       if (is.null(p) || all(p == 0)) {
         c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
       } else {
@@ -651,7 +652,7 @@ compute_candidate_M <- function(mz, adduct_string) {
       }
     },
     numeric(5L)
-  )
+  ))
 
   nc_u <- p_mat[1L, ]
   valid_add <- !is.na(nc_u[add_id])

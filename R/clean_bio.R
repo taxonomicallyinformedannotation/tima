@@ -5,6 +5,7 @@
 #'     network neighbors. Only features with at least 2 neighbors are evaluated.
 #'     Internal helper for weight_annotations().
 #'
+#' @include coerce_utils.R
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include validations_params.R
@@ -404,16 +405,6 @@ clean_bio <- function(
 #' @return Filtered edges data frame
 #'
 #' @keywords internal
-#'
-#' @note
-#' TODO: Potential future enhancement:
-#' Consider implementing more sophisticated filtering criteria:
-#' - Configurable entropy thresholds for spectral quality
-#' - Similarity score minimums
-#' - Evaluate edge filtering during edge creation step (performance vs. correctness trade-off)
-#'
-#' Current implementation uses simple fixed thresholds and works correctly,
-#' but could benefit from domain-specific tuning parameters.
 .filter_edges_for_consistency <- function(
   edges_table,
   min_neighbors = 2L,
@@ -428,7 +419,7 @@ clean_bio <- function(
     ent_ok <- !is.na(ent_raw) & ent_raw > min_entropy
   } else {
     u_ent <- unique(ent_raw)
-    u_num <- suppressWarnings(as.numeric(u_ent))
+    u_num <- .parse_numeric_vector(u_ent)
     u_ok <- !is.na(u_num) & u_num > min_entropy
     ent_ok <- u_ok[fastmatch::fmatch(ent_raw, u_ent)]
   }
@@ -443,9 +434,7 @@ clean_bio <- function(
   if (has_sim_col) {
     # A finite similarity <= 0 is evidence of dissimilarity, not a neighbor.
     # Edges without a similarity (e.g. labelled MS1 edges) stay unweighted.
-    sim_all <- suppressWarnings(as.double(
-      edges_table$candidate_score_similarity
-    ))
+    sim_all <- .parse_numeric_vector(edges_table$candidate_score_similarity)
     keep <- keep & !(is.finite(sim_all) & sim_all <= 0)
   }
 
@@ -463,9 +452,7 @@ clean_bio <- function(
   src_k <- src[keep]
   tgt_k <- tgt[keep]
   sim_k <- if (has_sim_col) {
-    s_num <- suppressWarnings(as.double(
-      edges_table$candidate_score_similarity[keep]
-    ))
+    s_num <- .parse_numeric_vector(edges_table$candidate_score_similarity[keep])
     bad_s <- !is.finite(s_num)
     if (any(bad_s)) {
       s_num[bad_s] <- 1
@@ -598,9 +585,9 @@ clean_bio <- function(
     colnames(edges_filtered) &&
     length(edge_src_ann) > 0L
   edge_w_ann <- if (has_sim_w) {
-    w_num <- suppressWarnings(as.double(
+    w_num <- .parse_numeric_vector(
       edges_filtered$candidate_score_similarity[keep_edge]
-    ))
+    )
     bad_w <- !is.finite(w_num) | w_num <= 0
     if (any(bad_w)) {
       w_num[bad_w] <- 1

@@ -319,9 +319,9 @@
       value = TRUE,
       perl = TRUE
     )
-    existing_db_nums <- suppressWarnings(as.integer(
+    existing_db_nums <- as.integer(
       sub("^database\\[(\\d+)\\]$", "\\1", existing_db_keys, perl = TRUE)
-    ))
+    )
     existing_db_nums <- existing_db_nums[!is.na(existing_db_nums)]
     next_db_n <- if (length(existing_db_nums) > 0L) {
       max(existing_db_nums) + 1L

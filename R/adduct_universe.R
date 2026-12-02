@@ -95,11 +95,11 @@ build_adduct_universe <- function(
 #' Returns NULL if the string cannot be parsed or has zero n_mer/charges.
 #' @keywords internal
 .parse_single_legacy_adduct_row <- function(a) {
-  parsed <- tryCatch(
-    suppressWarnings(parse_adduct(a)),
-    error = function(...) NULL
-  )
-  if (is.null(parsed) || is_parse_failed(parsed)) {
+  if (!is.character(a) || length(a) != 1L || is.na(a) || !nzchar(a)) {
+    return(NULL)
+  }
+  parsed <- .with_quiet_adduct_parse(parse_adduct(a))
+  if (is_parse_failed(parsed)) {
     return(NULL)
   }
   n_mer <- parsed[["n_mer"]]

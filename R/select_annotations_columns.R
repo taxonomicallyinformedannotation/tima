@@ -5,6 +5,7 @@
 #'     recomputing all structure properties from SMILES via RDKit, and
 #'     complementing with structure metadata.
 #'
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include complement_metadata_structures.R
 #' @include process_smiles.R
@@ -371,7 +372,7 @@ recompute_structure_fields_from_smiles <- function(df, cache = NULL) {
     j = "candidate_structure_exact_mass",
     value = .coalesce_recomputed(
       lookup$.recomputed_exact_mass[idx],
-      suppressWarnings(as.numeric(df$candidate_structure_exact_mass))
+      .parse_numeric_vector(df$candidate_structure_exact_mass)
     )
   )
   data.table::set(
@@ -379,7 +380,7 @@ recompute_structure_fields_from_smiles <- function(df, cache = NULL) {
     j = "candidate_structure_xlogp",
     value = .coalesce_recomputed(
       lookup$.recomputed_xlogp[idx],
-      suppressWarnings(as.numeric(df$candidate_structure_xlogp))
+      .parse_numeric_vector(df$candidate_structure_xlogp)
     )
   )
 

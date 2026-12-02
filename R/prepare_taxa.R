@@ -11,6 +11,7 @@
 #'     - Attributes features to multiple organisms based on their relative
 #'       intensities across samples (using metadata)
 #'
+#' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include get_params.R
 #' @include get_organism_taxonomy_ott.R
@@ -447,7 +448,7 @@ prepare_taxa <- function(
         !is.na(min_rel_intensity) &&
         min_rel_intensity > 0
       int_vals <- if (has_int_col) {
-        suppressWarnings(as.double(feature_table_0$intensity))
+        .parse_numeric_vector(feature_table_0$intensity)
       } else {
         NULL
       }

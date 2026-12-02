@@ -6,6 +6,7 @@
 #' rules. These edges enter the network alongside rule-based edges (adducts,
 #' clusters, losses) and are validated by network consensus.
 #'
+#' @include coerce_utils.R
 #' @include logs_utils.R
 #' @param features_table Long-format table with columns:
 #'   feature_id, sample, mz, rt, and intensity columns
@@ -127,7 +128,7 @@ compute_intensity_covariance_edges <- function(
   intensity_vectors <- if (is.character(raw_intensities)) {
     lapply(
       strsplit(raw_intensities, "|", fixed = TRUE),
-      function(s) suppressWarnings(as.numeric(s))
+      .parse_numeric_vector
     )
   } else if (
     is.list(raw_intensities) &&
@@ -139,11 +140,11 @@ compute_intensity_covariance_edges <- function(
       raw_intensities,
       function(x) {
         if (is.character(x)) {
-          suppressWarnings(as.numeric(strsplit(x, "|", fixed = TRUE)[[1L]]))
+          .parse_numeric_vector(strsplit(x, "|", fixed = TRUE)[[1L]])
         } else if (is.list(x)) {
-          as.numeric(unlist(x, use.names = FALSE))
+          .parse_numeric_vector(unlist(x, use.names = FALSE))
         } else {
-          as.numeric(x)
+          .parse_numeric_vector(x)
         }
       }
     )

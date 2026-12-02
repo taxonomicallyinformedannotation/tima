@@ -79,6 +79,8 @@ ByteCompile: TRUE
 Collate:
     'errors_utils.R'
     'validations_utils.R'
+    'predicates_utils.R'
+    'coerce_utils.R'
     'logs_utils.R'
     'validations_params.R'
     'safe_fread.R'
@@ -124,7 +126,6 @@ Collate:
     'read_mgf_opti.R'
     'import_spectra.R'
     'assert_utils.R'
-    'predicates_utils.R'
     'c_wrappers.R'
     'sanitize_spectrum_matrix.R'
     'calculate_similarity.R'

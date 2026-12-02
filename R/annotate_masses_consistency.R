@@ -725,7 +725,7 @@ calculate_net_mod_mass_from_text <- function(adduct) {
   }
   coef_str <- substr(bodies, 1L, nchar(bodies) - nchar(formulas))
   coefs <- ifelse(nzchar(coef_str), as.numeric(coef_str), 1)
-  masses <- suppressWarnings(calculate_formula_mass(formulas))
+  masses <- calculate_formula_mass(formulas, warn_invalid = FALSE)
   if (!all(is.finite(masses))) {
     return(NA_real_)
   }

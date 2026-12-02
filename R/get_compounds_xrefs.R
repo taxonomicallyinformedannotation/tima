@@ -106,14 +106,19 @@ get_compounds_xrefs <- function(
   ctx <- log_operation("get_compounds_xrefs")
 
   # ── 1. Load bioregistry & match props to entry keys ────────────────────────
-  # A failed download warns before it errors; the failure is logged by
-  # .fallback_output() below, so the warning would only duplicate it
   bioregistry_json <- tryCatch(
-    suppressWarnings(jsonlite::fromJSON(
+    jsonlite::fromJSON(
       bioregistry_url,
       simplifyVector = FALSE
-    )),
-    error = function(...) NULL
+    ),
+    error = function(e) {
+      log_warn(
+        "Failed to fetch Bioregistry metadata (%s): %s",
+        bioregistry_url,
+        conditionMessage(e)
+      )
+      NULL
+    }
   )
 
   if (is.null(bioregistry_json)) {
@@ -160,7 +165,14 @@ get_compounds_xrefs <- function(
           FALSE
         }) |> # handle errors manually
         httr2::req_perform(),
-      error = function(e) NULL
+      error = function(e) {
+        log_warn(
+          "Failed to resolve Bioregistry prefix for '%s': %s",
+          entry_key,
+          conditionMessage(e)
+        )
+        NULL
+      }
     )
 
     if (is.null(resp) || httr2::resp_status(resp) != 200L) {

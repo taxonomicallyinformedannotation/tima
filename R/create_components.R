@@ -1,3 +1,4 @@
+#' @include coerce_utils.R
 EDGE_WEIGHT_COLUMNS <- c(
   "candidate_score_similarity",
   "score",
@@ -18,16 +19,7 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
 )
 
 .as_numeric_dedup <- function(x) {
-  if (is.numeric(x)) {
-    return(as.double(x))
-  }
-  x_chr <- as.character(x)
-  if (length(x_chr) > 1000L) {
-    u_x <- unique(x_chr)
-    u_num <- suppressWarnings(as.numeric(u_x))
-    return(u_num[fastmatch::fmatch(x_chr, u_x)])
-  }
-  suppressWarnings(as.numeric(x_chr))
+  .parse_numeric_vector(x)
 }
 
 .resolve_edge_weights <- function(edges) {

@@ -13,6 +13,7 @@
 #' When no `input` is provided (or the file does not exist) an empty annotation
 #' table is written and the function returns silently.
 #'
+#' @include coerce_utils.R
 #' @include get_params.R
 #' @include read_mztab.R
 #' @include export_output.R
@@ -187,7 +188,7 @@ prepare_annotations_mztab <- function(
     "best_id_score"
   )
   spectral_raw <- .mztab_pick_col(src, spectral_sources)
-  candidate_score_similarity <- suppressWarnings(as.numeric(spectral_raw))
+  candidate_score_similarity <- .parse_numeric_vector(spectral_raw)
   candidate_score_similarity[!is.finite(candidate_score_similarity)] <-
     NA_real_
 
@@ -228,9 +229,9 @@ prepare_annotations_mztab <- function(
       c("chemical_formula", "formula")
     ),
     # Neutral mass only: an ion m/z is not an exact mass.
-    candidate_structure_exact_mass = suppressWarnings(as.numeric(
+    candidate_structure_exact_mass = .parse_numeric_vector(
       .mztab_pick_col(src, "theoretical_neutral_mass")
-    )),
+    ),
     candidate_adduct = .mztab_pick_col(
       src,
       c("adduct_ion", "adduct_ions", "adduct")

@@ -13,6 +13,7 @@
 #'
 #' @return Data frame with added `rank_final` column
 #'
+#' @include coerce_utils.R
 #' @keywords internal
 rank_candidates <- function(df) {
   if (nrow(df) == 0L) {
@@ -47,11 +48,7 @@ rank_candidates <- function(df) {
   }
 
   .clean_rank_score <- function(raw_s) {
-    s <- if (is.numeric(raw_s)) {
-      as.double(raw_s)
-    } else {
-      suppressWarnings(as.numeric(raw_s))
-    }
+    s <- .parse_numeric_vector(raw_s)
     s <- pmax(s, 0)
     s[!is.finite(s)] <- NA_real_
     s

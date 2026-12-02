@@ -478,16 +478,17 @@ resolve_uv_binary <- function() {
     mustWork = FALSE
   )
   if (!file.exists(managed_uv)) {
-    suppressWarnings(
-      tryCatch(
-        reticulate::uv_run_tool(
-          "python",
-          "--version",
-          stdout = FALSE,
-          stderr = FALSE
-        ),
-        error = function(e) NULL
-      )
+    tryCatch(
+      reticulate::uv_run_tool(
+        "python",
+        "--version",
+        stdout = FALSE,
+        stderr = FALSE
+      ),
+      error = function(e) {
+        log_debug("uv_run_tool probe failed: %s", conditionMessage(e))
+        NULL
+      }
     )
   }
   if (file.exists(managed_uv)) {

@@ -188,11 +188,18 @@ get_params <- function(step) {
   cli_args <- tryCatch(
     docopt::docopt(doc = docopt_text, version = paths$version),
     error = function(e) {
-      log_debug(
-        "No CLI arguments provided or parsing failed, using defaults: %s",
-        e$message
-      )
-      list() # Return empty list to use defaults
+      if (length(commandArgs(trailingOnly = TRUE)) > 0L) {
+        log_warn(
+          "CLI argument parsing failed (%s); falling back to YAML defaults",
+          e$message
+        )
+      } else {
+        log_debug(
+          "No CLI arguments provided or parsing failed, using defaults: %s",
+          e$message
+        )
+      }
+      list()
     }
   )
 

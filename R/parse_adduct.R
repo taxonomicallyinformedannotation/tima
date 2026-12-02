@@ -1,4 +1,15 @@
 .PARSE_ADDUCT_CACHE <- new.env(hash = TRUE, parent = emptyenv())
+.PARSE_ADDUCT_STATE <- new.env(parent = emptyenv())
+.PARSE_ADDUCT_STATE$quiet <- FALSE
+
+#' Execute an expression with adduct-parse validation warnings suppressed
+#' @keywords internal
+.with_quiet_adduct_parse <- function(expr) {
+  old <- .PARSE_ADDUCT_STATE$quiet
+  .PARSE_ADDUCT_STATE$quiet <- TRUE
+  on.exit(assign("quiet", old, envir = .PARSE_ADDUCT_STATE), add = TRUE)
+  force(expr)
+}
 
 #' @title Parse adduct
 #'
@@ -8,6 +19,7 @@
 #'     additions/losses.
 #'
 #' @include adducts_utils.R
+#' @include coerce_utils.R
 #' @include constants.R
 #' @include validations_utils.R
 #' @include logs_utils.R
@@ -83,7 +95,8 @@ parse_adduct <- function(
   validation_result <- validate_adduct_string(adduct_string)
   if (!validation_result$valid) {
     if (
-      length(adduct_string) == 1L &&
+      !isTRUE(.PARSE_ADDUCT_STATE$quiet) &&
+        length(adduct_string) == 1L &&
         !is.na(adduct_string) &&
         nchar(adduct_string) > 0L
     ) {
@@ -383,7 +396,7 @@ extract_isotope_shift <- function(match_value) {
   if (is.na(match_value) || match_value == "") {
     return(0L)
   }
-  isotope_num <- suppressWarnings(as.integer(match_value))
+  isotope_num <- .parse_integer_vector(match_value)
   if (is.na(isotope_num)) {
     return(0L)
   }
@@ -471,23 +484,45 @@ remove_comments <- function(modification_string) {
 #' Parse modification components (elements, signs, multiplicities)
 #' @keywords internal
 parse_modification_components <- function(modifications_clean) {
+  if (
+    !is.character(modifications_clean) ||
+      length(modifications_clean) != 1L ||
+      is.na(modifications_clean) ||
+      !nzchar(modifications_clean)
+  ) {
+    return(list(
+      valid = FALSE,
+      message = "Could not extract modification elements"
+    ))
+  }
+
   # Pattern for individual modifications
   mod_pattern <- "[+-](\\d*)"
 
   # Extract modification elements (e.g., "H", "H2O", "Na")
-  mod_elements <- tryCatch(
-    {
-      stri_split_regex(
+  mod_split <- tryCatch(
+    list(
+      ok = TRUE,
+      elements = stri_split_regex(
         str = gsub(pattern = " .*", replacement = "", x = modifications_clean),
         pattern = mod_pattern
       )[[1L]][-1L]
-    },
+    ),
     error = function(e) {
-      NULL
+      log_warn(
+        "Failed to split modification components: %s",
+        conditionMessage(e)
+      )
+      list(ok = FALSE, message = conditionMessage(e))
     }
   )
 
-  if (is.null(mod_elements) || length(mod_elements) == 0L) {
+  if (!isTRUE(mod_split$ok)) {
+    return(list(valid = FALSE, message = mod_split$message))
+  }
+  mod_elements <- mod_split$elements
+
+  if (length(mod_elements) == 0L) {
     return(list(
       valid = FALSE,
       message = "Could not extract modification elements"

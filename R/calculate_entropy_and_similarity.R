@@ -261,7 +261,13 @@ calculate_entropy_and_similarity <- function(
               ppm = ppm
             )
           },
-          error = function(e) NULL
+          error = function(e) {
+            log_warn(
+              "GNPS batch similarity failed, falling back to pairwise: %s",
+              conditionMessage(e)
+            )
+            NULL
+          }
         )
 
         if (!is.null(batch_result) && is.matrix(batch_result)) {
