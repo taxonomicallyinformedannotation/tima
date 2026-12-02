@@ -19,6 +19,9 @@
 #' @include columns_utils.R
 #' @include clean_chemo_preprocessing.R
 #' @include clean_chemo_candidates.R
+#' @include clean_chemo_consensus.R
+#' @include clean_chemo_cross_rt.R
+#' @include clean_chemo_tables.R
 #'
 #' @param annot_table_wei_chemo Data frame with chemically weighted annotations.
 #' Required columns: feature_id,
