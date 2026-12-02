@@ -90,14 +90,14 @@ test_that("inside-multimer loss yields a different implied mass than outside", {
   expect_equal(mz_outside - mz_inside, h2o, tolerance = 1e-9)
 
   # Reverse: given the m/z, recover M with the right per-monomer term.
-  recovered_outside <- calculate_neutral_mass(
+  recovered_outside <- implied_neutral_mass(
     mz = mz_outside,
     n_mer = 2L,
     z = 1L,
     adduct_mass = proton - h2o, # cluster/loss OUTSIDE the multimer
     adduct_mass_per_monomer = 0
   )
-  recovered_inside <- calculate_neutral_mass(
+  recovered_inside <- implied_neutral_mass(
     mz = mz_inside,
     n_mer = 2L,
     z = 1L,
@@ -117,14 +117,14 @@ test_that("inside-multimer cluster yields a different implied mass than outside"
   mz_inside <- 2 * (M + nacl) + proton # [2(M+NaCl)+H]+
   expect_equal(mz_inside - mz_outside, nacl, tolerance = 1e-9)
 
-  rec_outside <- calculate_neutral_mass(
+  rec_outside <- implied_neutral_mass(
     mz = mz_outside,
     n_mer = 2L,
     z = 1L,
     adduct_mass = proton + nacl,
     adduct_mass_per_monomer = 0
   )
-  rec_inside <- calculate_neutral_mass(
+  rec_inside <- implied_neutral_mass(
     mz = mz_inside,
     n_mer = 2L,
     z = 1L,

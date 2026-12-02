@@ -285,55 +285,6 @@ build_adduct_universe_from_legacy <- function(
   .assemble_legacy_universe(c(base_block, cl_blocks, lo_blocks, combo_blocks))
 }
 
-#' Vectorized neutral mass calculation from observed m/z + typed universe rows.
-#'
-#' Either `universe` (a typed universe table) OR explicit
-#' (`n_mer`, `z`, `adduct_mass`, optional `adduct_mass_per_monomer`) numeric
-#' vectors must be provided.
-#'
-#' Formula (per-monomer aware):
-#'   m/z = (n_mer * (M + adduct_mass_per_monomer) + adduct_mass) / |z|
-#'   M   = (|z| * m/z - adduct_mass) / n_mer - adduct_mass_per_monomer
-#'
-#' Default `adduct_mass_per_monomer = 0` reproduces the historical formula.
-#'
-#' @keywords internal
-calculate_neutral_mass <- function(
-  mz,
-  n_mer = NULL,
-  z = NULL,
-  adduct_mass = NULL,
-  adduct_mass_per_monomer = NULL,
-  universe = NULL,
-  adduct = NULL
-) {
-  if (!is.null(universe) && !is.null(adduct)) {
-    # Look up by adduct string.
-    idx <- match(adduct, universe$adduct)
-    n_mer <- universe$n_mer[idx]
-    z <- universe$z[idx]
-    adduct_mass <- universe$adduct_mass[idx]
-    adduct_mass_per_monomer <- if (
-      "adduct_mass_per_monomer" %in% colnames(universe)
-    ) {
-      universe$adduct_mass_per_monomer[idx]
-    } else {
-      rep(0, length(idx))
-    }
-  }
-  if (is.null(n_mer) || is.null(z) || is.null(adduct_mass)) {
-    cli::cli_abort(
-      "calculate_neutral_mass(): supply (n_mer, z, adduct_mass) or (universe, adduct)",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  if (is.null(adduct_mass_per_monomer)) {
-    adduct_mass_per_monomer <- rep(0, length(n_mer))
-  }
-  (abs(z) * as.numeric(mz) - adduct_mass) / n_mer - adduct_mass_per_monomer
-}
-
 #' Vectorized expected-m/z from neutral mass + universe (inverse).
 #' @keywords internal
 calculate_mz_from_neutral_mass <- function(

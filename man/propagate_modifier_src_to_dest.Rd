@@ -15,9 +15,9 @@ propagate_modifier_src_to_dest(
 )
 }
 \description{
-Unlike \code{expand_with_modifier} (which appends the modifier to the destination
-feature's EXISTING hypothesis), this function takes the SOURCE feature's
-hypothesis, appends the modifier, and assigns the result to the DESTINATION.
+Unlike appending the modifier to the destination feature's EXISTING hypothesis,
+this function takes the SOURCE feature's hypothesis, appends the modifier,
+and assigns the result to the DESTINATION.
 }
 \details{
 This handles multi-hop cases such as:

@@ -112,36 +112,6 @@ test_that("build_feature_pairs_within_rt computes correct delta values", {
   expect_equal(result$delta[[1]], 22.0, tolerance = 1e-6)
 })
 
-# ── build_adduct_pair_differences ─────────────────────────────────────────────
-
-test_that("build_adduct_pair_differences finds H -> Na mass difference", {
-  add_tbl <- tidytable::tidytable(
-    adduct = c("[M+H]+", "[M+Na]+"),
-    adduct_mass = c(1.007276, 22.989218)
-  )
-  result <- build_adduct_pair_differences(
-    add_clu_table = add_tbl,
-    tolerance_ppm = 5,
-    max_mz = 2000
-  )
-  expect_true(nrow(result) >= 1L)
-  expect_true("Distance" %in% names(result))
-  expect_true("Group1" %in% names(result))
-  expect_true("Group2" %in% names(result))
-  # Na-H mass difference
-  expected_dist <- 22.989218 - 1.007276
-  expect_equal(result$Distance[[1]], expected_dist, tolerance = 1e-4)
-})
-
-test_that("build_adduct_pair_differences excludes identical adducts", {
-  add_tbl <- tidytable::tidytable(
-    adduct = c("[M+H]+"),
-    adduct_mass = c(1.007276)
-  )
-  result <- build_adduct_pair_differences(add_tbl, 5, 2000)
-  expect_equal(nrow(result), 0L)
-})
-
 # ── join_couples_with_neutral_losses ──────────────────────────────────────────
 
 test_that("join_couples_with_neutral_losses matches neutral loss in delta window", {
@@ -180,51 +150,6 @@ test_that("join_couples_with_neutral_losses returns empty when no match", {
   )
 
   result <- join_couples_with_neutral_losses(df_couples_diff, neutral_losses)
-  expect_equal(nrow(result), 0L)
-})
-
-# ── join_multi_with_addlossed ─────────────────────────────────────────────────
-
-test_that("join_multi_with_addlossed joins when mass and RT are in window", {
-  target_mass <- 180.063
-  df_multi <- tidytable::tidytable(
-    feature_id = "F1",
-    adduct = "[M+H]+",
-    rt = 1.0,
-    mz = 181.07,
-    rt_min = 0.9,
-    rt_max = 1.1,
-    mass_min = target_mass - 0.02,
-    mass_max = target_mass + 0.02
-  )
-  df_addlossed <- tidytable::tidytable(
-    rt = 1.05,
-    mass = target_mass
-  )
-
-  result <- join_multi_with_addlossed(df_multi, df_addlossed)
-  expect_equal(nrow(result), 1L)
-  expect_equal(as.character(result$feature_id[[1]]), "F1")
-  expect_equal(result$mass[[1]], target_mass, tolerance = 1e-6)
-})
-
-test_that("join_multi_with_addlossed returns empty when outside window", {
-  df_multi <- tidytable::tidytable(
-    feature_id = "F1",
-    adduct = "[M+H]+",
-    rt = 1.0,
-    mz = 181.07,
-    rt_min = 0.9,
-    rt_max = 1.1,
-    mass_min = 179.0,
-    mass_max = 181.0
-  )
-  df_addlossed <- tidytable::tidytable(
-    rt = 5.0, # outside RT window
-    mass = 180.0
-  )
-
-  result <- join_multi_with_addlossed(df_multi, df_addlossed)
   expect_equal(nrow(result), 0L)
 })
 

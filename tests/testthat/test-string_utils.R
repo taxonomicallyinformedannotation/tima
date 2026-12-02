@@ -111,11 +111,7 @@ test_that("stri_match_first_regex handles empty input, no matches, zero and opti
   expect_identical(m_opt, expected_opt)
 })
 
-test_that("stri_split_fixed, stri_split_regex, stri_trans_totitle, and stri_extract_all_regex work accurately", {
-  expect_identical(
-    stri_split_fixed(c("a.b.c", "x.y"), "."),
-    list(c("a", "b", "c"), c("x", "y"))
-  )
+test_that("stri_split_regex, stri_trans_totitle, and stri_extract_all_regex work accurately", {
   expect_identical(
     stri_split_regex(c("a12b3c", "d4e"), "[0-9]+"),
     list(c("a", "b", "c"), c("d", "e"))

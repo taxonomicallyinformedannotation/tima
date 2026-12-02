@@ -60,40 +60,6 @@ test_that("build_feature_pairs_within_rt returns matches and empty typed output"
   expect_true(all(c("delta", "delta_min", "delta_max") %in% names(empty)))
 })
 
-test_that("build_adduct_pair_differences orders and filters adduct pairs", {
-  add_clu_table <- tidytable::tidytable(
-    adduct = c("[M+H]+", "[M+Na]+", "[M+K]+"),
-    adduct_mass = c(1.007276, 22.989218, 38.963158)
-  )
-
-  diffs <- build_adduct_pair_differences(
-    add_clu_table = add_clu_table,
-    tolerance_ppm = 0,
-    max_mz = 1000
-  )
-
-  expect_equal(nrow(diffs), 3L)
-  expect_true(all(diffs$Distance > 0))
-  expect_true(all(diffs$Group1 %in% add_clu_table$adduct))
-  expect_true(all(diffs$Group2 %in% add_clu_table$adduct))
-
-  empty <- build_adduct_pair_differences(
-    add_clu_table = add_clu_table,
-    tolerance_ppm = 10^6,
-    max_mz = 1000
-  )
-  expect_equal(nrow(empty), 0L)
-
-  diffs_two <- build_adduct_pair_differences(
-    add_clu_table = add_clu_table[1:2, ],
-    tolerance_ppm = 0,
-    max_mz = 1000
-  )
-  expect_identical(nrow(diffs_two), 1L)
-  expect_identical(diffs_two$Group1, "[M+H]+")
-  expect_identical(diffs_two$Group2, "[M+Na]+")
-})
-
 test_that("compute_feature_adduct_support handles empty and deduplicated neighbors", {
   empty <- compute_feature_adduct_support(tidytable::tidytable())
   expect_s3_class(empty, "data.frame")
@@ -246,7 +212,7 @@ test_that("calculate_net_mod_mass_from_text handles valid and invalid adduct tex
   expect_true(is.na(calculate_net_mod_mass_from_text(NA_character_)))
 })
 
-test_that("join_couples_with_neutral_losses and join_multi_with_addlossed join on windows", {
+test_that("join_couples_with_neutral_losses joins on windows", {
   couples <- tidytable::tidytable(
     feature_id = "f1",
     feature_id_dest = "f2",
@@ -262,24 +228,6 @@ test_that("join_couples_with_neutral_losses and join_multi_with_addlossed join o
   expect_true(all(
     c("feature_id", "loss", "mass", "feature_id_dest") %in% names(joined_losses)
   ))
-
-  df_multi <- tidytable::tidytable(
-    feature_id = "f1",
-    adduct = "[M+H]+",
-    rt = 5.0,
-    mz = 100.0,
-    rt_min = 4.9,
-    rt_max = 5.1,
-    mass_min = 99.0,
-    mass_max = 101.0
-  )
-  df_addlossed_rdy <- tidytable::tidytable(
-    rt = 5.0,
-    mass = c(100.0, 102.0)
-  )
-  joined_multi <- join_multi_with_addlossed(df_multi, df_addlossed_rdy)
-  expect_equal(nrow(joined_multi), 1L)
-  expect_identical(joined_multi$feature_id[[1L]], "f1")
 })
 
 test_that("enforce_graph_adduct_consistency resolves mixed singleton and conflicting components", {
@@ -367,12 +315,6 @@ test_that("annotate_masses_consistency helpers cover empty, NA, fallback adduct 
     0L
   )
 
-  # 2. build_adduct_pair_differences: empty input
-  expect_identical(
-    nrow(build_adduct_pair_differences(tidytable::tidytable(), 10, 500)),
-    0L
-  )
-
   # 3. compute_feature_adduct_support: NA feature_id and non-overlapping covariance_edges
   df_add_na <- tidytable::tidytable(
     feature_id = c("F1", NA_character_),
@@ -445,34 +387,9 @@ test_that("annotate_masses_consistency helpers cover empty, NA, fallback adduct 
     0L
   )
 
-  # 7. join_multi_with_addlossed: empty inputs and RT match with non-overlapping mass window
-  expect_identical(
-    nrow(join_multi_with_addlossed(
-      tidytable::tidytable(),
-      tidytable::tidytable()
-    )),
-    0L
-  )
-  expect_identical(
-    nrow(join_multi_with_addlossed(
-      tidytable::tidytable(
-        feature_id = "F1",
-        rt = 5.0,
-        mz = 200.0,
-        adduct = "[2M+H]+",
-        rt_min = 4.5,
-        rt_max = 5.5,
-        mass_min = 99.0,
-        mass_max = 100.0
-      ),
-      tidytable::tidytable(rt = 5.0, mass = 300.0)
-    )),
-    0L
-  )
-
-  # 8. Multi-sample build_feature_pairs_within_rt (multiple hit groups and no-hit sample),
-  # 1-row build_adduct_pair_differences, 0-row and NA-adduct apply_adduct_consistency_filter,
-  # empty build_adduct_state_key_map, no-overlap join_couples_with_neutral_losses / join_multi_with_addlossed,
+  # 7. Multi-sample build_feature_pairs_within_rt (multiple hit groups and no-hit sample),
+  # 0-row and NA-adduct apply_adduct_consistency_filter,
+  # empty build_adduct_state_key_map, no-overlap join_couples_with_neutral_losses,
   # and multi-iteration enforce_graph_adduct_consistency
   pairs_multi_smp <- build_feature_pairs_within_rt(
     df_rt_tol = tidytable::tidytable(
@@ -493,14 +410,6 @@ test_that("annotate_masses_consistency helpers cover empty, NA, fallback adduct 
   )
   expect_identical(nrow(pairs_multi_smp), 2L)
 
-  expect_identical(
-    nrow(build_adduct_pair_differences(
-      tidytable::tidytable(adduct = "[M+H]+", adduct_mass = 1.007276),
-      10,
-      500
-    )),
-    0L
-  )
   expect_identical(
     nrow(apply_adduct_consistency_filter(tidytable::tidytable())),
     0L
@@ -524,22 +433,6 @@ test_that("annotate_masses_consistency helpers cover empty, NA, fallback adduct 
         delta_max = 60.0
       ),
       tidytable::tidytable(loss = "H2O", mass = 18.0106)
-    )),
-    0L
-  )
-  expect_identical(
-    nrow(join_multi_with_addlossed(
-      tidytable::tidytable(
-        feature_id = "F1",
-        rt = 15.0,
-        mz = 200.0,
-        adduct = "[2M+H]+",
-        rt_min = 14.5,
-        rt_max = 15.5,
-        mass_min = 99.0,
-        mass_max = 100.0
-      ),
-      tidytable::tidytable(rt = 5.0, mass = 99.5)
     )),
     0L
   )

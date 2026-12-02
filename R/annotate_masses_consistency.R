@@ -135,49 +135,6 @@ build_feature_pairs_within_rt <- function(
   )
 }
 
-#' Build all ordered adduct-pair differences for single-charge adducts.
-#' @keywords internal
-build_adduct_pair_differences <- function(
-  add_clu_table,
-  tolerance_ppm,
-  max_mz
-) {
-  if (nrow(add_clu_table) == 0L) {
-    return(tidytable::tidytable(
-      Distance = numeric(),
-      Group1 = character(),
-      Group2 = character()
-    ))
-  }
-
-  min_distance <- tolerance_ppm * 1e-6 * max_mz
-
-  add_u <- tidytable::distinct(add_clu_table, adduct, adduct_mass)
-  n_a <- nrow(add_u)
-  if (n_a <= 1L) {
-    return(tidytable::tidytable(
-      Distance = numeric(),
-      Group1 = character(),
-      Group2 = character()
-    ))
-  }
-  adds <- add_u$adduct
-  masses <- add_u$adduct_mass
-  i_idx <- rep(seq_len(n_a), each = n_a)
-  j_idx <- rep.int(seq_len(n_a), n_a)
-  dist <- masses[j_idx] - masses[i_idx]
-  keep <- which(
-    adds[i_idx] != adds[j_idx] &
-      masses[i_idx] < masses[j_idx] &
-      dist >= min_distance
-  )
-  tidytable::tidytable(
-    Distance = dist[keep],
-    Group1 = adds[i_idx[keep]],
-    Group2 = adds[j_idx[keep]]
-  )
-}
-
 #' Count, for each (feature, adduct), how many distinct neighbors in the
 #' adduct graph independently support that label.
 #'
@@ -795,73 +752,6 @@ join_couples_with_neutral_losses <- function(df_couples_diff, neutral_losses) {
     loss = loss_sorted[nl_exp],
     mass = mass_sorted[nl_exp],
     feature_id_dest = df_couples_diff$feature_id_dest[src_exp]
-  ) |>
-    tidytable::distinct()
-}
-
-#' Join multi-adduct candidates with add/loss inferred masses using binary search instead of cartesian join.
-#' @keywords internal
-#' @include parse_adduct.R
-#' @include calculate_mass_of_m.R
-join_multi_with_addlossed <- function(df_multi, df_addlossed_rdy) {
-  if (nrow(df_multi) == 0L || nrow(df_addlossed_rdy) == 0L) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      rt = numeric(),
-      mz = numeric(),
-      adduct = character(),
-      mass = numeric()
-    ))
-  }
-
-  ord_al <- order(df_addlossed_rdy$rt)
-  rt_obs <- df_addlossed_rdy$rt[ord_al]
-  mass_obs <- df_addlossed_rdy$mass[ord_al]
-  n_al <- length(rt_obs)
-
-  lo_idx <- findInterval(df_multi$rt_min, rt_obs, left.open = TRUE) + 1L
-  hi_idx <- findInterval(df_multi$rt_max, rt_obs, left.open = FALSE)
-  lo_idx <- pmax.int(1L, lo_idx)
-  hi_idx <- pmin.int(n_al, hi_idx)
-
-  # Identify rows with valid RT ranges
-  valid_idx <- which(lo_idx <= hi_idx)
-  if (length(valid_idx) == 0L) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      rt = numeric(),
-      mz = numeric(),
-      adduct = character(),
-      mass = numeric()
-    ))
-  }
-
-  match_sizes <- hi_idx[valid_idx] - lo_idx[valid_idx] + 1L
-  mass_min_v <- df_multi$mass_min
-  mass_max_v <- df_multi$mass_max
-
-  src_exp <- rep.int(valid_idx, match_sizes)
-  al_exp <- sequence(match_sizes, from = lo_idx[valid_idx])
-  m_obs <- mass_obs[al_exp]
-  ok <- which(m_obs >= mass_min_v[src_exp] & m_obs <= mass_max_v[src_exp])
-  if (length(ok) == 0L) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      rt = numeric(),
-      mz = numeric(),
-      adduct = character(),
-      mass = numeric()
-    ))
-  }
-  src_hit <- src_exp[ok]
-  mass_hit <- m_obs[ok]
-
-  tidytable::tidytable(
-    feature_id = df_multi$feature_id[src_hit],
-    rt = df_multi$rt[src_hit],
-    mz = df_multi$mz[src_hit],
-    adduct = df_multi$adduct[src_hit],
-    mass = mass_hit
   ) |>
     tidytable::distinct()
 }
