@@ -11,17 +11,6 @@ is_plain_monomer_ion <- function(adduct) {
   grepl("^\\[M[+-][A-Z][A-Za-z0-9]*\\][+-]$", as.character(adduct))
 }
 
-#' Simplify adduct strings produced by cluster/loss expansion while preserving
-#' the conceptual split between charge carriers and modifiers.
-#'
-#' Carrier terms (H/H2/H3/H4N and metal carriers) are kept as explicit tokens.
-#' Non-carrier modifiers are aggregated atomically (Hill order) per sign.
-#'
-#' Example: \[M-H2+CH2O2+Na\]- remains carrier-distinct as \[M-H2+CH2O2+Na\]-.
-#' Example: \[M-H2O+H\]+ remains \[M-H2O+H\]+ (and not \[M-HO\]+).
-#'
-#' Returns the original string unchanged if parsing fails.
-#' @keywords internal
 .ADDUCT_MODIFIER_CARRIERS <- c(
   "H",
   "H2",
@@ -72,6 +61,17 @@ is_plain_monomer_ion <- function(adduct) {
   )
 }
 
+#' Simplify adduct strings produced by cluster/loss expansion while preserving
+#' the conceptual split between charge carriers and modifiers.
+#'
+#' Carrier terms (H/H2/H3/H4N and metal carriers) are kept as explicit tokens.
+#' Non-carrier modifiers are aggregated atomically (Hill order) per sign.
+#'
+#' Example: \[M-H2+CH2O2+Na\]- remains carrier-distinct as \[M-H2+CH2O2+Na\]-.
+#' Example: \[M-H2O+H\]+ remains \[M-H2O+H\]+ (and not \[M-HO\]+).
+#'
+#' Returns the original string unchanged if parsing fails.
+#' @keywords internal
 .simplify_adduct_after_modifier <- function(adduct_strings) {
   n_in <- length(adduct_strings)
   if (n_in == 0L) {
