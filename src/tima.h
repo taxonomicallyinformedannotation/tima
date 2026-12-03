@@ -19,4 +19,6 @@ extern SEXP C_gnps_chain_dp_batch(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 extern SEXP C_hungarian_max_weight(SEXP);
 
+extern SEXP C_parse_mgf_peaks(SEXP, SEXP, SEXP);
+
 #endif /* end of TIMA_H */

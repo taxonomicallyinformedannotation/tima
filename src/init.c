@@ -7,6 +7,7 @@ static const R_CallMethodDef callMethods[] = {
     {"C_gnps_chain_dp", (DL_FUNC) & C_gnps_chain_dp, 6},
     {"C_gnps_chain_dp_batch", (DL_FUNC) & C_gnps_chain_dp_batch, 6},
     {"C_hungarian_max_weight", (DL_FUNC) & C_hungarian_max_weight, 1},
+    {"C_parse_mgf_peaks", (DL_FUNC) & C_parse_mgf_peaks, 3},
     {NULL, NULL, 0}
 };
 
