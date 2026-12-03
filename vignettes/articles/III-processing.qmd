@@ -68,8 +68,10 @@ During `weight_annotations()`, candidate structures are scored in three steps:
    - SIRIUS CSI:FingerID log-scores (`<= 0`) are mapped to `(0, 1)` by the
      logistic transform `1 / (1 + exp(-(score + K) / scale))` with `K = 100` and
      `scale = 20`.
-   - When both a library MS^2^ similarity and a SIRIUS score are present, the
-     initial score is their mean.
+   - When both a library MS^2^ similarity and a SIRIUS score are present,
+     `spectral_fusion` defaults to `"mean"` (with `"corroborated"` and
+     `"noisy_or"` also supported), and optional `use_zodiac` modulation is
+     available in `weight_annotations()`.
 2. **Biological source weighting (`weight_bio` & `clean_bio`):**
    - Taxonomic matches are scored across all 15 ranks from `domain` to `variety`
      (including `infraorder`, `subfamily`, `subtribe`, `subgenus`, and
