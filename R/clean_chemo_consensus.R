@@ -26,92 +26,24 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     return(df_ranked)
   }
 
-  df_out <- tidytable::as_tidytable(as.list(df_ranked))
-  if (!"cluster_consensus_applied" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_applied",
-      value = rep.int(FALSE, n)
-    )
-  }
-  if (!"cluster_consensus_promoted_from_anchor" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_promoted_from_anchor",
-      value = rep.int(FALSE, n)
-    )
-  }
-  if (!"cluster_consensus_group_id" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_group_id",
-      value = rep.int(NA_character_, n)
-    )
-  }
-  if (!"cluster_consensus_anchor_feature_id" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_anchor_feature_id",
-      value = rep.int(NA_character_, n)
-    )
-  }
-  if (!"cluster_consensus_anchor_inchikey" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_anchor_inchikey",
-      value = rep.int(NA_character_, n)
-    )
-  }
-  if (!"annotation_note" %in% names(df_out)) {
-    data.table::set(
-      df_out,
-      j = "annotation_note",
-      value = rep.int(NA_character_, n)
-    )
-  }
-
+  df_out <- .init_consensus_columns(df_ranked)
   df_work <- select_clean_chemo_consensus_working_columns(
     df_out[0L, , drop = FALSE]
   )
-  has_component_col <- "component_id" %in% names(components_table)
-  has_rank_col <- "rank_final" %in% names(df_work)
-  has_ik_col <- "candidate_structure_inchikey_connectivity_layer" %in%
-    names(df_work)
-  has_score_col <- "score_weighted_chemo" %in% names(df_work)
-  has_exact_mass_col <- "candidate_structure_exact_mass" %in% names(df_work)
-  has_mz_col <- "mz" %in% names(df_work)
-  has_adduct_col <- "candidate_adduct" %in% names(df_work)
-  has_M_source <- has_exact_mass_col || (has_mz_col && has_adduct_col)
-
-  if (
-    !all(c(
-      has_component_col,
-      has_rank_col,
-      has_ik_col,
-      has_score_col,
-      has_M_source
-    ))
-  ) {
+  checks <- c(
+    component_id = "component_id" %in% names(components_table),
+    rank_final = "rank_final" %in% names(df_work),
+    InChIKey = "candidate_structure_inchikey_connectivity_layer" %in%
+      names(df_work),
+    score = "score_weighted_chemo" %in% names(df_work),
+    `candidate_structure_exact_mass (or mz + adduct)` = ("candidate_structure_exact_mass" %in%
+      names(df_work)) ||
+      ("mz" %in% names(df_work) && "candidate_adduct" %in% names(df_work))
+  )
+  if (!all(checks)) {
     log_debug(
       "Skipping cluster entity consensus (missing required columns: %s)",
-      paste(
-        c(
-          "component_id",
-          "rank_final",
-          "InChIKey",
-          "score",
-          "candidate_structure_exact_mass (or mz + adduct)"
-        )[
-          !c(
-            has_component_col,
-            has_rank_col,
-            has_ik_col,
-            has_score_col,
-            has_M_source
-          )
-        ],
-        collapse = ", "
-      )
+      paste(names(checks)[!checks], collapse = ", ")
     )
     return(df_out)
   }
@@ -119,12 +51,63 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   first_c <- !duplicated(components_table$feature_id)
   comp_fids <- components_table$feature_id[first_c]
   comp_ids <- components_table$component_id[first_c]
-  fids <- df_out$feature_id
-  row_comp <- comp_ids[fastmatch::fmatch(fids, comp_fids)]
-
+  row_comp <- comp_ids[fastmatch::fmatch(df_out$feature_id, comp_fids)]
   has_ms2 <- .has_ms2_evidence(df_out)
 
-  has_mz_adduct_fallback <- has_mz_col && has_adduct_col
+  cand_m_key <- .resolve_consensus_neutral_mass(
+    df_out = df_out,
+    has_exact_mass_col = "candidate_structure_exact_mass" %in% names(df_work),
+    has_mz_adduct_fallback = "mz" %in%
+      names(df_work) &&
+      "candidate_adduct" %in% names(df_work)
+  )
+
+  anc <- .compute_consensus_anchors(
+    df_out = df_out,
+    row_comp = row_comp,
+    cand_m_key = cand_m_key,
+    has_ms2 = has_ms2
+  )
+  if (is.null(anc)) {
+    log_debug("No cluster entity consensus groups to enforce")
+    return(df_out)
+  }
+
+  .reorder_and_promote_consensus(
+    df_out = df_out,
+    anc = anc,
+    cand_m_key = cand_m_key,
+    has_ms2 = has_ms2
+  )
+}
+
+#' @noRd
+.init_consensus_columns <- function(df_ranked) {
+  n <- nrow(df_ranked)
+  df_out <- tidytable::as_tidytable(as.list(df_ranked))
+  defaults <- list(
+    cluster_consensus_applied = rep.int(FALSE, n),
+    cluster_consensus_promoted_from_anchor = rep.int(FALSE, n),
+    cluster_consensus_group_id = rep.int(NA_character_, n),
+    cluster_consensus_anchor_feature_id = rep.int(NA_character_, n),
+    cluster_consensus_anchor_inchikey = rep.int(NA_character_, n),
+    annotation_note = rep.int(NA_character_, n)
+  )
+  for (col_nm in names(defaults)) {
+    if (!col_nm %in% names(df_out)) {
+      data.table::set(df_out, j = col_nm, value = defaults[[col_nm]])
+    }
+  }
+  df_out
+}
+
+#' @noRd
+.resolve_consensus_neutral_mass <- function(
+  df_out,
+  has_exact_mass_col,
+  has_mz_adduct_fallback
+) {
+  n <- nrow(df_out)
   if (!has_exact_mass_col) {
     log_warn(paste0(
       "candidate_structure_exact_mass not found; ",
@@ -132,7 +115,6 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
       "Results may be less reliable for cross-adduct consensus."
     ))
   }
-
   cand_m_exact <- if (has_exact_mass_col) {
     .as_numeric_dedup(df_out$candidate_structure_exact_mass)
   } else {
@@ -158,20 +140,20 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
       )
     }
   }
-  cand_m_key <- round(cand_m, NEUTRAL_MASS_GROUP_DECIMALS)
-  rm(cand_m_exact, cand_m_mz, cand_m)
+  round(cand_m, NEUTRAL_MASS_GROUP_DECIMALS)
+}
 
+#' @noRd
+.compute_consensus_anchors <- function(df_out, row_comp, cand_m_key, has_ms2) {
+  n <- nrow(df_out)
+  fids <- df_out$feature_id
   rks <- df_out$rank_final
   iks <- df_out$candidate_structure_inchikey_connectivity_layer
   r1_idx <- which(
-    rks == 1L &
-      !is.na(row_comp) &
-      !is.na(cand_m_key) &
-      !is.na(iks)
+    rks == 1L & !is.na(row_comp) & !is.na(cand_m_key) & !is.na(iks)
   )
   if (length(r1_idx) == 0L) {
-    log_debug("No cluster entity consensus groups to enforce")
-    return(df_out)
+    return(NULL)
   }
 
   swc_r1 <- .as_numeric_dedup(df_out$score_weighted_chemo[r1_idx])
@@ -186,8 +168,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   u_mkey <- unique(cand_m_key[ord_r1])
   c_id <- fastmatch::fmatch(row_comp, u_comp)
   m_id <- fastmatch::fmatch(cand_m_key, u_mkey)
-  n_m <- length(u_mkey)
-  base_cm_key <- (c_id - 1L) * n_m + m_id
+  base_cm_key <- (c_id - 1L) * length(u_mkey) + m_id
 
   row_rt <- if ("rt" %in% names(df_out)) {
     .parse_numeric_vector(df_out$rt)
@@ -204,60 +185,69 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
       row_rt[fin_rt_idx],
       method = "radix"
     )]
-    bcm_s <- base_cm_key[ord_rt]
-    rt_s <- row_rt[ord_rt]
     rt_sub_id[ord_rt] <- .cluster_1d_complete_linkage(
-      x_sorted = rt_s,
+      x_sorted = row_rt[ord_rt],
       tol = COELUTION_RT_TOLERANCE_MIN,
-      group_sorted = bcm_s
+      group_sorted = base_cm_key[ord_rt]
     )
   }
   n_rt_sub <- max(1L, max(rt_sub_id, na.rm = TRUE) + 1L)
   cm_key <- as.double(base_cm_key - 1L) * n_rt_sub + (rt_sub_id + 1L)
 
-  cm_r1 <- cm_key[ord_r1]
-  anchor_rows <- ord_r1[!duplicated(cm_r1)]
-  anchor_cm <- cm_key[anchor_rows]
-  anchor_fid <- fids[anchor_rows]
+  anchor_rows <- ord_r1[!duplicated(cm_key[ord_r1])]
   anchor_ik <- iks[anchor_rows]
-  anchor_grp_id <- paste(
-    row_comp[anchor_rows],
-    sprintf("%.*f", NEUTRAL_MASS_GROUP_DECIMALS, cand_m_key[anchor_rows]),
-    sep = "::"
-  )
-
-  m_anc <- fastmatch::fmatch(cm_key, anchor_cm)
+  m_anc <- fastmatch::fmatch(cm_key, cm_key[anchor_rows])
   has_anchor_ik <- !is.na(m_anc) & !is.na(iks) & (iks == anchor_ik[m_anc])
 
   u_fids <- sort(unique(fids), na.last = TRUE)
   fid_id <- fastmatch::fmatch(fids, u_fids)
-  n_anc <- length(anchor_rows)
-  fm_key <- as.double(fid_id - 1L) * n_anc + m_anc
+  fm_key <- as.double(fid_id - 1L) * length(anchor_rows) + m_anc
   active_fm <- unique(fm_key[which(has_anchor_ik)])
   in_part <- !is.na(m_anc) & !is.na(fastmatch::fmatch(fm_key, active_fm))
-  idx_part <- which(in_part)
 
+  list(
+    fids = fids,
+    fid_id = fid_id,
+    rks = rks,
+    anchor_fid = fids[anchor_rows],
+    anchor_ik = anchor_ik,
+    anchor_grp_id = paste(
+      row_comp[anchor_rows],
+      sprintf("%.*f", NEUTRAL_MASS_GROUP_DECIMALS, cand_m_key[anchor_rows]),
+      sep = "::"
+    ),
+    m_anc = m_anc,
+    has_anchor_ik = has_anchor_ik,
+    fm_key = fm_key,
+    in_part = in_part
+  )
+}
+
+#' @noRd
+.reorder_and_promote_consensus <- function(df_out, anc, cand_m_key, has_ms2) {
+  n <- nrow(df_out)
+  idx_part <- which(anc$in_part)
   col_applied <- rep.int(FALSE, n)
   col_promoted <- rep.int(FALSE, n)
   col_grp_id <- as.character(df_out$cluster_consensus_group_id)
   col_anc_fid <- as.character(df_out$cluster_consensus_anchor_feature_id)
   col_anc_ik <- as.character(df_out$cluster_consensus_anchor_inchikey)
   col_note <- as.character(df_out$annotation_note)
-  col_rk <- as.integer(rks)
+  col_rk <- as.integer(anc$rks)
 
-  m_anc_p <- m_anc[idx_part]
+  m_anc_p <- anc$m_anc[idx_part]
   col_applied[idx_part] <- TRUE
-  col_anc_fid[idx_part] <- anchor_fid[m_anc_p]
-  col_anc_ik[idx_part] <- anchor_ik[m_anc_p]
+  col_anc_fid[idx_part] <- anc$anchor_fid[m_anc_p]
+  col_anc_ik[idx_part] <- anc$anchor_ik[m_anc_p]
   na_grp_p <- is.na(col_grp_id[idx_part])
   if (any(na_grp_p)) {
-    col_grp_id[idx_part[na_grp_p]] <- anchor_grp_id[m_anc_p[na_grp_p]]
+    col_grp_id[idx_part[na_grp_p]] <- anc$anchor_grp_id[m_anc_p[na_grp_p]]
   }
 
-  fid_p <- fid_id[idx_part]
+  fid_p <- anc$fid_id[idx_part]
   rk_p <- col_rk[idx_part]
-  has_anc_p <- has_anchor_ik[idx_part]
-  is_anc_feat_p <- fids[idx_part] == anchor_fid[m_anc_p]
+  has_anc_p <- anc$has_anchor_ik[idx_part]
+  is_anc_feat_p <- anc$fids[idx_part] == anc$anchor_fid[m_anc_p]
 
   reorder_fids_id <- unique(fid_p[rk_p == 1L & !has_ms2[idx_part] & !has_anc_p])
   if (length(reorder_fids_id) > 0L) {
@@ -265,20 +255,20 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     idx_rp <- which(in_reord_p)
     idx_nrp <- which(!in_reord_p)
 
-    mkey_rp <- cand_m_key[idx_part[idx_rp]]
     ord_rp <- idx_rp[order(
       fid_p[idx_rp],
-      mkey_rp,
+      cand_m_key[idx_part[idx_rp]],
       -as.integer(has_anc_p[idx_rp]),
       rk_p[idx_rp],
       na.last = TRUE,
       method = "radix"
     )]
-    fm_rp <- fm_key[idx_part[ord_rp]]
+    fm_rp <- anc$fm_key[idx_part[ord_rp]]
     n_rp <- length(ord_rp)
     new_g_rp <- if (n_rp > 1L) c(TRUE, fm_rp[-1L] != fm_rp[-n_rp]) else TRUE
-    seq_rp <- seq_len(n_rp) - cummax(ifelse(new_g_rp, seq_len(n_rp), 1L)) + 1L
-    rk_p[ord_rp] <- seq_rp
+    rk_p[ord_rp] <- seq_len(n_rp) -
+      cummax(ifelse(new_g_rp, seq_len(n_rp), 1L)) +
+      1L
 
     comb_p <- c(ord_rp, idx_nrp)
     ord_p <- comb_p[order(
@@ -302,21 +292,20 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     ]] <- "Promoted to rank 1: cluster entity consensus (same M across component)"
   }
 
-  idx_unchanged <- which(!in_part)
-  all_idx <- c(idx_part_ord, idx_unchanged)
+  all_idx <- c(idx_part_ord, which(!anc$in_part))
   affected_fid_ids <- unique(fid_p)
-  in_aff <- !is.na(fastmatch::fmatch(fid_id[all_idx], affected_fid_ids))
+  in_aff <- !is.na(fastmatch::fmatch(anc$fid_id[all_idx], affected_fid_ids))
   aff_idx <- all_idx[in_aff]
   unaff_idx <- all_idx[!in_aff]
 
   ord_aff <- aff_idx[order(
-    fid_id[aff_idx],
+    anc$fid_id[aff_idx],
     -as.integer(col_promoted[aff_idx]),
     col_rk[aff_idx],
     na.last = TRUE,
     method = "radix"
   )]
-  f_aff <- fid_id[ord_aff]
+  f_aff <- anc$fid_id[ord_aff]
   n_aff <- length(ord_aff)
   new_g_aff <- if (n_aff > 1L) c(TRUE, f_aff[-1L] != f_aff[-n_aff]) else TRUE
   col_rk[ord_aff] <- seq_len(n_aff) -
@@ -325,7 +314,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   all_idx2 <- c(ord_aff, unaff_idx)
 
   final_ord <- all_idx2[order(
-    fid_id[all_idx2],
+    anc$fid_id[all_idx2],
     col_rk[all_idx2],
     na.last = TRUE,
     method = "radix"

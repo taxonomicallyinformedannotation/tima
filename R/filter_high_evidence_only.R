@@ -113,12 +113,92 @@ filter_high_evidence_only <- function(
   )
 
   validate_dataframe(df, param_name = "df", allow_empty = TRUE)
-
   if (nrow(df) == 0L) {
     log_warn("Empty data frame provided to filter")
     return(df)
   }
 
+  .validate_high_evidence_args(
+    score_bio_min = score_bio_min,
+    score_ini_min = score_ini_min,
+    score_final_min = score_final_min,
+    error_rt_max = error_rt_max,
+    confidence_sirius_min = confidence_sirius_min,
+    similarity_spectral_min = similarity_spectral_min,
+    matched_peaks_min = matched_peaks_min
+  )
+
+  n_before <- nrow(df)
+  df_src <- tidytable::as_tidytable(df)
+  rm(df)
+
+  inh <- .inherit_consensus_anchor_scores(df_src)
+  df_src <- inh$df_src
+  prom_idx <- inh$prom_idx
+  rm(inh)
+
+  keep <- .build_high_evidence_mask(
+    df_src = df_src,
+    score_bio_min = score_bio_min,
+    score_ini_min = score_ini_min,
+    score_final_min = score_final_min,
+    error_rt_max = error_rt_max,
+    confidence_sirius_min = confidence_sirius_min,
+    similarity_spectral_min = similarity_spectral_min,
+    matched_peaks_min = matched_peaks_min
+  )
+  keep_idx <- which(keep)
+
+  if (length(prom_idx) > 0L) {
+    keep_idx <- .reconcile_consensus_parent_rows(
+      df_src = df_src,
+      keep_idx = keep_idx,
+      keep = keep,
+      prom_idx = prom_idx
+    )
+  }
+
+  df_filtered <- df_src[keep_idx, ]
+  rm(df_src)
+
+  n_after <- nrow(df_filtered)
+  n_removed <- n_before - n_after
+  percent_removed <- round(100 * n_removed / n_before, 1)
+  tag <- if (!is.null(context) && nzchar(context)) {
+    paste0("[", context, "] ")
+  } else {
+    ""
+  }
+
+  log_info(
+    "%s Removed %d low-evidence candidates (%s%% of %d total)",
+    tag,
+    n_removed,
+    percent_removed,
+    n_before
+  )
+  log_info(
+    "%s %d high-evidence candidates remaining (%s%%)",
+    tag,
+    n_after,
+    round(100 * n_after / n_before, 1)
+  )
+
+  log_complete(ctx, n_filtered = n_after, n_removed = n_removed)
+
+  df_filtered
+}
+
+#' @noRd
+.validate_high_evidence_args <- function(
+  score_bio_min,
+  score_ini_min,
+  score_final_min,
+  error_rt_max,
+  confidence_sirius_min,
+  similarity_spectral_min,
+  matched_peaks_min
+) {
   validate_numeric_range(
     score_bio_min,
     param_name = "score_bio_min",
@@ -149,7 +229,6 @@ filter_high_evidence_only <- function(
       call = NULL
     )
   }
-
   if (!is.null(confidence_sirius_min)) {
     validate_numeric_range(
       confidence_sirius_min,
@@ -166,35 +245,23 @@ filter_high_evidence_only <- function(
       max_value = 1
     )
   }
-  if (!is.null(matched_peaks_min)) {
-    if (
-      !is.numeric(matched_peaks_min) ||
+  if (
+    !is.null(matched_peaks_min) &&
+      (!is.numeric(matched_peaks_min) ||
         length(matched_peaks_min) != 1L ||
         is.na(matched_peaks_min) ||
-        matched_peaks_min < 0
-    ) {
-      cli::cli_abort(
-        "matched peaks threshold must be a non-negative number",
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
+        matched_peaks_min < 0)
+  ) {
+    cli::cli_abort(
+      "matched peaks threshold must be a non-negative number",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
   }
+}
 
-  # IMPORTANT: We do NOT use coalesce() to convert missing values to -Inf
-  # because score=NA (MS1-only hits) is a legitimate value, not missing.
-  # Instead, we create columns with actual values or NA, and handle NA in
-  # filtering.
-  # Explicitly convert to numeric to prevent character comparison issues.
-
-  n_before <- nrow(df)
-  df_src <- tidytable::as_tidytable(df)
-  rm(df)
-
-  # If a rank-1 row was promoted via cluster consensus, let it inherit the
-  # anchor's evidence-bearing fields before any high-evidence filtering is
-  # applied. This preserves the parent decision for the child row while still
-  # letting the child keep its own non-evidence metadata.
+#' @noRd
+.inherit_consensus_anchor_scores <- function(df_src) {
   has_consensus_cols <- all(
     c(
       "cluster_consensus_promoted_from_anchor",
@@ -204,74 +271,90 @@ filter_high_evidence_only <- function(
     ) %in%
       names(df_src)
   )
-  prom_idx <- integer(0L)
-  if (has_consensus_cols) {
-    grp_col <- df_src$cluster_consensus_group_id
-    prom_col <- df_src$cluster_consensus_promoted_from_anchor
-    rk_col <- df_src$rank_final
-    prom_idx <- which(
-      !is.na(grp_col) &
-        !is.na(prom_col) &
-        prom_col &
-        !is.na(rk_col) &
-        rk_col == 1L
-    )
-    if (length(prom_idx) > 0L) {
-      inherit_cols <- intersect(
-        c(
-          "score_biological",
-          "candidate_score_pseudo_initial",
-          "score_weighted_chemo",
-          "candidate_structure_error_rt",
-          "candidate_score_sirius_confidence",
-          "candidate_similarity",
-          "candidate_score_similarity",
-          "candidate_score_similarity_forward",
-          "candidate_score_similarity_reverse",
-          "candidate_count_similarity_peaks_matched",
-          "candidate_adduct_origin",
-          "candidate_annotation_level",
-          "candidate_evidence_tier",
-          "adduct_support",
-          "annotation_note"
-        ),
-        names(df_src)
-      )
-      anchor_idx <- which(
-        !is.na(grp_col) &
-          !is.na(rk_col) &
-          rk_col == 1L &
-          df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
-      )
-      if (length(inherit_cols) > 0L && length(anchor_idx) > 0L) {
-        anchor_u_idx <- anchor_idx[!duplicated(grp_col[anchor_idx])]
-        m_anc <- fastmatch::fmatch(grp_col[prom_idx], grp_col[anchor_u_idx])
-        has_anc <- which(!is.na(m_anc))
-        if (length(has_anc) > 0L) {
-          df_src <- data.table::copy(df_src)
-          p_sub <- prom_idx[has_anc]
-          a_sub <- anchor_u_idx[m_anc[has_anc]]
-          data.table::set(
-            df_src,
-            j = inherit_cols,
-            value = lapply(
-              as.list(df_src)[inherit_cols],
-              function(cur_v) {
-                anc_v <- cur_v[a_sub]
-                use_anc <- !is.na(anc_v)
-                if (any(use_anc)) {
-                  cur_v[p_sub[use_anc]] <- anc_v[use_anc]
-                }
-                cur_v
-              }
-            )
-          )
-        }
-      }
-    }
+  if (!has_consensus_cols) {
+    return(list(df_src = df_src, prom_idx = integer(0L)))
   }
 
-  .num_col <- function(col_name) {
+  grp_col <- df_src$cluster_consensus_group_id
+  prom_col <- df_src$cluster_consensus_promoted_from_anchor
+  rk_col <- df_src$rank_final
+  prom_idx <- which(
+    !is.na(grp_col) &
+      !is.na(prom_col) &
+      prom_col &
+      !is.na(rk_col) &
+      rk_col == 1L
+  )
+  if (length(prom_idx) == 0L) {
+    return(list(df_src = df_src, prom_idx = prom_idx))
+  }
+
+  inherit_cols <- intersect(
+    c(
+      "score_biological",
+      "candidate_score_pseudo_initial",
+      "score_weighted_chemo",
+      "candidate_structure_error_rt",
+      "candidate_score_sirius_confidence",
+      "candidate_similarity",
+      "candidate_score_similarity",
+      "candidate_score_similarity_forward",
+      "candidate_score_similarity_reverse",
+      "candidate_count_similarity_peaks_matched",
+      "candidate_adduct_origin",
+      "candidate_annotation_level",
+      "candidate_evidence_tier",
+      "adduct_support",
+      "annotation_note"
+    ),
+    names(df_src)
+  )
+  anchor_idx <- which(
+    !is.na(grp_col) &
+      !is.na(rk_col) &
+      rk_col == 1L &
+      df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
+  )
+  if (length(inherit_cols) > 0L && length(anchor_idx) > 0L) {
+    anchor_u_idx <- anchor_idx[!duplicated(grp_col[anchor_idx])]
+    m_anc <- fastmatch::fmatch(grp_col[prom_idx], grp_col[anchor_u_idx])
+    has_anc <- which(!is.na(m_anc))
+    if (length(has_anc) > 0L) {
+      df_src <- data.table::copy(df_src)
+      p_sub <- prom_idx[has_anc]
+      a_sub <- anchor_u_idx[m_anc[has_anc]]
+      data.table::set(
+        df_src,
+        j = inherit_cols,
+        value = lapply(
+          as.list(df_src)[inherit_cols],
+          function(cur_v) {
+            anc_v <- cur_v[a_sub]
+            use_anc <- !is.na(anc_v)
+            if (any(use_anc)) {
+              cur_v[p_sub[use_anc]] <- anc_v[use_anc]
+            }
+            cur_v
+          }
+        )
+      )
+    }
+  }
+  list(df_src = df_src, prom_idx = prom_idx)
+}
+
+#' @noRd
+.build_high_evidence_mask <- function(
+  df_src,
+  score_bio_min,
+  score_ini_min,
+  score_final_min,
+  error_rt_max,
+  confidence_sirius_min,
+  similarity_spectral_min,
+  matched_peaks_min
+) {
+  num_col <- function(col_name) {
     if (!col_name %in% names(df_src)) {
       return(NULL)
     }
@@ -279,12 +362,11 @@ filter_high_evidence_only <- function(
     if (is.numeric(x)) x else .as_numeric_dedup(x)
   }
 
-  # At least one of the three score thresholds must be satisfied
-  score_bio <- .num_col("score_biological")
-  score_ini <- .num_col("candidate_score_pseudo_initial")
-  score_fin <- .num_col("score_weighted_chemo")
+  score_bio <- num_col("score_biological")
+  score_ini <- num_col("candidate_score_pseudo_initial")
+  score_fin <- num_col("score_weighted_chemo")
 
-  keep <- logical(n_before)
+  keep <- logical(nrow(df_src))
   if (!is.null(score_bio)) {
     keep <- keep | (!is.na(score_bio) & score_bio >= score_bio_min)
   }
@@ -296,33 +378,28 @@ filter_high_evidence_only <- function(
     keep <- keep | (!is.na(score_fin) & score_fin >= score_final_min)
   }
 
-  # RT error filter (minutes). Allow NA (unknown) values
-  rt_err <- .num_col("candidate_structure_error_rt")
+  rt_err <- num_col("candidate_structure_error_rt")
   if (!is.null(rt_err)) {
     keep <- keep & (is.na(rt_err) | abs(rt_err) <= error_rt_max)
   }
 
-  # SIRIUS confidence and spectral similarity filtering
-  # ALWAYS filter out spectral similarity = 0 (invalid MS2 data) if column exists
-  csim1 <- .num_col("candidate_score_similarity")
+  csim1 <- num_col("candidate_score_similarity")
   if (!is.null(csim1)) {
     keep <- keep & (is.na(csim1) | csim1 > 0)
   }
-  csim2 <- .num_col("candidate_similarity")
+  csim2 <- num_col("candidate_similarity")
   if (!is.null(csim2)) {
     keep <- keep & (is.na(csim2) | csim2 > 0)
   }
 
-  # Apply threshold filters with OR logic if set
-  # NA values are allowed (no SIRIUS/spectral data available)
   has_sirius <- !is.null(confidence_sirius_min) &&
     "candidate_score_sirius_confidence" %in% names(df_src)
   has_spectral <- !is.null(similarity_spectral_min) && !is.null(score_ini)
 
   if (has_sirius && has_spectral) {
-    sir_v <- .num_col("candidate_score_sirius_confidence")
-    fwd_v <- .num_col("candidate_score_similarity_forward")
-    rev_v <- .num_col("candidate_score_similarity_reverse")
+    sir_v <- num_col("candidate_score_sirius_confidence")
+    fwd_v <- num_col("candidate_score_similarity_forward")
+    rev_v <- num_col("candidate_score_similarity_reverse")
     pass_or <- (!is.na(sir_v) & sir_v >= confidence_sirius_min) |
       (!is.na(score_ini) & score_ini >= similarity_spectral_min) |
       (is.na(sir_v) & is.na(score_ini))
@@ -336,14 +413,13 @@ filter_high_evidence_only <- function(
     }
     keep <- keep & pass_or
   } else if (has_sirius) {
-    sir_v <- .num_col("candidate_score_sirius_confidence")
+    sir_v <- num_col("candidate_score_sirius_confidence")
     keep <- keep & (is.na(sir_v) | sir_v >= confidence_sirius_min)
   } else if (has_spectral) {
     keep <- keep & (is.na(score_ini) | score_ini >= similarity_spectral_min)
   }
 
-  # Matched peaks filtering
-  pks_v <- .num_col("candidate_count_similarity_peaks_matched")
+  pks_v <- num_col("candidate_count_similarity_peaks_matched")
   if (!is.null(pks_v)) {
     if (!is.null(matched_peaks_min)) {
       keep <- keep & (is.na(pks_v) | (pks_v > 0 & pks_v >= matched_peaks_min))
@@ -351,70 +427,38 @@ filter_high_evidence_only <- function(
       keep <- keep & (is.na(pks_v) | pks_v > 0)
     }
   }
+  keep
+}
 
-  keep_idx <- which(keep)
+#' @noRd
+.reconcile_consensus_parent_rows <- function(df_src, keep_idx, keep, prom_idx) {
+  grp_col <- df_src$cluster_consensus_group_id
+  rk_col <- df_src$rank_final
+  anchor_all_idx <- which(
+    !is.na(grp_col) &
+      !is.na(rk_col) &
+      rk_col == 1L &
+      df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
+  )
+  passing_groups <- unique(grp_col[anchor_all_idx[keep[anchor_all_idx]]])
+  prom_pass <- !is.na(fastmatch::fmatch(grp_col[prom_idx], passing_groups))
+  keep_child_row_ids <- prom_idx[prom_pass]
+  drop_child_row_ids <- prom_idx[!prom_pass]
 
-  # Enforce parent-following semantics for cluster-consensus-promoted children.
-  if (length(prom_idx) > 0L) {
-    grp_col <- df_src$cluster_consensus_group_id
-    rk_col <- df_src$rank_final
-    anchor_all_idx <- which(
-      !is.na(grp_col) &
-        !is.na(rk_col) &
-        rk_col == 1L &
-        df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
-    )
-    passing_groups <- unique(grp_col[anchor_all_idx[keep[anchor_all_idx]]])
-    prom_pass <- !is.na(fastmatch::fmatch(grp_col[prom_idx], passing_groups))
-    keep_child_row_ids <- prom_idx[prom_pass]
-    drop_child_row_ids <- prom_idx[!prom_pass]
-
-    if (length(drop_child_row_ids) > 0L) {
-      keep_idx <- keep_idx[is.na(fastmatch::fmatch(
-        keep_idx,
-        drop_child_row_ids
-      ))]
-    }
-    if (length(keep_child_row_ids) > 0L) {
-      add_back_ids <- keep_child_row_ids[is.na(fastmatch::fmatch(
-        keep_child_row_ids,
-        keep_idx
-      ))]
-      if (length(add_back_ids) > 0L) {
-        keep_idx <- c(keep_idx, add_back_ids)
-      }
+  if (length(drop_child_row_ids) > 0L) {
+    keep_idx <- keep_idx[is.na(fastmatch::fmatch(
+      keep_idx,
+      drop_child_row_ids
+    ))]
+  }
+  if (length(keep_child_row_ids) > 0L) {
+    add_back_ids <- keep_child_row_ids[is.na(fastmatch::fmatch(
+      keep_child_row_ids,
+      keep_idx
+    ))]
+    if (length(add_back_ids) > 0L) {
+      keep_idx <- c(keep_idx, add_back_ids)
     }
   }
-
-  df_filtered <- df_src[keep_idx, ]
-  rm(df_src)
-
-  n_after <- nrow(df_filtered)
-  n_removed <- n_before - n_after
-  percent_removed <- round(100 * n_removed / n_before, 1)
-
-  # Build a tag for log lines if context is provided
-  tag <- if (!is.null(context) && nzchar(context)) {
-    paste0("[", context, "] ")
-  } else {
-    ""
-  }
-
-  log_info(
-    "%s Removed %d low-evidence candidates (%s%% of %d total)",
-    tag,
-    n_removed,
-    percent_removed,
-    n_before
-  )
-  log_info(
-    "%s %d high-evidence candidates remaining (%s%%)",
-    tag,
-    n_after,
-    round(100 * n_after / n_before, 1)
-  )
-
-  log_complete(ctx, n_filtered = n_after, n_removed = n_removed)
-
-  df_filtered
+  keep_idx
 }
