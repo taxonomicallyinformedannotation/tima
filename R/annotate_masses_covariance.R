@@ -38,10 +38,8 @@ compute_intensity_covariance_edges <- function(
     return(.empty_covariance_edges())
   }
 
-  # Identify intensity columns: look for 'intensity_all' (unfiltered) or 'intensity' (filtered)
   has_intensity_all <- "intensity_all" %in% names(features_table)
   intensity_col <- if (has_intensity_all) "intensity_all" else "intensity"
-
   if (!(intensity_col %in% names(features_table))) {
     log_debug(
       "No %s column found in features_table. Skipping intensity co-variance edges.",
@@ -58,64 +56,22 @@ compute_intensity_covariance_edges <- function(
     correlation_p_threshold
   )
 
-  # Get unique RT per feature and sort by RT for efficient windowing
-  feature_rts <- features_table |>
-    tidytable::select(feature_id, rt) |>
-    tidytable::distinct() |>
-    tidytable::filter(!is.na(rt)) |>
-    tidytable::arrange(rt)
-
-  if (nrow(feature_rts) < 2L) {
-    log_info(
-      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
-      correlation_p_threshold
-    )
+  pairs <- .generate_rt_window_pairs(
+    features_table = features_table,
+    tolerance_rt = tolerance_rt,
+    correlation_p_threshold = correlation_p_threshold
+  )
+  if (is.null(pairs)) {
     return(.empty_covariance_edges())
   }
+  pair_feat_i <- pairs$pair_feat_i
+  pair_feat_j <- pairs$pair_feat_j
+  n_pairs_tested <- length(pair_feat_i)
 
-  # Generate pairs efficiently using vectorized sorted-RT window lookup
-  n_rts <- nrow(feature_rts)
-  rts <- as.numeric(feature_rts$rt)
-  feat_ids_rt <- feature_rts$feature_id
-  i_seq <- seq_len(n_rts - 1L)
-  end_idx <- findInterval(rts[i_seq] + tolerance_rt + 1e-12, rts)
-  counts <- end_idx - i_seq
-  active <- which(counts > 0L)
-
-  if (length(active) == 0L) {
-    log_info(
-      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
-      correlation_p_threshold
-    )
-    return(.empty_covariance_edges())
-  }
-
-  pair_r_i <- rep.int(active, counts[active])
-  pair_r_j <- sequence(counts[active], from = active + 1L)
-  keep_rt <- abs(rts[pair_r_j] - rts[pair_r_i]) <= tolerance_rt
-  if (!all(keep_rt)) {
-    pair_r_i <- pair_r_i[keep_rt]
-    pair_r_j <- pair_r_j[keep_rt]
-  }
-
-  n_pairs_tested <- length(pair_r_i)
-  if (n_pairs_tested == 0L) {
-    log_info(
-      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
-      correlation_p_threshold
-    )
-    return(.empty_covariance_edges())
-  }
-
-  pair_feat_i <- feat_ids_rt[pair_r_i]
-  pair_feat_j <- feat_ids_rt[pair_r_j]
-
-  # Extract intensity_all lists - one per feature (they're duplicated per sample row)
   intensity_by_feature <- features_table |>
     tidytable::select(feature_id, !!as.name(intensity_col)) |>
     tidytable::distinct(feature_id, .keep_all = TRUE) |>
     tidytable::filter(!is.na(.data[[intensity_col]]))
-
   if (nrow(intensity_by_feature) == 0L) {
     log_info(
       "Intensity co-variance: no features with intensity data. Skipping covariance edges."
@@ -123,39 +79,14 @@ compute_intensity_covariance_edges <- function(
     return(.empty_covariance_edges())
   }
 
-  # Convert to numeric vectors per feature; vectorize pipe-separated string parsing
-  raw_intensities <- intensity_by_feature[[intensity_col]]
-  intensity_vectors <- if (is.character(raw_intensities)) {
-    lapply(
-      strsplit(raw_intensities, "|", fixed = TRUE),
-      .parse_numeric_vector
-    )
-  } else if (
-    is.list(raw_intensities) &&
-      all(vapply(raw_intensities, is.double, logical(1L)))
-  ) {
-    raw_intensities
-  } else {
-    lapply(
-      raw_intensities,
-      function(x) {
-        if (is.character(x)) {
-          .parse_numeric_vector(strsplit(x, "|", fixed = TRUE)[[1L]])
-        } else if (is.list(x)) {
-          .parse_numeric_vector(unlist(x, use.names = FALSE))
-        } else {
-          .parse_numeric_vector(x)
-        }
-      }
-    )
-  }
-
+  intensity_vectors <- .extract_intensity_vectors(
+    intensity_by_feature[[intensity_col]]
+  )
   log_debug(
     "Extracted intensity vectors for %d features",
     length(intensity_vectors)
   )
 
-  # Map pair endpoints to feature indices and classify drops vectorially
   feat_ids_int <- intensity_by_feature$feature_id
   idx_i <- fastmatch::fmatch(pair_feat_i, feat_ids_int)
   idx_j <- fastmatch::fmatch(pair_feat_j, feat_ids_int)
@@ -169,7 +100,6 @@ compute_intensity_covariance_edges <- function(
   n_length_mismatch <- sum(!same_len)
   idx_same <- idx_in[same_len]
 
-  # Any feature with < 3 positive samples cannot form a pair with >= 3 shared samples
   pos_counts <- vapply(
     intensity_vectors,
     function(x) sum(!is.na(x) & x > 0),
@@ -180,130 +110,265 @@ compute_intensity_covariance_edges <- function(
   n_insufficient_samples <- sum(!has_min_pos)
   idx_cand <- idx_same[has_min_pos]
 
-  n_correlation_failed <- 0L
+  cor_res <- .compute_covariance_correlations(
+    idx_cand = idx_cand,
+    idx_i = idx_i,
+    idx_j = idx_j,
+    intensity_vectors = intensity_vectors,
+    vec_lens = vec_lens,
+    n_pairs_tested = n_pairs_tested,
+    log_transform = log_transform
+  )
+
+  .finalize_covariance_edges(
+    cor_res = cor_res,
+    pair_feat_i = pair_feat_i,
+    pair_feat_j = pair_feat_j,
+    alternative = alternative,
+    correlation_p_threshold = correlation_p_threshold,
+    n_pairs_tested = n_pairs_tested,
+    n_not_in_matrix = n_not_in_matrix,
+    n_length_mismatch = n_length_mismatch,
+    n_insufficient_samples = n_insufficient_samples + cor_res$n_insuff
+  )
+}
+
+#' @noRd
+.generate_rt_window_pairs <- function(
+  features_table,
+  tolerance_rt,
+  correlation_p_threshold
+) {
+  feature_rts <- features_table |>
+    tidytable::select(feature_id, rt) |>
+    tidytable::distinct() |>
+    tidytable::filter(!is.na(rt)) |>
+    tidytable::arrange(rt)
+
+  if (nrow(feature_rts) < 2L) {
+    log_info(
+      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
+      correlation_p_threshold
+    )
+    return(NULL)
+  }
+
+  n_rts <- nrow(feature_rts)
+  rts <- as.numeric(feature_rts$rt)
+  feat_ids_rt <- feature_rts$feature_id
+  i_seq <- seq_len(n_rts - 1L)
+  end_idx <- findInterval(rts[i_seq] + tolerance_rt + 1e-12, rts)
+  counts <- end_idx - i_seq
+  active <- which(counts > 0L)
+  if (length(active) == 0L) {
+    log_info(
+      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
+      correlation_p_threshold
+    )
+    return(NULL)
+  }
+
+  pair_r_i <- rep.int(active, counts[active])
+  pair_r_j <- sequence(counts[active], from = active + 1L)
+  keep_rt <- abs(rts[pair_r_j] - rts[pair_r_i]) <= tolerance_rt
+  if (!all(keep_rt)) {
+    pair_r_i <- pair_r_i[keep_rt]
+    pair_r_j <- pair_r_j[keep_rt]
+  }
+  if (length(pair_r_i) == 0L) {
+    log_info(
+      "Intensity co-variance: tested 0 pair(s), 0 significant edge(s) retained (p < %.2f)",
+      correlation_p_threshold
+    )
+    return(NULL)
+  }
+
+  list(
+    pair_feat_i = feat_ids_rt[pair_r_i],
+    pair_feat_j = feat_ids_rt[pair_r_j]
+  )
+}
+
+#' @noRd
+.extract_intensity_vectors <- function(raw_intensities) {
+  if (is.character(raw_intensities)) {
+    return(lapply(
+      strsplit(raw_intensities, "|", fixed = TRUE),
+      .parse_numeric_vector
+    ))
+  }
+  if (
+    is.list(raw_intensities) &&
+      all(vapply(raw_intensities, is.double, logical(1L)))
+  ) {
+    return(raw_intensities)
+  }
+  lapply(raw_intensities, function(x) {
+    if (is.character(x)) {
+      .parse_numeric_vector(strsplit(x, "|", fixed = TRUE)[[1L]])
+    } else if (is.list(x)) {
+      .parse_numeric_vector(unlist(x, use.names = FALSE))
+    } else {
+      .parse_numeric_vector(x)
+    }
+  })
+}
+
+#' @noRd
+.compute_covariance_correlations <- function(
+  idx_cand,
+  idx_i,
+  idx_j,
+  intensity_vectors,
+  vec_lens,
+  n_pairs_tested,
+  log_transform
+) {
+  n_insuff <- 0L
+  n_bad <- 0L
   valid_test <- logical(n_pairs_tested)
   cor_all <- numeric(n_pairs_tested)
   n_samp_all <- integer(n_pairs_tested)
 
-  if (length(idx_cand) > 0L) {
-    cand_lens <- vec_lens[idx_i[idx_cand]]
-    u_lens <- unique(cand_lens)
-    len_results <- lapply(u_lens, function(s_len) {
-      pair_sub <- if (length(u_lens) == 1L) {
-        idx_cand
-      } else {
-        idx_cand[cand_lens == s_len]
-      }
-      u_feats <- sort(unique(c(idx_i[pair_sub], idx_j[pair_sub])))
-      mat <- matrix(
-        unlist(intensity_vectors[u_feats], use.names = FALSE),
-        nrow = length(u_feats),
-        ncol = s_len,
-        byrow = TRUE
-      )
-      mask <- !is.na(mat) & mat > 0
-      if (isTRUE(log_transform)) {
-        mat[mask] <- log10(mat[mask])
-      }
-      mat[!mask] <- 0
-
-      ci_all <- fastmatch::fmatch(idx_i[pair_sub], u_feats)
-      cj_all <- fastmatch::fmatch(idx_j[pair_sub], u_feats)
-      n_sub_all <- length(pair_sub)
-      chunk_size <- 50000L
-      chunk_starts <- seq.int(1L, n_sub_all, by = chunk_size)
-      chunk_res <- lapply(chunk_starts, function(cs) {
-        ce <- min(cs + chunk_size - 1L, n_sub_all)
-        rng <- cs:ce
-        n_sub <- length(rng)
-        ci <- ci_all[rng]
-        cj <- cj_all[rng]
-        v <- mask[ci, , drop = FALSE] & mask[cj, , drop = FALSE]
-        nv <- as.integer(.rowSums(v, n_sub, s_len))
-        insuff <- nv < 3L
-        n_insuff <- sum(insuff)
-        ok <- which(!insuff)
-        n_ok <- length(ok)
-        n_bad <- 0L
-        dest_idx <- integer(0L)
-        cor_vals <- numeric(0L)
-        samp_vals <- integer(0L)
-        if (n_ok > 0L) {
-          v_ok <- v[ok, , drop = FALSE]
-          nv_ok <- nv[ok]
-          x <- mat[ci[ok], , drop = FALSE] * v_ok
-          y <- mat[cj[ok], , drop = FALSE] * v_ok
-          mx <- .rowSums(x, n_ok, s_len) / nv_ok
-          my <- .rowSums(y, n_ok, s_len) / nv_ok
-          dx <- (x - mx) * v_ok
-          dy <- (y - my) * v_ok
-          ssx <- .rowSums(dx * dx, n_ok, s_len)
-          ssy <- .rowSums(dy * dy, n_ok, s_len)
-          denom <- sqrt(ssx * ssy)
-          r_val <- .rowSums(dx * dy, n_ok, s_len) / denom
-          bad_r <- is.na(r_val) |
-            !is.finite(r_val) |
-            !is.finite(denom) |
-            denom <= 0
-          n_bad <- sum(bad_r)
-          good <- which(!bad_r)
-          if (length(good) > 0L) {
-            dest_idx <- pair_sub[rng[ok[good]]]
-            cor_vals <- pmax(-1, pmin(1, r_val[good]))
-            samp_vals <- nv_ok[good]
-          }
-        }
-        list(
-          n_insuff = n_insuff,
-          n_bad = n_bad,
-          dest_idx = dest_idx,
-          cor_vals = cor_vals,
-          samp_vals = samp_vals
-        )
-      })
-      list(
-        n_insuff = sum(vapply(chunk_res, `[[`, integer(1L), "n_insuff")),
-        n_bad = sum(vapply(chunk_res, `[[`, integer(1L), "n_bad")),
-        dest_idx = unlist(
-          lapply(chunk_res, `[[`, "dest_idx"),
-          use.names = FALSE
-        ),
-        cor_vals = unlist(
-          lapply(chunk_res, `[[`, "cor_vals"),
-          use.names = FALSE
-        ),
-        samp_vals = unlist(
-          lapply(chunk_res, `[[`, "samp_vals"),
-          use.names = FALSE
-        )
-      )
-    })
-
-    n_insufficient_samples <- n_insufficient_samples +
-      sum(vapply(len_results, `[[`, integer(1L), "n_insuff"))
-    n_correlation_failed <- sum(vapply(len_results, `[[`, integer(1L), "n_bad"))
-    all_dest <- unlist(lapply(len_results, `[[`, "dest_idx"), use.names = FALSE)
-    if (length(all_dest) > 0L) {
-      cor_all[all_dest] <- unlist(
-        lapply(len_results, `[[`, "cor_vals"),
-        use.names = FALSE
-      )
-      n_samp_all[all_dest] <- unlist(
-        lapply(len_results, `[[`, "samp_vals"),
-        use.names = FALSE
-      )
-      valid_test[all_dest] <- TRUE
-    }
+  if (length(idx_cand) == 0L) {
+    return(list(
+      valid_test = valid_test,
+      cor_all = cor_all,
+      n_samp_all = n_samp_all,
+      n_insuff = n_insuff,
+      n_bad = n_bad
+    ))
   }
 
-  keep <- which(valid_test)
+  cand_lens <- vec_lens[idx_i[idx_cand]]
+  u_lens <- unique(cand_lens)
+  len_results <- lapply(u_lens, function(s_len) {
+    pair_sub <- if (length(u_lens) == 1L) {
+      idx_cand
+    } else {
+      idx_cand[cand_lens == s_len]
+    }
+    u_feats <- sort(unique(c(idx_i[pair_sub], idx_j[pair_sub])))
+    mat <- matrix(
+      unlist(intensity_vectors[u_feats], use.names = FALSE),
+      nrow = length(u_feats),
+      ncol = s_len,
+      byrow = TRUE
+    )
+    mask <- !is.na(mat) & mat > 0
+    if (isTRUE(log_transform)) {
+      mat[mask] <- log10(mat[mask])
+    }
+    mat[!mask] <- 0
+
+    ci_all <- fastmatch::fmatch(idx_i[pair_sub], u_feats)
+    cj_all <- fastmatch::fmatch(idx_j[pair_sub], u_feats)
+    n_sub_all <- length(pair_sub)
+    chunk_size <- 50000L
+    chunk_starts <- seq.int(1L, n_sub_all, by = chunk_size)
+    chunk_res <- lapply(chunk_starts, function(cs) {
+      rng <- cs:min(cs + chunk_size - 1L, n_sub_all)
+      n_sub <- length(rng)
+      ci <- ci_all[rng]
+      cj <- cj_all[rng]
+      v <- mask[ci, , drop = FALSE] & mask[cj, , drop = FALSE]
+      nv <- as.integer(.rowSums(v, n_sub, s_len))
+      insuff <- nv < 3L
+      ok <- which(!insuff)
+      n_ok <- length(ok)
+      n_bad_c <- 0L
+      dest_idx <- integer(0L)
+      cor_vals <- numeric(0L)
+      samp_vals <- integer(0L)
+      if (n_ok > 0L) {
+        v_ok <- v[ok, , drop = FALSE]
+        nv_ok <- nv[ok]
+        x <- mat[ci[ok], , drop = FALSE] * v_ok
+        y <- mat[cj[ok], , drop = FALSE] * v_ok
+        mx <- .rowSums(x, n_ok, s_len) / nv_ok
+        my <- .rowSums(y, n_ok, s_len) / nv_ok
+        dx <- (x - mx) * v_ok
+        dy <- (y - my) * v_ok
+        ssx <- .rowSums(dx * dx, n_ok, s_len)
+        ssy <- .rowSums(dy * dy, n_ok, s_len)
+        denom <- sqrt(ssx * ssy)
+        r_val <- .rowSums(dx * dy, n_ok, s_len) / denom
+        bad_r <- is.na(r_val) |
+          !is.finite(r_val) |
+          !is.finite(denom) |
+          denom <= 0
+        n_bad_c <- sum(bad_r)
+        good <- which(!bad_r)
+        if (length(good) > 0L) {
+          dest_idx <- pair_sub[rng[ok[good]]]
+          cor_vals <- pmax(-1, pmin(1, r_val[good]))
+          samp_vals <- nv_ok[good]
+        }
+      }
+      list(
+        n_insuff = sum(insuff),
+        n_bad = n_bad_c,
+        dest_idx = dest_idx,
+        cor_vals = cor_vals,
+        samp_vals = samp_vals
+      )
+    })
+    list(
+      n_insuff = sum(vapply(chunk_res, `[[`, integer(1L), "n_insuff")),
+      n_bad = sum(vapply(chunk_res, `[[`, integer(1L), "n_bad")),
+      dest_idx = unlist(lapply(chunk_res, `[[`, "dest_idx"), use.names = FALSE),
+      cor_vals = unlist(lapply(chunk_res, `[[`, "cor_vals"), use.names = FALSE),
+      samp_vals = unlist(
+        lapply(chunk_res, `[[`, "samp_vals"),
+        use.names = FALSE
+      )
+    )
+  })
+
+  n_insuff <- sum(vapply(len_results, `[[`, integer(1L), "n_insuff"))
+  n_bad <- sum(vapply(len_results, `[[`, integer(1L), "n_bad"))
+  all_dest <- unlist(lapply(len_results, `[[`, "dest_idx"), use.names = FALSE)
+  if (length(all_dest) > 0L) {
+    cor_all[all_dest] <- unlist(
+      lapply(len_results, `[[`, "cor_vals"),
+      use.names = FALSE
+    )
+    n_samp_all[all_dest] <- unlist(
+      lapply(len_results, `[[`, "samp_vals"),
+      use.names = FALSE
+    )
+    valid_test[all_dest] <- TRUE
+  }
+
+  list(
+    valid_test = valid_test,
+    cor_all = cor_all,
+    n_samp_all = n_samp_all,
+    n_insuff = n_insuff,
+    n_bad = n_bad
+  )
+}
+
+#' @noRd
+.finalize_covariance_edges <- function(
+  cor_res,
+  pair_feat_i,
+  pair_feat_j,
+  alternative,
+  correlation_p_threshold,
+  n_pairs_tested,
+  n_not_in_matrix,
+  n_length_mismatch,
+  n_insufficient_samples
+) {
+  keep <- which(cor_res$valid_test)
   n_tests <- length(keep)
 
   result <- if (n_tests == 0L) {
     .empty_covariance_edges()
   } else {
-    r_kept <- cor_all[keep]
-    n_kept <- n_samp_all[keep]
+    r_kept <- cor_res$cor_all[keep]
+    n_kept <- cor_res$n_samp_all[keep]
     df <- n_kept - 2L
     t_stat <- sqrt(df) * r_kept / sqrt(pmax(0, 1 - r_kept * r_kept))
     p_raw_kept <- if (identical(alternative, "greater")) {
@@ -318,8 +383,7 @@ compute_intensity_covariance_edges <- function(
       p_value_raw = p_raw_kept,
       n_samples = n_kept
     ) |>
-      # Benjamini-Hochberg over every test performed (positive or not), so the
-      # threshold controls the false discovery rate of the retained edges
+      # Benjamini-Hochberg over every test performed (positive or not)
       tidytable::mutate(
         p_value = stats::p.adjust(.data$p_value_raw, method = "BH")
       )
@@ -364,7 +428,7 @@ compute_intensity_covariance_edges <- function(
     n_not_in_matrix,
     n_length_mismatch,
     n_insufficient_samples,
-    n_correlation_failed,
+    cor_res$n_bad,
     n_non_positive,
     n_not_significant,
     correlation_p_threshold

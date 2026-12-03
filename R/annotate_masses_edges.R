@@ -915,111 +915,169 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     all(c("adduct", "adduct_dest") %in% colnames(cluster_edges)) &&
       all(c("adduct", "adduct_dest") %in% colnames(loss_edges))
   ) {
-    nh_orig <- tidytable::coalesce(
-      node_hypotheses$candidate_adduct_origin,
-      "baseline"
-    )
-    nh_src <- tidytable::coalesce(node_hypotheses$source, "baseline")
-    nh_sup <- ifelse(
-      is.na(node_hypotheses$adduct_support),
-      0L,
-      as.integer(node_hypotheses$adduct_support)
-    )
-    nh_rw <- score_modifier_hypothesis_row(
-      source = nh_src,
-      candidate_adduct_origin = nh_orig,
-      adduct_support = nh_sup
-    )
-    u_f <- unique(c(
-      node_hypotheses$feature_id,
-      cluster_edges$feature_id,
-      cluster_edges$feature_id_dest,
-      loss_edges$feature_id,
-      loss_edges$feature_id_dest
-    ))
-    u_a <- unique(c(
-      node_hypotheses$adduct,
-      cluster_edges$adduct,
-      cluster_edges$adduct_dest,
-      loss_edges$adduct,
-      loss_edges$adduct_dest
-    ))
-    n_a <- length(u_a)
-    nh_f_id <- fastmatch::fmatch(node_hypotheses$feature_id, u_f)
-    nh_a_id <- fastmatch::fmatch(node_hypotheses$adduct, u_a)
-    nh_key <- as.double(nh_f_id - 1L) * n_a + nh_a_id
-    ord_nh <- order(-nh_rw, na.last = TRUE, method = "radix")
-    nh_key_ord <- nh_key[ord_nh]
-    keep_nh <- !duplicated(nh_key_ord)
-    u_nh_key <- nh_key_ord[keep_nh]
-    u_nh_rw <- nh_rw[ord_nh[keep_nh]]
-
-    score_edge_vec <- function(f_src_id, f_dest_id, a_src_id, a_dest_id) {
-      s_k <- as.double(f_src_id - 1L) * n_a + a_src_id
-      d_k <- as.double(f_dest_id - 1L) * n_a + a_dest_id
-      s_sc <- u_nh_rw[fastmatch::fmatch(s_k, u_nh_key)]
-      d_sc <- u_nh_rw[fastmatch::fmatch(d_k, u_nh_key)]
-      s_sc[is.na(s_sc)] <- 0L
-      d_sc[is.na(d_sc)] <- 0L
-      as.integer(s_sc + d_sc)
-    }
-
-    c_fs <- fastmatch::fmatch(cluster_edges$feature_id, u_f)
-    c_fd <- fastmatch::fmatch(cluster_edges$feature_id_dest, u_f)
-    c_as <- fastmatch::fmatch(cluster_edges$adduct, u_a)
-    c_ad <- fastmatch::fmatch(cluster_edges$adduct_dest, u_a)
-
-    l_fs <- fastmatch::fmatch(loss_edges$feature_id, u_f)
-    l_fd <- fastmatch::fmatch(loss_edges$feature_id_dest, u_f)
-    l_as <- fastmatch::fmatch(loss_edges$adduct, u_a)
-    l_ad <- fastmatch::fmatch(loss_edges$adduct_dest, u_a)
-
-    c_edge_score <- score_edge_vec(c_fs, c_fd, c_as, c_ad)
-    l_edge_score <- score_edge_vec(l_fs, l_fd, l_as, l_ad)
-    c_mod_key <- normalize_modifier_formula_terms(cluster_edges$cluster)
-    l_mod_key <- normalize_modifier_formula_terms(loss_edges$loss)
-
-    u_m <- unique(c(c_mod_key, l_mod_key))
-    n_m <- length(u_m)
-    n_f <- length(u_f)
-    c_m_id <- fastmatch::fmatch(c_mod_key, u_m)
-    l_m_id <- fastmatch::fmatch(l_mod_key, u_m)
-
-    c_key <- (as.double(c_fs - 1L) * n_f + (c_fd - 1L)) * n_m + c_m_id
-    l_key <- (as.double(l_fs - 1L) * n_f + (l_fd - 1L)) * n_m + l_m_id
-
-    first_c <- !duplicated(c_key)
-    u_c_key <- c_key[first_c]
-    u_c_sc <- c_edge_score[first_c]
-
-    first_l <- !duplicated(l_key)
-    u_l_key <- l_key[first_l]
-    u_l_sc <- l_edge_score[first_l]
-
-    m_cl <- fastmatch::fmatch(u_c_key, u_l_key)
-    l_sc_for_c <- ifelse(is.na(m_cl), 0L, u_l_sc[m_cl])
-    u_keep_c <- u_c_sc >= l_sc_for_c
-    u_keep_l <- l_sc_for_c >= u_c_sc
-
-    m_c_all <- fastmatch::fmatch(c_key, u_c_key)
-    keep_c_rows <- u_keep_c[m_c_all]
-    keep_c_rows[is.na(keep_c_rows)] <- TRUE
-
-    m_l_all <- fastmatch::fmatch(l_key, u_c_key)
-    keep_l_rows <- u_keep_l[m_l_all]
-    keep_l_rows[is.na(keep_l_rows)] <- TRUE
-
-    cluster_edges_kept <- cluster_edges[which(keep_c_rows), , drop = FALSE]
-    loss_edges_kept <- loss_edges[which(keep_l_rows), , drop = FALSE]
-
-    return(list(
-      cluster_edges = cluster_edges_kept,
-      loss_edges = loss_edges_kept,
-      n_cluster_dropped = nrow(cluster_edges) - nrow(cluster_edges_kept),
-      n_loss_dropped = nrow(loss_edges) - nrow(loss_edges_kept)
+    return(.resolve_modifier_edges_direct(
+      cluster_edges = cluster_edges,
+      loss_edges = loss_edges,
+      node_hypotheses = node_hypotheses
     ))
   }
 
+  .resolve_modifier_edges_by_pair_hypotheses(
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    node_hypotheses = node_hypotheses,
+    ms_mode = ms_mode
+  )
+}
+
+#' @noRd
+.resolve_modifier_edges_direct <- function(
+  cluster_edges,
+  loss_edges,
+  node_hypotheses
+) {
+  nh_orig <- tidytable::coalesce(
+    node_hypotheses$candidate_adduct_origin,
+    "baseline"
+  )
+  nh_src <- tidytable::coalesce(node_hypotheses$source, "baseline")
+  nh_sup <- ifelse(
+    is.na(node_hypotheses$adduct_support),
+    0L,
+    as.integer(node_hypotheses$adduct_support)
+  )
+  nh_rw <- score_modifier_hypothesis_row(
+    source = nh_src,
+    candidate_adduct_origin = nh_orig,
+    adduct_support = nh_sup
+  )
+  u_f <- unique(c(
+    node_hypotheses$feature_id,
+    cluster_edges$feature_id,
+    cluster_edges$feature_id_dest,
+    loss_edges$feature_id,
+    loss_edges$feature_id_dest
+  ))
+  u_a <- unique(c(
+    node_hypotheses$adduct,
+    cluster_edges$adduct,
+    cluster_edges$adduct_dest,
+    loss_edges$adduct,
+    loss_edges$adduct_dest
+  ))
+  n_a <- length(u_a)
+  nh_key <- as.double(fastmatch::fmatch(node_hypotheses$feature_id, u_f) - 1L) *
+    n_a +
+    fastmatch::fmatch(node_hypotheses$adduct, u_a)
+  ord_nh <- order(-nh_rw, na.last = TRUE, method = "radix")
+  nh_key_ord <- nh_key[ord_nh]
+  keep_nh <- !duplicated(nh_key_ord)
+  u_nh_key <- nh_key_ord[keep_nh]
+  u_nh_rw <- nh_rw[ord_nh[keep_nh]]
+
+  score_edge_vec <- function(f_src_id, f_dest_id, a_src_id, a_dest_id) {
+    s_sc <- u_nh_rw[fastmatch::fmatch(
+      as.double(f_src_id - 1L) * n_a + a_src_id,
+      u_nh_key
+    )]
+    d_sc <- u_nh_rw[fastmatch::fmatch(
+      as.double(f_dest_id - 1L) * n_a + a_dest_id,
+      u_nh_key
+    )]
+    s_sc[is.na(s_sc)] <- 0L
+    d_sc[is.na(d_sc)] <- 0L
+    as.integer(s_sc + d_sc)
+  }
+
+  c_fs <- fastmatch::fmatch(cluster_edges$feature_id, u_f)
+  c_fd <- fastmatch::fmatch(cluster_edges$feature_id_dest, u_f)
+  c_edge_score <- score_edge_vec(
+    c_fs,
+    c_fd,
+    fastmatch::fmatch(cluster_edges$adduct, u_a),
+    fastmatch::fmatch(cluster_edges$adduct_dest, u_a)
+  )
+
+  l_fs <- fastmatch::fmatch(loss_edges$feature_id, u_f)
+  l_fd <- fastmatch::fmatch(loss_edges$feature_id_dest, u_f)
+  l_edge_score <- score_edge_vec(
+    l_fs,
+    l_fd,
+    fastmatch::fmatch(loss_edges$adduct, u_a),
+    fastmatch::fmatch(loss_edges$adduct_dest, u_a)
+  )
+
+  c_mod_key <- normalize_modifier_formula_terms(cluster_edges$cluster)
+  l_mod_key <- normalize_modifier_formula_terms(loss_edges$loss)
+  u_m <- unique(c(c_mod_key, l_mod_key))
+  n_m <- length(u_m)
+  n_f <- length(u_f)
+  c_key <- (as.double(c_fs - 1L) * n_f + (c_fd - 1L)) *
+    n_m +
+    fastmatch::fmatch(c_mod_key, u_m)
+  l_key <- (as.double(l_fs - 1L) * n_f + (l_fd - 1L)) *
+    n_m +
+    fastmatch::fmatch(l_mod_key, u_m)
+
+  first_c <- !duplicated(c_key)
+  u_c_key <- c_key[first_c]
+  u_c_sc <- c_edge_score[first_c]
+
+  first_l <- !duplicated(l_key)
+  u_l_key <- l_key[first_l]
+  u_l_sc <- l_edge_score[first_l]
+
+  m_cl <- fastmatch::fmatch(u_c_key, u_l_key)
+  l_sc_for_c <- ifelse(is.na(m_cl), 0L, u_l_sc[m_cl])
+  u_keep_c <- u_c_sc >= l_sc_for_c
+  u_keep_l <- l_sc_for_c >= u_c_sc
+
+  keep_c_rows <- u_keep_c[fastmatch::fmatch(c_key, u_c_key)]
+  keep_c_rows[is.na(keep_c_rows)] <- TRUE
+  keep_l_rows <- u_keep_l[fastmatch::fmatch(l_key, u_c_key)]
+  keep_l_rows[is.na(keep_l_rows)] <- TRUE
+
+  cluster_edges_kept <- cluster_edges[which(keep_c_rows), , drop = FALSE]
+  loss_edges_kept <- loss_edges[which(keep_l_rows), , drop = FALSE]
+
+  list(
+    cluster_edges = cluster_edges_kept,
+    loss_edges = loss_edges_kept,
+    n_cluster_dropped = nrow(cluster_edges) - nrow(cluster_edges_kept),
+    n_loss_dropped = nrow(loss_edges) - nrow(loss_edges_kept)
+  )
+}
+
+#' @noRd
+.count_modifier_neighbor_edges <- function(cmp_df, m_q, s_q, d_q) {
+  ms_k <- paste(cmp_df$.modifier_key, cmp_df$feature_id, sep = "\r")
+  md_k <- paste(cmp_df$.modifier_key, cmp_df$feature_id_dest, sep = "\r")
+  msd_k <- paste(ms_k, cmp_df$feature_id_dest, sep = "\r")
+  u_ms <- unique(ms_k)
+  u_md <- unique(md_k)
+  u_msd <- unique(msd_k)
+  c_ms <- tabulate(fastmatch::fmatch(ms_k, u_ms), nbins = length(u_ms))
+  c_md <- tabulate(fastmatch::fmatch(md_k, u_md), nbins = length(u_md))
+  c_msd <- tabulate(fastmatch::fmatch(msd_k, u_msd), nbins = length(u_msd))
+  q_ms <- paste(m_q, s_q, sep = "\r")
+  q_md <- paste(m_q, d_q, sep = "\r")
+  q_msd <- paste(q_ms, d_q, sep = "\r")
+  n_ms <- c_ms[fastmatch::fmatch(q_ms, u_ms)]
+  n_md <- c_md[fastmatch::fmatch(q_md, u_md)]
+  n_msd <- c_msd[fastmatch::fmatch(q_msd, u_msd)]
+  n_ms[is.na(n_ms)] <- 0L
+  n_md[is.na(n_md)] <- 0L
+  n_msd[is.na(n_msd)] <- 0L
+  n_ms + n_md - 2L * n_msd
+}
+
+#' @noRd
+.resolve_modifier_edges_by_pair_hypotheses <- function(
+  cluster_edges,
+  loss_edges,
+  node_hypotheses,
+  ms_mode
+) {
   hyp_min <- node_hypotheses |>
     tidytable::mutate(
       candidate_adduct_origin = tidytable::coalesce(
@@ -1089,63 +1147,35 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
   amb_dest <- ambiguous_pairs$feature_id_dest
   amb_mod <- ambiguous_pairs$.modifier_key
   empty_hyp <- hyp_sub[0L, ]
-  c_scores <- vapply(
-    seq_len(n_ambig),
-    function(i) {
-      score_modifier_relation_from_hypotheses(
-        src_hypotheses = hyp_by_feature[[amb_src[[i]]]] %||% empty_hyp,
-        dest_hypotheses = hyp_by_feature[[amb_dest[[i]]]] %||% empty_hyp,
-        modifier = amb_mod[[i]],
-        relation = "cluster"
-      )
-    },
-    integer(1L)
-  )
-  l_scores <- vapply(
-    seq_len(n_ambig),
-    function(i) {
-      score_modifier_relation_from_hypotheses(
-        src_hypotheses = hyp_by_feature[[amb_src[[i]]]] %||% empty_hyp,
-        dest_hypotheses = hyp_by_feature[[amb_dest[[i]]]] %||% empty_hyp,
-        modifier = amb_mod[[i]],
-        relation = "loss"
-      )
-    },
-    integer(1L)
-  )
+
+  score_rel <- function(rel) {
+    vapply(
+      seq_len(n_ambig),
+      function(i) {
+        score_modifier_relation_from_hypotheses(
+          src_hypotheses = hyp_by_feature[[amb_src[[i]]]] %||% empty_hyp,
+          dest_hypotheses = hyp_by_feature[[amb_dest[[i]]]] %||% empty_hyp,
+          modifier = amb_mod[[i]],
+          relation = rel
+        )
+      },
+      integer(1L)
+    )
+  }
+  c_scores <- score_rel("cluster")
+  l_scores <- score_rel("loss")
   keep_c_vec <- c_scores >= l_scores
   keep_l_vec <- l_scores >= c_scores
 
   tie_idx <- which(c_scores == l_scores)
   if (length(tie_idx) > 0L) {
-    count_nbr <- function(cmp_df, m_q, s_q, d_q) {
-      ms_k <- paste(cmp_df$.modifier_key, cmp_df$feature_id, sep = "\r")
-      md_k <- paste(cmp_df$.modifier_key, cmp_df$feature_id_dest, sep = "\r")
-      msd_k <- paste(ms_k, cmp_df$feature_id_dest, sep = "\r")
-      u_ms <- unique(ms_k)
-      u_md <- unique(md_k)
-      u_msd <- unique(msd_k)
-      c_ms <- tabulate(fastmatch::fmatch(ms_k, u_ms), nbins = length(u_ms))
-      c_md <- tabulate(fastmatch::fmatch(md_k, u_md), nbins = length(u_md))
-      c_msd <- tabulate(fastmatch::fmatch(msd_k, u_msd), nbins = length(u_msd))
-      q_ms <- paste(m_q, s_q, sep = "\r")
-      q_md <- paste(m_q, d_q, sep = "\r")
-      q_msd <- paste(q_ms, d_q, sep = "\r")
-      n_ms <- c_ms[fastmatch::fmatch(q_ms, u_ms)]
-      n_md <- c_md[fastmatch::fmatch(q_md, u_md)]
-      n_msd <- c_msd[fastmatch::fmatch(q_msd, u_msd)]
-      n_ms[is.na(n_ms)] <- 0L
-      n_md[is.na(n_md)] <- 0L
-      n_msd[is.na(n_msd)] <- 0L
-      n_ms + n_md - 2L * n_msd
-    }
-    c_nbr <- count_nbr(
+    c_nbr <- .count_modifier_neighbor_edges(
       cluster_cmp,
       amb_mod[tie_idx],
       amb_src[tie_idx],
       amb_dest[tie_idx]
     )
-    l_nbr <- count_nbr(
+    l_nbr <- .count_modifier_neighbor_edges(
       loss_cmp,
       amb_mod[tie_idx],
       amb_src[tie_idx],
@@ -1154,6 +1184,7 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     keep_c_vec[tie_idx] <- c_nbr >= l_nbr
     keep_l_vec[tie_idx] <- l_nbr >= c_nbr
   }
+
   decisions <- tidytable::tidytable(
     feature_id = amb_src,
     feature_id_dest = amb_dest,
@@ -1164,19 +1195,6 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     keep_loss = keep_l_vec
   )
 
-  n_cluster_only <- sum(
-    decisions$keep_cluster & !decisions$keep_loss,
-    na.rm = TRUE
-  )
-  n_loss_only <- sum(
-    !decisions$keep_cluster & decisions$keep_loss,
-    na.rm = TRUE
-  )
-  n_unresolved <- sum(
-    decisions$keep_cluster & decisions$keep_loss,
-    na.rm = TRUE
-  )
-
   log_info(
     paste0(
       "Modifier ambiguity resolution: %d pair(s)%s; ",
@@ -1184,9 +1202,9 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     ),
     nrow(ambiguous_pairs),
     if (identical(ms_mode, "pos")) " in positive mode" else "",
-    n_cluster_only,
-    n_loss_only,
-    n_unresolved
+    sum(decisions$keep_cluster & !decisions$keep_loss, na.rm = TRUE),
+    sum(!decisions$keep_cluster & decisions$keep_loss, na.rm = TRUE),
+    sum(decisions$keep_cluster & decisions$keep_loss, na.rm = TRUE)
   )
 
   cluster_edges_kept <- cluster_cmp |>
