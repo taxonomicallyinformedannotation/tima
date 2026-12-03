@@ -942,3 +942,34 @@ test_that("the C core agrees with the reference on generated spectra", {
     )
   )
 })
+
+test_that("batch and single-pair chain DP handle empty and single-peak boundaries", {
+  sp1 <- cbind(mz = 150.0, intensity = 42.0)
+  sp0 <- cbind(mz = numeric(0), intensity = numeric(0))
+  sp_zero <- cbind(mz = 150.0, intensity = 0.0)
+
+  batch <- .Call(
+    C_gnps_chain_dp_batch,
+    sp1,
+    300.0,
+    list(sp1, sp0, sp_zero),
+    c(300.0, 300.0, 300.0),
+    0.0,
+    0.0
+  )
+  expect_equal(dim(batch), c(3L, 4L))
+  expect_equal(batch[1L, ], c(1, 1, 1, 1), tolerance = 1e-12)
+  expect_identical(batch[2L, ], c(0, 0, 0, 0))
+  expect_identical(batch[3L, ], c(0, 0, 0, 0))
+
+  batch_empty_q <- .Call(
+    C_gnps_chain_dp_batch,
+    sp0,
+    300.0,
+    list(sp1),
+    c(300.0),
+    0.01,
+    10.0
+  )
+  expect_identical(batch_empty_q[1L, ], c(0, 0, 0, 0))
+})
