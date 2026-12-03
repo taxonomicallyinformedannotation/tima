@@ -22,6 +22,56 @@ is_plain_monomer_ion <- function(adduct) {
 #'
 #' Returns the original string unchanged if parsing fails.
 #' @keywords internal
+.ADDUCT_MODIFIER_CARRIERS <- c(
+  "H",
+  "H2",
+  "H3",
+  "H4N",
+  "Na",
+  "K",
+  "Li",
+  "Mg",
+  "Ca",
+  "Fe",
+  "Cu",
+  "Zn",
+  "Mn",
+  "Al"
+)
+
+.gcd2_int <- function(a, b) {
+  while (b != 0L) {
+    t <- b
+    b <- a %% b
+    a <- t
+  }
+  abs(a)
+}
+
+.gcd_vec_int <- function(x) {
+  Reduce(.gcd2_int, as.integer(abs(x)))
+}
+
+.hill_formula_from_counts <- function(counts) {
+  counts <- Filter(function(x) x > 0L, counts)
+  els <- names(counts)
+  ord <- order(
+    ifelse(els == "C", 0L, ifelse(els == "H", 1L, 2L)),
+    els
+  )
+  paste0(
+    vapply(
+      els[ord],
+      function(el) {
+        n <- as.integer(counts[[el]])
+        paste0(el, if (n > 1L) as.character(n) else "")
+      },
+      character(1L)
+    ),
+    collapse = ""
+  )
+}
+
 .simplify_adduct_after_modifier <- function(adduct_strings) {
   n_in <- length(adduct_strings)
   if (n_in == 0L) {
@@ -32,215 +82,213 @@ is_plain_monomer_ion <- function(adduct) {
     return(adduct_strings)
   }
   u_adducts <- unique(adduct_strings[valid_mask])
+  u_simplified <- u_adducts
 
-  carriers <- c(
-    "H",
-    "H2",
-    "H3",
-    "H4N",
-    "Na",
-    "K",
-    "Li",
-    "Mg",
-    "Ca",
-    "Fe",
-    "Cu",
-    "Zn",
-    "Mn",
-    "Al"
-  )
-
-  hill_formula <- function(counts) {
-    counts <- Filter(function(x) x > 0L, counts)
-    els <- names(counts)
-    ord <- order(
-      ifelse(els == "C", 0L, ifelse(els == "H", 1L, 2L)),
-      els
-    )
-    paste0(
-      vapply(
-        els[ord],
-        function(el) {
-          n <- as.integer(counts[[el]])
-          paste0(el, if (n > 1L) as.character(n) else "")
-        },
-        character(1L)
-      ),
-      collapse = ""
-    )
-  }
-
-  u_simplified <- vapply(
-    u_adducts,
-    function(adduct) {
-      m <- regexec("^\\[(.*)\\](\\d*[+-])$", adduct, perl = TRUE)
-      g <- regmatches(adduct, m)[[1L]]
-      if (length(g) == 0L) {
-        return(adduct)
-      }
-
-      inner <- g[[2L]]
-      suffix <- g[[3L]]
-
-      mod_start <- regexpr("[+-]\\d*[A-Za-z]", inner, perl = TRUE)
-      if (mod_start[[1L]] == -1L) {
-        return(adduct)
-      }
-
-      core <- substr(inner, 1L, mod_start[[1L]] - 1L)
-      mods <- substr(inner, mod_start[[1L]], nchar(inner))
-
+  m_outer <- stri_match_first_regex(u_adducts, "^\\[(.*)\\](\\d*[+-])$")
+  outer_idx <- which(!is.na(m_outer[, 1L]))
+  if (length(outer_idx) > 0L) {
+    inners <- m_outer[outer_idx, 2L]
+    suffixes <- m_outer[outer_idx, 3L]
+    mod_starts <- regexpr("[+-]\\d*[A-Za-z]", inners, perl = TRUE)
+    has_mod <- mod_starts > 0L
+    if (any(has_mod)) {
+      cand_idx <- outer_idx[has_mod]
+      cand_inners <- inners[has_mod]
+      cand_starts <- mod_starts[has_mod]
+      cand_suffixes <- suffixes[has_mod]
+      cores <- substr(cand_inners, 1L, cand_starts - 1L)
+      mods <- substr(cand_inners, cand_starts, nchar(cand_inners))
       tok_re <- "([+-])(\\d*)([A-Za-z][A-Za-z0-9]*)"
-      tokens <- regmatches(mods, gregexpr(tok_re, mods, perl = TRUE))[[1L]]
+      valid_mods <- gsub(tok_re, "", mods, perl = TRUE) == ""
+      if (any(valid_mods)) {
+        fin_idx <- cand_idx[valid_mods]
+        fin_cores <- cores[valid_mods]
+        fin_mods <- mods[valid_mods]
+        fin_suffixes <- cand_suffixes[valid_mods]
 
-      remainder <- gsub(tok_re, "", mods, perl = TRUE)
-      if (!identical(remainder, "")) {
-        return(adduct)
-      }
-
-      has_pos_h4n <- any(grepl("^\\+[0-9]*H4N$", tokens, perl = TRUE))
-      has_pos_h <- any(grepl("^\\+[0-9]*H$", tokens, perl = TRUE))
-
-      gcd2 <- function(a, b) {
-        while (b != 0L) {
-          t <- b
-          b <- a %% b
-          a <- t
-        }
-        abs(a)
-      }
-      gcd_vec <- function(x) {
-        Reduce(gcd2, as.integer(abs(x)))
-      }
-
-      tg_mat <- stri_match_first_regex(tokens, paste0("^", tok_re, "$"))
-      signs <- ifelse(tg_mat[, 2L] == "+", 1L, -1L)
-      mults <- ifelse(nzchar(tg_mat[, 3L]), as.integer(tg_mat[, 3L]), 1L)
-      formulas <- tg_mat[, 4L]
-
-      is_carrier <- formulas %in%
-        carriers |
-        ((has_pos_h4n || has_pos_h) & formulas == "H3N")
-
-      carrier_net <- list()
-      if (any(is_carrier)) {
-        rs_c <- rowsum.default(
-          signs[is_carrier] * mults[is_carrier],
-          formulas[is_carrier],
-          reorder = FALSE
+        tok_mats <- regmatches(
+          fin_mods,
+          gregexec(tok_re, fin_mods, perl = TRUE)
         )
-        carrier_net <- as.list(stats::setNames(
-          as.integer(rs_c[, 1L]),
-          rownames(rs_c)
-        ))
-      }
 
-      mod_idx <- which(!is_carrier)
-      neg_atoms <- list()
-      pos_atoms <- list()
-      if (length(mod_idx) > 0L) {
-        mod_forms <- formulas[mod_idx]
-        atoms_list <- lapply(mod_forms, parse_atomic_formula)
-        if (any(lengths(atoms_list) == 0L)) {
-          return(adduct)
-        }
-        gs <- vapply(atoms_list, gcd_vec, integer(1L))
-        emp_atoms_list <- Map(
-          function(a, g) lapply(a, function(v) as.integer(v) %/% g),
-          atoms_list,
-          gs
+        # Precompute unique non-carrier formula decompositions once
+        all_forms <- unlist(
+          lapply(tok_mats, function(tm) tm[4L, ]),
+          use.names = FALSE
         )
-        emp_fs <- vapply(emp_atoms_list, hill_formula, character(1L))
-        rs_m <- rowsum.default(
-          signs[mod_idx] * mults[mod_idx] * gs,
-          emp_fs,
-          reorder = FALSE
+        u_non_carrier <- unique(
+          all_forms[
+            !(all_forms %in% .ADDUCT_MODIFIER_CARRIERS) &
+              all_forms != "H3N"
+          ]
         )
-        emp_names <- rownames(rs_m)
-        emp_nets <- as.integer(rs_m[, 1L])
-        emp_first <- match(emp_names, emp_fs)
-
-        neg_e <- which(emp_nets < 0L)
-        if (length(neg_e) > 0L) {
-          neg_ea <- emp_atoms_list[emp_first[neg_e]]
-          neg_els <- unlist(lapply(neg_ea, names), use.names = FALSE)
-          neg_cnts <- unlist(neg_ea, use.names = FALSE) *
-            rep.int(abs(emp_nets[neg_e]), lengths(neg_ea))
-          rs_neg <- rowsum.default(neg_cnts, neg_els, reorder = FALSE)
-          neg_atoms <- as.list(stats::setNames(
-            as.integer(rs_neg[, 1L]),
-            rownames(rs_neg)
-          ))
+        # Also include H3N when not treated as a carrier
+        if ("H3N" %in% all_forms) {
+          u_non_carrier <- unique(c(u_non_carrier, "H3N"))
+        }
+        nc_parsed <- lapply(u_non_carrier, parse_atomic_formula)
+        nc_valid <- lengths(nc_parsed) > 0L
+        nc_gs <- rep.int(1L, length(u_non_carrier))
+        nc_emp_atoms <- vector("list", length(u_non_carrier))
+        nc_emp_fs <- rep.int(NA_character_, length(u_non_carrier))
+        if (any(nc_valid)) {
+          vp <- nc_parsed[nc_valid]
+          gs_v <- vapply(vp, .gcd_vec_int, integer(1L))
+          emp_v <- Map(
+            function(a, g) lapply(a, function(v) as.integer(v) %/% g),
+            vp,
+            gs_v
+          )
+          nc_gs[nc_valid] <- gs_v
+          nc_emp_atoms[nc_valid] <- emp_v
+          nc_emp_fs[nc_valid] <- vapply(
+            emp_v,
+            .hill_formula_from_counts,
+            character(1L)
+          )
         }
 
-        pos_e <- which(emp_nets > 0L)
-        if (length(pos_e) > 0L) {
-          pos_ea <- emp_atoms_list[emp_first[pos_e]]
-          pos_els <- unlist(lapply(pos_ea, names), use.names = FALSE)
-          pos_cnts <- unlist(pos_ea, use.names = FALSE) *
-            rep.int(emp_nets[pos_e], lengths(pos_ea))
-          rs_pos <- rowsum.default(pos_cnts, pos_els, reorder = FALSE)
-          pos_atoms <- as.list(stats::setNames(
-            as.integer(rs_pos[, 1L]),
-            rownames(rs_pos)
-          ))
-        }
-      }
+        for (k in seq_along(fin_idx)) {
+          tg_mat <- tok_mats[[k]]
+          tokens <- tg_mat[1L, ]
+          signs <- ifelse(tg_mat[2L, ] == "+", 1L, -1L)
+          mults <- ifelse(nzchar(tg_mat[3L, ]), as.integer(tg_mat[3L, ]), 1L)
+          formulas <- tg_mat[4L, ]
 
-      h_keys <- intersect(names(carrier_net), c("H", "H2", "H3"))
-      if (length(h_keys) > 0L) {
-        h_vals <- unlist(carrier_net[h_keys], use.names = FALSE)
-        if (any(h_vals > 0L) && any(h_vals < 0L)) {
-          h_mults <- c(H = 1L, H2 = 2L, H3 = 3L)[h_keys]
-          total_h <- sum(as.integer(h_vals) * as.integer(h_mults))
-          carrier_net[h_keys] <- NULL
-          if (total_h != 0L) {
-            carrier_net[["H"]] <- total_h
+          has_pos_h4n <- any(grepl("^\\+[0-9]*H4N$", tokens, perl = TRUE))
+          has_pos_h <- any(grepl("^\\+[0-9]*H$", tokens, perl = TRUE))
+          is_carrier <- formulas %in%
+            .ADDUCT_MODIFIER_CARRIERS |
+            ((has_pos_h4n || has_pos_h) & formulas == "H3N")
+
+          carrier_net <- list()
+          if (any(is_carrier)) {
+            rs_c <- rowsum.default(
+              signs[is_carrier] * mults[is_carrier],
+              formulas[is_carrier],
+              reorder = FALSE
+            )
+            carrier_net <- as.list(stats::setNames(
+              as.integer(rs_c[, 1L]),
+              rownames(rs_c)
+            ))
           }
+
+          mod_pos <- which(!is_carrier)
+          neg_atoms <- list()
+          pos_atoms <- list()
+          if (length(mod_pos) > 0L) {
+            nc_idx <- fastmatch::fmatch(formulas[mod_pos], u_non_carrier)
+            if (!all(nc_valid[nc_idx])) {
+              next
+            }
+            gs <- nc_gs[nc_idx]
+            emp_atoms_list <- nc_emp_atoms[nc_idx]
+            emp_fs <- nc_emp_fs[nc_idx]
+            rs_m <- rowsum.default(
+              signs[mod_pos] * mults[mod_pos] * gs,
+              emp_fs,
+              reorder = FALSE
+            )
+            emp_names <- rownames(rs_m)
+            emp_nets <- as.integer(rs_m[, 1L])
+            emp_first <- match(emp_names, emp_fs)
+
+            neg_e <- which(emp_nets < 0L)
+            if (length(neg_e) > 0L) {
+              neg_ea <- emp_atoms_list[emp_first[neg_e]]
+              neg_els <- unlist(lapply(neg_ea, names), use.names = FALSE)
+              neg_cnts <- unlist(neg_ea, use.names = FALSE) *
+                rep.int(abs(emp_nets[neg_e]), lengths(neg_ea))
+              rs_neg <- rowsum.default(neg_cnts, neg_els, reorder = FALSE)
+              neg_atoms <- as.list(stats::setNames(
+                as.integer(rs_neg[, 1L]),
+                rownames(rs_neg)
+              ))
+            }
+
+            pos_e <- which(emp_nets > 0L)
+            if (length(pos_e) > 0L) {
+              pos_ea <- emp_atoms_list[emp_first[pos_e]]
+              pos_els <- unlist(lapply(pos_ea, names), use.names = FALSE)
+              pos_cnts <- unlist(pos_ea, use.names = FALSE) *
+                rep.int(emp_nets[pos_e], lengths(pos_ea))
+              rs_pos <- rowsum.default(pos_cnts, pos_els, reorder = FALSE)
+              pos_atoms <- as.list(stats::setNames(
+                as.integer(rs_pos[, 1L]),
+                rownames(rs_pos)
+              ))
+            }
+          }
+
+          h_keys <- intersect(names(carrier_net), c("H", "H2", "H3"))
+          if (length(h_keys) > 0L) {
+            h_vals <- unlist(carrier_net[h_keys], use.names = FALSE)
+            if (any(h_vals > 0L) && any(h_vals < 0L)) {
+              h_mults <- c(H = 1L, H2 = 2L, H3 = 3L)[h_keys]
+              total_h <- sum(as.integer(h_vals) * as.integer(h_mults))
+              carrier_net[h_keys] <- NULL
+              if (total_h != 0L) {
+                carrier_net[["H"]] <- total_h
+              }
+            }
+          }
+
+          new_mods <- character()
+
+          # Negative atomic term (loss)
+          if (length(neg_atoms) > 0L) {
+            f <- .hill_formula_from_counts(neg_atoms)
+            if (nzchar(f)) new_mods <- c(new_mods, paste0("-", f))
+          }
+
+          # Negative carrier terms
+          neg_carriers <- Filter(function(x) x < 0L, carrier_net)
+          if (length(neg_carriers) > 0L) {
+            nms_neg <- sort(names(neg_carriers))
+            ns_neg <- abs(unlist(neg_carriers[nms_neg], use.names = FALSE))
+            new_mods <- c(
+              new_mods,
+              paste0(
+                "-",
+                ifelse(ns_neg > 1L, as.character(ns_neg), ""),
+                nms_neg
+              )
+            )
+          }
+
+          # Positive atomic term (addition)
+          if (length(pos_atoms) > 0L) {
+            f <- .hill_formula_from_counts(pos_atoms)
+            if (nzchar(f)) new_mods <- c(new_mods, paste0("+", f))
+          }
+
+          # Positive carrier terms
+          pos_carriers <- Filter(function(x) x > 0L, carrier_net)
+          if (length(pos_carriers) > 0L) {
+            nms_pos <- sort(names(pos_carriers))
+            ns_pos <- unlist(pos_carriers[nms_pos], use.names = FALSE)
+            new_mods <- c(
+              new_mods,
+              paste0(
+                "+",
+                ifelse(ns_pos > 1L, as.character(ns_pos), ""),
+                nms_pos
+              )
+            )
+          }
+
+          u_simplified[[fin_idx[[k]]]] <- paste0(
+            "[",
+            fin_cores[[k]],
+            paste0(new_mods, collapse = ""),
+            "]",
+            fin_suffixes[[k]]
+          )
         }
       }
-
-      new_mods <- character()
-
-      # Negative atomic term (loss)
-      if (length(neg_atoms) > 0L) {
-        f <- hill_formula(neg_atoms)
-        if (nzchar(f)) new_mods <- c(new_mods, paste0("-", f))
-      }
-
-      # Negative carrier terms
-      neg_carriers <- Filter(function(x) x < 0L, carrier_net)
-      if (length(neg_carriers) > 0L) {
-        nms_neg <- sort(names(neg_carriers))
-        ns_neg <- abs(unlist(neg_carriers[nms_neg], use.names = FALSE))
-        new_mods <- c(
-          new_mods,
-          paste0("-", ifelse(ns_neg > 1L, as.character(ns_neg), ""), nms_neg)
-        )
-      }
-
-      # Positive atomic term (addition)
-      if (length(pos_atoms) > 0L) {
-        f <- hill_formula(pos_atoms)
-        if (nzchar(f)) new_mods <- c(new_mods, paste0("+", f))
-      }
-
-      # Positive carrier terms
-      pos_carriers <- Filter(function(x) x > 0L, carrier_net)
-      if (length(pos_carriers) > 0L) {
-        nms_pos <- sort(names(pos_carriers))
-        ns_pos <- unlist(pos_carriers[nms_pos], use.names = FALSE)
-        new_mods <- c(
-          new_mods,
-          paste0("+", ifelse(ns_pos > 1L, as.character(ns_pos), ""), nms_pos)
-        )
-      }
-
-      paste0("[", core, paste0(new_mods, collapse = ""), "]", suffix)
-    },
-    character(1L),
-    USE.NAMES = FALSE
-  )
+    }
+  }
 
   out <- adduct_strings
   out[valid_mask] <- u_simplified[fastmatch::fmatch(
@@ -309,11 +357,11 @@ is_plain_monomer_ion <- function(adduct) {
     target_col <- "feature_id_src"
   }
 
-  if (strip_label) {
-    edge_map <- edge_map |>
-      tidytable::mutate(
-        !!as.name(mod_col) := gsub(" .*", "", !!as.name(mod_col))
-      )
+  if (strip_label && nrow(edge_map) > 0L) {
+    mod_vals <- edge_map[[mod_col]]
+    u_mv <- unique(mod_vals)
+    u_clean <- sub(" .*", "", u_mv)
+    edge_map[[mod_col]] <- u_clean[fastmatch::fmatch(mod_vals, u_mv)]
   }
 
   joined <- base_hyps |>
@@ -344,27 +392,29 @@ is_plain_monomer_ion <- function(adduct) {
     return(base_hyps[0L, ])
   }
 
-  target_sym <- as.name(target_col)
-  out <- joined |>
-    tidytable::mutate(
-      feature_id = !!target_sym,
-      adduct = .apply_modifier_column_fast(
-        adduct,
-        !!as.name(mod_col),
-        mod_sign
-      ),
-      source = source_label,
-      !!target_sym := NULL
+  joined <- data.table::copy(joined)
+  data.table::set(joined, j = "feature_id", value = joined[[target_col]])
+  data.table::set(
+    joined,
+    j = "adduct",
+    value = .apply_modifier_column_fast(
+      joined$adduct,
+      joined[[mod_col]],
+      mod_sign
     )
-
+  )
+  data.table::set(joined, j = "source", value = source_label)
+  data.table::set(joined, j = target_col, value = NULL)
   if (identical(mod_col, "loss")) {
-    out <- out |>
-      tidytable::mutate(loss_term = as.character(!!as.name(mod_col)))
+    data.table::set(
+      joined,
+      j = "loss_term",
+      value = as.character(joined[[mod_col]])
+    )
   }
+  data.table::set(joined, j = mod_col, value = NULL)
 
-  out |>
-    tidytable::select(-tidyselect::all_of(mod_col)) |>
-    harmonize_adducts(adducts_translations = adducts_translations)
+  harmonize_adducts(joined, adducts_translations = adducts_translations)
 }
 
 #' Propagate a modifier from the SOURCE feature's hypothesis to the DESTINATION

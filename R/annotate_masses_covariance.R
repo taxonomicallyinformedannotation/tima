@@ -100,11 +100,27 @@ compute_intensity_covariance_edges <- function(
   n_length_mismatch <- sum(!same_len)
   idx_same <- idx_in[same_len]
 
-  pos_counts <- vapply(
-    intensity_vectors,
-    function(x) sum(!is.na(x) & x > 0),
-    integer(1L)
-  )
+  pos_counts <- if (
+    length(vec_lens) > 0L &&
+      vec_lens[[1L]] > 0L &&
+      all(vec_lens == vec_lens[[1L]])
+  ) {
+    mat_pos <- matrix(
+      unlist(intensity_vectors, use.names = FALSE),
+      nrow = length(intensity_vectors),
+      ncol = vec_lens[[1L]],
+      byrow = TRUE
+    )
+    as.integer(
+      .rowSums(!is.na(mat_pos) & mat_pos > 0, nrow(mat_pos), ncol(mat_pos))
+    )
+  } else {
+    vapply(
+      intensity_vectors,
+      function(x) sum(!is.na(x) & x > 0),
+      integer(1L)
+    )
+  }
   has_min_pos <- pos_counts[idx_i[idx_same]] >= 3L &
     pos_counts[idx_j[idx_same]] >= 3L
   n_insufficient_samples <- sum(!has_min_pos)
@@ -192,10 +208,20 @@ compute_intensity_covariance_edges <- function(
 #' @noRd
 .extract_intensity_vectors <- function(raw_intensities) {
   if (is.character(raw_intensities)) {
-    return(lapply(
-      strsplit(raw_intensities, "|", fixed = TRUE),
-      .parse_numeric_vector
-    ))
+    parts <- strsplit(raw_intensities, "|", fixed = TRUE)
+    lens <- lengths(parts)
+    n_parts <- length(parts)
+    if (sum(lens) == 0L) {
+      return(rep.int(list(numeric(0L)), n_parts))
+    }
+    flat <- .parse_numeric_vector(unlist(parts, use.names = FALSE))
+    grp <- rep.int(seq_len(n_parts), lens)
+    res <- rep.int(list(numeric(0L)), n_parts)
+    non_empty <- lens > 0L
+    if (any(non_empty)) {
+      res[non_empty] <- unname(split.default(flat, grp))
+    }
+    return(res)
   }
   if (
     is.list(raw_intensities) &&

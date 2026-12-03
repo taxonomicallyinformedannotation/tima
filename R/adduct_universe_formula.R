@@ -100,15 +100,22 @@ parse_atomic_formula <- function(formula) {
   if (is.null(formula) || is.na(formula) || !nzchar(formula)) {
     return(integer())
   }
-  m <- gregexpr("([A-Z][a-z]?)([0-9]*)", formula, perl = TRUE)
-  matches <- regmatches(formula, m)[[1L]]
-  matches <- matches[nzchar(matches)]
-  els <- sub("^([A-Z][a-z]?).*$", "\\1", matches, perl = TRUE)
-  if (length(els) == 0L || !all(els %in% names(ATOMIC_MONOISOTOPIC_MASS))) {
+  mat <- regmatches(
+    formula,
+    gregexec("([A-Z][a-z]?)([0-9]*)", formula, perl = TRUE)
+  )[[1L]]
+  if (!is.matrix(mat) || ncol(mat) == 0L) {
     return(NULL)
   }
-  cnt_str <- sub("^[A-Z][a-z]?([0-9]*)$", "\\1", matches, perl = TRUE)
+  els <- mat[2L, ]
+  if (!all(els %in% names(ATOMIC_MONOISOTOPIC_MASS))) {
+    return(NULL)
+  }
+  cnt_str <- mat[3L, ]
   cnts <- ifelse(nzchar(cnt_str), as.integer(cnt_str), 1L)
+  if (!anyDuplicated(els)) {
+    return(stats::setNames(cnts, els))
+  }
   u_els <- unique(els)
   vapply(
     split(cnts, factor(els, levels = u_els)),
