@@ -204,13 +204,6 @@ sample_candidates_per_group <- function(
   seed = 42L,
   apply_anchor_collapsing = TRUE
 ) {
-  # New policy:
-  # - Only tied rows (same feature_id, candidate_adduct, rank_final) are sampled.
-  # - Untied rows are always kept.
-  # - At most `max_per_score` rows are kept per (feature_id, candidate_adduct, rank_final).
-  # - Cluster-anchor promoted rows are preserved before sampling.
-  # - Sampling prefers MS2 evidence and RT-priority where available.
-
   if (nrow(df) == 0L) {
     return(list(
       df = df,
@@ -219,15 +212,58 @@ sample_candidates_per_group <- function(
     ))
   }
 
-  # Ensure rank_final exists (rank_and_deduplicate should create it)
   df <- tidytable::as_tidytable(df)
   n_rows <- nrow(df)
   if (!"rank_final" %in% names(df)) {
     data.table::set(df, j = "rank_final", value = rep.int(NA_integer_, n_rows))
   }
 
-  # Compute per-score-group sizes (feature_id, candidate_adduct, rank_final)
-  # using integer group encoding + tabulate() instead of tidytable::mutate(.by)
+  grp <- .compute_score_group_sizes(df)
+  anc <- .resolve_cross_feature_anchors(
+    df = df,
+    grp = grp,
+    apply_anchor_collapsing = apply_anchor_collapsing
+  )
+  rem_idx <- anc$rem_idx
+  idx_anchor_kept <- anc$idx_anchor_kept
+
+  n_ps_rem <- grp$n_per_score[rem_idx]
+  idx_untied <- rem_idx[n_ps_rem == 1L]
+  idx_keep_remaining <- rem_idx[n_ps_rem > 1L & n_ps_rem <= max_per_score]
+  idx_sample <- rem_idx[n_ps_rem > max_per_score]
+  n_sampled_features <- if (length(idx_sample) > 0L) {
+    length(unique(grp$fids[idx_sample]))
+  } else {
+    0L
+  }
+
+  idx_sampled <- .sample_oversized_tied_groups(
+    df = df,
+    idx_sample = idx_sample,
+    grp = grp,
+    max_per_score = max_per_score
+  )
+
+  out <- .build_sampling_notes_and_dedup(
+    df = df,
+    grp = grp,
+    idx_untied = idx_untied,
+    idx_keep_remaining = idx_keep_remaining,
+    idx_anchor_kept = idx_anchor_kept,
+    idx_sampled = idx_sampled,
+    max_per_score = max_per_score
+  )
+
+  list(
+    df = out$df_result,
+    n_sampled_features = n_sampled_features,
+    annotation_notes = out$annotation_notes_lookup
+  )
+}
+
+#' @noRd
+.compute_score_group_sizes <- function(df) {
+  n_rows <- nrow(df)
   fids <- df$feature_id
   has_adduct_col <- "candidate_adduct" %in% names(df)
   adds <- if (has_adduct_col) {
@@ -250,198 +286,187 @@ sample_candidates_per_group <- function(
   u_grp <- unique(grp_code)
   grp_idx <- fastmatch::fmatch(grp_code, u_grp)
   grp_counts <- tabulate(grp_idx, nbins = length(u_grp))
-  n_per_score <- grp_counts[grp_idx]
-  full_anchor_match <- rep.int(FALSE, n_rows)
 
+  list(
+    fids = fids,
+    adds = adds,
+    rks = rks,
+    has_adduct_col = has_adduct_col,
+    u_fids = u_fids,
+    u_adds = u_adds,
+    u_rks = u_rks,
+    fid_id = fid_id,
+    add_id = add_id,
+    rk_id = rk_id,
+    u_grp = u_grp,
+    grp_idx = grp_idx,
+    n_per_score = grp_counts[grp_idx]
+  )
+}
+
+#' @noRd
+.resolve_cross_feature_anchors <- function(df, grp, apply_anchor_collapsing) {
+  n_rows <- nrow(df)
   has_ik_col <- "candidate_structure_inchikey_connectivity_layer" %in% names(df)
-  has_M_cols <- "mz" %in% names(df) && has_adduct_col
+  has_M_cols <- "mz" %in% names(df) && grp$has_adduct_col
   has_rt_feature_col <- "rt" %in% names(df)
 
-  idx_anchor_kept <- integer(0L)
-  if (apply_anchor_collapsing && has_ik_col && has_M_cols) {
-    cand_M <- compute_candidate_M(df$mz, adds)
-    iks <- df$candidate_structure_inchikey_connectivity_layer
-
-    # anchors must come from strong rank-1 singletons (best-supported)
-    anc_idx <- which(
-      !is.na(rks) &
-        rks == 1L &
-        n_per_score == 1L &
-        !is.na(iks) &
-        !is.na(cand_M)
-    )
-
-    if (length(anc_idx) > 0L) {
-      anc_idx <- anc_idx[order(cand_M[anc_idx], method = "radix")]
-      anchor_tbl <- if (has_rt_feature_col) {
-        tidytable::tidytable(
-          .candidate_M = cand_M[anc_idx],
-          candidate_structure_inchikey_connectivity_layer = iks[anc_idx],
-          feature_id = fids[anc_idx],
-          rt = df$rt[anc_idx]
-        )
-      } else {
-        tidytable::tidytable(
-          .candidate_M = cand_M[anc_idx],
-          candidate_structure_inchikey_connectivity_layer = iks[anc_idx],
-          feature_id = fids[anc_idx]
-        )
-      }
-
-      tol <- NEUTRAL_MASS_MATCH_TOLERANCE_DA
-      rt_tol <- COELUTION_RT_TOLERANCE_MIN
-      # Only match TIED rows to cross-feature anchors
-      # Non-tied rows (rank-1 singletons) should not be affected by cross-feature anchors
-      tied_idx <- which(n_per_score > 1L)
-      if (length(tied_idx) > 0L) {
-        df_tied_min <- if (has_rt_feature_col) {
-          tidytable::tidytable(
-            .candidate_M = cand_M[tied_idx],
-            candidate_structure_inchikey_connectivity_layer = iks[tied_idx],
-            feature_id = fids[tied_idx],
-            rt = df$rt[tied_idx]
-          )
-        } else {
-          tidytable::tidytable(
-            .candidate_M = cand_M[tied_idx],
-            candidate_structure_inchikey_connectivity_layer = iks[tied_idx],
-            feature_id = fids[tied_idx]
-          )
-        }
-        anchor_match <- .match_tied_rows_to_anchors(
-          df_tied = df_tied_min,
-          anchor_tbl = anchor_tbl,
-          tol = tol,
-          rt_tol = rt_tol,
-          has_rt_feature_col = has_rt_feature_col
-        )
-        full_anchor_match[tied_idx] <- anchor_match
-      }
-
-      idx_anchor_kept <- which(full_anchor_match)
-      if (length(idx_anchor_kept) > 0L) {
-        ord_ak <- list(fids[idx_anchor_kept], rks[idx_anchor_kept])
-        if ("score_weighted_chemo" %in% names(df)) {
-          ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
-            df$score_weighted_chemo[idx_anchor_kept]
-          )
-        }
-        if ("candidate_score_pseudo_initial" %in% names(df)) {
-          ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
-            df$candidate_score_pseudo_initial[idx_anchor_kept]
-          )
-        }
-        ak_idx <- do.call(
-          order,
-          c(ord_ak, list(na.last = TRUE, method = "radix"))
-        )
-        idx_anchor_kept <- idx_anchor_kept[ak_idx]
-      }
-    }
+  if (!apply_anchor_collapsing || !has_ik_col || !has_M_cols) {
+    return(list(rem_idx = seq_len(n_rows), idx_anchor_kept = integer(0L)))
   }
 
-  # For groups where any tied row matched a cross-feature anchor, collapse
-  # the tied group to only the matched anchor rows.
-  if (length(idx_anchor_kept) > 0L) {
-    in_anchor_grp <- logical(length(u_grp))
-    in_anchor_grp[unique(grp_idx[idx_anchor_kept])] <- TRUE
-    rem_idx <- which(!(in_anchor_grp[grp_idx] & !full_anchor_match))
-  } else {
-    rem_idx <- seq_len(n_rows)
+  cand_M <- compute_candidate_M(df$mz, grp$adds)
+  iks <- df$candidate_structure_inchikey_connectivity_layer
+  anc_idx <- which(
+    !is.na(grp$rks) &
+      grp$rks == 1L &
+      grp$n_per_score == 1L &
+      !is.na(iks) &
+      !is.na(cand_M)
+  )
+  if (length(anc_idx) == 0L) {
+    return(list(rem_idx = seq_len(n_rows), idx_anchor_kept = integer(0L)))
   }
 
-  # Count how many distinct tied groups require sampling and partition directly
-  # by integer row indices to avoid materializing intermediate table slices.
-  n_ps_rem <- n_per_score[rem_idx]
-  idx_sample <- rem_idx[n_ps_rem > max_per_score]
-  n_sampled_features <- if (length(idx_sample) > 0L) {
-    length(unique(fids[idx_sample]))
-  } else {
-    0L
-  }
-
-  has_rt_col <- "candidate_structure_error_rt" %in% names(df)
-
-  idx_untied <- rem_idx[n_ps_rem == 1L]
-  idx_keep_remaining <- rem_idx[n_ps_rem > 1L & n_ps_rem <= max_per_score]
-
-  # Sample only within each tied score group (feature_id, candidate_adduct, rank_final)
-  if (length(idx_sample) > 0L) {
-    ord_list <- list(fids[idx_sample])
-    if (has_adduct_col) {
-      ord_list[[length(ord_list) + 1L]] <- adds[idx_sample]
-    }
-    ord_list[[length(ord_list) + 1L]] <- rks[idx_sample]
-
-    if ("candidate_score_similarity" %in% names(df)) {
-      ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
-        df$candidate_score_similarity[idx_sample]
-      )
-    }
-    if ("candidate_score_sirius_csi" %in% names(df)) {
-      ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
-        df$candidate_score_sirius_csi[idx_sample]
-      )
-    }
-    if ("candidate_score_sirius_confidence" %in% names(df)) {
-      ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
-        df$candidate_score_sirius_confidence[idx_sample]
-      )
-    }
-    if (has_rt_col) {
-      rt_sub <- .as_numeric_dedup(df$candidate_structure_error_rt[idx_sample])
-      ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(rt_sub))
-      ord_list[[length(ord_list) + 1L]] <- abs(rt_sub)
-    }
-    if ("cluster_consensus_promoted_from_anchor" %in% names(df)) {
-      cc_sub <- df$cluster_consensus_promoted_from_anchor[idx_sample]
-      ord_list[[length(ord_list) + 1L]] <- -as.integer(
-        !is.na(cc_sub) & cc_sub
-      )
-    }
-    if ("score_weighted_chemo" %in% names(df)) {
-      ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
-        df$score_weighted_chemo[idx_sample]
-      )
-    }
-    if ("candidate_score_pseudo_initial" %in% names(df)) {
-      ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
-        df$candidate_score_pseudo_initial[idx_sample]
-      )
-    }
-    if ("candidate_structure_error_mz" %in% names(df)) {
-      mz_sub <- .as_numeric_dedup(df$candidate_structure_error_mz[idx_sample])
-      ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(mz_sub))
-      ord_list[[length(ord_list) + 1L]] <- abs(mz_sub)
-    }
-
-    # Perform a single global order on the sampled row indices
-    ord <- do.call(order, c(ord_list, list(na.last = TRUE, method = "radix")))
-    idx_ns_ord <- idx_sample[ord]
-
-    # Since idx_ns_ord is sorted by (feature_id, candidate_adduct, rank_final),
-    # each tied group is a contiguous run. Compute within-group sequence in O(N).
-    n_ns <- length(idx_ns_ord)
-    f_ns <- fid_id[idx_ns_ord]
-    a_ns <- add_id[idx_ns_ord]
-    r_ns <- rk_id[idx_ns_ord]
-    is_new_grp <- if (n_ns > 1L) {
-      c(
-        TRUE,
-        f_ns[-1L] != f_ns[-n_ns] |
-          a_ns[-1L] != a_ns[-n_ns] |
-          r_ns[-1L] != r_ns[-n_ns]
+  anc_idx <- anc_idx[order(cand_M[anc_idx], method = "radix")]
+  make_anchor_tbl <- function(idx) {
+    if (has_rt_feature_col) {
+      tidytable::tidytable(
+        .candidate_M = cand_M[idx],
+        candidate_structure_inchikey_connectivity_layer = iks[idx],
+        feature_id = grp$fids[idx],
+        rt = df$rt[idx]
       )
     } else {
-      TRUE
+      tidytable::tidytable(
+        .candidate_M = cand_M[idx],
+        candidate_structure_inchikey_connectivity_layer = iks[idx],
+        feature_id = grp$fids[idx]
+      )
     }
-    idx_seq <- seq_len(n_ns)
-    seq_in_group <- idx_seq - cummax(ifelse(is_new_grp, idx_seq, 1L)) + 1L
-    idx_sampled <- idx_ns_ord[which(seq_in_group <= max_per_score)]
-  } else {
-    idx_sampled <- integer(0L)
   }
 
+  full_anchor_match <- rep.int(FALSE, n_rows)
+  tied_idx <- which(grp$n_per_score > 1L)
+  if (length(tied_idx) > 0L) {
+    full_anchor_match[tied_idx] <- .match_tied_rows_to_anchors(
+      df_tied = make_anchor_tbl(tied_idx),
+      anchor_tbl = make_anchor_tbl(anc_idx),
+      tol = NEUTRAL_MASS_MATCH_TOLERANCE_DA,
+      rt_tol = COELUTION_RT_TOLERANCE_MIN,
+      has_rt_feature_col = has_rt_feature_col
+    )
+  }
+
+  idx_anchor_kept <- which(full_anchor_match)
+  if (length(idx_anchor_kept) == 0L) {
+    return(list(rem_idx = seq_len(n_rows), idx_anchor_kept = integer(0L)))
+  }
+
+  ord_ak <- list(grp$fids[idx_anchor_kept], grp$rks[idx_anchor_kept])
+  if ("score_weighted_chemo" %in% names(df)) {
+    ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
+      df$score_weighted_chemo[idx_anchor_kept]
+    )
+  }
+  if ("candidate_score_pseudo_initial" %in% names(df)) {
+    ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
+      df$candidate_score_pseudo_initial[idx_anchor_kept]
+    )
+  }
+  ak_idx <- do.call(order, c(ord_ak, list(na.last = TRUE, method = "radix")))
+  idx_anchor_kept <- idx_anchor_kept[ak_idx]
+
+  in_anchor_grp <- logical(length(grp$u_grp))
+  in_anchor_grp[unique(grp$grp_idx[idx_anchor_kept])] <- TRUE
+  rem_idx <- which(!(in_anchor_grp[grp$grp_idx] & !full_anchor_match))
+  list(rem_idx = rem_idx, idx_anchor_kept = idx_anchor_kept)
+}
+
+#' @noRd
+.sample_oversized_tied_groups <- function(df, idx_sample, grp, max_per_score) {
+  if (length(idx_sample) == 0L) {
+    return(integer(0L))
+  }
+
+  ord_list <- list(grp$fids[idx_sample])
+  if (grp$has_adduct_col) {
+    ord_list[[length(ord_list) + 1L]] <- grp$adds[idx_sample]
+  }
+  ord_list[[length(ord_list) + 1L]] <- grp$rks[idx_sample]
+
+  if ("candidate_score_similarity" %in% names(df)) {
+    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+      df$candidate_score_similarity[idx_sample]
+    )
+  }
+  if ("candidate_score_sirius_csi" %in% names(df)) {
+    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+      df$candidate_score_sirius_csi[idx_sample]
+    )
+  }
+  if ("candidate_score_sirius_confidence" %in% names(df)) {
+    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+      df$candidate_score_sirius_confidence[idx_sample]
+    )
+  }
+  if ("candidate_structure_error_rt" %in% names(df)) {
+    rt_sub <- .as_numeric_dedup(df$candidate_structure_error_rt[idx_sample])
+    ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(rt_sub))
+    ord_list[[length(ord_list) + 1L]] <- abs(rt_sub)
+  }
+  if ("cluster_consensus_promoted_from_anchor" %in% names(df)) {
+    cc_sub <- df$cluster_consensus_promoted_from_anchor[idx_sample]
+    ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(cc_sub) & cc_sub)
+  }
+  if ("score_weighted_chemo" %in% names(df)) {
+    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+      df$score_weighted_chemo[idx_sample]
+    )
+  }
+  if ("candidate_score_pseudo_initial" %in% names(df)) {
+    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+      df$candidate_score_pseudo_initial[idx_sample]
+    )
+  }
+  if ("candidate_structure_error_mz" %in% names(df)) {
+    mz_sub <- .as_numeric_dedup(df$candidate_structure_error_mz[idx_sample])
+    ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(mz_sub))
+    ord_list[[length(ord_list) + 1L]] <- abs(mz_sub)
+  }
+
+  ord <- do.call(order, c(ord_list, list(na.last = TRUE, method = "radix")))
+  idx_ns_ord <- idx_sample[ord]
+
+  n_ns <- length(idx_ns_ord)
+  f_ns <- grp$fid_id[idx_ns_ord]
+  a_ns <- grp$add_id[idx_ns_ord]
+  r_ns <- grp$rk_id[idx_ns_ord]
+  is_new_grp <- if (n_ns > 1L) {
+    c(
+      TRUE,
+      f_ns[-1L] != f_ns[-n_ns] |
+        a_ns[-1L] != a_ns[-n_ns] |
+        r_ns[-1L] != r_ns[-n_ns]
+    )
+  } else {
+    TRUE
+  }
+  idx_seq <- seq_len(n_ns)
+  seq_in_group <- idx_seq - cummax(ifelse(is_new_grp, idx_seq, 1L)) + 1L
+  idx_ns_ord[which(seq_in_group <= max_per_score)]
+}
+
+#' @noRd
+.build_sampling_notes_and_dedup <- function(
+  df,
+  grp,
+  idx_untied,
+  idx_keep_remaining,
+  idx_anchor_kept,
+  idx_sampled,
+  max_per_score
+) {
   idx_uk <- c(idx_untied, idx_keep_remaining)
   n_uk <- length(idx_uk)
   n_ak <- length(idx_anchor_kept)
@@ -489,7 +514,7 @@ sample_candidates_per_group <- function(
         "Sampled ",
         max_per_score,
         " of ",
-        n_per_score[idx_sampled],
+        grp$n_per_score[idx_sampled],
         " tied candidates"
       )
     )
@@ -505,27 +530,22 @@ sample_candidates_per_group <- function(
   }
   comb_note_present <- c(uk_present, rep.int(TRUE, n_ak + n_sm))
 
-  # Deduplicate explicitly by core identity columns + InChIKey when available
+  has_ik_col <- "candidate_structure_inchikey_connectivity_layer" %in% names(df)
   if (has_ik_col && length(comb_idx) > 0L) {
     iks_all <- df$candidate_structure_inchikey_connectivity_layer
-    u_f <- sort(u_fids, na.last = TRUE)
-    u_a <- u_adds
-    u_r <- sort(u_rks, na.last = TRUE)
+    u_f <- sort(grp$u_fids, na.last = TRUE)
+    u_r <- sort(grp$u_rks, na.last = TRUE)
     u_k <- unique(iks_all)
 
-    f_id_all <- match(fids, u_f)
-    r_id_all <- match(rks, u_r)
-    k_id_all <- match(iks_all, u_k)
-
-    f_id_c <- f_id_all[comb_idx]
-    a_id_c <- add_id[comb_idx]
-    r_id_c <- r_id_all[comb_idx]
-    k_id_c <- k_id_all[comb_idx]
+    f_id_c <- match(grp$fids, u_f)[comb_idx]
+    a_id_c <- grp$add_id[comb_idx]
+    r_id_c <- match(grp$rks, u_r)[comb_idx]
+    k_id_c <- match(iks_all, u_k)[comb_idx]
     note_p <- -as.integer(comb_note_present)
 
     ord_t <- order(f_id_c, r_id_c, note_p, na.last = TRUE, method = "radix")
 
-    na_u <- max(1L, length(u_a))
+    na_u <- max(1L, length(grp$u_adds))
     nr_u <- max(1L, length(u_r))
     nk_u <- max(1L, length(u_k))
     key <- (((as.numeric(f_id_c[ord_t] - 1L) *
@@ -601,9 +621,8 @@ sample_candidates_per_group <- function(
   }
 
   list(
-    df = df_result,
-    n_sampled_features = n_sampled_features,
-    annotation_notes = annotation_notes_lookup
+    df_result = df_result,
+    annotation_notes_lookup = annotation_notes_lookup
   )
 }
 

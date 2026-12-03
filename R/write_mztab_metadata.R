@@ -37,57 +37,11 @@
   sme_table,
   existing_metadata = NULL
 ) {
-  # Detect whether id_confidence_measure columns exist in SME
   has_bio <- "id_confidence_measure[2]" %in% colnames(sme_table)
   has_chemo <- "id_confidence_measure[3]" %in% colnames(sme_table)
   has_spectral <- "id_confidence_measure[4]" %in% colnames(sme_table)
 
-  add_default <- function(meta, key, value) {
-    # Environment-backed accumulator: O(1) insertion, avoids c() vector
-    # growing (O(n²) total for ~54 calls)
-    if (is.null(value)) {
-      # A missing catalog default must not be emitted (and must not crash the
-      # final vapply, which would otherwise receive NULL and fail its length-1
-      # contract). Skip it silently rather than writing an empty/NA line.
-      return(meta)
-    }
-    if (is.null(meta$env)) {
-      meta$env <- new.env(parent = emptyenv())
-      meta$seen <- new.env(parent = emptyenv())
-      meta$order <- list()
-    }
-    if (!exists(key, envir = meta$seen, inherits = FALSE)) {
-      meta$seen[[key]] <- TRUE
-      meta$env[[key]] <- value
-      meta$order <- c(meta$order, key)
-    }
-    meta
-  }
-
-  meta <- if (is.null(existing_metadata)) {
-    list()
-  } else {
-    existing_df <- tidytable::as_tidytable(existing_metadata)
-    if (all(c("key", "value") %in% colnames(existing_df))) {
-      e <- new.env(parent = emptyenv())
-      s <- new.env(parent = emptyenv())
-      ord <- as.character(existing_df$key)
-      if (length(ord) > 0L) {
-        list2env(
-          stats::setNames(as.list(as.character(existing_df$value)), ord),
-          envir = e
-        )
-        list2env(
-          stats::setNames(rep(list(TRUE), length(ord)), ord),
-          envir = s
-        )
-      }
-      list(env = e, seen = s, order = as.list(ord))
-    } else {
-      list()
-    }
-  }
-
+  meta <- .mztab_meta_init(existing_metadata)
   software_version <- if (
     is.null(software_version) || !nzchar(as.character(software_version))
   ) {
@@ -97,82 +51,169 @@
   }
   catalog <- .mztab_schema_catalog(software_version)
 
-  # ── Mandatory header fields ──────────────────────────────────────────────
-  meta <- add_default(
-    meta,
-    "mzTab-version",
-    catalog$terms$metadata_defaults[["mzTab-version"]]
+  meta <- .mztab_meta_add_header_and_cv(
+    meta = meta,
+    mztab_id = mztab_id,
+    title = title,
+    description = description,
+    publication = publication,
+    catalog = catalog
   )
-  meta <- add_default(
-    meta,
-    "mzTab-mode",
-    catalog$terms$metadata_defaults[["mzTab-mode"]]
+  meta <- .mztab_meta_add_run_and_design(
+    meta = meta,
+    ms_run_location = ms_run_location,
+    ms_run_format = ms_run_format,
+    ms_run_id_format = ms_run_id_format,
+    polarity = polarity,
+    instrument = instrument,
+    contact = contact,
+    sample_name = sample_name,
+    catalog = catalog
   )
-  meta <- add_default(
-    meta,
-    "mzTab-type",
-    catalog$terms$metadata_defaults[["mzTab-type"]]
+  meta <- .mztab_meta_add_databases(
+    meta = meta,
+    xrefs_index = xrefs_index,
+    catalog = catalog
   )
-  meta <- add_default(meta, "mzTab-ID", .mztab_escape(mztab_id))
-  meta <- add_default(meta, "title", .mztab_escape(title))
-  meta <- add_default(meta, "description", .mztab_escape(description))
-  meta <- add_default(
-    meta,
-    "uri[1]",
-    catalog$terms$metadata_defaults[["uri[1]"]]
+  meta <- .mztab_meta_add_confidence_and_units(
+    meta = meta,
+    has_bio = has_bio,
+    has_chemo = has_chemo,
+    has_spectral = has_spectral,
+    catalog = catalog
   )
 
-  # ── Controlled vocabulary registry ───────────────────────────────────────
+  keys <- unlist(meta$order, use.names = FALSE)
+  tidytable::tidytable(
+    key = keys,
+    value = as.character(vapply(keys, function(k) meta$env[[k]], character(1)))
+  )
+}
+
+#' @noRd
+.mztab_meta_init <- function(existing_metadata = NULL) {
+  if (is.null(existing_metadata)) {
+    return(list())
+  }
+  existing_df <- tidytable::as_tidytable(existing_metadata)
+  if (!all(c("key", "value") %in% colnames(existing_df))) {
+    return(list())
+  }
+  e <- new.env(parent = emptyenv())
+  s <- new.env(parent = emptyenv())
+  ord <- as.character(existing_df$key)
+  if (length(ord) > 0L) {
+    list2env(
+      stats::setNames(as.list(as.character(existing_df$value)), ord),
+      envir = e
+    )
+    list2env(
+      stats::setNames(rep(list(TRUE), length(ord)), ord),
+      envir = s
+    )
+  }
+  list(env = e, seen = s, order = as.list(ord))
+}
+
+#' @noRd
+.mztab_meta_add <- function(meta, key, value) {
+  if (is.null(value)) {
+    return(meta)
+  }
+  if (is.null(meta$env)) {
+    meta$env <- new.env(parent = emptyenv())
+    meta$seen <- new.env(parent = emptyenv())
+    meta$order <- list()
+  }
+  if (!exists(key, envir = meta$seen, inherits = FALSE)) {
+    meta$seen[[key]] <- TRUE
+    meta$env[[key]] <- value
+    meta$order <- c(meta$order, key)
+  }
+  meta
+}
+
+#' @noRd
+.mztab_meta_add_header_and_cv <- function(
+  meta,
+  mztab_id,
+  title,
+  description,
+  publication,
+  catalog
+) {
+  defaults <- catalog$terms$metadata_defaults
+  meta <- .mztab_meta_add(meta, "mzTab-version", defaults[["mzTab-version"]])
+  meta <- .mztab_meta_add(meta, "mzTab-mode", defaults[["mzTab-mode"]])
+  meta <- .mztab_meta_add(meta, "mzTab-type", defaults[["mzTab-type"]])
+  meta <- .mztab_meta_add(meta, "mzTab-ID", .mztab_escape(mztab_id))
+  meta <- .mztab_meta_add(meta, "title", .mztab_escape(title))
+  meta <- .mztab_meta_add(meta, "description", .mztab_escape(description))
+  meta <- .mztab_meta_add(meta, "uri[1]", defaults[["uri[1]"]])
+
   cv_registry <- catalog$terms$cv_registry
   meta <- Reduce(
     function(acc, i) {
       entry <- cv_registry[[i]]
-      acc <- add_default(acc, paste0("cv[", i, "]-label"), entry$label)
-      acc <- add_default(acc, paste0("cv[", i, "]-full_name"), entry$full_name)
-      acc <- add_default(acc, paste0("cv[", i, "]-version"), entry$version)
-      add_default(acc, paste0("cv[", i, "]-uri"), entry$uri)
+      acc <- .mztab_meta_add(acc, paste0("cv[", i, "]-label"), entry$label)
+      acc <- .mztab_meta_add(
+        acc,
+        paste0("cv[", i, "]-full_name"),
+        entry$full_name
+      )
+      acc <- .mztab_meta_add(acc, paste0("cv[", i, "]-version"), entry$version)
+      .mztab_meta_add(acc, paste0("cv[", i, "]-uri"), entry$uri)
     },
     seq_along(cv_registry),
     init = meta
   )
 
   if (!is.null(publication) && nzchar(publication) && publication != "null") {
-    meta <- add_default(meta, "publication[1]", .mztab_escape(publication))
+    meta <- .mztab_meta_add(meta, "publication[1]", .mztab_escape(publication))
   }
-
-  # ── Software ─────────────────────────────────────────────────────────────
-  # TIMA has no PSI-MS accession; the user-parameter Param format is correct.
-  meta <- add_default(
-    meta,
-    "software[1]",
-    catalog$terms$metadata_defaults[["software[1]"]]
-  )
-  # Emit the canonical repository URL as a software setting so consumers can
-  # look up algorithm details without relying on free-text fields.
-  meta <- add_default(
+  meta <- .mztab_meta_add(meta, "software[1]", defaults[["software[1]"]])
+  .mztab_meta_add(
     meta,
     "software[1]-setting[1]",
-    catalog$terms$metadata_defaults[["software[1]-setting[1]"]]
+    defaults[["software[1]-setting[1]"]]
   )
+}
+
+#' @noRd
+.mztab_meta_add_run_and_design <- function(
+  meta,
+  ms_run_location,
+  ms_run_format,
+  ms_run_id_format,
+  polarity,
+  instrument,
+  contact,
+  sample_name,
+  catalog
+) {
+  defaults <- catalog$terms$metadata_defaults
+  params <- catalog$terms$params
 
   if (!is.null(instrument) && nzchar(instrument) && instrument != "null") {
-    meta <- add_default(meta, "instrument[1]-name", instrument)
+    meta <- .mztab_meta_add(meta, "instrument[1]-name", instrument)
   }
-
-  # ── Contact information (optional) ───────────────────────────────────────
   if (is.list(contact) && length(contact) > 0L) {
     if (!is.null(contact$name) && nzchar(contact$name)) {
-      meta <- add_default(meta, "contact[1]-name", .mztab_escape(contact$name))
+      meta <- .mztab_meta_add(
+        meta,
+        "contact[1]-name",
+        .mztab_escape(contact$name)
+      )
     }
     if (!is.null(contact$email) && nzchar(contact$email)) {
-      meta <- add_default(
+      meta <- .mztab_meta_add(
         meta,
         "contact[1]-email",
         .mztab_escape(contact$email)
       )
     }
     if (!is.null(contact$affiliation) && nzchar(contact$affiliation)) {
-      meta <- add_default(
+      meta <- .mztab_meta_add(
         meta,
         "contact[1]-affiliation",
         .mztab_escape(contact$affiliation)
@@ -180,251 +221,220 @@
     }
   }
 
-  # ── ms_run metadata ───────────────────────────────────────────────────────
-  meta <- add_default(meta, "ms_run[1]-location", ms_run_location)
-
-  # File format: downstream consumers can parse spectra if they know the format.
-  # Acceptable values are CV Params like [MS, MS:1000584, mzML file, ].
+  meta <- .mztab_meta_add(meta, "ms_run[1]-location", ms_run_location)
   if (
     !is.null(ms_run_format) && ms_run_format != "null" && nzchar(ms_run_format)
   ) {
-    meta <- add_default(meta, "ms_run[1]-format", ms_run_format)
+    meta <- .mztab_meta_add(meta, "ms_run[1]-format", ms_run_format)
   }
-
-  # Native spectrum identifier format.
   if (
     !is.null(ms_run_id_format) &&
       ms_run_id_format != "null" &&
       nzchar(ms_run_id_format)
   ) {
-    meta <- add_default(meta, "ms_run[1]-id_format", ms_run_id_format)
+    meta <- .mztab_meta_add(meta, "ms_run[1]-id_format", ms_run_id_format)
   }
-
-  # Scan polarity – use PSI-MS registered accessions.
   if (!is.null(polarity) && nzchar(polarity) && polarity != "null") {
     polarity_param <- switch(
       tolower(polarity),
-      positive = catalog$terms$params$polarity$positive,
-      negative = catalog$terms$params$polarity$negative,
+      positive = params$polarity$positive,
+      negative = params$polarity$negative,
       NULL
     )
     if (!is.null(polarity_param)) {
-      meta <- add_default(meta, "ms_run[1]-scan_polarity", polarity_param)
+      meta <- .mztab_meta_add(meta, "ms_run[1]-scan_polarity", polarity_param)
     }
   }
 
-  # Summary-level experiment design defaults for TIMA exports.
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "quantification_method",
-    catalog$terms$params$quantification$label_free
+    params$quantification$label_free
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "small_molecule-quantification_unit",
-    catalog$terms$params$quantification$peak_area
+    params$quantification$peak_area
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "small_molecule_feature-quantification_unit",
-    catalog$terms$params$quantification$peak_area
+    params$quantification$peak_area
   )
-  meta <- add_default(meta, "sample[1]", catalog$terms$params$sample)
-  meta <- add_default(
+  meta <- .mztab_meta_add(meta, "sample[1]", params$sample)
+  meta <- .mztab_meta_add(
     meta,
     "sample[1]-description",
     if (!is.null(sample_name) && nzchar(sample_name) && sample_name != "null") {
       .mztab_escape(sample_name)
     } else {
-      catalog$terms$metadata_defaults[["sample[1]-description"]]
+      defaults[["sample[1]-description"]]
     }
   )
-  meta <- add_default(meta, "assay[1]", "sample[1]")
-  meta <- add_default(meta, "assay[1]-ms_run_ref", "ms_run[1]")
-  meta <- add_default(
+  meta <- .mztab_meta_add(meta, "assay[1]", "sample[1]")
+  meta <- .mztab_meta_add(meta, "assay[1]-ms_run_ref", "ms_run[1]")
+  meta <- .mztab_meta_add(
     meta,
     "assay[1]-quantification_reagent",
-    catalog$terms$params$assay_quantification_reagent
+    params$assay_quantification_reagent
   )
-  # mzTab-M 2.1 introduces study_variable_group and removes
-  # study_variable[*]-factors. Emit a minimal default group so the generated
-  # file remains explicit and machine-readable for simple one-factor exports.
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "study_variable_group[1]",
-    catalog$terms$params$study_variable_group
+    params$study_variable_group
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "study_variable_group[1]-description",
-    catalog$terms$metadata_defaults[["study_variable_group[1]-description"]]
+    defaults[["study_variable_group[1]-description"]]
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "study_variable_group[1]-type",
-    catalog$terms$metadata_defaults[["study_variable_group[1]-type"]]
+    defaults[["study_variable_group[1]-type"]]
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "study_variable_group[1]-datatype",
-    catalog$terms$metadata_defaults[["study_variable_group[1]-datatype"]]
+    defaults[["study_variable_group[1]-datatype"]]
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "study_variable[1]-group_ref",
     "study_variable_group[1]"
   )
-  meta <- add_default(meta, "study_variable[1]-assay_refs", "assay[1]")
-  meta <- add_default(
+  meta <- .mztab_meta_add(meta, "study_variable[1]-assay_refs", "assay[1]")
+  .mztab_meta_add(
     meta,
     "study_variable[1]-description",
-    catalog$terms$metadata_defaults[["study_variable[1]-description"]]
+    defaults[["study_variable[1]-description"]]
   )
+}
 
-  # ── database[1]: primary natural-product reference ────────────────────────
-  # LOTUS is the primary SOP used by TIMA; no PSI-MS accession exists for it.
-  meta <- add_default(
+#' @noRd
+.mztab_meta_add_databases <- function(meta, xrefs_index, catalog) {
+  defaults <- catalog$terms$metadata_defaults
+  meta <- .mztab_meta_add(
     meta,
     "database[1]",
     catalog$terms$params$default_database
   )
-  # The connectivity-layer InChIKey fragment used as database_identifier has no
-  # database-specific prefix; null is the correct mzTab-M value.
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "database[1]-prefix",
-    catalog$terms$metadata_defaults[["database[1]-prefix"]]
+    defaults[["database[1]-prefix"]]
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "database[1]-version",
-    catalog$terms$metadata_defaults[["database[1]-version"]]
+    defaults[["database[1]-version"]]
   )
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "database[1]-uri",
-    catalog$terms$metadata_defaults[["database[1]-uri"]]
+    defaults[["database[1]-uri"]]
   )
 
-  # ── Additional databases from xrefs (database[2], [3], …) ────────────────
   db_prefix_info <- .mztab_xref_database_blocks(xrefs_index)
-  if (length(db_prefix_info) > 0L) {
-    # Continue numbering after any database[n] the base file already defines,
-    # instead of reusing database[2] (which would collide with an existing
-    # block and be silently skipped by add_default, leaving SME database_*
-    # references pointing at an unregistered prefix).
-    existing_db_keys <- grep(
-      "^database\\[(\\d+)\\]$",
-      unlist(meta$order, use.names = FALSE),
-      value = TRUE,
-      perl = TRUE
-    )
-    existing_db_nums <- as.integer(
-      sub("^database\\[(\\d+)\\]$", "\\1", existing_db_keys, perl = TRUE)
-    )
-    existing_db_nums <- existing_db_nums[!is.na(existing_db_nums)]
-    next_db_n <- if (length(existing_db_nums) > 0L) {
-      max(existing_db_nums) + 1L
-    } else {
-      2L
-    }
-    meta <- Reduce(
-      function(acc, i) {
-        db_n <- next_db_n + i - 1L
-        info <- db_prefix_info[[i]]
-        acc <- add_default(
-          acc,
-          paste0("database[", db_n, "]"),
-          paste0("[, , ", info$name, ", ]")
-        )
-        acc <- add_default(
-          acc,
-          paste0("database[", db_n, "]-prefix"),
-          info$prefix
-        )
-        acc <- add_default(
-          acc,
-          paste0("database[", db_n, "]-version"),
-          "Unknown"
-        )
-        add_default(
-          acc,
-          paste0("database[", db_n, "]-uri"),
-          info$uri
-        )
-      },
-      seq_along(db_prefix_info),
-      init = meta
-    )
+  if (length(db_prefix_info) == 0L) {
+    return(meta)
   }
 
-  # ── id_confidence_measure declarations (TIMA user-CV namespace) ───────────
-  # All four measures use TIMA-prefixed accessions.  No PSI-MS accession covers
-  # composite annotation scores for metabolomics; these user parameters follow
-  # the mzTab-M convention [cv_label, accession, name, value].
-  meta <- add_default(
+  existing_db_keys <- grep(
+    "^database\\[(\\d+)\\]$",
+    unlist(meta$order, use.names = FALSE),
+    value = TRUE,
+    perl = TRUE
+  )
+  existing_db_nums <- as.integer(
+    sub("^database\\[(\\d+)\\]$", "\\1", existing_db_keys, perl = TRUE)
+  )
+  existing_db_nums <- existing_db_nums[!is.na(existing_db_nums)]
+  next_db_n <- if (length(existing_db_nums) > 0L) {
+    max(existing_db_nums) + 1L
+  } else {
+    2L
+  }
+  Reduce(
+    function(acc, i) {
+      db_n <- next_db_n + i - 1L
+      info <- db_prefix_info[[i]]
+      acc <- .mztab_meta_add(
+        acc,
+        paste0("database[", db_n, "]"),
+        paste0("[, , ", info$name, ", ]")
+      )
+      acc <- .mztab_meta_add(
+        acc,
+        paste0("database[", db_n, "]-prefix"),
+        info$prefix
+      )
+      acc <- .mztab_meta_add(
+        acc,
+        paste0("database[", db_n, "]-version"),
+        "Unknown"
+      )
+      .mztab_meta_add(acc, paste0("database[", db_n, "]-uri"), info$uri)
+    },
+    seq_along(db_prefix_info),
+    init = meta
+  )
+}
+
+#' @noRd
+.mztab_meta_add_confidence_and_units <- function(
+  meta,
+  has_bio,
+  has_chemo,
+  has_spectral,
+  catalog
+) {
+  defaults <- catalog$terms$metadata_defaults
+  meta <- .mztab_meta_add(
     meta,
     "id_confidence_measure[1]",
-    catalog$terms$metadata_defaults[["id_confidence_measure[1]"]]
+    defaults[["id_confidence_measure[1]"]]
   )
   if (has_bio) {
-    meta <- add_default(
+    meta <- .mztab_meta_add(
       meta,
       "id_confidence_measure[2]",
-      catalog$terms$metadata_defaults[["id_confidence_measure[2]"]]
+      defaults[["id_confidence_measure[2]"]]
     )
   }
   if (has_chemo) {
-    meta <- add_default(
+    meta <- .mztab_meta_add(
       meta,
       "id_confidence_measure[3]",
-      catalog$terms$metadata_defaults[["id_confidence_measure[3]"]]
+      defaults[["id_confidence_measure[3]"]]
     )
   }
   if (has_spectral) {
-    # TIMA:004 – spectral similarity score (cosine or entropy depending on
-    # the annotate_spectra() method used).  No single PSI-MS accession covers
-    # both cosine and entropy similarity in the metabolomics context.
-    meta <- add_default(
+    meta <- .mztab_meta_add(
       meta,
       "id_confidence_measure[4]",
-      catalog$terms$metadata_defaults[["id_confidence_measure[4]"]]
+      defaults[["id_confidence_measure[4]"]]
     )
   }
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "small_molecule-identification_reliability",
-    catalog$terms$metadata_defaults[[
-      "small_molecule-identification_reliability"
-    ]]
+    defaults[["small_molecule-identification_reliability"]]
   )
-
-  # ── Column unit declarations ───────────────────────────────────────────────
-  # SMF retention time (UO:0000010 = second)
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "colunit-small_molecule_feature",
-    catalog$terms$metadata_defaults[["colunit-small_molecule_feature"]]
+    defaults[["colunit-small_molecule_feature"]]
   )
-  # SML theoretical neutral mass (UO:0000221 = dalton)
-  meta <- add_default(
+  meta <- .mztab_meta_add(
     meta,
     "colunit-small_molecule",
-    catalog$terms$metadata_defaults[["colunit-small_molecule"]]
+    defaults[["colunit-small_molecule"]]
   )
-  # SME id_confidence_measure columns are dimensionless scores (0–1).
-  # We document them so consumers know the scale without reading the paper.
-  meta <- add_default(
+  .mztab_meta_add(
     meta,
     "colunit-small_molecule_evidence",
-    catalog$terms$metadata_defaults[["colunit-small_molecule_evidence"]]
-  )
-
-  # Extract keys/values from environment-backed accumulator
-  keys <- unlist(meta$order, use.names = FALSE)
-  tidytable::tidytable(
-    key = keys,
-    value = as.character(vapply(keys, function(k) meta$env[[k]], character(1)))
+    defaults[["colunit-small_molecule_evidence"]]
   )
 }
 
