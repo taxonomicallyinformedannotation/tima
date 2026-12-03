@@ -160,30 +160,21 @@ annotate_masses <- function(
   )
   log_info("Starting mass-based annotation (streaming network-first path)")
 
-  sanitize_all_inputs(features_file = features)
-  validate_ms_mode(ms_mode)
-  validate_tolerances(
+  .validate_annotate_masses_inputs(
+    features = features,
+    ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
     tolerance_rt = tolerance_rt,
-    max_ppm = 20,
-    max_rt = 0.05,
-    context = "mass annotation"
-  )
-  validate_adduct_list(adducts_list, ms_mode, "adducts_list")
-  validate_list_or_vector(clusters_list, param_name = "clusters_list")
-  validate_list_or_vector(solvents_list, param_name = "solvents_list")
-  files_to_check <- list(
-    features = features,
+    adducts_list = adducts_list,
+    clusters_list = clusters_list,
+    solvents_list = solvents_list,
     library = library,
     str_stereo = str_stereo,
     str_met = str_met,
+    str_nam = str_nam,
     str_tax_cla = str_tax_cla,
     str_tax_npc = str_tax_npc
   )
-  if (!is.null(str_nam) && length(str_nam) > 0L && nzchar(str_nam[[1L]])) {
-    files_to_check$str_nam <- str_nam
-  }
-  validate_file_existence(files_to_check)
 
   baseline_adduct <- switch(ms_mode, "pos" = "[M+H]+", "neg" = "[M-H]-")
 
@@ -278,28 +269,20 @@ annotate_masses <- function(
     correlation_p_threshold = correlation_p_threshold
   )
   elapsed_edges <- difftime(Sys.time(), start_time_edges, units = "secs")
-  adduct_edges <- edge_sets$adduct_edges
   adduct_edges_combined <- edge_sets$adduct_edges_combined
   cluster_edges <- edge_sets$cluster_edges
   loss_edges <- edge_sets$loss_edges
   evidence_signal <- edge_sets$evidence_signal
   covariance_edges <- edge_sets$covariance_edges
 
-  # Free memory from large intermediate objects (keep clusters and
-  # neutral_losses_list until after append_component_weak_hypotheses()).
   rm(
     edge_sets,
     ion_tables,
     pairs,
     adducts,
-    adduct_edges,
     solvents_list,
     adducts_list
   )
-
-  # Covariance edges are exported with the edge table (see
-  # build_output_edges()) and strengthen the adduct support of co-varying
-  # neighbors in the hypotheses below; they never remove an edge
 
   lookup_adducts <- unique(stats::na.omit(c(
     baseline_adducts,
@@ -312,28 +295,193 @@ annotate_masses <- function(
     evidence_signal$edges$adduct_dest
   )))
   adduct_lookup <- build_adduct_lookup_from_strings(lookup_adducts)
+  rm(lookup_adducts)
 
-  # Count pure adduct edges vs covariance edges
   n_adduct_only <- nrow(
     adduct_edges_combined |>
       tidytable::filter(!is.na(adduct) & !is.na(adduct_dest))
   )
-  n_covariance_only <- nrow(covariance_edges)
-
   log_info(
     "Edge classification complete in %.2f seconds: %d adduct edges, %d covariance edges, %d cluster edges, %d loss edges",
     as.numeric(elapsed_edges),
     n_adduct_only,
-    n_covariance_only,
+    nrow(covariance_edges),
     nrow(cluster_edges),
     nrow(loss_edges)
   )
 
+  hyp_res <- .refine_annotate_masses_hypotheses(
+    adduct_edges_combined = adduct_edges_combined,
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    evidence_hypotheses = evidence_signal$hypotheses,
+    already_assigned = already_assigned,
+    baseline_adducts = baseline_adducts,
+    features_table = features_table,
+    multi_adducts = multi_adducts,
+    adduct_lookup = adduct_lookup,
+    neutral_losses_list = neutral_losses_list,
+    clusters = clusters,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    covariance_edges = covariance_edges
+  )
+  node_hypotheses <- hyp_res$node_hypotheses
+  cluster_edges <- hyp_res$cluster_edges
+  loss_edges <- hyp_res$loss_edges
+  rm(hyp_res, multi_adducts, clusters, neutral_losses_list)
+
+  start_time_lib <- Sys.time()
+  annotations <- build_annotate_masses_annotations(
+    node_hypotheses = node_hypotheses,
+    library_em = lib$em_windows,
+    structure_table = lib$structures,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    adduct_edges = adduct_edges_combined,
+    baseline_adduct = baseline_adduct
+  )
+  coverage_audit <- attr(annotations, "coverage_audit")
+  elapsed_lib <- difftime(Sys.time(), start_time_lib, units = "secs")
+  log_info(
+    "Library matching complete in %.2f seconds: %d annotations",
+    as.numeric(elapsed_lib),
+    nrow(annotations)
+  )
+  rm(lib, adduct_lookup, already_assigned)
+
+  annotations <- derive_primary_secondary_annotations(
+    annotations = annotations,
+    baseline_adducts = baseline_adducts
+  )
+  annotations <- propagate_annotations_across_m_cliques(
+    annotations = annotations,
+    node_hypotheses = node_hypotheses,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  rm(node_hypotheses)
+
+  supported_graph <- retain_supported_single_m_edges(
+    adduct_edges = adduct_edges_combined,
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    annotations = annotations,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  adduct_edges_combined <- supported_graph$adduct_edges
+  cluster_edges <- supported_graph$cluster_edges
+  loss_edges <- supported_graph$loss_edges
+  annotations <- supported_graph$annotations
+  rm(supported_graph, evidence_signal)
+
+  .log_annotate_masses_summary(annotations, coverage_audit)
+
+  counts <- .export_annotate_masses_outputs(
+    annotations = annotations,
+    adduct_edges_combined = adduct_edges_combined,
+    cluster_edges = cluster_edges,
+    covariance_edges = covariance_edges,
+    loss_edges = loss_edges,
+    features_table = features_table,
+    name_source = name_source,
+    name_target = name_target,
+    output_annotations = output_annotations,
+    output_edges = output_edges,
+    baseline_adduct = baseline_adduct,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
+  )
+  rm(
+    annotations,
+    adduct_edges_combined,
+    cluster_edges,
+    covariance_edges,
+    loss_edges,
+    features_table
+  )
+
+  log_complete(
+    ctx,
+    n_annotations = counts$n_annotations,
+    n_edges = counts$n_edges
+  )
+
+  c(
+    "annotations" = output_annotations[[1L]],
+    "edges" = output_edges[[1L]]
+  )
+}
+
+#' @noRd
+.validate_annotate_masses_inputs <- function(
+  features,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_rt,
+  adducts_list,
+  clusters_list,
+  solvents_list,
+  library,
+  str_stereo,
+  str_met,
+  str_nam,
+  str_tax_cla,
+  str_tax_npc
+) {
+  sanitize_all_inputs(features_file = features)
+  validate_ms_mode(ms_mode)
+  validate_tolerances(
+    tolerance_ppm = tolerance_ppm,
+    tolerance_rt = tolerance_rt,
+    max_ppm = 20,
+    max_rt = 0.05,
+    context = "mass annotation"
+  )
+  validate_adduct_list(adducts_list, ms_mode, "adducts_list")
+  validate_list_or_vector(clusters_list, param_name = "clusters_list")
+  validate_list_or_vector(solvents_list, param_name = "solvents_list")
+  files_to_check <- list(
+    features = features,
+    library = library,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
+  )
+  if (!is.null(str_nam) && length(str_nam) > 0L && nzchar(str_nam[[1L]])) {
+    files_to_check$str_nam <- str_nam
+  }
+  validate_file_existence(files_to_check)
+}
+
+#' @noRd
+.refine_annotate_masses_hypotheses <- function(
+  adduct_edges_combined,
+  cluster_edges,
+  loss_edges,
+  evidence_hypotheses,
+  already_assigned,
+  baseline_adducts,
+  features_table,
+  multi_adducts,
+  adduct_lookup,
+  neutral_losses_list,
+  clusters,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_dalton,
+  covariance_edges
+) {
   node_hypotheses <- build_annotate_masses_candidate_hypotheses(
     adduct_edges = adduct_edges_combined,
     cluster_edges = cluster_edges,
     loss_edges = loss_edges,
-    evidence_hypotheses = evidence_signal$hypotheses,
+    evidence_hypotheses = evidence_hypotheses,
     preassigned = already_assigned,
     baseline_adducts = baseline_adducts,
     features_table = features_table,
@@ -343,10 +491,7 @@ annotate_masses <- function(
     tolerance_dalton = tolerance_dalton,
     covariance_edges = covariance_edges
   )
-  rm(lookup_adducts)
 
-  # Recover weak but M-coherent modifier states for unresolved nodes in
-  # supported components without relaxing strict primary graph semantics.
   node_hypotheses <- append_component_weak_hypotheses(
     node_hypotheses = node_hypotheses,
     features_table = features_table,
@@ -368,18 +513,14 @@ annotate_masses <- function(
   loss_edges <- modifier_resolution$loss_edges
   n_cluster_dropped <- modifier_resolution$n_cluster_dropped
   n_loss_dropped <- modifier_resolution$n_loss_dropped
-  rm(modifier_resolution)
 
-  if (
-    n_cluster_dropped > 0L ||
-      n_loss_dropped > 0L
-  ) {
+  if (n_cluster_dropped > 0L || n_loss_dropped > 0L) {
     start_time_refine <- Sys.time()
     node_hypotheses <- build_annotate_masses_candidate_hypotheses(
       adduct_edges = adduct_edges_combined,
       cluster_edges = cluster_edges,
       loss_edges = loss_edges,
-      evidence_hypotheses = evidence_signal$hypotheses,
+      evidence_hypotheses = evidence_hypotheses,
       preassigned = already_assigned,
       baseline_adducts = baseline_adducts,
       features_table = features_table,
@@ -388,7 +529,6 @@ annotate_masses <- function(
       tolerance_ppm = tolerance_ppm,
       tolerance_dalton = tolerance_dalton
     )
-
     node_hypotheses <- append_component_weak_hypotheses(
       node_hypotheses = node_hypotheses,
       features_table = features_table,
@@ -399,7 +539,6 @@ annotate_masses <- function(
       tolerance_ppm = tolerance_ppm,
       tolerance_dalton = tolerance_dalton
     )
-
     log_info(
       paste0(
         "Refined node hypotheses after resolving %d ambiguous cluster edge(s) ",
@@ -411,63 +550,17 @@ annotate_masses <- function(
     )
   }
 
-  rm(multi_adducts, clusters, neutral_losses_list)
-
-  start_time_lib <- Sys.time()
-  annotations <- build_annotate_masses_annotations(
+  list(
     node_hypotheses = node_hypotheses,
-    library_em = lib$em_windows,
-    structure_table = lib$structures,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton,
-    adduct_edges = adduct_edges_combined,
-    baseline_adduct = baseline_adduct
-  )
-  coverage_audit <- attr(annotations, "coverage_audit")
-  elapsed_lib <- difftime(Sys.time(), start_time_lib, units = "secs")
-  log_info(
-    "Library matching complete in %.2f seconds: %d annotations",
-    as.numeric(elapsed_lib),
-    nrow(annotations)
-  )
-  rm(lib, adduct_lookup, already_assigned)
-
-  # Intensity co-variance edges are now integrated into the network
-  # and validated through consensus, not a hard pre-filter
-
-  annotations <- derive_primary_secondary_annotations(
-    annotations = annotations,
-    baseline_adducts = baseline_adducts
-  )
-
-  annotations <- propagate_annotations_across_m_cliques(
-    annotations = annotations,
-    node_hypotheses = node_hypotheses,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
-  )
-  rm(node_hypotheses)
-
-  supported_graph <- retain_supported_single_m_edges(
-    adduct_edges = adduct_edges_combined,
     cluster_edges = cluster_edges,
-    loss_edges = loss_edges,
-    annotations = annotations,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+    loss_edges = loss_edges
   )
-  adduct_edges_combined <- supported_graph$adduct_edges
-  cluster_edges <- supported_graph$cluster_edges
-  loss_edges <- supported_graph$loss_edges
-  annotations <- supported_graph$annotations
+}
 
-  # Free memory from graph structures
-  rm(supported_graph, evidence_signal)
-
+#' @noRd
+.log_annotate_masses_summary <- function(annotations, coverage_audit) {
   if (!is.list(coverage_audit)) {
     coverage_audit <- attr(annotations, "coverage_audit")
-  } else {
-    attr(annotations, "coverage_audit") <- coverage_audit
   }
   if (is.list(coverage_audit)) {
     log_info(
@@ -483,10 +576,28 @@ annotate_masses <- function(
       coverage_audit$n_dropped_features
     )
   }
-
   decorate_masses(annotations)
   log_adduct_breakdown(annotations)
+}
 
+#' @noRd
+.export_annotate_masses_outputs <- function(
+  annotations,
+  adduct_edges_combined,
+  cluster_edges,
+  covariance_edges,
+  loss_edges,
+  features_table,
+  name_source,
+  name_target,
+  output_annotations,
+  output_edges,
+  baseline_adduct,
+  str_stereo,
+  str_met,
+  str_tax_cla,
+  str_tax_npc
+) {
   start_time_export <- Sys.time()
   edges_out <- build_output_edges(
     adduct_edges = adduct_edges_combined,
@@ -506,14 +617,7 @@ annotate_masses <- function(
   nrows_edges_out <- nrow(edges_out)
   export_output(x = edges_out, file = output_edges[[1L]])
   log_file_op("Exported edges", output_edges[[1L]], n_rows = nrows_edges_out)
-  rm(
-    edges_out,
-    adduct_edges_combined,
-    cluster_edges,
-    covariance_edges,
-    loss_edges,
-    features_table
-  )
+  rm(edges_out)
 
   coverage_report <- build_annotate_masses_coverage_report(
     annotations = annotations,
@@ -540,29 +644,19 @@ annotate_masses <- function(
       ),
     file = output_annotations[[1L]]
   )
+  nrows_annotations <- nrow(annotations)
   log_file_op(
     "Exported annotations",
     output_annotations[[1L]],
-    n_rows = nrow(annotations)
+    n_rows = nrows_annotations
   )
 
   export_output(x = coverage_report, file = coverage_file)
   log_file_op("Exported coverage report", coverage_file)
-  nrows_annotations <- nrow(annotations)
-  rm(annotations, coverage_report)
   elapsed_export <- difftime(Sys.time(), start_time_export, units = "secs")
   log_info("All outputs exported in %.2f seconds", as.numeric(elapsed_export))
 
-  log_complete(
-    ctx,
-    n_annotations = nrows_annotations,
-    n_edges = nrows_edges_out
-  )
-
-  c(
-    "annotations" = output_annotations[[1L]],
-    "edges" = output_edges[[1L]]
-  )
+  list(n_annotations = nrows_annotations, n_edges = nrows_edges_out)
 }
 
 .log_top_pair_deltas <- function(pairs) {
