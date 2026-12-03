@@ -163,16 +163,85 @@ summarize_results <- function(
     model$score_columns,
     "score_weighted_chemo",
     "score_final",
-    # Include annotation notes (if available from sampling/filtering operations)
     "annotation_note"
   ))
 
+  df_joined <- .summarize_join_feature_metadata(
+    df = df,
+    select_cols = select_cols,
+    final_select_cols = final_select_cols,
+    features_table = features_table,
+    components_table = components_table,
+    organism_lookup = organism_lookup,
+    model = model
+  )
+  df_joined <- .summarize_attach_notes(df_joined, annotation_notes_lookup)
+  rm(df, organism_lookup)
+
+  df_final <- .summarize_dedup_and_collapse(df_joined, remove_ties, summarize)
+  rm(df_joined)
+
+  df_processed <- .summarize_trim_and_project(df_final, final_select_cols)
+  rm(df_final)
+
+  results <- .summarize_handle_no_structure(
+    df_processed = df_processed,
+    model = model,
+    annot_table_wei_chemo = annot_table_wei_chemo,
+    feature_consensus_table = feature_consensus_table
+  )
+  rm(df_processed)
+
+  if (nrow(results) > 1L && "feature_id" %in% names(results)) {
+    fid_num <- .as_numeric_dedup(results$feature_id)
+    ord_res <- order(fid_num, na.last = TRUE, method = "radix")
+    if (is.unsorted(ord_res)) {
+      results <- results[ord_res, , drop = FALSE]
+    }
+  }
+
+  all_na_cols <- names(results)[vapply(
+    results,
+    function(col) all(is.na(col)),
+    logical(1L)
+  )]
+  if (length(all_na_cols) > 0L) {
+    results <- tidytable::as_tidytable(as.list(results)[
+      setdiff(names(results), all_na_cols)
+    ])
+  }
+
+  # Log percentage of annotated features against the full feature universe.
+  annotation_coverage <- .count_annotated_features(
+    results = results,
+    features_table = features_table,
+    feature_id_col = "feature_id",
+    annotation_col = "candidate_structure_inchikey_connectivity_layer"
+  )
+  log_info(
+    "Annotated features: %d/%d (%.1f%%)",
+    annotation_coverage$annotated_features,
+    annotation_coverage$total_features,
+    annotation_coverage$pct_annotated
+  )
+
+  results
+}
+
+.summarize_join_feature_metadata <- function(
+  df,
+  select_cols,
+  final_select_cols,
+  features_table,
+  components_table,
+  organism_lookup,
+  model
+) {
   feat_min_cols <- intersect(c("feature_id", "rt", "mz"), names(features_table))
   features_min <- .fast_distinct_with_key_guard(
     tidytable::as_tidytable(as.list(features_table)[feat_min_cols]),
     "feature_id"
   )
-
   comp_min_cols <- intersect(
     c("feature_id", model$components_columns),
     names(components_table)
@@ -182,7 +251,6 @@ summarize_results <- function(
     "feature_id"
   )
 
-  # Start from annotation rows and add compact per-feature metadata.
   src_cols <- unname(select_cols)
   tgt_cols <- names(select_cols)
   empty_tgt <- is.na(tgt_cols) | !nzchar(tgt_cols)
@@ -191,15 +259,11 @@ summarize_results <- function(
   src_present <- src_cols[keep_sel]
   tgt_present <- tgt_cols[keep_sel]
   first_src <- !duplicated(src_present)
-  u_src <- src_present[first_src]
-  u_tgt <- tgt_present[first_src]
-  df_list <- as.list(df)[u_src]
-  names(df_list) <- u_tgt
+  df_list <- as.list(df)[src_present[first_src]]
+  names(df_list) <- tgt_present[first_src]
   df_joined <- tidytable::as_tidytable(df_list)
-  rm(df_list)
 
   fids_j <- df_joined$feature_id
-
   feat_add_cols <- setdiff(names(features_min), names(df_joined))
   if (length(feat_add_cols) > 0L && nrow(features_min) > 0L) {
     m_f <- match(fids_j, features_min$feature_id)
@@ -259,103 +323,99 @@ summarize_results <- function(
   if (!identical(names(df_joined), keep_j_cols) && length(keep_j_cols) > 0L) {
     data.table::setcolorder(df_joined, keep_j_cols)
   }
+  df_joined
+}
 
-  rm(features_min, components_min)
-
-  # Add annotation_note from lookup table at the very end
-  # Note: annotation_notes_lookup has been pre-collapsed to ensure
-  # one note per (feature_id, candidate_adduct, rank_final) group
-  if (!is.null(annotation_notes_lookup) && nrow(annotation_notes_lookup) > 0) {
-    note_join_cols <- intersect(
-      c(
-        "feature_id",
-        "candidate_adduct",
-        "candidate_structure_inchikey_connectivity_layer",
-        "rank_final"
-      ),
-      names(annotation_notes_lookup)
-    )
-    note_join_cols <- intersect(note_join_cols, names(df_joined))
-    if (length(note_join_cols) > 0L) {
-      note_add_cols <- setdiff(names(annotation_notes_lookup), names(df_joined))
-      notes_key_df <- as.data.frame(
-        as.list(annotation_notes_lookup)[note_join_cols]
-      )
-      if (anyDuplicated(notes_key_df) == 0L) {
-        m_note <- .fast_match_rows(
-          df_joined,
-          annotation_notes_lookup,
-          by = note_join_cols
-        )
-        if (length(note_add_cols) > 0L) {
-          data.table::set(
-            df_joined,
-            j = note_add_cols,
-            value = lapply(
-              as.list(annotation_notes_lookup)[note_add_cols],
-              `[`,
-              m_note
-            )
-          )
-        }
-        if (
-          "annotation_note" %in%
-            names(df_joined) &&
-            "annotation_note" %in% names(annotation_notes_lookup) &&
-            !"annotation_note" %in% note_add_cols
-        ) {
-          cur_note <- as.character(df_joined$annotation_note)
-          lkp_note <- as.character(annotation_notes_lookup$annotation_note[
-            m_note
-          ])
-          fill_na <- (is.na(cur_note) | !nzchar(trimws(cur_note))) &
-            !is.na(lkp_note)
-          if (any(fill_na)) {
-            cur_note[fill_na] <- lkp_note[fill_na]
-            data.table::set(df_joined, j = "annotation_note", value = cur_note)
-          }
-        }
-      } else {
-        lkp_ren <- annotation_notes_lookup
-        if (
-          "annotation_note" %in%
-            names(df_joined) &&
-            "annotation_note" %in% names(lkp_ren)
-        ) {
-          names(lkp_ren)[
-            names(lkp_ren) == "annotation_note"
-          ] <- ".annotation_note_lkp"
-          df_joined <- df_joined |>
-            tidytable::left_join(y = lkp_ren, by = note_join_cols)
-          df_joined[["annotation_note"]] <- tidytable::coalesce(
-            df_joined[["annotation_note"]],
-            df_joined[[".annotation_note_lkp"]]
-          )
-          df_joined[[".annotation_note_lkp"]] <- NULL
-        } else {
-          df_joined <- df_joined |>
-            tidytable::left_join(
-              y = annotation_notes_lookup,
-              by = note_join_cols
-            )
-        }
-      }
-    }
+.summarize_attach_notes <- function(df_joined, annotation_notes_lookup) {
+  if (is.null(annotation_notes_lookup) || nrow(annotation_notes_lookup) == 0L) {
+    return(df_joined)
+  }
+  note_join_cols <- intersect(
+    c(
+      "feature_id",
+      "candidate_adduct",
+      "candidate_structure_inchikey_connectivity_layer",
+      "rank_final"
+    ),
+    names(annotation_notes_lookup)
+  )
+  note_join_cols <- intersect(note_join_cols, names(df_joined))
+  if (length(note_join_cols) == 0L) {
+    return(df_joined)
   }
 
-  rm(df, organism_lookup)
+  note_add_cols <- setdiff(names(annotation_notes_lookup), names(df_joined))
+  notes_key_df <- as.data.frame(as.list(annotation_notes_lookup)[
+    note_join_cols
+  ])
+  if (anyDuplicated(notes_key_df) == 0L) {
+    m_note <- .fast_match_rows(
+      df_joined,
+      annotation_notes_lookup,
+      by = note_join_cols
+    )
+    if (length(note_add_cols) > 0L) {
+      data.table::set(
+        df_joined,
+        j = note_add_cols,
+        value = lapply(
+          as.list(annotation_notes_lookup)[note_add_cols],
+          `[`,
+          m_note
+        )
+      )
+    }
+    if (
+      "annotation_note" %in%
+        names(df_joined) &&
+        "annotation_note" %in% names(annotation_notes_lookup) &&
+        !"annotation_note" %in% note_add_cols
+    ) {
+      cur_note <- as.character(df_joined$annotation_note)
+      lkp_note <- as.character(annotation_notes_lookup$annotation_note[m_note])
+      fill_na <- (is.na(cur_note) | !nzchar(trimws(cur_note))) &
+        !is.na(lkp_note)
+      if (any(fill_na)) {
+        cur_note[fill_na] <- lkp_note[fill_na]
+        data.table::set(df_joined, j = "annotation_note", value = cur_note)
+      }
+    }
+    return(df_joined)
+  }
 
+  lkp_ren <- annotation_notes_lookup
+  if (
+    "annotation_note" %in%
+      names(df_joined) &&
+      "annotation_note" %in% names(lkp_ren)
+  ) {
+    names(lkp_ren)[
+      names(lkp_ren) == "annotation_note"
+    ] <- ".annotation_note_lkp"
+    df_joined <- df_joined |>
+      tidytable::left_join(y = lkp_ren, by = note_join_cols)
+    df_joined[["annotation_note"]] <- tidytable::coalesce(
+      df_joined[["annotation_note"]],
+      df_joined[[".annotation_note_lkp"]]
+    )
+    df_joined[[".annotation_note_lkp"]] <- NULL
+  } else {
+    df_joined <- df_joined |>
+      tidytable::left_join(y = annotation_notes_lookup, by = note_join_cols)
+  }
+  df_joined
+}
+
+.summarize_dedup_and_collapse <- function(df_joined, remove_ties, summarize) {
   if (remove_ties) {
     log_info("Removing ties")
     if (nrow(df_joined) > 1L) {
       f_rt <- df_joined$feature_id
       r_rt <- df_joined$rank_final
-      u_f_rt <- unique(f_rt)
+      f_id_rt <- match(f_rt, unique(f_rt))
       u_r_rt <- unique(r_rt)
-      f_id_rt <- match(f_rt, u_f_rt)
       r_id_rt <- match(r_rt, u_r_rt)
-      nr_rt <- max(1L, length(u_r_rt))
-      key_rt <- as.double(f_id_rt - 1L) * nr_rt + r_id_rt
+      key_rt <- as.double(f_id_rt - 1L) * max(1L, length(u_r_rt)) + r_id_rt
       dup_rt <- duplicated(key_rt)
       if (any(dup_rt)) {
         df_joined <- df_joined[!dup_rt, , drop = FALSE]
@@ -363,53 +423,38 @@ summarize_results <- function(
     }
   }
 
-  # Summarize if requested
-  if (summarize) {
-    rank_num <- .parse_integer_vector(df_joined$rank_final)
-
-    score_final_num <- if ("score_weighted_chemo" %in% names(df_joined)) {
-      -.as_numeric_dedup(df_joined$score_weighted_chemo)
-    } else {
-      rep_len(0, nrow(df_joined))
-    }
-
-    initial_num <- if ("score_initial" %in% names(df_joined)) {
-      -.as_numeric_dedup(df_joined$score_initial)
-    } else {
-      rep_len(0, nrow(df_joined))
-    }
-
-    fids_sum <- df_joined$feature_id
-    u_fids_sum <- sort(unique(fids_sum), na.last = TRUE)
-    fid_id_sum <- match(fids_sum, u_fids_sum)
-
-    ord <- order(
-      fid_id_sum,
-      rank_num,
-      score_final_num,
-      initial_num,
-      na.last = TRUE,
-      method = "radix"
-    )
-    keep <- !duplicated(fid_id_sum[ord])
-    df_final <- df_joined[ord[keep], , drop = FALSE]
-
-    rm(
-      ord,
-      keep,
-      rank_num,
-      score_final_num,
-      initial_num,
-      fids_sum,
-      u_fids_sum,
-      fid_id_sum,
-      df_joined
-    )
-  } else {
-    df_final <- df_joined
-    rm(df_joined)
+  if (!summarize) {
+    return(df_joined)
   }
 
+  rank_num <- .parse_integer_vector(df_joined$rank_final)
+  score_final_num <- if ("score_weighted_chemo" %in% names(df_joined)) {
+    -.as_numeric_dedup(df_joined$score_weighted_chemo)
+  } else {
+    rep_len(0, nrow(df_joined))
+  }
+  initial_num <- if ("score_initial" %in% names(df_joined)) {
+    -.as_numeric_dedup(df_joined$score_initial)
+  } else {
+    rep_len(0, nrow(df_joined))
+  }
+
+  fids_sum <- df_joined$feature_id
+  u_fids_sum <- sort(unique(fids_sum), na.last = TRUE)
+  fid_id_sum <- match(fids_sum, u_fids_sum)
+  ord <- order(
+    fid_id_sum,
+    rank_num,
+    score_final_num,
+    initial_num,
+    na.last = TRUE,
+    method = "radix"
+  )
+  keep <- !duplicated(fid_id_sum[ord])
+  df_joined[ord[keep], , drop = FALSE]
+}
+
+.summarize_trim_and_project <- function(df_final, final_select_cols) {
   col_types <- vapply(
     df_final,
     function(col) {
@@ -426,8 +471,6 @@ summarize_results <- function(
   char_cols <- names(col_types)[col_types == 1L]
   factor_cols <- names(col_types)[col_types == 2L]
 
-  # OPTIMIZATION: Vectorized column trimming in-place using unique-value
-  # whitespace detection instead of base R trimws() across millions of rows.
   trim_col_fast <- function(val) {
     u_orig <- unique(val)
     non_na_u <- !is.na(u_orig)
@@ -482,93 +525,47 @@ summarize_results <- function(
   if (!identical(names(df_final), keep_p_cols) && length(keep_p_cols) > 0L) {
     data.table::setcolorder(df_final, keep_p_cols)
   }
-  df_processed <- df_final
+  df_final
+}
 
-  rm(df_final)
-
-  # Handle features without candidate structures
-  # Optimization: Do this in one pass with bind_rows
+.summarize_handle_no_structure <- function(
+  df_processed,
+  model,
+  annot_table_wei_chemo,
+  feature_consensus_table
+) {
   has_structure <- !is.na(
     df_processed$candidate_structure_inchikey_connectivity_layer
   )
-
   if (all(has_structure)) {
-    results <- df_processed
-  } else {
-    results_with_structure <- df_processed[has_structure, , drop = FALSE]
-    # Without the weighted table, `df` (its ranked candidates, same columns)
-    # is the consensus source
-    feature_consensus_table <- feature_consensus_table %||%
-      .build_feature_consensus_table(
-        annot_table_wei_chemo = annot_table_wei_chemo %||% df_processed,
-        model = model
-      )
-    no_str_idx <- which(!has_structure)
-    feat_cols_no_str <- intersect(model$features_columns, names(df_processed))
-    no_str_sub <- tidytable::as_tidytable(
-      lapply(as.list(df_processed)[feat_cols_no_str], `[`, no_str_idx)
+    return(df_processed)
+  }
+  results_with_structure <- df_processed[has_structure, , drop = FALSE]
+  feature_consensus_table <- feature_consensus_table %||%
+    .build_feature_consensus_table(
+      annot_table_wei_chemo = annot_table_wei_chemo %||% df_processed,
+      model = model
     )
-    results_without_structure <- no_str_sub |>
-      tidytable::distinct() |>
-      tidytable::left_join(y = feature_consensus_table) |>
-      tidytable::select(
-        tidyselect::any_of(
-          x = c(
-            model$features_columns,
-            model$features_calculated_columns,
-            model$components_columns
-            ## Do not keep it if no structure
-            # "annotation_note"
-          )
+  no_str_idx <- which(!has_structure)
+  feat_cols_no_str <- intersect(model$features_columns, names(df_processed))
+  no_str_sub <- tidytable::as_tidytable(
+    lapply(as.list(df_processed)[feat_cols_no_str], `[`, no_str_idx)
+  )
+  results_without_structure <- no_str_sub |>
+    tidytable::distinct() |>
+    tidytable::left_join(y = feature_consensus_table) |>
+    tidytable::select(
+      tidyselect::any_of(
+        x = c(
+          model$features_columns,
+          model$features_calculated_columns,
+          model$components_columns
         )
-      ) |>
-      tidytable::distinct()
+      )
+    ) |>
+    tidytable::distinct()
 
-    results <- tidytable::bind_rows(
-      results_with_structure,
-      results_without_structure
-    )
-    rm(results_with_structure, results_without_structure)
-  }
-  rm(df_processed)
-
-  if (nrow(results) > 1L && "feature_id" %in% names(results)) {
-    fid_num <- .as_numeric_dedup(results$feature_id)
-    ord_res <- order(fid_num, na.last = TRUE, method = "radix")
-    if (is.unsorted(ord_res)) {
-      results <- results[ord_res, , drop = FALSE]
-    }
-  }
-
-  all_na_cols <- names(results)[vapply(
-    results,
-    function(col) all(is.na(col)),
-    logical(1L)
-  )]
-  if (length(all_na_cols) > 0L) {
-    results <- tidytable::as_tidytable(as.list(results)[
-      setdiff(names(results), all_na_cols)
-    ])
-  }
-
-  # Log percentage of annotated features against the full feature universe.
-  # The summarized output is one row per feature and can omit unannotated
-  # features from the intermediate table, so the denominator must come from the
-  # input feature table whenever that is available.
-  annotation_coverage <- .count_annotated_features(
-    results = results,
-    features_table = features_table,
-    feature_id_col = "feature_id",
-    annotation_col = "candidate_structure_inchikey_connectivity_layer"
-  )
-  log_info(
-    "Annotated features: %d/%d (%.1f%%)",
-    annotation_coverage$annotated_features,
-    annotation_coverage$total_features,
-    annotation_coverage$pct_annotated
-  )
-
-  results
+  tidytable::bind_rows(results_with_structure, results_without_structure)
 }
 
 .count_annotated_features <- function(

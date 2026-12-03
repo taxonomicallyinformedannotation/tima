@@ -1,280 +1,3 @@
-#' Validate Inputs for prepare_annotations_sirius
-#'
-#' @description Internal helper to validate inputs for
-#'     prepare_annotations_sirius.
-#'     Checks version, output paths, and structure file existence.
-#'
-#' @param sirius_version [character] SIRIUS version ("5", "6", or
-#'     coercible to those).
-#' @param output_ann [character] Output path for annotations.
-#' @param output_can [character] Output path for CANOPUS.
-#' @param output_for [character] Output path for formulas.
-#' @param str_stereo [character] Path to stereo file.
-#' @param str_met [character] Path to metadata file.
-#' @param str_tax_cla [character] Path to ClassyFire taxonomy.
-#' @param str_tax_npc [character] Path to NPClassifier taxonomy.
-#' @param max_analog_abs_mz_error [numeric] Maximum allowed absolute m/z
-#'     deviation (Da) for keeping SIRIUS spectral analog hits.
-#'
-#' @include coerce_utils.R
-#'
-#' @return NULL (invisible). Stops on validation failure.
-#' @keywords internal
-validate_sirius_inputs <- function(
-  sirius_version,
-  output_ann,
-  output_can,
-  output_for,
-  str_stereo,
-  str_met,
-  str_tax_cla,
-  str_tax_npc,
-  max_analog_abs_mz_error
-) {
-  if (!sirius_version %in% c("5", "6", 5, 6)) {
-    cli::cli_abort(
-      "sirius_version must be '5' or '6', got {.val {sirius_version}}",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  output_paths <- list(
-    output_ann = output_ann,
-    output_can = output_can,
-    output_for = output_for
-  )
-
-  validate_all_single_strings(output_paths, "Output path(s)")
-
-  validate_file_existence(
-    file_list = list(
-      str_stereo = str_stereo,
-      str_met = str_met,
-      str_tax_cla = str_tax_cla,
-      str_tax_npc = str_tax_npc
-    ),
-    allow_null = FALSE
-  )
-
-  validate_numeric_range(
-    value = max_analog_abs_mz_error,
-    min_value = 0,
-    max_value = Inf,
-    param_name = "max_analog_abs_mz_error",
-    context = paste(
-      "Maximum absolute precursor m/z deviation for keeping",
-      "SIRIUS spectral analog candidates"
-    )
-  )
-
-  invisible(NULL)
-}
-
-#' Get SIRIUS Version-Specific Filenames
-#'
-#' @description Internal helper returning a list of expected filenames (v5) or
-#'     regex patterns (v6) for matching SIRIUS output files. The v6 patterns
-#'     accept any suffix after the base name (e.g. \code{_all.tsv},
-#'     \code{-15.tsv}, \code{_analog_top-15.tsv}).
-#'
-#' @param version [character] "5" or "6".
-#'
-#' @return Named list with keys: canopus, formulas, structures, denovo,
-#'     spectral.
-#'     Values are fixed filenames (v5) or regex patterns (v6).
-#' @keywords internal
-get_sirius_filenames <- function(version) {
-  if (version == "5") {
-    list(
-      canopus = "canopus_compound_summary.tsv",
-      formulas = "formula_identifications_all.tsv",
-      structures = "compound_identifications_all.tsv",
-      denovo = NULL,
-      spectral = NULL
-    )
-  } else {
-    # Patterns use regex to match any suffix after the base name
-    # (e.g. _all.tsv, -15.tsv, _analog_top-15.tsv)
-    list(
-      canopus = "canopus_formula_summary[^/]*\\.tsv$",
-      formulas = "(^|/)formula_identifications[^/]*\\.tsv$",
-      structures = "(^|/)structure_identifications[^/]*\\.tsv$",
-      denovo = "denovo_structure_identifications[^/]*\\.tsv$",
-      spectral = "spectral_matches[^/]*\\.tsv$"
-    )
-  }
-}
-
-#' Load SIRIUS Result Tables
-#'
-#' @description Internal helper to load CANOPUS, formulas, structures, and
-#'     denovo tables from a SIRIUS output directory/zip.
-#'
-#' @param input_directory [character] Path to SIRIUS output (directory
-#'     or zip).
-#' @param version [character] "5" or "6".
-#'
-#' @return Named list with canopus, formulas, structures, denovo, spectral data
-#'     frames.
-#' @keywords internal
-load_sirius_tables <- function(input_directory, version) {
-  fnames <- get_sirius_filenames(version)
-  log_debug("Loading SIRIUS tables (version %s)", version)
-
-  canopus <- read_from_sirius_zip(input_directory, file = fnames$canopus)
-  if (
-    version == "6" && nrow(canopus) > 0L && "formulaRank" %in% names(canopus)
-  ) {
-    fr_can <- .parse_integer_vector(canopus$formulaRank)
-    canopus <- canopus[which(!is.na(fr_can) & fr_can == 1L), ]
-  }
-
-  formulas <- read_from_sirius_zip(input_directory, file = fnames$formulas)
-  if (
-    version == "6" && nrow(formulas) > 0L && "formulaRank" %in% names(formulas)
-  ) {
-    fr_for <- .parse_integer_vector(formulas$formulaRank)
-    formulas <- formulas[which(!is.na(fr_for) & fr_for == 1L), ]
-  }
-
-  structures <- read_from_sirius_zip(input_directory, file = fnames$structures)
-
-  files <- tryCatch(
-    list(Name = .get_sirius_zip_names(input_directory)),
-    error = function(e) {
-      invisible(e)
-      out <- list()
-      out$Name <- list.files(input_directory, recursive = TRUE)
-      out
-    }
-  )
-
-  denovo <- tidytable::tidytable(mappingFeatureId = NA_character_)
-  if (!is.null(fnames$denovo) && any(grepl(fnames$denovo, files$Name))) {
-    denovo <- read_from_sirius_zip(input_directory, file = fnames$denovo)
-  }
-
-  spectral <- tidytable::tidytable(mappingFeatureId = NA_character_)
-  if (!is.null(fnames$spectral)) {
-    spectral_files <- files$Name[grepl(fnames$spectral, files$Name)]
-    if (length(spectral_files) > 0L) {
-      spectral <- lapply(
-        spectral_files,
-        function(x) {
-          read_sirius_internal_file(input_directory, x) |>
-            tidytable::mutate(.sirius_source_file = x)
-        }
-      ) |>
-        tidytable::bind_rows()
-    }
-  }
-
-  log_debug(
-    "Loaded SIRIUS tables: CANOPUS=%d, formulas=%d, structures=%d, denovo=%d, spectral=%d rows",
-    nrow(canopus),
-    nrow(formulas),
-    nrow(structures),
-    nrow(denovo),
-    nrow(spectral)
-  )
-
-  list(
-    canopus = canopus,
-    formulas = formulas,
-    structures = structures,
-    denovo = denovo,
-    spectral = spectral
-  )
-}
-
-#' Load SIRIUS Structure Summaries
-#'
-#' @description Internal helper to load per-feature structure candidate
-#'     summaries.
-#'
-#' @param input_directory [character] Path to SIRIUS output.
-#'
-#' @return Data frame with structure summaries (bound rows), or empty tidytable.
-#' @keywords internal
-load_sirius_summaries <- function(input_directory) {
-  zip_list <- tryCatch(
-    list(Name = .get_sirius_zip_names(input_directory)),
-    error = function(e) {
-      invisible(e)
-      out <- list()
-      out$Name <- list.files(input_directory)
-      out
-    }
-  )
-  summary_files <- zip_list$Name[grepl(
-    "structure_candidates.tsv",
-    zip_list$Name,
-    fixed = TRUE
-  )]
-  if (length(summary_files) == 0L) {
-    log_debug("No structure candidate summaries found")
-    return(tidytable::tidytable())
-  }
-  base_name <- basename(input_directory) |>
-    gsub(pattern = ".zip", replacement = "", fixed = TRUE)
-  summary_files <- summary_files |>
-    gsub(pattern = base_name, replacement = "") |>
-    gsub(pattern = "^/", replacement = "")
-  log_debug("Loading %d structure summary files", length(summary_files))
-  summaries <- lapply(
-    summary_files,
-    function(x) read_from_sirius_zip(input_directory, file = x)
-  )
-  names(summaries) <- summary_files |>
-    pre_harmonize_names_sirius() |>
-    harmonize_names_sirius()
-  summaries <- summaries[vapply(summaries, nrow, integer(1L)) > 0L]
-  if (length(summaries) == 0L) {
-    return(tidytable::tidytable())
-  }
-  tidytable::bind_rows(summaries, .id = "feature_id")
-}
-
-#' Create Empty SIRIUS Annotations Template
-#'
-#' @description Internal helper returning an empty template with all expected
-#'     SIRIUS-specific columns when no data is available.
-#'
-#' @return Data frame (tidytable) with SIRIUS-specific columns, 1 row of NAs.
-#' @keywords internal
-create_empty_sirius_annotations <- function() {
-  fake_annotations_columns() |>
-    tidytable::mutate(
-      feature_pred_tax_cla_02sup_val = NA_character_,
-      feature_pred_tax_cla_02sup_score = NA_real_,
-      feature_pred_tax_cla_03cla_val = NA_character_,
-      feature_pred_tax_cla_03cla_score = NA_real_,
-      feature_pred_tax_cla_04dirpar_val = NA_character_,
-      feature_pred_tax_cla_04dirpar_score = NA_real_,
-      feature_pred_tax_npc_01pat_val = NA_character_,
-      feature_pred_tax_npc_01pat_score = NA_real_,
-      feature_pred_tax_npc_02sup_val = NA_character_,
-      feature_pred_tax_npc_02sup_score = NA_real_,
-      feature_pred_tax_npc_03cla_val = NA_character_,
-      feature_pred_tax_npc_03cla_score = NA_real_,
-      candidate_count_sirius_peaks_explained = NA_integer_,
-      candidate_score_sirius_intensity = NA_real_,
-      candidate_score_sirius_isotope = NA_real_,
-      candidate_score_sirius_sirius = NA_real_,
-      candidate_score_sirius_tree = NA_real_,
-      candidate_score_sirius_zodiac = NA_real_,
-      candidate_score_sirius_confidence = NA_real_,
-      candidate_score_sirius_csi = NA_real_,
-      candidate_score_sirius_msnovelist = NA_real_
-    ) |>
-    tidytable::select(
-      -candidate_structure_error_rt,
-      -candidate_score_similarity,
-      -candidate_count_similarity_peaks_matched
-    )
-}
-
 .fast_distinct_with_key_guard <- function(
   df,
   key_cols,
@@ -334,11 +57,10 @@ create_empty_sirius_annotations <- function() {
   }
   if (sum(dup_fwd) * 4L >= n) {
     first_idx <- which(!dup_fwd)
-    if (n_keys == 1L) {
-      ck_id <- id1
+    ck_id <- if (n_keys == 1L) {
+      id1
     } else {
-      u_ck <- comp_key[first_idx]
-      ck_id <- fastmatch::fmatch(comp_key, u_ck)
+      fastmatch::fmatch(comp_key, comp_key[first_idx])
     }
     ref_idx <- first_idx[ck_id]
     non_keys <- setdiff(names(df), present_keys)
@@ -358,17 +80,17 @@ create_empty_sirius_annotations <- function() {
     if (length(bad_key_ids) * 4L >= length(first_idx)) {
       return(tidytable::distinct(df))
     }
-    is_bad <- !is.na(fastmatch::fmatch(ck_id, bad_key_ids))
-    bad_idx <- which(is_bad)
+    bad_idx <- which(!is.na(fastmatch::fmatch(ck_id, bad_key_ids)))
     good_first <- first_idx[is.na(
       fastmatch::fmatch(seq_along(first_idx), bad_key_ids)
     )]
-    keep_bad <- bad_idx[!duplicated(df[bad_idx, ])]
-    keep_all <- sort.int(c(good_first, keep_bad), method = "radix")
+    keep_all <- sort.int(
+      c(good_first, bad_idx[!duplicated(df[bad_idx, ])]),
+      method = "radix"
+    )
     return(df[keep_all, ])
   }
-  is_dup_key <- dup_fwd | duplicated(comp_key, fromLast = TRUE)
-  dup_idx <- which(is_dup_key)
+  dup_idx <- which(dup_fwd | duplicated(comp_key, fromLast = TRUE))
   sub_dups <- duplicated(df[dup_idx, ])
   if (!any(sub_dups)) {
     return(df)
@@ -384,17 +106,11 @@ create_empty_sirius_annotations <- function() {
   }
   if (length(by) == 1L) {
     k <- by[[1L]]
-    yk <- y[[k]]
-    if (!is.character(yk)) {
-      yk <- as.character(yk)
-    }
+    yk <- if (is.character(y[[k]])) y[[k]] else as.character(y[[k]])
     keep_y <- !duplicated(yk)
     yk_u <- yk[keep_y]
     y_first <- which(keep_y)
-    xk <- x[[k]]
-    if (!is.character(xk)) {
-      xk <- as.character(xk)
-    }
+    xk <- if (is.character(x[[k]])) x[[k]] else as.character(x[[k]])
     m <- if (anyNA(yk_u) || anyNA(xk)) {
       match(xk, yk_u)
     } else {
@@ -404,15 +120,9 @@ create_empty_sirius_annotations <- function() {
   }
 
   key_info <- lapply(by, function(k) {
-    yk <- y[[k]]
-    if (!is.character(yk)) {
-      yk <- as.character(yk)
-    }
+    yk <- if (is.character(y[[k]])) y[[k]] else as.character(y[[k]])
     uk <- unique(yk)
-    xk <- x[[k]]
-    if (!is.character(xk)) {
-      xk <- as.character(xk)
-    }
+    xk <- if (is.character(x[[k]])) x[[k]] else as.character(x[[k]])
     if (anyNA(uk) || anyNA(xk)) {
       yi <- match(yk, uk)
       xi <- match(xk, uk)
@@ -430,7 +140,6 @@ create_empty_sirius_annotations <- function() {
     lapply(x_ids, function(xi) !is.na(xi)),
     init = rep(TRUE, nx)
   )
-
   if (!any(valid_x)) {
     return(rep(NA_integer_, nx))
   }
@@ -450,16 +159,13 @@ create_empty_sirius_annotations <- function() {
     )
   } else {
     y_key <- do.call(paste, c(y_ids, list(sep = ":")))
-    x_sub <- lapply(x_ids, `[`, vx_idx)
-    x_key <- do.call(paste, c(x_sub, list(sep = ":")))
+    x_key <- do.call(paste, c(lapply(x_ids, `[`, vx_idx), list(sep = ":")))
   }
 
   keep_y <- !duplicated(y_key)
-  u_y_key <- y_key[keep_y]
-  y_first <- which(keep_y)
-  m_vx <- fastmatch::fmatch(x_key, u_y_key)
+  m_vx <- fastmatch::fmatch(x_key, y_key[keep_y])
   out <- rep(NA_integer_, nx)
-  out[vx_idx] <- y_first[m_vx]
+  out[vx_idx] <- which(keep_y)[m_vx]
   out
 }
 
@@ -475,6 +181,7 @@ create_empty_sirius_annotations <- function() {
 #' @include harmonize_names_sirius.R
 #' @include pre_harmonize_names_sirius.R
 #' @include read_from_sirius_zip.R
+#' @include prepare_annotations_sirius_io.R
 #' @include prepare_annotations_sirius.R
 #' @include validations_params.R
 #'
@@ -486,40 +193,39 @@ split_sirius_results <- function(table) {
   model <- columns_model()
   tbl_names <- names(table)
   fid_col <- model$features_columns[1]
-  has_fid <- fid_col %in% tbl_names
-  valid_fid <- if (has_fid) !is.na(table[[fid_col]]) else rep(TRUE, nrow(table))
+  valid_fid <- if (fid_col %in% tbl_names) {
+    !is.na(table[[fid_col]])
+  } else {
+    rep(TRUE, nrow(table))
+  }
 
   can_cols <- intersect(
     c(model$features_columns, model$features_calculated_columns),
     tbl_names
   )
   can_filter_col <- model$features_calculated_columns[5]
-  if (can_filter_col %in% tbl_names) {
-    keep_can <- which(valid_fid & !is.na(table[[can_filter_col]]))
-    canopus <- tidytable::distinct(
-      tidytable::as_tidytable(as.list(table)[can_cols])[keep_can, ]
-    )
+  keep_can <- if (can_filter_col %in% tbl_names) {
+    which(valid_fid & !is.na(table[[can_filter_col]]))
   } else {
-    canopus <- tidytable::distinct(
-      tidytable::as_tidytable(as.list(table)[can_cols])[which(valid_fid), ]
-    )
+    which(valid_fid)
   }
+  canopus <- tidytable::distinct(
+    tidytable::as_tidytable(as.list(table)[can_cols])[keep_can, ]
+  )
 
   for_cols <- intersect(
     c(model$features_columns, model$candidates_sirius_for_columns),
     tbl_names
   )
   for_filter_col <- model$candidates_sirius_for_columns[2]
-  if (for_filter_col %in% tbl_names) {
-    keep_for <- which(valid_fid & !is.na(table[[for_filter_col]]))
-    formula <- tidytable::distinct(
-      tidytable::as_tidytable(as.list(table)[for_cols])[keep_for, ]
-    )
+  keep_for <- if (for_filter_col %in% tbl_names) {
+    which(valid_fid & !is.na(table[[for_filter_col]]))
   } else {
-    formula <- tidytable::distinct(
-      tidytable::as_tidytable(as.list(table)[for_cols])[which(valid_fid), ]
-    )
+    which(valid_fid)
   }
+  formula <- tidytable::distinct(
+    tidytable::as_tidytable(as.list(table)[for_cols])[keep_for, ]
+  )
 
   str_cols <- intersect(
     c(
@@ -553,45 +259,10 @@ split_sirius_results <- function(table) {
   list(canopus = canopus, formula = formula, structures = structures)
 }
 
-#' Merge SIRIUS structure candidates with spectral match scores
-#'
-#' @description Joins spectral match results into structure candidate rows by
-#'     `feature_id` + `candidate_structure_smiles_no_stereo`.
-#'     A candidate that appears in both gets all SIRIUS structure scores AND
-#'     the spectral similarity score in a single row.  Spectral hits whose
-#'     SMILES does not appear in the structure table are kept as standalone
-#'     candidate rows.
-#'
-#' @param structures_prepared [data.frame] Standardized structure candidates.
-#' @param spectral_prepared [data.frame] Standardized spectral-match candidates.
-#'
-#' @return data.frame with merged and unmatched rows combined.
-#' @keywords internal
-merge_sirius_structures_with_spectral <- function(
-  structures_prepared,
+.sirius_prepare_spectral_subset <- function(
   spectral_prepared,
-  max_analog_abs_mz_error = 0.01
+  max_analog_abs_mz_error
 ) {
-  if (nrow(spectral_prepared) == 0L) {
-    return(structures_prepared)
-  }
-  if (nrow(structures_prepared) == 0L) {
-    return(spectral_prepared)
-  }
-
-  smiles_col <- "candidate_structure_smiles_no_stereo"
-  if (
-    !smiles_col %in% names(spectral_prepared) ||
-      all(is.na(spectral_prepared[[smiles_col]]))
-  ) {
-    # No matchable spectral SMILES – nothing to join, keep spectral as-is
-    return(
-      tidytable::bind_rows(structures_prepared, spectral_prepared) |>
-        tidytable::distinct()
-    )
-  }
-
-  join_key <- c("feature_id", "candidate_structure_smiles_no_stereo")
   lib_col <- spectral_prepared$candidate_library
   dir_idx <- which(!is.na(lib_col) & lib_col != "SIRIUS spectral (analog)")
   ana_idx <- which(!is.na(lib_col) & lib_col == "SIRIUS spectral (analog)")
@@ -606,19 +277,17 @@ merge_sirius_structures_with_spectral <- function(
   )
 
   n_sp <- nrow(spectral_all)
-  if (!"candidate_count_similarity_peaks_matched" %in% names(spectral_all)) {
-    data.table::set(
-      spectral_all,
-      j = "candidate_count_similarity_peaks_matched",
-      value = rep.int(NA_integer_, n_sp)
-    )
-  } else {
-    data.table::set(
-      spectral_all,
-      j = "candidate_count_similarity_peaks_matched",
-      value = as.integer(spectral_all$candidate_count_similarity_peaks_matched)
-    )
-  }
+  data.table::set(
+    spectral_all,
+    j = "candidate_count_similarity_peaks_matched",
+    value = if (
+      "candidate_count_similarity_peaks_matched" %in% names(spectral_all)
+    ) {
+      as.integer(spectral_all$candidate_count_similarity_peaks_matched)
+    } else {
+      rep.int(NA_integer_, n_sp)
+    }
+  )
   if (!"candidate_spectrum_id" %in% names(spectral_all)) {
     data.table::set(
       spectral_all,
@@ -638,19 +307,14 @@ merge_sirius_structures_with_spectral <- function(
     j = "candidate_score_similarity",
     value = as.numeric(spectral_all$candidate_score_similarity)
   )
+  spectral_all
+}
 
-  st_valid <- !is.na(structures_prepared$feature_id) &
-    !is.na(structures_prepared$candidate_structure_smiles_no_stereo)
-  structures_keyed <- tidytable::as_tidytable(
-    as.list(structures_prepared[which(st_valid), ])
-  )
-  structures_no_key <- structures_prepared[which(!st_valid), ]
-
-  sp_valid <- !is.na(spectral_all$feature_id) &
-    !is.na(spectral_all$candidate_structure_smiles_no_stereo)
-  spectral_keyed <- spectral_all[which(sp_valid), ]
-  spectral_no_key <- spectral_all[which(!sp_valid), ]
-
+.sirius_apply_spectral_overlap <- function(
+  structures_keyed,
+  spectral_keyed,
+  join_key
+) {
   in_struct <- !is.na(
     .fast_match_rows(spectral_keyed, structures_keyed, by = join_key)
   )
@@ -708,40 +372,95 @@ merge_sirius_structures_with_spectral <- function(
     )
   }
 
-  target_order <- c(
-    intersect(join_key, names(structures_keyed)),
-    st_only_cols,
-    sp_only_cols,
-    suffixed_bases
+  target_order <- intersect(
+    c(
+      intersect(join_key, names(structures_keyed)),
+      st_only_cols,
+      sp_only_cols,
+      suffixed_bases
+    ),
+    names(structures_keyed)
   )
-  target_order <- intersect(target_order, names(structures_keyed))
   if (length(target_order) > 0L) {
     data.table::setcolorder(structures_keyed, target_order)
   }
 
-  merged_keyed <- tidytable::bind_rows(
-    structures_keyed,
-    spectral_non_overlap_keyed
+  tidytable::bind_rows(structures_keyed, spectral_non_overlap_keyed)
+}
+
+#' Merge SIRIUS structure candidates with spectral match scores
+#'
+#' @description Joins spectral match results into structure candidate rows by
+#'     `feature_id` + `candidate_structure_smiles_no_stereo`.
+#'     A candidate that appears in both gets all SIRIUS structure scores AND
+#'     the spectral similarity score in a single row.  Spectral hits whose
+#'     SMILES does not appear in the structure table are kept as standalone
+#'     candidate rows.
+#'
+#' @param structures_prepared [data.frame] Standardized structure candidates.
+#' @param spectral_prepared [data.frame] Standardized spectral-match candidates.
+#'
+#' @return data.frame with merged and unmatched rows combined.
+#' @keywords internal
+merge_sirius_structures_with_spectral <- function(
+  structures_prepared,
+  spectral_prepared,
+  max_analog_abs_mz_error = 0.01
+) {
+  if (nrow(spectral_prepared) == 0L) {
+    return(structures_prepared)
+  }
+  if (nrow(structures_prepared) == 0L) {
+    return(spectral_prepared)
+  }
+
+  smiles_col <- "candidate_structure_smiles_no_stereo"
+  if (
+    !smiles_col %in% names(spectral_prepared) ||
+      all(is.na(spectral_prepared[[smiles_col]]))
+  ) {
+    return(
+      tidytable::bind_rows(structures_prepared, spectral_prepared) |>
+        tidytable::distinct()
+    )
+  }
+
+  join_key <- c("feature_id", "candidate_structure_smiles_no_stereo")
+  spectral_all <- .sirius_prepare_spectral_subset(
+    spectral_prepared = spectral_prepared,
+    max_analog_abs_mz_error = max_analog_abs_mz_error
   )
 
+  st_valid <- !is.na(structures_prepared$feature_id) &
+    !is.na(structures_prepared$candidate_structure_smiles_no_stereo)
+  structures_keyed <- tidytable::as_tidytable(
+    as.list(structures_prepared[which(st_valid), ])
+  )
+  structures_no_key <- structures_prepared[which(!st_valid), ]
+
+  sp_valid <- !is.na(spectral_all$feature_id) &
+    !is.na(spectral_all$candidate_structure_smiles_no_stereo)
+  spectral_keyed <- spectral_all[which(sp_valid), ]
+  spectral_no_key <- spectral_all[which(!sp_valid), ]
+
+  merged_keyed <- .sirius_apply_spectral_overlap(
+    structures_keyed = structures_keyed,
+    spectral_keyed = spectral_keyed,
+    join_key = join_key
+  )
   if ("candidate_score_similarity" %in% names(merged_keyed)) {
     merged_keyed$candidate_score_similarity <- as.numeric(
       merged_keyed$candidate_score_similarity
     )
   }
-
   if ("candidate_count_similarity_peaks_matched" %in% names(merged_keyed)) {
     merged_keyed$candidate_count_similarity_peaks_matched <- as.integer(
       merged_keyed$candidate_count_similarity_peaks_matched
     )
   }
 
-  result <- .fast_distinct_with_key_guard(
-    tidytable::bind_rows(
-      merged_keyed,
-      structures_no_key,
-      spectral_no_key
-    ),
+  .fast_distinct_with_key_guard(
+    tidytable::bind_rows(merged_keyed, structures_no_key, spectral_no_key),
     c(
       "feature_id",
       "candidate_structure_smiles_no_stereo",
@@ -749,16 +468,6 @@ merge_sirius_structures_with_spectral <- function(
       "candidate_library"
     )
   )
-
-  rm(
-    structures_keyed,
-    spectral_keyed,
-    spectral_all,
-    merged_keyed,
-    structures_no_key,
-    spectral_no_key
-  )
-  result
 }
 
 .has_overlap_non_na <- function(x, y, col) {
@@ -791,41 +500,28 @@ merge_sirius_structures_with_spectral <- function(
 }
 
 .pick_sirius_join_keys <- function(x, y, preferred_keys) {
-  # Always anchor on feature_id when available.
   keys <- character(0)
   if ("feature_id" %in% names(x) && "feature_id" %in% names(y)) {
     keys <- "feature_id"
   }
-
-  # Add optional keys only if they can actually match (non-NA overlap).
   optional_keys <- setdiff(preferred_keys, "feature_id")
   optional_keys <- optional_keys[
     optional_keys %in% names(x) & optional_keys %in% names(y)
   ]
-
-  keys <- c(
+  unique(c(
     keys,
-    Filter(
-      function(k) .has_overlap_non_na(x, y, k),
-      optional_keys
-    )
-  )
-
-  unique(keys)
+    Filter(function(k) .has_overlap_non_na(x, y, k), optional_keys)
+  ))
 }
 
 .left_join_new_sirius_columns <- function(x, y, by) {
   if (nrow(x) == 0L || nrow(y) == 0L || length(by) == 0L) {
     return(x)
   }
-
   new_cols <- setdiff(names(y), names(x))
   if (length(new_cols) == 0L) {
     return(x)
   }
-
-  # Prevent join fan-out when payload has multiple rows for the same key.
-  # Keep only one row per key, preferring the first occurrence
   m <- .fast_match_rows(x, y, by = by)
   out <- tidytable::as_tidytable(as.list(x))
   data.table::set(
@@ -841,7 +537,6 @@ merge_sirius_structures_with_spectral <- function(
   if (n <= 1L) {
     return(spectral_keyed)
   }
-
   sim <- as.numeric(spectral_keyed$candidate_score_similarity)
   sim[is.na(sim)] <- -Inf
   pk <- as.numeric(spectral_keyed$candidate_count_similarity_peaks_matched)
@@ -941,7 +636,6 @@ join_sirius_annotation_tables <- function(
     .left_join_new_sirius_columns(canopus_prepared, by = canopus_keys) |>
     .left_join_new_sirius_columns(denovo_prepared, by = denovo_keys)
 
-  # Keep de novo candidates that do not exist in structure_identifications.
   denovo_match_keys <- c(
     "feature_id",
     "candidate_structure_smiles_no_stereo",
@@ -975,10 +669,7 @@ join_sirius_annotation_tables <- function(
       by = .pick_sirius_join_keys(
         denovo_only,
         formulas_prepared,
-        c(
-          "feature_id",
-          "candidate_structure_molecular_formula"
-        )
+        c("feature_id", "candidate_structure_molecular_formula")
       )
     ) |>
     .left_join_new_sirius_columns(
@@ -994,17 +685,11 @@ join_sirius_annotation_tables <- function(
       )
     )
 
-  # Build fallback mz error from formula-level data (best match per feature)
-  # This is used for both de novo and structure candidates that lack mz_error.
   formula_error_fallback <- .build_formula_error_fallback(formulas_prepared)
-
   structures_with_fallback <- .apply_candidate_error_mz_fallback(
     structures_enriched,
     formula_error_fallback
   )
-
-  # Some de novo candidates can miss adduct/formula keys and therefore bypass
-  # strict formula joins; backfill mz error from the formula-level feature row.
   denovo_only_enriched <- .apply_candidate_error_mz_fallback(
     denovo_only_enriched,
     formula_error_fallback
