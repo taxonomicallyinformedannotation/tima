@@ -68,6 +68,61 @@ split_tables_sop <- function(table, cache) {
   )
   rm(org_cols, keep_org)
 
+  std_res <- .split_sop_standardize_structures(table = table, cache = cache)
+  table_structural <- std_res$table_structural
+  table_keys <- .split_sop_build_keys(
+    table = table,
+    table_structural_standardized = std_res$table_structural_standardized
+  )
+  rm(table, std_res)
+
+  table_structures_canonical <- .split_sop_build_canonical(table_structural)
+  table_structures_stereo <- .split_sop_build_stereo(table_structural)
+  table_structures_metadata <- .split_sop_build_metadata(table_structural)
+
+  npc_cols <- c(
+    "structure_tax_npc_01pat",
+    "structure_tax_npc_02sup",
+    "structure_tax_npc_03cla"
+  )
+  table_structures_taxonomy_npc <- .split_sop_collapse_taxonomy(
+    table_structural = table_structural,
+    key_col = "structure_smiles",
+    tax_cols = npc_cols,
+    require_all_non_na = FALSE
+  )
+
+  cla_cols <- c(
+    "structure_tax_cla_chemontid",
+    "structure_tax_cla_01kin",
+    "structure_tax_cla_02sup",
+    "structure_tax_cla_03cla",
+    "structure_tax_cla_04dirpar"
+  )
+  table_structures_taxonomy_cla <- .split_sop_collapse_taxonomy(
+    table_structural = table_structural,
+    key_col = "structure_inchikey",
+    tax_cols = cla_cols,
+    require_all_non_na = TRUE
+  )
+  rm(table_structural)
+
+  table_org_tax_ott <- .split_sop_build_organisms(table_organisms)
+  rm(table_organisms)
+
+  list(
+    "key" = table_keys,
+    "org_tax_ott" = table_org_tax_ott,
+    "str_can" = table_structures_canonical,
+    "str_stereo" = table_structures_stereo,
+    "str_met" = table_structures_metadata,
+    "str_tax_cla" = table_structures_taxonomy_cla,
+    "str_tax_npc" = table_structures_taxonomy_npc
+  )
+}
+
+#' @noRd
+.split_sop_standardize_structures <- function(table, cache) {
   log_debug("Joining structural data with computed properties")
   struct_all_cols <- grep("structure", names(table), fixed = TRUE, value = TRUE)
   keep_struct_cols <- unique(c(
@@ -84,7 +139,6 @@ split_tables_sop <- function(table, cache) {
   table_structural <- tidytable::distinct(
     tidytable::as_tidytable(as.list(table_structural_initial)[keep_struct_cols])
   )
-  rm(table_structural_initial)
 
   if ("structure_inchikey" %in% names(table_structural_standardized)) {
     ik_std <- table_structural_standardized$structure_inchikey
@@ -126,6 +180,14 @@ split_tables_sop <- function(table, cache) {
     ncol(table_structural)
   )
 
+  list(
+    table_structural = table_structural,
+    table_structural_standardized = table_structural_standardized
+  )
+}
+
+#' @noRd
+.split_sop_build_keys <- function(table, table_structural_standardized) {
   log_debug("Building structure-organism-reference table")
   t_idx <- fastmatch::fmatch(
     table$structure_smiles_initial,
@@ -133,11 +195,9 @@ split_tables_sop <- function(table, cache) {
   )
   ik_vec <- table_structural_standardized$structure_inchikey[t_idx]
   sm2d_vec <- table_structural_standardized$structure_smiles_no_stereo[t_idx]
-  rm(table_structural_standardized)
 
   org_vec <- table$organism_name %||% rep(NA_character_, nrow(table))
   doi_vec <- table$reference_doi %||% rep(NA_character_, nrow(table))
-  rm(table)
 
   keep_key <- !is.na(ik_vec) & !is.na(sm2d_vec) & !is.na(org_vec)
   table_keys <- tidytable::tidytable(
@@ -147,7 +207,6 @@ split_tables_sop <- function(table, cache) {
     reference_doi = doi_vec[keep_key]
   ) |>
     tidytable::distinct()
-  rm(ik_vec, sm2d_vec, org_vec, doi_vec, keep_key)
 
   na_doi <- is.na(table_keys$reference_doi)
   if (any(na_doi) && nrow(table_keys) > 1L) {
@@ -157,20 +216,20 @@ split_tables_sop <- function(table, cache) {
     org_id_k <- fastmatch::fmatch(table_keys$organism_name, u_org_k)
     n_org_k <- length(u_org_k)
     io_key <- as.double(ik_id_k - 1L) * n_org_k + org_id_k
-    is_dup_io <- duplicated(io_key)
-    dup_io <- unique(io_key[is_dup_io])
+    dup_io <- unique(io_key[duplicated(io_key)])
     if (length(dup_io) > 0L) {
       drop_na <- na_doi & !is.na(fastmatch::fmatch(io_key, dup_io))
       if (any(drop_na)) {
         table_keys <- table_keys[!drop_na, ]
       }
     }
-    rm(u_ik_k, u_org_k, ik_id_k, org_id_k, io_key, dup_io)
   }
-  rm(na_doi)
   log_with_count("Referenced structure-organism pairs", n = nrow(table_keys))
+  table_keys
+}
 
-  # str_can: Canonicalization mapping (smiles_initial -> smiles with stereo)
+#' @noRd
+.split_sop_build_canonical <- function(table_structural) {
   keep_can <- which(
     !is.na(table_structural$structure_smiles_initial) &
       !is.na(table_structural$structure_smiles)
@@ -178,12 +237,14 @@ split_tables_sop <- function(table, cache) {
   u_can <- keep_can[
     !duplicated(table_structural$structure_smiles_initial[keep_can])
   ]
-  table_structures_canonical <- tidytable::tidytable(
+  tidytable::tidytable(
     structure_smiles_initial = table_structural$structure_smiles_initial[u_can],
     structure_smiles = table_structural$structure_smiles[u_can]
   )
+}
 
-  # str_stereo: keyed by full inchikey, includes name, tag, xlogp
+#' @noRd
+.split_sop_build_stereo <- function(table_structural) {
   keep_st <- which(
     !is.na(table_structural$structure_inchikey) &
       (!is.na(table_structural$structure_smiles) |
@@ -192,15 +253,12 @@ split_tables_sop <- function(table, cache) {
   )
   table_structures_stereo <- table_structural[keep_st, ]
 
-  # Calculate structure statistics in one pass over unique InChIKeys
   u_ik <- unique(table_structures_stereo$structure_inchikey)
-  no_stereo_mask <- grepl(INCHI_NO_STEREO_PATTERN, u_ik, fixed = TRUE)
-  n_no_stereo <- sum(no_stereo_mask)
+  n_no_stereo <- sum(grepl(INCHI_NO_STEREO_PATTERN, u_ik, fixed = TRUE))
   n_stereoisomers <- length(u_ik) - n_no_stereo
   n_constitutional <- length(unique(
     table_structures_stereo$structure_inchikey_connectivity_layer
   ))
-  rm(u_ik, no_stereo_mask)
 
   log_info(
     "Structures: %s stereoisomers, %s without stereochemistry, %s constitutional isomers",
@@ -209,15 +267,11 @@ split_tables_sop <- function(table, cache) {
     format_count(n_constitutional)
   )
 
-  # Collapse name, tag, xlogp per inchikey
-  # xlogp is deterministic from SMILES (computed by process_smiles), so
-  # distinct() is sufficient for it. Only name and tag need collapsing
-  # across multiple library sources.
   if (!"structure_xlogp" %in% names(table_structures_stereo)) {
     table_structures_stereo$structure_xlogp <- NA_character_
   }
   # Keep one type so the per-group collapse below never mixes double and
-  # character results
+  # character results.
   table_structures_stereo$structure_xlogp <- as.character(
     table_structures_stereo$structure_xlogp
   )
@@ -240,77 +294,64 @@ split_tables_sop <- function(table, cache) {
   table_structures_stereo <- tidytable::distinct(
     tidytable::as_tidytable(as.list(table_structures_stereo)[stereo_cols])
   )
-  rm(stereo_cols)
 
   ik_st <- table_structures_stereo$structure_inchikey
   dup_ik_st <- unique(ik_st[duplicated(ik_st)])
-  if (length(dup_ik_st) > 0L) {
-    is_multi_st <- !is.na(fastmatch::fmatch(ik_st, dup_ik_st))
-    singletons <- table_structures_stereo[!is_multi_st, ]
-    multi <- table_structures_stereo[is_multi_st, ]
-    log_debug(
-      "Collapsing names/tags for %d multi-source inchikeys (%d rows)",
-      length(dup_ik_st),
-      nrow(multi)
-    )
-    u_ik_m <- unique(multi$structure_inchikey)
-    n_grp_m <- length(u_ik_m)
-    grp_id_m <- fastmatch::fmatch(multi$structure_inchikey, u_ik_m)
-    first_idx_m <- which(!duplicated(grp_id_m))
-
-    ok_xl <- which(!is.na(multi$structure_xlogp))
-    first_xl <- ok_xl[!duplicated(grp_id_m[ok_xl])]
-    xl_out <- rep(NA_character_, n_grp_m)
-    xl_out[grp_id_m[first_xl]] <- multi$structure_xlogp[first_xl]
-
-    multi <- tidytable::tidytable(
-      structure_inchikey = u_ik_m,
-      structure_smiles = multi$structure_smiles[first_idx_m],
-      structure_inchikey_connectivity_layer = multi$structure_inchikey_connectivity_layer[
-        first_idx_m
-      ],
-      structure_inchikey_no_stereo = multi$structure_inchikey_no_stereo[
-        first_idx_m
-      ],
-      structure_smiles_no_stereo = multi$structure_smiles_no_stereo[
-        first_idx_m
-      ],
-      structure_xlogp = xl_out,
-      structure_name = .collapse_delimited_lookup(
-        grp_id_m,
-        n_grp_m,
-        multi$structure_name,
-        ignore_case = TRUE,
-        na_default = NA_character_
-      ),
-      structure_tag = .collapse_delimited_lookup(
-        grp_id_m,
-        n_grp_m,
-        multi$structure_tag,
-        ignore_case = FALSE,
-        na_default = NA_character_
-      )
-    )
-    table_structures_stereo <- tidytable::bind_rows(singletons, multi)
-    rm(
-      is_multi_st,
-      singletons,
-      multi,
-      u_ik_m,
-      grp_id_m,
-      first_idx_m,
-      ok_xl,
-      first_xl,
-      xl_out
-    )
+  if (length(dup_ik_st) == 0L) {
+    return(table_structures_stereo)
   }
-  rm(ik_st, dup_ik_st)
 
-  # str_met: Stereo-invariant properties keyed by inchikey_no_stereo
-  ## formula and exact_mass are deterministically derived from SMILES via
-  ## process_smiles() and are stereo-invariant (same connectivity + protonation
-  ## = same formula = same mass). No group_by + summarize needed — distinct()
-  ## is sufficient since values are deterministic.
+  is_multi_st <- !is.na(fastmatch::fmatch(ik_st, dup_ik_st))
+  singletons <- table_structures_stereo[!is_multi_st, ]
+  multi <- table_structures_stereo[is_multi_st, ]
+  log_debug(
+    "Collapsing names/tags for %d multi-source inchikeys (%d rows)",
+    length(dup_ik_st),
+    nrow(multi)
+  )
+  u_ik_m <- unique(multi$structure_inchikey)
+  n_grp_m <- length(u_ik_m)
+  grp_id_m <- fastmatch::fmatch(multi$structure_inchikey, u_ik_m)
+  first_idx_m <- which(!duplicated(grp_id_m))
+
+  ok_xl <- which(!is.na(multi$structure_xlogp))
+  first_xl <- ok_xl[!duplicated(grp_id_m[ok_xl])]
+  xl_out <- rep(NA_character_, n_grp_m)
+  xl_out[grp_id_m[first_xl]] <- multi$structure_xlogp[first_xl]
+
+  multi <- tidytable::tidytable(
+    structure_inchikey = u_ik_m,
+    structure_smiles = multi$structure_smiles[first_idx_m],
+    structure_inchikey_connectivity_layer = multi$structure_inchikey_connectivity_layer[
+      first_idx_m
+    ],
+    structure_inchikey_no_stereo = multi$structure_inchikey_no_stereo[
+      first_idx_m
+    ],
+    structure_smiles_no_stereo = multi$structure_smiles_no_stereo[
+      first_idx_m
+    ],
+    structure_xlogp = xl_out,
+    structure_name = .collapse_delimited_lookup(
+      grp_id_m,
+      n_grp_m,
+      multi$structure_name,
+      ignore_case = TRUE,
+      na_default = NA_character_
+    ),
+    structure_tag = .collapse_delimited_lookup(
+      grp_id_m,
+      n_grp_m,
+      multi$structure_tag,
+      ignore_case = FALSE,
+      na_default = NA_character_
+    )
+  )
+  tidytable::bind_rows(singletons, multi)
+}
+
+#' @noRd
+.split_sop_build_metadata <- function(table_structural) {
   keep_met <- which(
     !is.na(table_structural$structure_inchikey) &
       !is.na(table_structural$structure_molecular_formula) &
@@ -319,7 +360,7 @@ split_tables_sop <- function(table, cache) {
   u_met <- keep_met[
     !duplicated(table_structural$structure_inchikey_no_stereo[keep_met])
   ]
-  table_structures_metadata <- tidytable::tidytable(
+  tidytable::tidytable(
     structure_inchikey_no_stereo = table_structural$structure_inchikey_no_stereo[
       u_met
     ],
@@ -328,153 +369,94 @@ split_tables_sop <- function(table, cache) {
     ],
     structure_exact_mass = table_structural$structure_exact_mass[u_met]
   )
+}
 
-  # str_tax_npc: keyed by canonical SMILES with stereo
-  npc_cols <- c(
-    "structure_tax_npc_01pat",
-    "structure_tax_npc_02sup",
-    "structure_tax_npc_03cla"
-  )
-  keep_npc <- which(
-    !is.na(table_structural$structure_smiles) &
-      (!is.na(table_structural$structure_tax_npc_01pat) |
-        !is.na(table_structural$structure_tax_npc_02sup) |
-        !is.na(table_structural$structure_tax_npc_03cla))
-  )
-  table_structures_taxonomy_npc <- tidytable::distinct(
-    tidytable::as_tidytable(
-      as.list(table_structural)[c("structure_smiles", npc_cols)]
-    )[keep_npc, ]
-  )
-  rm(keep_npc)
-
-  # Fast collapse: most groups have 1 row; only collapse multi-row groups
-  sm_npc <- table_structures_taxonomy_npc$structure_smiles
-  dup_sm_npc <- unique(sm_npc[duplicated(sm_npc)])
-  if (length(dup_sm_npc) > 0L) {
-    is_multi_npc <- !is.na(fastmatch::fmatch(sm_npc, dup_sm_npc))
-    npc_single <- table_structures_taxonomy_npc[!is_multi_npc, ]
-    npc_multi <- table_structures_taxonomy_npc[is_multi_npc, ]
+#' @noRd
+.split_sop_collapse_taxonomy <- function(
+  table_structural,
+  key_col,
+  tax_cols,
+  require_all_non_na = FALSE
+) {
+  key_vals <- table_structural[[key_col]]
+  if (require_all_non_na) {
+    keep_rows <- which(
+      !is.na(key_vals) & !is.na(table_structural[[tax_cols[[1L]]]])
+    )
   } else {
-    npc_single <- table_structures_taxonomy_npc
-    npc_multi <- table_structures_taxonomy_npc[0L, ]
+    has_any_tax <- Reduce(
+      `|`,
+      lapply(tax_cols, function(col) !is.na(table_structural[[col]]))
+    )
+    keep_rows <- which(!is.na(key_vals) & has_any_tax)
   }
-  .fill_na_not_classified <- function(x) {
+
+  tax_sub <- tidytable::as_tidytable(
+    as.list(table_structural)[c(key_col, tax_cols)]
+  )[keep_rows, ]
+  if ("structure_tax_cla_chemontid" %in% tax_cols) {
+    data.table::set(
+      tax_sub,
+      j = "structure_tax_cla_chemontid",
+      value = normalize_chemontid(tax_sub$structure_tax_cla_chemontid)
+    )
+  }
+  tax_tbl <- tidytable::distinct(tax_sub)
+
+  keys <- tax_tbl[[key_col]]
+  dup_keys <- unique(keys[duplicated(keys)])
+  if (length(dup_keys) > 0L) {
+    is_multi <- !is.na(fastmatch::fmatch(keys, dup_keys))
+    tax_single <- tax_tbl[!is_multi, ]
+    tax_multi <- tax_tbl[is_multi, ]
+  } else {
+    tax_single <- tax_tbl
+    tax_multi <- tax_tbl[0L, ]
+  }
+
+  fill_na_not_classified <- function(x) {
     v_col <- as.character(x)
     v_col[is.na(v_col)] <- "notClassified"
     v_col
   }
   data.table::set(
-    npc_single,
-    j = npc_cols,
-    value = lapply(as.list(npc_single)[npc_cols], .fill_na_not_classified)
+    tax_single,
+    j = tax_cols,
+    value = lapply(as.list(tax_single)[tax_cols], fill_na_not_classified)
   )
-  if (nrow(npc_multi) > 0L) {
-    u_sm_m <- unique(npc_multi$structure_smiles)
-    n_npc_m <- length(u_sm_m)
-    grp_npc_m <- fastmatch::fmatch(npc_multi$structure_smiles, u_sm_m)
-    npc_multi_list <- c(
-      list(structure_smiles = u_sm_m),
-      lapply(
-        stats::setNames(npc_cols, npc_cols),
-        function(col) {
-          .collapse_delimited_lookup(
-            grp_npc_m,
-            n_npc_m,
-            npc_multi[[col]],
-            ignore_case = FALSE,
-            na_default = "notClassified"
-          )
-        }
-      )
-    )
-    npc_multi <- tidytable::as_tidytable(npc_multi_list)
-    table_structures_taxonomy_npc <- tidytable::bind_rows(
-      npc_single,
-      npc_multi
-    )
-    rm(u_sm_m, grp_npc_m, npc_multi_list)
-  } else {
-    table_structures_taxonomy_npc <- npc_single
+  if (nrow(tax_multi) == 0L) {
+    return(tax_single)
   }
-  rm(sm_npc, dup_sm_npc, npc_single, npc_multi)
 
-  # str_tax_cla: keyed by full inchikey
-  cla_cols <- c(
-    "structure_tax_cla_chemontid",
-    "structure_tax_cla_01kin",
-    "structure_tax_cla_02sup",
-    "structure_tax_cla_03cla",
-    "structure_tax_cla_04dirpar"
-  )
-  keep_cla <- which(
-    !is.na(table_structural$structure_inchikey) &
-      !is.na(table_structural$structure_tax_cla_chemontid)
-  )
-  cla_sub <- tidytable::as_tidytable(
-    as.list(table_structural)[c("structure_inchikey", cla_cols)]
-  )[keep_cla, ]
-  data.table::set(
-    cla_sub,
-    j = "structure_tax_cla_chemontid",
-    value = normalize_chemontid(cla_sub$structure_tax_cla_chemontid)
-  )
-  table_structures_taxonomy_cla <- tidytable::distinct(cla_sub)
-  rm(keep_cla, cla_sub)
-
-  # Fast collapse: most groups have 1 row; only collapse multi-row groups
-  ik_cla <- table_structures_taxonomy_cla$structure_inchikey
-  dup_ik_cla <- unique(ik_cla[duplicated(ik_cla)])
-  if (length(dup_ik_cla) > 0L) {
-    is_multi_cla <- !is.na(fastmatch::fmatch(ik_cla, dup_ik_cla))
-    cla_single <- table_structures_taxonomy_cla[!is_multi_cla, ]
-    cla_multi <- table_structures_taxonomy_cla[is_multi_cla, ]
-  } else {
-    cla_single <- table_structures_taxonomy_cla
-    cla_multi <- table_structures_taxonomy_cla[0L, ]
-  }
-  data.table::set(
-    cla_single,
-    j = cla_cols,
-    value = lapply(as.list(cla_single)[cla_cols], .fill_na_not_classified)
-  )
-  if (nrow(cla_multi) > 0L) {
-    u_ik_c <- unique(cla_multi$structure_inchikey)
-    n_cla_m <- length(u_ik_c)
-    grp_cla_m <- fastmatch::fmatch(cla_multi$structure_inchikey, u_ik_c)
-    cla_multi_list <- c(
-      list(structure_inchikey = u_ik_c),
-      lapply(
-        stats::setNames(cla_cols, cla_cols),
-        function(col) {
-          .collapse_delimited_lookup(
-            grp_cla_m,
-            n_cla_m,
-            cla_multi[[col]],
-            ignore_case = FALSE,
-            na_default = "notClassified"
-          )
-        }
-      )
+  u_keys <- unique(tax_multi[[key_col]])
+  n_grp <- length(u_keys)
+  grp_id <- fastmatch::fmatch(tax_multi[[key_col]], u_keys)
+  multi_list <- c(
+    stats::setNames(list(u_keys), key_col),
+    lapply(
+      stats::setNames(tax_cols, tax_cols),
+      function(col) {
+        .collapse_delimited_lookup(
+          grp_id,
+          n_grp,
+          tax_multi[[col]],
+          ignore_case = FALSE,
+          na_default = "notClassified"
+        )
+      }
     )
-    cla_multi <- tidytable::as_tidytable(cla_multi_list)
-    table_structures_taxonomy_cla <- tidytable::bind_rows(
-      cla_single,
-      cla_multi
-    )
-    rm(u_ik_c, grp_cla_m, cla_multi_list)
-  } else {
-    table_structures_taxonomy_cla <- cla_single
-  }
-  rm(ik_cla, dup_ik_cla, cla_single, cla_multi)
+  )
+  tidytable::bind_rows(tax_single, tidytable::as_tidytable(multi_list))
+}
 
+#' @noRd
+.split_sop_build_organisms <- function(table_organisms) {
   log_with_count(
     "Unique organisms",
     n = length(unique(table_organisms$organism_name))
   )
-
   keep_ott <- which(!is.na(table_organisms$organism_taxonomy_ottid))
-  table_org_tax_ott <- tidytable::as_tidytable(
+  tidytable::as_tidytable(
     lapply(
       as.list(table_organisms[keep_ott, ]),
       function(v_col) {
@@ -485,31 +467,6 @@ split_tables_sop <- function(table, cache) {
       }
     )
   )
-  rm(table_organisms)
-
-  tables <-
-    list(
-      "key" = table_keys,
-      # "org_nam" = table_organisms_names,
-      "org_tax_ott" = table_org_tax_ott,
-      "str_can" = table_structures_canonical,
-      "str_stereo" = table_structures_stereo,
-      "str_met" = table_structures_metadata,
-      "str_tax_cla" = table_structures_taxonomy_cla,
-      "str_tax_npc" = table_structures_taxonomy_npc
-    )
-
-  rm(
-    table_keys,
-    # table_organisms_names,
-    table_org_tax_ott,
-    table_structures_canonical,
-    table_structures_stereo,
-    table_structures_metadata,
-    table_structures_taxonomy_cla,
-    table_structures_taxonomy_npc
-  )
-  tables
 }
 
 
