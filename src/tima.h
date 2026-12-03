@@ -17,4 +17,6 @@ extern SEXP C_gnps_chain_dp(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 /* Batch API exposed to R: one query vs a list of library matrices */
 extern SEXP C_gnps_chain_dp_batch(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
+extern SEXP C_hungarian_max_weight(SEXP);
+
 #endif /* end of TIMA_H */
