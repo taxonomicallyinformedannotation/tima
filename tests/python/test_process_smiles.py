@@ -51,7 +51,7 @@ def process_smiles_mod(monkeypatch: pytest.MonkeyPatch):
         def __iter__(self):
             for row in self._rows:
                 tok = row.strip().split()[0]
-                if "INVALID" in tok or "\t" in row and "BAD" in row:
+                if "INVALID" in tok or "NOT_A_VALID" in tok or ("\t" in row and "BAD" in row):
                     yield None
                 else:
                     yield _FakeMol(tok)
