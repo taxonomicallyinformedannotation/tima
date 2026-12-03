@@ -1267,25 +1267,27 @@ test_that("enrich_taxonomy_from_cache skips disk rewrite when cache is already n
 })
 
 test_that("11_targets_libraries seed cache targets do not track mutable files with format = 'file'", {
-  src <- readLines(
+  lib_src <- readLines(
     system.file("targets/11_targets_libraries.R", package = "tima"),
     warn = FALSE
   )
-  txt <- paste(src, collapse = "\n")
+  helpers_src <- readLines(
+    system.file("targets/11_targets_libraries_helpers.R", package = "tima"),
+    warn = FALSE
+  )
+  expect_true(any(grepl("\\.lib_sop_cache_targets\\(\\)", lib_src)))
+  helpers_txt <- paste(helpers_src, collapse = "\n")
+  pat <- "\\.lib_sop_cache_targets\\s*<-\\s*function\\(\\)[\\s\\S]*?\\n\\}"
+  m <- regmatches(helpers_txt, regexpr(pat, helpers_txt, perl = TRUE))
+  expect_length(m, 1L)
   for (tname in c(
     "lib_sop_mer_str_pro",
     "lib_sop_mer_npc_cache",
     "lib_sop_mer_cla_cache"
   )) {
-    pat <- paste0(
-      "name\\s*=\\s*",
-      tname,
-      "[\\s\\S]*?\\n\\s*\\)"
-    )
-    m <- regmatches(txt, regexpr(pat, txt, perl = TRUE))
-    expect_length(m, 1L)
-    expect_false(grepl('format\\s*=\\s*"file"', m))
+    expect_true(grepl(tname, m, fixed = TRUE))
   }
+  expect_false(grepl('format\\s*=\\s*"file"', m))
 })
 
 test_that(".normalize_and_write_cache normalizes columns, replaces notClassified, writes tsv/gz, and handles write errors", {
