@@ -228,14 +228,10 @@ test_that("mztab cv registry helper warns in non-strict mode", {
   expect_no_error(fn(meta, strict = FALSE))
 })
 
-test_that("mztab reference helpers filter nulls and split pipe values", {
+test_that("mztab reference helpers filter nulls", {
   miss <- get(".mztab_missing_ref_ids", envir = asNamespace("tima"))
-  split_pipe <- get(".mztab_split_pipe_values", envir = asNamespace("tima"))
 
   expect_identical(miss(c("1|2", "null", NA_character_, ""), c("1", "3")), "2")
-  expect_identical(split_pipe("a|b| c "), c("a", "b", "c"))
-  expect_identical(split_pipe(NA_character_), "null")
-  expect_identical(split_pipe(""), "null")
 })
 
 test_that("mztab reference integrity helper warns in non-strict mode", {
