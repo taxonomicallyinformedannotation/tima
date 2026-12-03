@@ -94,23 +94,118 @@ build_evidence_supported_hypotheses <- function(
   tol_ppm_num <- as.numeric(tolerance_ppm)
 
   # Adaptive cap for scale: keep runtime/memory roughly linear with features.
-  # Target at most ~1.5M rows after capping.
   n_feat <- length(feature_ids)
-  if (is.infinite(max_hypotheses_per_feature)) {
-    cap_eff <- Inf
-    cap_in <- Inf
-  } else {
-    cap_in <- .parse_integer_vector(max_hypotheses_per_feature)
-    if (is.na(cap_in) || cap_in < 1L) {
-      cap_in <- 64L
-    }
-    cap_adaptive <- as.integer(max(
-      8L,
-      floor(1.5e6 / max(1L, n_feat))
-    ))
-    cap_eff <- min(cap_in, cap_adaptive)
-  }
+  caps <- .evidence_compute_effective_cap(n_feat, max_hypotheses_per_feature)
+  cap_eff <- caps$cap_eff
+  cap_in <- caps$cap_in
 
+  log_info(
+    "Evidence engine: %d features x %d adducts (prefilter=%s, cap=%s)",
+    n_feat,
+    K,
+    ifelse(use_library_prefilter, "on", "off"),
+    ifelse(is.finite(cap_eff), as.character(cap_eff), "Inf")
+  )
+
+  scanned <- .evidence_scan_adducts_and_cap(
+    feature_mzs = feature_mzs,
+    adduct_v = adduct_v,
+    n_mer_v = n_mer_v,
+    z_v = z_v,
+    am_v = am_v,
+    am_pm_v = am_pm_v,
+    niso_v = niso_v,
+    tier_v = tier_v,
+    exact_masses_sorted = exact_masses_sorted,
+    tol_ppm_num = tol_ppm_num,
+    tolerance_dalton = tolerance_dalton,
+    min_neutral_mass = min_neutral_mass,
+    max_neutral_mass = max_neutral_mass,
+    use_library_prefilter = use_library_prefilter,
+    baseline_adduct = baseline_adduct,
+    cap_in = cap_in,
+    cap_eff = cap_eff,
+    max_hypotheses_per_feature = max_hypotheses_per_feature
+  )
+  if (isTRUE(scanned$empty)) {
+    return(.materialize_baseline_only(
+      feature_ids = feature_ids,
+      feature_rts = feature_rts,
+      feature_mzs = feature_mzs,
+      feature_samples = feature_samples,
+      universe = uni_dt,
+      baseline_adduct = baseline_adduct
+    ))
+  }
+  f_idx_vec <- scanned$f_idx_vec
+  a_idx_vec <- scanned$a_idx_vec
+  m_vec <- scanned$m_vec
+  rm(scanned)
+
+  u_samples <- sort(unique(feature_samples), method = "radix")
+  feat_sample_id <- fastmatch::fmatch(feature_samples, u_samples)
+  s_id_vec <- feat_sample_id[f_idx_vec]
+  rt_vec <- feature_rts[f_idx_vec]
+
+  clustered <- if (use_library_prefilter) {
+    .evidence_cluster_library_prefilter(
+      f_idx_vec = f_idx_vec,
+      a_idx_vec = a_idx_vec,
+      m_vec = m_vec,
+      s_id_vec = s_id_vec,
+      rt_vec = rt_vec,
+      exact_masses_sorted = exact_masses_sorted,
+      tol_ppm_num = tol_ppm_num,
+      tolerance_dalton = tolerance_dalton,
+      tolerance_rt = tolerance_rt
+    )
+  } else {
+    .evidence_cluster_mass_fallback(
+      f_idx_vec = f_idx_vec,
+      a_idx_vec = a_idx_vec,
+      m_vec = m_vec,
+      s_id_vec = s_id_vec,
+      rt_vec = rt_vec,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton,
+      tolerance_rt = tolerance_rt
+    )
+  }
+  rm(f_idx_vec, a_idx_vec, m_vec, s_id_vec, rt_vec)
+
+  .evidence_finalize_hypotheses(
+    clustered = clustered,
+    n_feat = n_feat,
+    K = K,
+    adduct_v = adduct_v,
+    core_v = core_v,
+    req_core_v = req_core_v,
+    tier_v = tier_v,
+    n_mer_v = n_mer_v,
+    z_v = z_v,
+    am_v = am_v,
+    niso_v = niso_v,
+    baseline_adduct = baseline_adduct,
+    feature_samples = feature_samples,
+    feature_ids = feature_ids,
+    feature_mzs = feature_mzs,
+    use_library_prefilter = use_library_prefilter
+  )
+}
+
+.evidence_compute_effective_cap <- function(
+  n_feat,
+  max_hypotheses_per_feature
+) {
+  if (is.infinite(max_hypotheses_per_feature)) {
+    return(list(cap_eff = Inf, cap_in = Inf))
+  }
+  cap_in <- .parse_integer_vector(max_hypotheses_per_feature)
+  if (is.na(cap_in) || cap_in < 1L) {
+    cap_in <- 64L
+  }
+  cap_adaptive <- as.integer(max(8L, floor(1.5e6 / max(1L, n_feat))))
+  cap_eff <- min(cap_in, cap_adaptive)
   if (is.finite(cap_in) && is.finite(cap_eff) && cap_eff < cap_in) {
     log_warn(
       paste0(
@@ -123,17 +218,31 @@ build_evidence_supported_hypotheses <- function(
       as.integer(cap_eff)
     )
   }
+  list(cap_eff = cap_eff, cap_in = cap_in)
+}
 
-  log_info(
-    "Evidence engine: %d features x %d adducts (prefilter=%s, cap=%s)",
-    n_feat,
-    K,
-    ifelse(use_library_prefilter, "on", "off"),
-    ifelse(is.finite(cap_eff), as.character(cap_eff), "Inf")
-  )
-
-  # Vectorized hypothesis generation per adduct so each inclusion check
-  # preserves m/z ordering locality and avoids allocating an (n_feat x K) matrix.
+.evidence_scan_adducts_and_cap <- function(
+  feature_mzs,
+  adduct_v,
+  n_mer_v,
+  z_v,
+  am_v,
+  am_pm_v,
+  niso_v,
+  tier_v,
+  exact_masses_sorted,
+  tol_ppm_num,
+  tolerance_dalton,
+  min_neutral_mass,
+  max_neutral_mass,
+  use_library_prefilter,
+  baseline_adduct,
+  cap_in,
+  cap_eff,
+  max_hypotheses_per_feature
+) {
+  K <- length(adduct_v)
+  n_feat <- length(feature_mzs)
   t_loop <- Sys.time()
   slope_v <- abs(z_v) / n_mer_v
   offset_v <- (niso_v * ISOTOPE_MASS_SHIFT_DALTONS + am_v) / n_mer_v + am_pm_v
@@ -163,28 +272,18 @@ build_evidence_supported_hypotheses <- function(
     as.numeric(Sys.time() - t_loop, units = "secs"),
     total_hits
   )
-
   if (total_hits == 0L) {
-    return(.materialize_baseline_only(
-      feature_ids = feature_ids,
-      feature_rts = feature_rts,
-      feature_mzs = feature_mzs,
-      feature_samples = feature_samples,
-      universe = uni_dt,
-      baseline_adduct = baseline_adduct
-    ))
+    return(list(empty = TRUE))
   }
 
   f_idx_vec <- unlist(lapply(adduct_hits, `[[`, "f_idx"), use.names = FALSE)
   a_idx_vec <- rep.int(seq_len(K), hit_lens)
   m_vec <- unlist(lapply(adduct_hits, `[[`, "m_val"), use.names = FALSE)
-  rm(adduct_hits)
   log_info(
     "Evidence engine candidate materialization: %d rows",
     length(f_idx_vec)
   )
 
-  # Per-feature cap on compact representation (much cheaper than after join).
   baseline_idx <- which(adduct_v == baseline_adduct)
   if (length(baseline_idx) == 0L) {
     baseline_idx <- NA_integer_
@@ -192,8 +291,7 @@ build_evidence_supported_hypotheses <- function(
 
   if (is.finite(cap_eff) && cap_eff > 0L && cap_eff < cap_in) {
     t_cap <- Sys.time()
-    tier_col <- tier_v[a_idx_vec]
-    ord_cap <- order(f_idx_vec, tier_col, a_idx_vec, method = "radix")
+    ord_cap <- order(f_idx_vec, tier_v[a_idx_vec], a_idx_vec, method = "radix")
     f_ord <- f_idx_vec[ord_cap]
     a_ord <- a_idx_vec[ord_cap]
     n_h <- length(f_ord)
@@ -212,7 +310,6 @@ build_evidence_supported_hypotheses <- function(
     )
   }
 
-  # Ensure baseline per feature even if library prefilter dropped it.
   if (!is.na(baseline_idx)) {
     b <- baseline_idx[1L]
     have_b <- logical(n_feat)
@@ -234,178 +331,222 @@ build_evidence_supported_hypotheses <- function(
     }
   }
 
-  u_samples <- sort(unique(feature_samples), method = "radix")
-  feat_sample_id <- fastmatch::fmatch(feature_samples, u_samples)
-  s_id_vec <- feat_sample_id[f_idx_vec]
-  rt_vec <- feature_rts[f_idx_vec]
+  list(
+    empty = FALSE,
+    f_idx_vec = f_idx_vec,
+    a_idx_vec = a_idx_vec,
+    m_vec = m_vec
+  )
+}
 
-  if (use_library_prefilter) {
-    t_mc <- Sys.time()
-    idx_em <- findInterval(m_vec, exact_masses_sorted, all.inside = FALSE)
-    L_em <- length(exact_masses_sorted)
-    lo_idx <- pmax.int(1L, idx_em)
-    hi_idx <- pmin.int(L_em, idx_em + 1L)
-    lo_em <- exact_masses_sorted[lo_idx]
-    hi_em <- exact_masses_sorted[hi_idx]
-    d_lo <- abs(m_vec - lo_em)
-    d_hi <- abs(m_vec - hi_em)
-    use_lo <- d_lo <= d_hi
-    d_min <- pmin.int(d_lo, d_hi)
-    ref_em <- hi_em
-    ref_em[use_lo] <- lo_em[use_lo]
-    ppm_err <- d_min / pmax.int(ref_em, 1e-9) * 1e6
-    da_ok <- if (!is.null(tolerance_dalton) && is.finite(tolerance_dalton)) {
-      d_min <= tolerance_dalton
-    } else {
-      rep.int(FALSE, length(d_min))
-    }
-    m_idx <- hi_idx
-    m_idx[use_lo] <- lo_idx[use_lo]
-    m_idx[ppm_err > tol_ppm_num & !da_ok] <- NA_integer_
-    em_cl_lut <- .ppm_cluster_sorted(
-      exact_masses_sorted,
-      tol_ppm_num,
-      tolerance_dalton = tolerance_dalton
-    )
-    m_cl <- ifelse(is.na(m_idx), NA_integer_, em_cl_lut[m_idx])
-    rm(
-      idx_em,
-      lo_idx,
-      hi_idx,
-      lo_em,
-      hi_em,
-      d_lo,
-      d_hi,
-      use_lo,
-      d_min,
-      ref_em,
-      da_ok,
-      em_cl_lut
-    )
-    log_debug(
-      "Exact-mass anchoring: %d matched targets in %.2fs",
-      length(unique(m_idx[!is.na(m_idx)])),
-      as.numeric(Sys.time() - t_mc, units = "secs")
-    )
+.evidence_cluster_library_prefilter <- function(
+  f_idx_vec,
+  a_idx_vec,
+  m_vec,
+  s_id_vec,
+  rt_vec,
+  exact_masses_sorted,
+  tol_ppm_num,
+  tolerance_dalton,
+  tolerance_rt
+) {
+  t_mc <- Sys.time()
+  idx_em <- findInterval(m_vec, exact_masses_sorted, all.inside = FALSE)
+  L_em <- length(exact_masses_sorted)
+  lo_idx <- pmax.int(1L, idx_em)
+  hi_idx <- pmin.int(L_em, idx_em + 1L)
+  lo_em <- exact_masses_sorted[lo_idx]
+  hi_em <- exact_masses_sorted[hi_idx]
+  d_lo <- abs(m_vec - lo_em)
+  d_hi <- abs(m_vec - hi_em)
+  use_lo <- d_lo <= d_hi
+  d_min <- pmin.int(d_lo, d_hi)
+  ref_em <- hi_em
+  ref_em[use_lo] <- lo_em[use_lo]
+  ppm_err <- d_min / pmax.int(ref_em, 1e-9) * 1e6
+  da_ok <- if (!is.null(tolerance_dalton) && is.finite(tolerance_dalton)) {
+    d_min <= tolerance_dalton
+  } else {
+    rep.int(FALSE, length(d_min))
+  }
+  m_idx <- hi_idx
+  m_idx[use_lo] <- lo_idx[use_lo]
+  m_idx[ppm_err > tol_ppm_num & !da_ok] <- NA_integer_
+  em_cl_lut <- .ppm_cluster_sorted(
+    exact_masses_sorted,
+    tol_ppm_num,
+    tolerance_dalton = tolerance_dalton
+  )
+  m_cl <- ifelse(is.na(m_idx), NA_integer_, em_cl_lut[m_idx])
+  log_debug(
+    "Exact-mass anchoring: %d matched targets in %.2fs",
+    length(unique(m_idx[!is.na(m_idx)])),
+    as.numeric(Sys.time() - t_mc, units = "secs")
+  )
 
-    t_rt <- Sys.time()
-    ord_rt <- order(s_id_vec, m_cl, rt_vec, method = "radix")
-    f_idx_vec <- f_idx_vec[ord_rt]
-    a_idx_vec <- a_idx_vec[ord_rt]
-    m_vec <- m_vec[ord_rt]
-    ppm_err <- ppm_err[ord_rt]
-    s_id_vec <- s_id_vec[ord_rt]
-    m_v <- m_idx[ord_rt]
-    m_cl_v <- m_cl[ord_rt]
-    rt_vec <- rt_vec[ord_rt]
-    rm(m_idx, m_cl, ord_rt)
+  t_rt <- Sys.time()
+  ord_rt <- order(s_id_vec, m_cl, rt_vec, method = "radix")
+  f_idx_vec <- f_idx_vec[ord_rt]
+  a_idx_vec <- a_idx_vec[ord_rt]
+  m_vec <- m_vec[ord_rt]
+  ppm_err <- ppm_err[ord_rt]
+  s_id_vec <- s_id_vec[ord_rt]
+  m_v <- m_idx[ord_rt]
+  m_cl_v <- m_cl[ord_rt]
+  rt_vec <- rt_vec[ord_rt]
 
-    n_h <- length(f_idx_vec)
-    same_sm <- if (n_h > 1L) {
-      c(
-        FALSE,
-        s_id_vec[-1L] == s_id_vec[-n_h] &
-          ((is.na(m_cl_v[-1L]) & is.na(m_cl_v[-n_h])) |
-            (!is.na(m_cl_v[-1L]) &
-              !is.na(m_cl_v[-n_h]) &
-              m_cl_v[-1L] == m_cl_v[-n_h]))
-      )
-    } else {
-      FALSE
-    }
-    prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
-    step_rt <- !same_sm |
-      is.na(m_cl_v) |
-      is.na(prev_rt) |
-      is.na(rt_vec) |
-      (rt_vec - prev_rt) > tolerance_rt
-    step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
-    cs_step <- cumsum(step_rt)
-    grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
-    rt_cl <- cs_step - grp_base + 1L
-    valid_cl <- !is.na(m_cl_v)
-    n_clusters <- sum(step_rt & valid_cl)
-    cid <- ifelse(valid_cl, cumsum(step_rt & valid_cl), NA_integer_)
-    rm(
-      same_sm,
-      prev_rt,
-      step_rt,
-      cs_step,
-      grp_base,
-      valid_cl
-    )
-    log_debug(
-      "RT clustering on exact-mass anchors: %d evidence clusters in %.2fs",
-      n_clusters,
-      as.numeric(Sys.time() - t_rt, units = "secs")
+  n_h <- length(f_idx_vec)
+  same_sm <- if (n_h > 1L) {
+    c(
+      FALSE,
+      s_id_vec[-1L] == s_id_vec[-n_h] &
+        ((is.na(m_cl_v[-1L]) & is.na(m_cl_v[-n_h])) |
+          (!is.na(m_cl_v[-1L]) &
+            !is.na(m_cl_v[-n_h]) &
+            m_cl_v[-1L] == m_cl_v[-n_h]))
     )
   } else {
-    # Fallback without library exact masses: cluster by implied neutral mass.
-    t_mc <- Sys.time()
-    ppm_err <- rep(NA_real_, length(f_idx_vec))
-    ord_m <- order(m_vec, method = "radix")
-    f_idx_vec <- f_idx_vec[ord_m]
-    a_idx_vec <- a_idx_vec[ord_m]
-    m_vec <- m_vec[ord_m]
-    ppm_err <- ppm_err[ord_m]
-    s_id_vec <- s_id_vec[ord_m]
-    rt_vec <- rt_vec[ord_m]
-    rm(ord_m)
-
-    mc_v <- .ppm_cluster_sorted(
-      m_vec,
-      tolerance_ppm,
-      tolerance_dalton = tolerance_dalton
-    )
-    log_debug(
-      "Mass clustering: %d clusters in %.2fs",
-      if (length(mc_v) > 0L) mc_v[length(mc_v)] else 0L,
-      as.numeric(Sys.time() - t_mc, units = "secs")
-    )
-
-    t_rt <- Sys.time()
-    ord_rt <- order(s_id_vec, mc_v, rt_vec, method = "radix")
-    f_idx_vec <- f_idx_vec[ord_rt]
-    a_idx_vec <- a_idx_vec[ord_rt]
-    m_vec <- m_vec[ord_rt]
-    ppm_err <- ppm_err[ord_rt]
-    s_id_vec <- s_id_vec[ord_rt]
-    m_v <- mc_v[ord_rt]
-    m_cl_v <- m_v
-    rt_vec <- rt_vec[ord_rt]
-    rm(mc_v, ord_rt)
-
-    n_h <- length(f_idx_vec)
-    same_sm <- if (n_h > 1L) {
-      c(FALSE, s_id_vec[-1L] == s_id_vec[-n_h] & m_v[-1L] == m_v[-n_h])
-    } else {
-      FALSE
-    }
-    prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
-    step_rt <- !same_sm |
-      is.na(prev_rt) |
-      is.na(rt_vec) |
-      (rt_vec - prev_rt) > tolerance_rt
-    step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
-    cs_step <- cumsum(step_rt)
-    grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
-    rt_cl <- cs_step - grp_base + 1L
-    n_clusters <- if (n_h > 0L) cs_step[n_h] else 0L
-    cid <- cs_step
-    rm(same_sm, prev_rt, step_rt, cs_step, grp_base)
-    log_debug(
-      "RT clustering: %d evidence clusters in %.2fs",
-      n_clusters,
-      as.numeric(Sys.time() - t_rt, units = "secs")
-    )
+    FALSE
   }
+  prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
+  step_rt <- !same_sm |
+    is.na(m_cl_v) |
+    is.na(prev_rt) |
+    is.na(rt_vec) |
+    (rt_vec - prev_rt) > tolerance_rt
+  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
+  cs_step <- cumsum(step_rt)
+  grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
+  rt_cl <- cs_step - grp_base + 1L
+  valid_cl <- !is.na(m_cl_v)
+  n_clusters <- sum(step_rt & valid_cl)
+  cid <- ifelse(valid_cl, cumsum(step_rt & valid_cl), NA_integer_)
+  log_debug(
+    "RT clustering on exact-mass anchors: %d evidence clusters in %.2fs",
+    n_clusters,
+    as.numeric(Sys.time() - t_rt, units = "secs")
+  )
+  list(
+    f_idx_vec = f_idx_vec,
+    a_idx_vec = a_idx_vec,
+    m_vec = m_vec,
+    ppm_err = ppm_err,
+    rt_vec = rt_vec,
+    m_v = m_v,
+    m_cl_v = m_cl_v,
+    rt_cl = rt_cl,
+    n_clusters = n_clusters,
+    cid = cid
+  )
+}
 
-  # Count distinct features per evidence cluster using contiguous integer IDs.
-  # n_evidence_features includes the focal feature; evidence_count is peer-only
-  # support (excluding self), which keeps baseline fallback semantics explicit.
-  # Filtering: baseline adducts always pass; others pass if evidence_count >= 1
-  # and tier/core constraints are met. Set min_degree (in conditional mode) to
-  # activate stricter support requirements in high-connectivity regions.
+.evidence_cluster_mass_fallback <- function(
+  f_idx_vec,
+  a_idx_vec,
+  m_vec,
+  s_id_vec,
+  rt_vec,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt
+) {
+  t_mc <- Sys.time()
+  ppm_err <- rep(NA_real_, length(f_idx_vec))
+  ord_m <- order(m_vec, method = "radix")
+  f_idx_vec <- f_idx_vec[ord_m]
+  a_idx_vec <- a_idx_vec[ord_m]
+  m_vec <- m_vec[ord_m]
+  ppm_err <- ppm_err[ord_m]
+  s_id_vec <- s_id_vec[ord_m]
+  rt_vec <- rt_vec[ord_m]
+
+  mc_v <- .ppm_cluster_sorted(
+    m_vec,
+    tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  log_debug(
+    "Mass clustering: %d clusters in %.2fs",
+    if (length(mc_v) > 0L) mc_v[length(mc_v)] else 0L,
+    as.numeric(Sys.time() - t_mc, units = "secs")
+  )
+
+  t_rt <- Sys.time()
+  ord_rt <- order(s_id_vec, mc_v, rt_vec, method = "radix")
+  f_idx_vec <- f_idx_vec[ord_rt]
+  a_idx_vec <- a_idx_vec[ord_rt]
+  m_vec <- m_vec[ord_rt]
+  ppm_err <- ppm_err[ord_rt]
+  s_id_vec <- s_id_vec[ord_rt]
+  m_v <- mc_v[ord_rt]
+  m_cl_v <- m_v
+  rt_vec <- rt_vec[ord_rt]
+
+  n_h <- length(f_idx_vec)
+  same_sm <- if (n_h > 1L) {
+    c(FALSE, s_id_vec[-1L] == s_id_vec[-n_h] & m_v[-1L] == m_v[-n_h])
+  } else {
+    FALSE
+  }
+  prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
+  step_rt <- !same_sm |
+    is.na(prev_rt) |
+    is.na(rt_vec) |
+    (rt_vec - prev_rt) > tolerance_rt
+  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
+  cs_step <- cumsum(step_rt)
+  grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
+  rt_cl <- cs_step - grp_base + 1L
+  n_clusters <- if (n_h > 0L) cs_step[n_h] else 0L
+  cid <- cs_step
+  log_debug(
+    "RT clustering: %d evidence clusters in %.2fs",
+    n_clusters,
+    as.numeric(Sys.time() - t_rt, units = "secs")
+  )
+  list(
+    f_idx_vec = f_idx_vec,
+    a_idx_vec = a_idx_vec,
+    m_vec = m_vec,
+    ppm_err = ppm_err,
+    rt_vec = rt_vec,
+    m_v = m_v,
+    m_cl_v = m_cl_v,
+    rt_cl = rt_cl,
+    n_clusters = n_clusters,
+    cid = cid
+  )
+}
+
+.evidence_finalize_hypotheses <- function(
+  clustered,
+  n_feat,
+  K,
+  adduct_v,
+  core_v,
+  req_core_v,
+  tier_v,
+  n_mer_v,
+  z_v,
+  am_v,
+  niso_v,
+  baseline_adduct,
+  feature_samples,
+  feature_ids,
+  feature_mzs,
+  use_library_prefilter
+) {
+  f_idx_vec <- clustered$f_idx_vec
+  a_idx_vec <- clustered$a_idx_vec
+  m_vec <- clustered$m_vec
+  ppm_err <- clustered$ppm_err
+  rt_vec <- clustered$rt_vec
+  m_v <- clustered$m_v
+  m_cl_v <- clustered$m_cl_v
+  rt_cl <- clustered$rt_cl
+  n_clusters <- clustered$n_clusters
+  cid <- clustered$cid
+
   t_score <- Sys.time()
   n_h <- length(f_idx_vec)
   valid_idx <- which(!is.na(cid))
@@ -428,11 +569,8 @@ build_evidence_supported_hypotheses <- function(
   cl_has_core[valid_idx] <- has_core_lut[c_v]
   cl_n_add <- rep(1L, n_h)
   cl_n_add[valid_idx] <- n_add_lut[c_v]
-  rm(c_v, f_v, a_v, cf_key, n_feat_lut, has_core_lut, ca_key, n_add_lut)
-  rm(cid, valid_idx, s_id_vec)
 
   ev_count <- as.integer(pmax.int(0L, n_ev_feat - 1L))
-
   keep_mask <- which(
     adduct_v[a_idx_vec] == baseline_adduct |
       (ev_count >= 1L &
@@ -451,26 +589,17 @@ build_evidence_supported_hypotheses <- function(
   rtcl_k <- rt_cl[keep_mask]
   nev_k <- as.integer(n_ev_feat[keep_mask])
   evc_k <- ev_count[keep_mask]
-  rm(
-    f_idx_vec,
-    a_idx_vec,
-    m_vec,
-    ppm_err,
-    rt_vec,
-    m_v,
-    m_cl_v,
-    rt_cl,
-    n_ev_feat,
-    cl_has_core,
-    cl_n_add,
-    ev_count,
-    keep_mask
-  )
 
   samp_k <- feature_samples[f_k]
   add_k <- adduct_v[a_k]
   is_supported <- evc_k >= 1L | add_k != baseline_adduct
 
+  hyps <- tidytable::tidytable(
+    implied_M = m_k,
+    nearest_mass_error_ppm = ppm_k,
+    rt = rt_k,
+    sample = samp_k
+  )
   if (use_library_prefilter) {
     ev_cl <- rep(NA_character_, length(f_k))
     ok_mv <- !is.na(mcl_k)
@@ -482,55 +611,49 @@ build_evidence_supported_hypotheses <- function(
         sep = "|"
       )
     }
-    hyps <- tidytable::tidytable(
-      implied_M = m_k,
-      nearest_mass_error_ppm = ppm_k,
-      rt = rt_k,
-      sample = samp_k,
-      matched_exact_mass_idx = mv_k,
-      rt_cluster = rtcl_k,
-      n_evidence_features = nev_k,
-      evidence_count = evc_k,
-      evidence_cluster = ev_cl,
-      feature_id = feature_ids[f_k],
-      mz = feature_mzs[f_k],
-      adduct = add_k,
-      n_mer = n_mer_v[a_k],
-      z = z_v[a_k],
-      adduct_mass = am_v[a_k],
-      n_iso = niso_v[a_k],
-      adduct_tier = tier_v[a_k],
-      candidate_adduct_origin = ifelse(is_supported, "supported", "enforced"),
-      source = ifelse(is_supported, "evidence", "baseline"),
-      # Backward-compatible alias used by some downstream tests/callers.
-      evidence_score = evc_k
-    )
+    hyps$matched_exact_mass_idx <- mv_k
   } else {
     ev_cl <- paste(samp_k, mv_k, rtcl_k, sep = "|")
-    hyps <- tidytable::tidytable(
-      implied_M = m_k,
-      nearest_mass_error_ppm = ppm_k,
-      rt = rt_k,
-      sample = samp_k,
-      mass_cluster = mv_k,
-      rt_cluster = rtcl_k,
-      n_evidence_features = nev_k,
-      evidence_count = evc_k,
-      evidence_cluster = ev_cl,
-      feature_id = feature_ids[f_k],
-      mz = feature_mzs[f_k],
-      adduct = add_k,
-      n_mer = n_mer_v[a_k],
-      z = z_v[a_k],
-      adduct_mass = am_v[a_k],
-      n_iso = niso_v[a_k],
-      adduct_tier = tier_v[a_k],
-      candidate_adduct_origin = ifelse(is_supported, "supported", "enforced"),
-      source = ifelse(is_supported, "evidence", "baseline"),
-      # Backward-compatible alias used by some downstream tests/callers.
-      evidence_score = evc_k
-    )
+    hyps$mass_cluster <- mv_k
   }
+  data.table::set(
+    hyps,
+    j = c(
+      "rt_cluster",
+      "n_evidence_features",
+      "evidence_count",
+      "evidence_cluster",
+      "feature_id",
+      "mz",
+      "adduct",
+      "n_mer",
+      "z",
+      "adduct_mass",
+      "n_iso",
+      "adduct_tier",
+      "candidate_adduct_origin",
+      "source",
+      "evidence_score"
+    ),
+    value = list(
+      rtcl_k,
+      nev_k,
+      evc_k,
+      ev_cl,
+      feature_ids[f_k],
+      feature_mzs[f_k],
+      add_k,
+      n_mer_v[a_k],
+      z_v[a_k],
+      am_v[a_k],
+      niso_v[a_k],
+      tier_v[a_k],
+      ifelse(is_supported, "supported", "enforced"),
+      ifelse(is_supported, "evidence", "baseline"),
+      evc_k
+    )
+  )
+
   log_debug(
     "Evidence counting: max count %d in %.2fs",
     if (nrow(hyps) > 0L) max(hyps$evidence_count, na.rm = TRUE) else 0L,
@@ -541,13 +664,11 @@ build_evidence_supported_hypotheses <- function(
     nrow(hyps),
     as.numeric(Sys.time() - t_finalize, units = "secs")
   )
-
   log_info(
     "Evidence engine complete: %d rows, %d supported clusters",
     nrow(hyps),
     tidytable::n_distinct(hyps$evidence_cluster)
   )
-
   tidytable::as_tidytable(hyps)
 }
 
