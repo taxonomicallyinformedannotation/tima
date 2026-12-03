@@ -1,0 +1,788 @@
+# Test Suite: annotate_masses edge consistency ----
+
+library(testthat)
+
+test_that("join_couples_with_neutral_losses preserves neutral-loss mass values", {
+  df_couples_diff <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+H]+",
+    feature_id_dest = "F2",
+    adduct_dest = "[M+Na]+",
+    delta_min = 17.9,
+    delta_max = 18.1
+  )
+  neutral_losses <- tidytable::tidytable(
+    loss = c("H2O loss", "NH3 loss"),
+    mass = c(18.010565, 17.026549)
+  )
+
+  out <- join_couples_with_neutral_losses(df_couples_diff, neutral_losses)
+
+  expect_equal(nrow(out), 1L)
+  expect_equal(out$loss[[1L]], "H2O loss")
+  expect_equal(out$mass[[1L]], 18.010565, tolerance = 1e-8)
+})
+
+test_that("annotate_masses keeps neutral-loss edges even when adduct-pair edge exists", {
+  local_quiet_logging()
+
+  env <- prepare_annotation_fixture_env(
+    feature_fixture = "features_overlap_adduct_nh3.csv",
+    library_fixture = "library_overlap_adduct_nh3.csv"
+  )
+
+  withr::local_dir(new = env$dirs$root)
+
+  result <- annotate_masses(
+    features = env$features,
+    library = env$library,
+    str_stereo = env$str_stereo,
+    str_met = env$str_met,
+    str_tax_cla = env$str_tax_cla,
+    str_tax_npc = env$str_tax_npc,
+    adducts_list = list(pos = c("[M+H]+", "[M+NH4]+"), neg = c("[M-H]-")),
+    clusters_list = list(pos = c("[M]"), neg = c("[M]")),
+    neutral_losses_list = c("NH3"),
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_rt = 0.02,
+    output_annotations = env$output_annotations,
+    output_edges = env$output_edges
+  )
+
+  edges <- tidytable::fread(result[["edges"]], colClasses = "character")
+
+  expect_true(any(edges$label == "[M+H]+ _ [M+H4N]+"))
+  expect_true(any(edges$label == "NH3 loss"))
+})
+
+test_that("annotate_masses keeps direct modifier edges when adduct-pair edges are absent", {
+  local_quiet_logging()
+
+  temp_dir <- tempfile("annotate_masses_modifier_only_")
+  dir.create(temp_dir, recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(temp_dir, recursive = TRUE, force = TRUE), add = TRUE)
+  on.exit(unlink("data", recursive = TRUE, force = TRUE), add = TRUE)
+
+  mz_base <- calculate_mz_from_mass(200, "[M+H]+")
+  mz_loss <- mz_base + calculate_formula_mass("H2O")
+  mz_cluster <- mz_base + calculate_formula_mass("Na")
+
+  features <- tidytable::tidytable(
+    feature_id = c("F_BASE", "F_LOSS", "F_CLUSTER"),
+    mz = c(mz_base, mz_loss, mz_cluster),
+    rt = c(5, 5, 5),
+    sample = c("S1", "S1", "S1")
+  )
+
+  features_file <- file.path(temp_dir, "features.tsv")
+  tidytable::fwrite(features, features_file, sep = "\t")
+
+  library_file <- copy_fixture_to(
+    "library_minimal.csv",
+    file.path(temp_dir, "library.tsv")
+  )
+  str_stereo <- copy_fixture_to(
+    "structures_stereo.csv",
+    file.path(temp_dir, "structures_stereo.tsv")
+  )
+  str_met <- copy_fixture_to(
+    "structures_metadata_minimal.csv",
+    file.path(temp_dir, "structures_metadata.tsv")
+  )
+  str_tax_cla <- copy_fixture_to(
+    "structures_taxonomy_cla_minimal.csv",
+    file.path(temp_dir, "structures_taxonomy_cla.tsv")
+  )
+  str_tax_npc <- copy_fixture_to(
+    "structures_taxonomy_npc_minimal.csv",
+    file.path(temp_dir, "structures_taxonomy_npc.tsv")
+  )
+
+  result <- suppressWarnings(annotate_masses(
+    features = features_file,
+    library = library_file,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc,
+    adducts_list = list(pos = c("[M+H]+"), neg = c("[M-H]-")),
+    clusters_list = list(pos = c("Na"), neg = character()),
+    solvents_list = list(pos = character(), neg = character()),
+    neutral_losses_list = c("H2O"),
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_rt = 0.02,
+    output_annotations = file.path(temp_dir, "annotations.tsv"),
+    output_edges = file.path(temp_dir, "edges.tsv")
+  ))
+
+  edges <- tidytable::fread(result[["edges"]], colClasses = "character")
+
+  expect_true(any(edges$label == "H2O loss"))
+  expect_true(any(edges$label == "+Na cluster"))
+  expect_false(any(grepl(" _ ", edges$label, fixed = TRUE)))
+})
+
+test_that("canonicalize_adduct_notation keeps carrier terms last", {
+  out <- canonicalize_adduct_notation("[M+H+H2O]+")
+  expect_equal(out, "[M+H2O+H]+")
+})
+
+test_that("propagate_modifier_dest_to_src transfers precursor loss hypotheses to product", {
+  base_hyps <- tidytable::tidytable(
+    feature_id = "PREC",
+    adduct = "[M+H]+",
+    source = "pair",
+    is_preassigned = FALSE,
+    candidate_adduct_origin = "supported"
+  )
+  loss_edges <- tidytable::tidytable(
+    feature_id = "PROD",
+    feature_id_dest = "PREC",
+    loss = "H2O"
+  )
+
+  out <- propagate_modifier_dest_to_src(
+    base_hyps = base_hyps,
+    edges = loss_edges,
+    mod_col = "loss",
+    mod_sign = "-",
+    strip_label = TRUE,
+    source_label = "loss"
+  )
+
+  expect_equal(out$feature_id[[1L]], "PROD")
+  expect_equal(out$adduct[[1L]], "[M-H2O+H]+")
+  expect_equal(out$source[[1L]], "loss")
+})
+
+test_that("propagate_modifier_src_to_dest can recover precursor from product-side loss hypothesis", {
+  base_hyps <- tidytable::tidytable(
+    feature_id = "PROD",
+    adduct = "[M-H2O+H]+",
+    source = "pair",
+    is_preassigned = FALSE,
+    candidate_adduct_origin = "supported"
+  )
+  loss_edges <- tidytable::tidytable(
+    feature_id = "PROD",
+    feature_id_dest = "PREC",
+    loss = "H2O"
+  )
+
+  out <- propagate_modifier_src_to_dest(
+    base_hyps = base_hyps,
+    edges = loss_edges,
+    mod_col = "loss",
+    mod_sign = "+",
+    strip_label = TRUE,
+    source_label = "loss"
+  )
+
+  expect_equal(out$feature_id[[1L]], "PREC")
+  expect_equal(out$adduct[[1L]], "[M+H]+")
+  expect_equal(out$source[[1L]], "loss")
+})
+
+test_that("propagate_preassigned_over_adduct_edges propagates in both directions", {
+  adduct_edges <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M+H]+", "[M+Na]+"),
+    adduct_dest = c("[M+Na]+", "[M+K]+"),
+    feature_id_dest = c("F2", "F3")
+  )
+  preassigned <- tidytable::tidytable(
+    feature_id = c("F1", "F3"),
+    adduct = c("[M+H]+", "[M+K]+")
+  )
+
+  out <- propagate_preassigned_over_adduct_edges(adduct_edges, preassigned)
+
+  expect_true(any(out$feature_id == "F2" & out$adduct == "[M+Na]+"))
+  expect_equal(
+    nrow(out |> tidytable::filter(feature_id == "F2", adduct == "[M+Na]+")),
+    1L
+  )
+})
+
+test_that("extract_preassigned_adducts accepts upstream candidate_adduct values", {
+  features_table <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_adduct = c("[M+H]+", NA_character_)
+  )
+
+  out <- extract_preassigned_adducts(features_table)
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+H]+"))
+})
+
+test_that("extract_preassigned_adducts expands multi-valued adduct cells", {
+  features_table <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_adduct = c("[M+H]+|[M+Na]+", "[M+K]+/[M+H]+"),
+    adduct = c(NA_character_, NA_character_)
+  )
+
+  out <- extract_preassigned_adducts(features_table)
+
+  f1 <- out |> tidytable::filter(feature_id == "F1")
+  f2 <- out |> tidytable::filter(feature_id == "F2")
+  expect_true("[M+H]+" %in% f1$adduct)
+  expect_true("[M+Na]+" %in% f1$adduct)
+  expect_true("[M+K]+" %in% f2$adduct)
+  expect_true("[M+H]+" %in% f2$adduct)
+})
+
+test_that("dedupe_node_hypotheses keeps preassigned provenance even if pair source wins", {
+  hyps <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    adduct = c("[M+H]+", "[M+H]+"),
+    source = c("pair", "preassigned"),
+    is_preassigned = c(FALSE, TRUE),
+    adduct_support = c(2L, 0L)
+  )
+
+  out <- dedupe_node_hypotheses(hyps)
+
+  expect_equal(nrow(out), 1L)
+  expect_true(isTRUE(out$is_preassigned[[1L]]))
+  expect_equal(out$source[[1L]], "pair")
+})
+
+test_that("prune_candidates_by_network_consensus keeps rows flagged as preassigned", {
+  matched <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    rt = c(1, 1),
+    mz = c(100, 100),
+    adduct = c("[M+H]+", "[M+Na]+"),
+    mass = c(99, 99),
+    source = c("pair", "pair"),
+    is_preassigned = c(TRUE, FALSE),
+    adduct_support = c(0L, 0L),
+    structure_exact_mass = c(99, 99),
+    error_mz = c(0, 0)
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+Na]+",
+    adduct_dest = "[M+K]+",
+    feature_id_dest = "F2"
+  )
+
+  out <- prune_candidates_by_network_consensus(
+    matched = matched,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$adduct == "[M+H]+"))
+  expect_true(any(out$adduct == "[M+Na]+"))
+})
+
+test_that("prune_candidates_by_network_consensus matches support by adduct state key", {
+  matched <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    rt = c(1, 1),
+    mz = c(100, 100),
+    adduct = c("[M+H2O+H]+", "[M+K]+"),
+    mass = c(99, 99),
+    source = c("pair", "pair"),
+    is_preassigned = c(FALSE, FALSE),
+    adduct_support = c(0L, 0L),
+    structure_exact_mass = c(99, 99),
+    error_mz = c(0, 0)
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+H2O+H]+",
+    adduct_dest = "[M+Na]+",
+    feature_id_dest = "F2"
+  )
+
+  out <- prune_candidates_by_network_consensus(
+    matched = matched,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$adduct == "[M+H2O+H]+"))
+  expect_false(any(out$adduct == "[M+K]+"))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement keeps enforced-origin rows", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M+H]+", "[2M+Fe]2+"),
+    candidate_adduct_origin = c("enforced", "supported"),
+    source = c("baseline", "multi")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    adduct_dest = character(),
+    feature_id_dest = character()
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+H]+"))
+  expect_false(any(out$feature_id == "F2" & out$adduct == "[2M+Fe]2+"))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement keeps preassigned-origin rows", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M+H]+", "[2M+Fe]2+"),
+    candidate_adduct_origin = c("preassigned", "supported"),
+    source = c("preassigned", "multi")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    adduct_dest = character(),
+    feature_id_dest = character()
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+H]+"))
+  expect_false(any(out$feature_id == "F2" & out$adduct == "[2M+Fe]2+"))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement keeps edge-supported and safe adducts", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F4"),
+    adduct = c("[M+H]+", "[M+Na]+", "[2M+Fe]2+", "[M+K]+"),
+    source = c("pair", "baseline", "multi", "preassigned")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+H]+",
+    adduct_dest = "[M+Na]+",
+    feature_id_dest = "F5"
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+H]+"))
+  expect_true(any(out$feature_id == "F2" & out$adduct == "[M+Na]+"))
+  expect_true(any(out$feature_id == "F4" & out$adduct == "[M+K]+"))
+  expect_false(any(out$feature_id == "F3" & out$adduct == "[2M+Fe]2+"))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement matches equivalent adduct orderings", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M+H2O+H]+", "[2M+Fe]2+"),
+    source = c("pair", "multi")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+H2O+H]+",
+    adduct_dest = "[M+Na]+",
+    feature_id_dest = "F9"
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+H2O+H]+"))
+  expect_false(any(out$feature_id == "F2" & out$adduct == "[2M+Fe]2+"))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement keeps neutral-loss-derived adducts", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M-C6H10O5+H]+", "[2M+Fe]2+"),
+    source = c("loss", "multi")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    adduct_dest = character(),
+    feature_id_dest = character()
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "[M-C6H10O5+H]+"))
+  expect_false(any(out$feature_id == "F2" & out$adduct == "[2M+Fe]2+"))
+})
+
+test_that("retain_supported_single_m_edges assigns connected components consistently", {
+  adduct_edges <- tidytable::tidytable(
+    feature_id = c("F1", "F3"),
+    adduct = c("[M+H]+", "[M+H]+"),
+    adduct_dest = c("[M+Na]+", "[M+H]+"),
+    feature_id_dest = c("F2", "F4")
+  )
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F4", "F5"),
+    adduct = "[M+H]+"
+  )
+
+  out <- retain_supported_single_m_edges(
+    adduct_edges = adduct_edges,
+    cluster_edges = tidytable::tidytable(),
+    loss_edges = tidytable::tidytable(),
+    annotations = annotations,
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.01
+  )
+
+  comp_f1_f2 <- out$annotations$component_id[
+    out$annotations$feature_id %in% c("F1", "F2")
+  ]
+  comp_f3_f4 <- out$annotations$component_id[
+    out$annotations$feature_id %in% c("F3", "F4")
+  ]
+
+  expect_true(length(unique(comp_f1_f2)) == 1L)
+  expect_true(length(unique(comp_f3_f4)) == 1L)
+  expect_false(comp_f1_f2[[1L]] == comp_f3_f4[[1L]])
+  expect_true(any(
+    out$annotations$feature_id == "F5" &
+      out$annotations$component_id == "M_singleton_F5"
+  ))
+})
+
+test_that("enforce_annotation_edge_adduct_agreement keeps candidates when feature has no edge support", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    adduct = c("[M+Na]+", "[M+K]+"),
+    source = c("pair", "pair")
+  )
+  adduct_edges <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    adduct_dest = character(),
+    feature_id_dest = character()
+  )
+
+  out <- enforce_annotation_edge_adduct_agreement(
+    annotations = annotations,
+    adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+"
+  )
+
+  expect_equal(nrow(out), 2L)
+  expect_true("[M+Na]+" %in% out$adduct)
+  expect_true("[M+K]+" %in% out$adduct)
+})
+
+test_that("enforce_loss_formula_compatibility demotes incompatible loss-based structural matches", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M-C6H10O5+H]+", "[M-H2O+H]+"),
+    candidate_structure_molecular_formula = c("C5H12O6", "C10H20O5"),
+    candidate_structure_error_mz = c("0.001", "0.002"),
+    candidate_structure_name = c("hexose", "hydrated"),
+    candidate_library = c("TIMA MS1", "TIMA MS1"),
+    source = c("loss", "loss"),
+    loss_term = c("C6H10O5", "H2O")
+  )
+
+  out <- enforce_loss_formula_compatibility(annotations)
+
+  row_f1 <- out |> tidytable::filter(feature_id == "F1")
+  row_f2 <- out |> tidytable::filter(feature_id == "F2")
+  expect_true(is.na(row_f1$candidate_structure_error_mz[[1L]]))
+  expect_true(is.na(row_f1$candidate_structure_name[[1L]]))
+  expect_true(is.na(row_f1$candidate_library[[1L]]))
+  expect_false(is.na(row_f2$candidate_structure_error_mz[[1L]]))
+})
+
+test_that("enforce_loss_formula_compatibility keeps rows when formula is unavailable", {
+  annotations <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M-H2O+H]+",
+    candidate_structure_molecular_formula = NA_character_,
+    candidate_structure_error_mz = "0.001",
+    candidate_structure_name = "unknown_formula",
+    candidate_library = "TIMA MS1",
+    source = "loss",
+    loss_term = "H2O"
+  )
+
+  out <- enforce_loss_formula_compatibility(annotations)
+
+  expect_false(is.na(out$candidate_structure_error_mz[[1L]]))
+  expect_false(is.na(out$candidate_structure_name[[1L]]))
+  expect_false(is.na(out$candidate_library[[1L]]))
+})
+
+test_that("loss_term_atom_requirements extracts multiplicities correctly", {
+  req <- loss_term_atom_requirements("2H2O")
+  expect_equal(unname(req["H"]), 4L)
+  expect_equal(unname(req["O"]), 2L)
+})
+
+test_that("adduct_loss_atom_requirements remains a backwards-compatible alias", {
+  req <- adduct_loss_atom_requirements("[M-C6H10O5+H]+")
+  expect_equal(unname(req["C"]), 6L)
+  expect_equal(unname(req["H"]), 10L)
+  expect_equal(unname(req["O"]), 5L)
+})
+
+test_that("apply_adduct_consistency_filter keeps sparse single-hypothesis edges in conditional mode", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("F1"),
+    adduct = c("[M+H]+"),
+    adduct_dest = c("[M+Na]+"),
+    feature_id_dest = c("F2")
+  )
+
+  out <- apply_adduct_consistency_filter(
+    df_add = df_add
+  )
+
+  expect_equal(nrow(out), 1L)
+})
+
+test_that("apply_adduct_consistency_filter prunes ambiguous unsupported edges", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F3", "F2"),
+    adduct = c("A", "X", "A", "A", "A", "A"),
+    adduct_dest = c("B", "Y", "B", "B", "B", "B"),
+    feature_id_dest = c("F2", "F2", "F3", "F4", "F4", "F4")
+  )
+
+  out <- apply_adduct_consistency_filter(
+    df_add = df_add
+  )
+
+  expect_true(any(out$feature_id == "F1" & out$adduct == "A"))
+  expect_false(any(out$feature_id == "F1" & out$adduct == "X"))
+})
+
+test_that("enforce_graph_adduct_consistency removes impossible combinations", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("1879", "1884", "1911", "1879"),
+    adduct = c("[M]+", "[M+H]+", "[M+H2O+Na]+", "[M-H2+H2O+Fe]+"),
+    adduct_dest = c(
+      "[M+NaCl+Na]+",
+      "[M+H2O+Na]+",
+      "[M+H2O+K]+",
+      "[M+NaCl+K]+"
+    ),
+    feature_id_dest = c("1889", "1911", "1889", "1884")
+  )
+
+  out <- enforce_graph_adduct_consistency(df_add)
+
+  expect_lte(nrow(out), 2L)
+
+  node_states <- tidytable::bind_rows(
+    out |>
+      tidytable::transmute(feature_id, adduct),
+    out |>
+      tidytable::transmute(feature_id = feature_id_dest, adduct = adduct_dest)
+  ) |>
+    tidytable::distinct() |>
+    tidytable::count(feature_id, name = "n_states")
+
+  expect_true(all(node_states$n_states <= 1L))
+})
+
+test_that("enforce_graph_adduct_consistency keeps exotic edge when it is consistent", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("A"),
+    adduct = c("[M-H2+H2O+Fe]+"),
+    adduct_dest = c("[M+NaCl+K]+"),
+    feature_id_dest = c("B")
+  )
+
+  out <- enforce_graph_adduct_consistency(df_add)
+
+  expect_equal(nrow(out), 1L)
+  expect_equal(out$adduct[[1L]], "[M-H2+H2O+Fe]+")
+  expect_equal(out$adduct_dest[[1L]], "[M+NaCl+K]+")
+})
+
+test_that("enforce_graph_adduct_consistency removes impossible combinations in larger graphs", {
+  # 5-node cycle where each node also gets a conflicting alternative state.
+  df_add <- tidytable::tidytable(
+    feature_id = c(
+      "A",
+      "B",
+      "C",
+      "D",
+      "E", # coherent cycle
+      "A",
+      "B",
+      "C",
+      "D",
+      "E" # conflicting alternatives
+    ),
+    adduct = c(
+      "[M]+",
+      "[M+H]+",
+      "[M+Na]+",
+      "[M+K]+",
+      "[M+H4N]+",
+      "[M+Cu]+",
+      "[M+H2O+H]+",
+      "[M+NaCl+Na]+",
+      "[M-H2+H2O+Fe]+",
+      "[M+H2O+K]+"
+    ),
+    adduct_dest = c(
+      "[M+H]+",
+      "[M+Na]+",
+      "[M+K]+",
+      "[M+H4N]+",
+      "[M]+",
+      "[M+Na]+",
+      "[M+K]+",
+      "[M+H4N]+",
+      "[M]+",
+      "[M+H]+"
+    ),
+    feature_id_dest = c(
+      "B",
+      "C",
+      "D",
+      "E",
+      "A",
+      "C",
+      "D",
+      "E",
+      "A",
+      "B"
+    )
+  )
+
+  out <- enforce_graph_adduct_consistency(df_add)
+
+  node_states <- tidytable::bind_rows(
+    out |>
+      tidytable::transmute(feature_id, adduct),
+    out |>
+      tidytable::transmute(feature_id = feature_id_dest, adduct = adduct_dest)
+  ) |>
+    tidytable::distinct() |>
+    tidytable::count(feature_id, name = "n_states")
+
+  # Strong invariant: no feature can keep more than one adduct state.
+  expect_true(all(node_states$n_states <= 1L))
+})
+
+test_that("enforce_graph_adduct_consistency exposes audit metadata", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("X", "X"),
+    adduct = c("[M]+", "[M+Cu]+"),
+    adduct_dest = c("[M+H]+", "[M+H]+"),
+    feature_id_dest = c("Y", "Y")
+  )
+
+  out <- enforce_graph_adduct_consistency(df_add)
+  audit <- attr(out, "consistency_audit")
+
+  expect_true(is.list(audit))
+  expect_true(all(c("n_input", "n_kept", "n_dropped") %in% names(audit)))
+  expect_equal(audit$n_input, 2L)
+  expect_equal(audit$n_kept + audit$n_dropped, audit$n_input)
+})
+
+test_that("enforce_graph_adduct_consistency does not split equivalent H2O text forms", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("A", "B"),
+    adduct = c("[M+H2O+H]+", "[M+H2O+H]+"),
+    adduct_dest = c("[M+H2O+H]+", "[M+H2O+Na]+"),
+    feature_id_dest = c("B", "C")
+  )
+
+  out <- enforce_graph_adduct_consistency(df_add)
+
+  expect_equal(nrow(out), 2L)
+})
+
+test_that("filter_modifier_edges_by_assigned_adducts drops unsupported cluster/loss edges", {
+  assigned <- tidytable::tidytable(
+    feature_id = c("A", "B", "C", "D"),
+    adduct = c("[M+H]+", "[M+H2O+H]+", "[M-H2O+H]+", "[M+Na]+")
+  )
+  cluster_edges <- tidytable::tidytable(
+    feature_id = c("A", "A"),
+    cluster = c("H2O", "H2O"),
+    mass = c(18.0106, 18.0106),
+    feature_id_dest = c("B", "D")
+  )
+  loss_edges <- tidytable::tidytable(
+    feature_id = c("C", "D"),
+    loss = c("H2O", "H2O"),
+    mass = c(18.0106, 18.0106),
+    feature_id_dest = c("A", "B")
+  )
+
+  out <- filter_modifier_edges_by_assigned_adducts(
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    assigned_nodes = assigned
+  )
+
+  expect_true(any(
+    out$cluster_edges$feature_id == "A" &
+      out$cluster_edges$feature_id_dest == "B"
+  ))
+  expect_false(any(
+    out$cluster_edges$feature_id == "A" &
+      out$cluster_edges$feature_id_dest == "D"
+  ))
+  expect_true(any(
+    out$loss_edges$feature_id == "C" &
+      out$loss_edges$feature_id_dest == "A"
+  ))
+  expect_false(any(
+    out$loss_edges$feature_id == "D" &
+      out$loss_edges$feature_id_dest == "B"
+  ))
+})
+
+test_that("filter_modifier_edges_by_assigned_adducts keeps edges when endpoint assignments are missing", {
+  assigned <- tidytable::tidytable(
+    feature_id = "A",
+    adduct = "[M+H]+"
+  )
+  cluster_edges <- tidytable::tidytable(
+    feature_id = "A",
+    cluster = "H2O",
+    mass = 18.0106,
+    feature_id_dest = "X"
+  )
+  loss_edges <- tidytable::tidytable(
+    feature_id = "X",
+    loss = "H2O",
+    mass = 18.0106,
+    feature_id_dest = "A"
+  )
+
+  out <- filter_modifier_edges_by_assigned_adducts(
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    assigned_nodes = assigned
+  )
+
+  expect_equal(nrow(out$cluster_edges), 1L)
+  expect_equal(nrow(out$loss_edges), 1L)
+})
