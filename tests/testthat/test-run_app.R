@@ -175,3 +175,25 @@ test_that("run_app validates reinstall and sets and restores app options", {
   expect_identical(getOption("tima.app.port"), 1234L)
   expect_identical(getOption("tima.app.host"), "0.0.0.0")
 })
+
+test_that("app_ui.R and app_server.R load cleanly from modules", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("shinyjs")
+  skip_if_not_installed("shinyhelper")
+  skip_if_not_installed("shinyvalidate")
+
+  ui_path <- system.file("app_ui.R", package = "tima")
+  server_path <- system.file("app_server.R", package = "tima")
+  if (!nzchar(ui_path)) {
+    ui_path <- testthat::test_path("..", "..", "inst", "app_ui.R")
+    server_path <- testthat::test_path("..", "..", "inst", "app_server.R")
+  }
+
+  app_env <- new.env(parent = globalenv())
+  source(ui_path, local = app_env)
+  source(server_path, local = app_env)
+
+  expect_s3_class(app_env$ui, "shiny.tag.list")
+  expect_true(is.function(app_env$server))
+  expect_identical(names(formals(app_env$server)), c("input", "output"))
+})
