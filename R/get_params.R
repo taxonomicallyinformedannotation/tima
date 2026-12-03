@@ -188,11 +188,10 @@ get_params <- function(step) {
   cli_args <- tryCatch(
     docopt::docopt(doc = docopt_text, version = paths$version),
     error = function(e) {
-      err_msg <- conditionMessage(e)
       cli::cli_abort(
         c(
           "CLI argument parsing failed for step {.val {step}}",
-          "x" = "{err_msg}"
+          "x" = "{conditionMessage(e)}"
         ),
         class = c("tima_validation_error", "tima_error"),
         call = NULL
