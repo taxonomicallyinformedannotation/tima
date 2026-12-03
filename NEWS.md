@@ -113,14 +113,25 @@
   - Default Biota biological score is capped at `1.0` (was `1.007276`)
   - Added helpers for per-row evidence `coverage`
     (`present_weight / weight_sum`, `compute_weighted_components()`), `na_prior`
-    shrinkage, Cauchy RT/`m/z` error decay (`compute_rt_mz_penalty()`),
-    `"corroborated"` and `"noisy_or"` spectral score fusion, and SIRIUS Zodiac
-    modulation; these are not yet wired into `weight_annotations()`. Scored all
-    15 taxonomic ranks (including `infraorder`, `subfamily`, `subtribe`,
-    `subgenus`, `subspecies`), weighted neighbor consistency in `clean_bio()` by
-    edge similarity, used complete-linkage 1D RT clustering in
+    shrinkage, `"corroborated"` and `"noisy_or"` spectral score fusion, and
+    SIRIUS Zodiac modulation; `spectral_fusion` (`"mean"`, `"corroborated"`,
+    `"noisy_or"`) and `use_zodiac` are now wired through `weight_annotations()`,
+    `prepare_params()`, CLI (`parse_cli_params()`), YAML defaults, and targets,
+    and dead `weights_utils` branches were removed. Scored all 15 taxonomic
+    ranks (including `infraorder`, `subfamily`, `subtribe`, `subgenus`,
+    `subspecies`), weighted neighbor consistency in `clean_bio()` by edge
+    similarity, used complete-linkage 1D RT clustering in
     `resolve_cross_rt_duplicate_candidates()`, and filtered trace sample
     attributions in `prepare_taxa()` via `min_rel_intensity`
+- **Reliability, RNG, and error handling**:
+  - Preserved the caller's `.Random.seed` in `create_components()` and
+    `benchmark_taxize_spectra()`
+  - Replaced silent `tryCatch()` fallback handlers in `get_params()`,
+    `mztab_parser`, `process_smiles()`, and `sanitize_data_utils` with
+    structured `tima_*_error` conditions
+  - Hardened `src/gnps.c` against zero-byte allocations and degenerate peak
+    inputs, and hardened Python helpers (`inst/python/process_smiles.py`,
+    `inst/python/gnps_portable_demo.py`) with `pytest` coverage
 - **Masses and spectra**:
   - Applied signed electron-mass correction (`z * m_e`, CODATA 2018
     `ELECTRON_MASS_DALTONS`) consistently across `calculate_mass_of_m()`,

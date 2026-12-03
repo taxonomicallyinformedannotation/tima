@@ -64,6 +64,32 @@ TIMA_TESTS_OFFLINE=true Rscript -e '
 '
 ```
 
+When `TIMA_TESTS_OFFLINE=true` is set, live network tests gated by
+`skip_if_no_network()` are skipped deterministically while all unit, repository
+integrity, and local-fixture tests execute.
+
+### Python Helper Linting and Tests
+
+Lint the Python helpers and test suite with `ruff`:
+
+```bash
+ruff check inst/python tests/python
+```
+
+Run the Python unit tests offline using the built-in RDKit stub (no heavy
+cheminformatics dependencies required):
+
+```bash
+uv run --with pytest pytest tests/python
+```
+
+Run the full Python test suite against real RDKit and ChEMBL structure
+standardization:
+
+```bash
+uv run --with rdkit --with chembl_structure_pipeline --with pytest pytest tests/python
+```
+
 ## Measuring Test Coverage (`covr`)
 
 ### File-level coverage (recommended during development)
