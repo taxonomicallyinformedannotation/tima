@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 from pathlib import Path
 
 
@@ -84,9 +85,11 @@ def find_lib_path(root: Path) -> Path:
     )
 
 
-def main() -> None:
-    root = Path(__file__).resolve().parents[2]
-    lib_path = find_lib_path(root)
+def run_demo(
+    root: Path | None = None,
+) -> tuple[GnpsCoreResult, GnpsCoreResult, list[tuple[int, int]]]:
+    base = root if root is not None else Path(__file__).resolve().parents[2]
+    lib_path = find_lib_path(base)
     lib = load_lib(lib_path)
 
     x_mz = (ctypes.c_double * 2)(100.0, 200.0)
@@ -110,7 +113,6 @@ def main() -> None:
     )
     if rc != 0:
         raise RuntimeError(f"gnps_chain_dp_core_api failed with rc={rc}")
-    print("chain_dp:", res.score, res.matches, res.score_forward, res.score_reverse)
 
     aligned = GnpsCoreResult()
     rc = lib.gnps_aligned_core_api(
@@ -123,7 +125,6 @@ def main() -> None:
     )
     if rc != 0:
         raise RuntimeError(f"gnps_aligned_core_api failed with rc={rc}")
-    print("aligned:", aligned.score, aligned.matches)
 
     joined = GnpsJoinResult()
     rc = lib.gnps_join_core_api(
@@ -141,14 +142,31 @@ def main() -> None:
         raise RuntimeError(f"gnps_join_core_api failed with rc={rc}")
 
     try:
-        x_vals = (ctypes.c_int * joined.n_rows).from_address(joined.x_idx)
-        y_vals = (ctypes.c_int * joined.n_rows).from_address(joined.y_idx)
-        pairs = [(x_vals[i], y_vals[i]) for i in range(joined.n_rows)]
-        print("join rows:", pairs)
+        if joined.n_rows > 0 and joined.x_idx and joined.y_idx:
+            x_vals = (ctypes.c_int * joined.n_rows).from_address(joined.x_idx)
+            y_vals = (ctypes.c_int * joined.n_rows).from_address(joined.y_idx)
+            pairs = [(x_vals[i], y_vals[i]) for i in range(joined.n_rows)]
+        else:
+            pairs = []
     finally:
         lib.gnps_free_ptr(joined.x_idx)
         lib.gnps_free_ptr(joined.y_idx)
 
+    return res, aligned, pairs
+
+
+def main(root: Path | None = None) -> int:
+    try:
+        res, aligned, pairs = run_demo(root=root)
+    except (FileNotFoundError, OSError, RuntimeError) as exc:
+        print(f"gnps_portable_demo failed: {exc}", file=sys.stderr)
+        return 1
+
+    print("chain_dp:", res.score, res.matches, res.score_forward, res.score_reverse)
+    print("aligned:", aligned.score, aligned.matches)
+    print("join rows:", pairs)
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
