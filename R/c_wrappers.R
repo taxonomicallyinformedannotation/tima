@@ -181,3 +181,17 @@ gnps_chain_dp_batch_wrapper <- function(
     ppm
   )
 }
+
+#' @title Wrapper for the C function "hungarian_max_weight"
+#'
+#' @param weight_mat Numeric matrix of assignment weights.
+#'
+#' @return List containing matched column indices, reduced cost matrix, and
+#'   dummy reduced costs.
+#' @keywords internal
+hungarian_max_weight_wrapper <- function(weight_mat) {
+  if (!is.double(weight_mat)) {
+    storage.mode(weight_mat) <- "double"
+  }
+  .Call(C_hungarian_max_weight, weight_mat)
+}

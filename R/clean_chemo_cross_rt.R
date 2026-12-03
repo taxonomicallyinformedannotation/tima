@@ -220,73 +220,10 @@ NULL
   if (k == 0L || m == 0L) {
     return(rep.int(NA_integer_, k))
   }
-  n_cols <- m + k
-  big_cost <- 1e15
-  cost <- matrix(big_cost, nrow = k, ncol = n_cols)
-  fin <- is.finite(weight_mat)
-  cost[, seq_len(m)][fin] <- -weight_mat[fin]
-  cost[cbind(seq_len(k), m + seq_len(k))] <- 0
-
-  u <- numeric(k + 1L)
-  v <- numeric(n_cols + 1L)
-  p <- integer(n_cols + 1L)
-  way <- integer(n_cols + 1L)
-
-  i <- 1L
-  repeat {
-    p[1L] <- i
-    j0 <- 1L
-    minv <- rep.int(Inf, n_cols + 1L)
-    used <- logical(n_cols + 1L)
-    repeat {
-      used[j0] <- TRUE
-      i0 <- p[j0]
-      not_used <- which(!used[-1L]) + 1L
-      cur <- cost[i0, not_used - 1L] - u[i0 + 1L] - v[not_used]
-      imp <- cur < minv[not_used]
-      if (any(imp)) {
-        imp_j <- not_used[imp]
-        minv[imp_j] <- cur[imp]
-        way[imp_j] <- j0
-      }
-      j1 <- not_used[[which.min(minv[not_used])]]
-      delta <- minv[[j1]]
-      used_idx <- which(used)
-      u[p[used_idx] + 1L] <- u[p[used_idx] + 1L] + delta
-      v[used_idx] <- v[used_idx] - delta
-      minv[not_used] <- minv[not_used] - delta
-      j0 <- j1
-      if (p[j0] == 0L) {
-        break
-      }
-    }
-    repeat {
-      j1 <- way[j0]
-      p[j0] <- p[j1]
-      j0 <- j1
-      if (j0 == 1L) {
-        break
-      }
-    }
-    if (i == k) {
-      break
-    }
-    i <- i + 1L
-  }
-
-  match_col <- rep.int(NA_integer_, k)
-  j_real <- seq_len(m)
-  r_idx <- p[j_real + 1L]
-  valid_m <- r_idx > 0L
-  j_v <- j_real[valid_m]
-  r_v <- r_idx[valid_m]
-  fin_m <- is.finite(weight_mat[cbind(r_v, j_v)])
-  match_col[r_v[fin_m]] <- j_v[fin_m]
-  rc_mat <- cost[, seq_len(m), drop = FALSE] -
-    outer(u[-1L], v[2L:(m + 1L)], "+")
-  rc_dummy <- -u[-1L] - v[(m + 2L):(m + k + 1L)]
-  attr(match_col, "reduced_cost") <- rc_mat
-  attr(match_col, "reduced_cost_dummy") <- rc_dummy
+  res <- hungarian_max_weight_wrapper(weight_mat)
+  match_col <- res[[1L]]
+  attr(match_col, "reduced_cost") <- res[[2L]]
+  attr(match_col, "reduced_cost_dummy") <- res[[3L]]
   match_col
 }
 
