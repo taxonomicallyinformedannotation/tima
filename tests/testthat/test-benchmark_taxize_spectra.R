@@ -259,3 +259,63 @@ test_that("test-benchmark_taxize_spectra supports repeated taxonomy entries", {
   expect_equal(length(unique(out$feature_id)), 1)
   expect_equal(nrow(out), 1)
 })
+
+test_that("benchmark_taxize_spectra preserves caller .Random.seed", {
+  features_path <- create_bench_features(
+    tempdir(),
+    c("F1", "F2"),
+    c("AAAAAAAAAAAAAA", "CCCCCCCCCCCCCC")
+  )
+  keys_path <- create_bench_keys(
+    dir = tempdir(),
+    structure_inchikeys = c("AAAAAAAAAAAAAA-AAAA-AA", "AAAAAAAAAAAAAA-BBBB-BB"),
+    organisms = c("OrgA", "OrgB")
+  )
+  tax_path <- create_bench_taxonomy(tempdir(), organisms = c("OrgA", "OrgB"))
+
+  set.seed(12345L)
+  seed_before <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  out1 <- temp_test_path("rng_out1.tsv")
+  benchmark_taxize_spectra(
+    input = features_path,
+    keys = keys_path,
+    org_tax_ott = tax_path,
+    output = out1
+  )
+  expect_identical(
+    get(".Random.seed", envir = .GlobalEnv, inherits = FALSE),
+    seed_before
+  )
+  out2 <- temp_test_path("rng_out2.tsv")
+  benchmark_taxize_spectra(
+    input = features_path,
+    keys = keys_path,
+    org_tax_ott = tax_path,
+    output = out2
+  )
+  expect_identical(read_bench_output(out1), read_bench_output(out2))
+
+  had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  saved_seed <- if (had_seed) {
+    get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  } else {
+    NULL
+  }
+  withr::defer(
+    if (had_seed) {
+      assign(".Random.seed", saved_seed, envir = .GlobalEnv)
+    } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    }
+  )
+  if (had_seed) {
+    rm(".Random.seed", envir = .GlobalEnv)
+  }
+  benchmark_taxize_spectra(
+    input = features_path,
+    keys = keys_path,
+    org_tax_ott = tax_path,
+    output = temp_test_path("rng_out3.tsv")
+  )
+  expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+})
