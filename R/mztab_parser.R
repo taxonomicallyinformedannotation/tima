@@ -408,22 +408,24 @@ NULL
   json <- tryCatch(
     jsonlite::fromJSON(input, simplifyVector = FALSE),
     error = function(e) {
-      log_warn(
-        "Failed to parse mzTab JSON file %s: %s",
-        basename(input),
-        conditionMessage(e)
+      err_msg <- conditionMessage(e)
+      cli::cli_abort(
+        c(
+          "Failed to parse mzTab JSON file {.file {basename(input)}}",
+          "x" = "{err_msg}"
+        ),
+        class = c("tima_io_error", "tima_error"),
+        call = NULL
       )
-      NULL
     }
   )
 
   if (!is.list(json)) {
-    return(list(
-      metadata = tidytable::tidytable(key = character(0), value = character(0)),
-      sml = tidytable::tidytable(),
-      smf = tidytable::tidytable(),
-      sme = tidytable::tidytable()
-    ))
+    cli::cli_abort(
+      "mzTab JSON file {.file {basename(input)}} must contain a JSON object",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
   }
 
   meta <- .mztab_json_pick(json, c("metadata", "Metadata"))
@@ -456,12 +458,15 @@ read_mztab_tables <- function(input, include_raw_lines = FALSE) {
   lines <- tryCatch(
     readLines(input, warn = FALSE, encoding = "UTF-8"),
     error = function(e) {
-      log_warn(
-        "Failed to read mzTab file %s: %s",
-        basename(input),
-        conditionMessage(e)
+      err_msg <- conditionMessage(e)
+      cli::cli_abort(
+        c(
+          "Failed to read mzTab file {.file {basename(input)}}",
+          "x" = "{err_msg}"
+        ),
+        class = c("tima_io_error", "tima_error"),
+        call = NULL
       )
-      character(0)
     }
   )
   lines <- .normalize_mztab_prefix_sep(lines)

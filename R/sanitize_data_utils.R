@@ -723,7 +723,7 @@ sanitize_sirius <- function(sirius_dir) {
     } else {
       sirius_filenames[["structure_v5"]]
     }
-    tryCatch(
+    structure_error <- tryCatch(
       {
         structure_file <- if (is_zip) {
           target_in_zip <- zip_files[match(target_bname, basename(zip_files))]
@@ -755,11 +755,18 @@ sanitize_sirius <- function(sirius_dir) {
             target_bname
           )
         }
+        NULL
       },
       error = function(e) {
-        log_debug("Could not count SIRIUS annotations: %s", conditionMessage(e))
+        conditionMessage(e)
       }
     )
+    if (!is.null(structure_error)) {
+      issues <- c(
+        issues,
+        paste0("Failed to read SIRIUS structure file: ", structure_error)
+      )
+    }
   }
 
   list(
