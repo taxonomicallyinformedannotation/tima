@@ -193,18 +193,6 @@ NULL
 }
 
 #' @keywords internal
-.mztab_split_pipe_values <- function(x) {
-  one <- as.character(x)[[1L]]
-  if (is.na(one) || !nzchar(one)) {
-    return("null")
-  }
-  parts <- strsplit(one, "|", fixed = TRUE)[[1L]]
-  parts <- trimws(parts)
-  parts[!nzchar(parts)] <- "null"
-  parts
-}
-
-#' @keywords internal
 .mztab_validate_reference_integrity <- function(mztab_tables, strict) {
   sml <- .mztab_table_or_empty(mztab_tables$sml)
   smf <- .mztab_table_or_empty(mztab_tables$smf)

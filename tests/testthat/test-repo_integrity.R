@@ -18,7 +18,6 @@ test_that("human surfaces contain no agent-file references", {
     "README.qmd",
     "README.md",
     "TESTING.md",
-    "cran-comments.md",
     list.files(
       file.path(root, "vignettes"),
       pattern = "\\.qmd$",
@@ -127,7 +126,6 @@ test_that("human documentation and R comments contain no AI filler words", {
     "README.qmd",
     "README.md",
     "TESTING.md",
-    "cran-comments.md",
     file.path(
       "vignettes",
       list.files(

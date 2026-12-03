@@ -46,7 +46,6 @@
 ^codecov\.yml$
 ^codemeta\.json$
 ^compile_flags\.json$
-^cran-comments\.md$
 ^data$
 ^dev$
 ^docs$
