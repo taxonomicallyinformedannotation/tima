@@ -2,7 +2,7 @@
 % Please edit documentation in R/c_wrappers.R
 \name{hungarian_max_weight_wrapper}
 \alias{hungarian_max_weight_wrapper}
-\title{Wrapper for the C function "hungarian_max_weight"}
+\title{Wrapper for the Hungarian maximum-weight C solver}
 \usage{
 hungarian_max_weight_wrapper(weight_mat)
 }
@@ -14,6 +14,6 @@ List containing matched column indices, reduced cost matrix, and
 dummy reduced costs.
 }
 \description{
-Wrapper for the C function "hungarian_max_weight"
+Wrapper for the Hungarian maximum-weight C solver
 }
 \keyword{internal}

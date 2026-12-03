@@ -182,7 +182,7 @@ gnps_chain_dp_batch_wrapper <- function(
   )
 }
 
-#' @title Wrapper for the C function "hungarian_max_weight"
+#' @title Wrapper for the Hungarian maximum-weight C solver
 #'
 #' @param weight_mat Numeric matrix of assignment weights.
 #'
