@@ -15,6 +15,7 @@
 #' @include safe_fread.R
 #' @include extract_chemo_scores.R
 #' @include score_combination.R
+#' @include weight_annotations_io.R
 #' @include weight_annotations_utils.R
 #'
 #' @param library Library containing the keys
@@ -385,108 +386,26 @@ weight_annotations <- function(
   )
 
   log_debug("Loading input data tables")
-
-  components_table <- safe_fread(
-    file = components,
-    file_type = "components table",
-    na.strings = c("", "NA"),
-    colClasses = "character"
-  ) |>
-    tidytable::select(tidyselect::any_of(c("feature_id", "component_id")))
-
-  edges_table <- load_edges_table(edges, candidates_neighbors)
-
-  canopus_table <- safe_fread(
-    file = canopus,
-    file_type = "CANOPUS classifications",
-    na.strings = c("", "NA"),
-    colClasses = "character"
+  inputs <- .weight_annotations_load_and_merge(
+    components = components,
+    edges = edges,
+    canopus = canopus,
+    formula = formula,
+    annotations = annotations,
+    candidates_neighbors = candidates_neighbors,
+    ms1_only = ms1_only
   )
-
-  formula_table <- safe_fread(
-    file = formula,
-    file_type = "molecular formulas",
-    na.strings = c("", "NA"),
-    colClasses = "character"
-  )
-
-  annotation_table <- load_annotation_tables(annotations, ms1_only)
-
-  # Log statistics
-  log_annotation_stats(annotation_table)
-
-  feat_cols <- intersect(c("feature_id", "rt", "mz"), names(annotation_table))
-  features_table <- .fast_distinct_with_key_guard(
-    tidytable::as_tidytable(as.list(annotation_table)[feat_cols]),
-    "feature_id"
-  )
-  log_debug("Extracted %d unique features", nrow(features_table))
-
-  log_debug(
-    "Merging annotation sources (spectra, SIRIUS, CANOPUS, formula)"
-  )
-
-  annotation_table <- rearrange_annotations(
-    annotation_table,
-    formula_table,
-    canopus_table,
-    edges_table,
-    consume_input = TRUE
-  )
-  annotation_table <- select_weight_annotations_working_columns(
-    annotation_table
-  )
-  log_debug("Merged annotation table: %d rows", nrow(annotation_table))
-
-  # Clean up intermediate objects
-  rm(formula_table, canopus_table)
+  components_table <- inputs$components_table
+  edges_table <- inputs$edges_table
+  features_table <- inputs$features_table
+  annotation_table <- inputs$annotation_table
+  rm(inputs)
 
   log_debug("Adding taxonomic metadata and computing biological scores")
-
-  taxa_table <- safe_fread(
-    file = taxa,
-    file_type = "features taxed",
-    na.strings = c("", "NA"),
-    colClasses = "character"
+  annotation_table_taxed <- .weight_annotations_attach_taxa(
+    annotation_table = annotation_table,
+    taxa = taxa
   )
-  taxa_new_cols <- setdiff(names(taxa_table), names(annotation_table))
-  if (
-    "feature_id" %in%
-      names(taxa_table) &&
-      "feature_id" %in% names(annotation_table) &&
-      !anyDuplicated(taxa_table$feature_id)
-  ) {
-    annotation_table_taxed <- annotation_table
-    annotation_table <- NULL
-    t_fids <- taxa_table$feature_id
-    a_fids <- annotation_table_taxed$feature_id
-    m_tax <- if (anyNA(t_fids) || anyNA(a_fids)) {
-      match(a_fids, t_fids)
-    } else {
-      fastmatch::fmatch(a_fids, t_fids)
-    }
-    data.table::set(
-      annotation_table_taxed,
-      j = taxa_new_cols,
-      value = lapply(as.list(taxa_table)[taxa_new_cols], `[`, m_tax)
-    )
-    rm(t_fids, a_fids, m_tax)
-  } else {
-    annotation_table_taxed <- {
-      tmp_ann <- annotation_table
-      annotation_table <- NULL
-      tmp_ann
-    } |>
-      tidytable::left_join(
-        y = taxa_table,
-        by = "feature_id"
-      )
-  }
-  rm(taxa_table)
-  annotation_table_taxed <- select_weight_annotations_working_columns(
-    annotation_table_taxed
-  )
-
   rm(annotation_table)
 
   needed_structures <- unique(
@@ -534,25 +453,222 @@ weight_annotations <- function(
     nrow(annot_table_wei_bio)
   )
 
-  # KEEP wide bio table temporarily (before cleaning for decoration)
-  annot_table_wei_bio_kept <- annot_table_wei_bio
-  rm(annot_table_wei_bio)
+  results_list <- .weight_annotations_score_chemo_and_clean(
+    annot_table_wei_bio = annot_table_wei_bio,
+    edges_table = edges_table,
+    components_table = components_table,
+    features_table = features_table,
+    structure_organism_pairs_table = structure_organism_pairs_table,
+    minimal_consistency = minimal_consistency,
+    weight_spectral = weight_spectral,
+    weight_biological = weight_biological,
+    weight_chemical = weight_chemical,
+    score_biological_domain = score_biological_domain,
+    score_biological_kingdom = score_biological_kingdom,
+    score_biological_phylum = score_biological_phylum,
+    score_biological_class = score_biological_class,
+    score_biological_order = score_biological_order,
+    score_biological_family = score_biological_family,
+    score_biological_tribe = score_biological_tribe,
+    score_biological_genus = score_biological_genus,
+    score_biological_species = score_biological_species,
+    score_biological_variety = score_biological_variety,
+    score_biological_biota = score_biological_biota,
+    score_biological_infraorder = score_biological_infraorder,
+    score_biological_subfamily = score_biological_subfamily,
+    score_biological_subtribe = score_biological_subtribe,
+    score_biological_subgenus = score_biological_subgenus,
+    score_biological_subspecies = score_biological_subspecies,
+    score_chemical_cla_kingdom = score_chemical_cla_kingdom,
+    score_chemical_cla_superclass = score_chemical_cla_superclass,
+    score_chemical_cla_class = score_chemical_cla_class,
+    score_chemical_cla_parent = score_chemical_cla_parent,
+    score_chemical_npc_pathway = score_chemical_npc_pathway,
+    score_chemical_npc_superclass = score_chemical_npc_superclass,
+    score_chemical_npc_class = score_chemical_npc_class,
+    candidates_final = candidates_final,
+    best_percentile = best_percentile,
+    minimal_ms1_bio = minimal_ms1_bio,
+    minimal_ms1_chemo = minimal_ms1_chemo,
+    minimal_ms1_condition = minimal_ms1_condition,
+    compounds_names = compounds_names,
+    high_evidence = high_evidence,
+    remove_ties = remove_ties,
+    summarize = summarize,
+    xrefs_file = xrefs_file
+  )
+  rm(
+    annot_table_wei_bio,
+    edges_table,
+    structure_organism_pairs_table,
+    components_table,
+    features_table
+  )
 
-  # Decorate for logging
-  # OPTIMIZATION: Only pass the 2 columns needed by decorate_bio to avoid
-  # holding an extra full-table reference during decoration. At millions of
-  # rows, decorating on the full wide table forces the sort + dedup
-  # machinery to operate over all columns rather than just the two needed.
+  log_complete(ctx, n_annotations = nrow(results_list$taxa))
+  log_debug("Exporting results to disk")
+
+  output_paths <- export_results(results_list, output, pattern)
+  rm(results_list)
+
+  log_info("Results exported: %s", basename(output_paths["full"]))
+  output_paths
+}
+
+.weight_annotations_load_and_merge <- function(
+  components,
+  edges,
+  canopus,
+  formula,
+  annotations,
+  candidates_neighbors,
+  ms1_only
+) {
+  components_table <- safe_fread(
+    file = components,
+    file_type = "components table",
+    na.strings = c("", "NA"),
+    colClasses = "character"
+  ) |>
+    tidytable::select(tidyselect::any_of(c("feature_id", "component_id")))
+
+  edges_table <- load_edges_table(edges, candidates_neighbors)
+  canopus_table <- safe_fread(
+    file = canopus,
+    file_type = "CANOPUS classifications",
+    na.strings = c("", "NA"),
+    colClasses = "character"
+  )
+  formula_table <- safe_fread(
+    file = formula,
+    file_type = "molecular formulas",
+    na.strings = c("", "NA"),
+    colClasses = "character"
+  )
+
+  annotation_table <- load_annotation_tables(annotations, ms1_only)
+  log_annotation_stats(annotation_table)
+
+  feat_cols <- intersect(c("feature_id", "rt", "mz"), names(annotation_table))
+  features_table <- .fast_distinct_with_key_guard(
+    tidytable::as_tidytable(as.list(annotation_table)[feat_cols]),
+    "feature_id"
+  )
+  log_debug("Extracted %d unique features", nrow(features_table))
+  log_debug("Merging annotation sources (spectra, SIRIUS, CANOPUS, formula)")
+
+  annotation_table <- rearrange_annotations(
+    annotation_table,
+    formula_table,
+    canopus_table,
+    edges_table,
+    consume_input = TRUE
+  )
+  annotation_table <- select_weight_annotations_working_columns(
+    annotation_table
+  )
+  log_debug("Merged annotation table: %d rows", nrow(annotation_table))
+
+  list(
+    components_table = components_table,
+    edges_table = edges_table,
+    features_table = features_table,
+    annotation_table = annotation_table
+  )
+}
+
+.weight_annotations_attach_taxa <- function(annotation_table, taxa) {
+  taxa_table <- safe_fread(
+    file = taxa,
+    file_type = "features taxed",
+    na.strings = c("", "NA"),
+    colClasses = "character"
+  )
+  taxa_new_cols <- setdiff(names(taxa_table), names(annotation_table))
+  if (
+    "feature_id" %in%
+      names(taxa_table) &&
+      "feature_id" %in% names(annotation_table) &&
+      !anyDuplicated(taxa_table$feature_id)
+  ) {
+    annotation_table_taxed <- annotation_table
+    m_tax <- if (
+      anyNA(taxa_table$feature_id) ||
+        anyNA(annotation_table_taxed$feature_id)
+    ) {
+      match(annotation_table_taxed$feature_id, taxa_table$feature_id)
+    } else {
+      fastmatch::fmatch(
+        annotation_table_taxed$feature_id,
+        taxa_table$feature_id
+      )
+    }
+    data.table::set(
+      annotation_table_taxed,
+      j = taxa_new_cols,
+      value = lapply(as.list(taxa_table)[taxa_new_cols], `[`, m_tax)
+    )
+  } else {
+    annotation_table_taxed <- annotation_table |>
+      tidytable::left_join(y = taxa_table, by = "feature_id")
+  }
+  select_weight_annotations_working_columns(annotation_table_taxed)
+}
+
+.weight_annotations_score_chemo_and_clean <- function(
+  annot_table_wei_bio,
+  edges_table,
+  components_table,
+  features_table,
+  structure_organism_pairs_table,
+  minimal_consistency,
+  weight_spectral,
+  weight_biological,
+  weight_chemical,
+  score_biological_domain,
+  score_biological_kingdom,
+  score_biological_phylum,
+  score_biological_class,
+  score_biological_order,
+  score_biological_family,
+  score_biological_tribe,
+  score_biological_genus,
+  score_biological_species,
+  score_biological_variety,
+  score_biological_biota,
+  score_biological_infraorder,
+  score_biological_subfamily,
+  score_biological_subtribe,
+  score_biological_subgenus,
+  score_biological_subspecies,
+  score_chemical_cla_kingdom,
+  score_chemical_cla_superclass,
+  score_chemical_cla_class,
+  score_chemical_cla_parent,
+  score_chemical_npc_pathway,
+  score_chemical_npc_superclass,
+  score_chemical_npc_class,
+  candidates_final,
+  best_percentile,
+  minimal_ms1_bio,
+  minimal_ms1_chemo,
+  minimal_ms1_condition,
+  compounds_names,
+  high_evidence,
+  remove_ties,
+  summarize,
+  xrefs_file
+) {
   bio_dec_cols <- intersect(
     c(
       "score_biological",
       "candidate_structure_inchikey_connectivity_layer"
     ),
-    names(annot_table_wei_bio_kept)
+    names(annot_table_wei_bio)
   )
   decorate_bio(
     annot_table_wei_bio = tidytable::as_tidytable(
-      as.list(annot_table_wei_bio_kept)[bio_dec_cols]
+      as.list(annot_table_wei_bio)[bio_dec_cols]
     ),
     score_biological_kingdom = score_biological_kingdom,
     score_biological_phylum = score_biological_phylum,
@@ -572,21 +688,20 @@ weight_annotations <- function(
     score_biological_subspecies = score_biological_subspecies
   )
 
-  annot_table_wei_bio_clean <- annot_table_wei_bio_kept |>
+  annot_table_wei_bio_clean <- annot_table_wei_bio |>
     clean_bio(
       edges_table = edges_table,
       minimal_consistency = minimal_consistency
     )
-  rm(edges_table)
   annot_table_wei_bio_kept <- select_clean_chemo_working_columns(
-    annot_table_wei_bio_kept
+    annot_table_wei_bio
   )
+  rm(annot_table_wei_bio, edges_table)
   log_debug(
     "Biological cleaning complete: %d candidates",
     nrow(annot_table_wei_bio_clean)
   )
 
-  # NARROW biological scores AFTER cleaning so we only use kept candidates
   annot_table_bio_narrow <- extract_bio_scores(annot_table_wei_bio_clean)
   log_debug(
     "Narrowed biological scores: %d rows (removed metadata columns)",
@@ -613,18 +728,12 @@ weight_annotations <- function(
     nrow(annot_table_wei_chemo)
   )
 
-  # NARROW chemical scores to avoid cartesian products
   annot_table_chemo_narrow <- extract_chemo_scores(annot_table_wei_chemo)
   log_debug(
     "Narrowed chemical scores: %d rows (removed metadata columns)",
     nrow(annot_table_chemo_narrow)
   )
 
-  # KEEP wide chemo table temporarily for selective expansion later
-  annot_table_wei_chemo_kept <- annot_table_wei_chemo
-  rm(annot_table_wei_chemo)
-
-  # COMBINE narrow score tables - tiny join on feature_id + inchikey only
   annot_table_scores_combined <- combine_weighted_scores(
     score_bio_table = annot_table_bio_narrow,
     score_chemo_table = annot_table_chemo_narrow,
@@ -638,10 +747,6 @@ weight_annotations <- function(
     nrow(annot_table_scores_combined)
   )
 
-  # Decorate chemo for logging only (not used in pipeline now)
-  # OPTIMIZATION: Only pass the columns needed by decorate_chemo to avoid
-  # operating on the full wide table (which at millions of rows means
-  # 7 cascading filter+distinct passes over 100+ columns each).
   chemo_dec_cols <- intersect(
     c(
       "score_chemical",
@@ -654,11 +759,11 @@ weight_annotations <- function(
       "feature_pred_tax_npc_02sup_val",
       "feature_pred_tax_npc_03cla_val"
     ),
-    names(annot_table_wei_chemo_kept)
+    names(annot_table_wei_chemo)
   )
   decorate_chemo(
     annot_table_wei_chemo = tidytable::as_tidytable(
-      as.list(annot_table_wei_chemo_kept)[chemo_dec_cols]
+      as.list(annot_table_wei_chemo)[chemo_dec_cols]
     ),
     score_chemical_cla_kingdom = score_chemical_cla_kingdom,
     score_chemical_cla_superclass = score_chemical_cla_superclass,
@@ -670,26 +775,18 @@ weight_annotations <- function(
   )
 
   log_debug("Finalizing results (filtering, ranking, deduplication)")
-
-  # EXPAND narrow scores with metadata needed for filtering/ranking
-  # Uses semi-join to keep only candidates in combined_scores, avoiding
-  # cartesian products
-  # OPTIMIZATION: Narrow wide tables to working columns BEFORE passing to
-  # expand_combined_scores_for_filtering. This ensures only the ~40 needed
-  # columns (not 100+ wide metadata columns) are held in memory simultaneously,
-  # cutting peak memory by ~60% for the expansion step.
   annot_table_for_clean <- expand_combined_scores_for_filtering(
     combined_scores = annot_table_scores_combined,
     wide_bio_table = select_clean_chemo_working_columns(
       annot_table_wei_bio_kept
     ),
     wide_chemo_table = select_clean_chemo_working_columns(
-      annot_table_wei_chemo_kept
+      annot_table_wei_chemo
     )
   )
   rm(
     annot_table_wei_bio_kept,
-    annot_table_wei_chemo_kept,
+    annot_table_wei_chemo,
     annot_table_scores_combined
   )
   log_debug(
@@ -697,18 +794,18 @@ weight_annotations <- function(
     nrow(annot_table_for_clean)
   )
 
-  xrefs_table <- NULL
-  if (!is.null(xrefs_file) && file.exists(xrefs_file)) {
-    xrefs_table <- safe_fread(
+  xrefs_table <- if (!is.null(xrefs_file) && file.exists(xrefs_file)) {
+    safe_fread(
       file = xrefs_file,
       file_type = "compound xrefs",
       na.strings = c("", "NA"),
       colClasses = "character"
     )
+  } else {
+    NULL
   }
 
-  # Use expanded scores for clean_chemo (has all metadata needed for filtering/ranking)
-  results_list <- clean_chemo(
+  clean_chemo(
     annot_table_wei_chemo = annot_table_for_clean,
     components_table = components_table,
     features_table = features_table,
@@ -732,22 +829,4 @@ weight_annotations <- function(
     max_per_score = 7L,
     xrefs_table = xrefs_table
   )
-
-  rm(
-    annot_table_for_clean,
-    structure_organism_pairs_table,
-    xrefs_table,
-    components_table,
-    features_table
-  )
-
-  log_complete(ctx, n_annotations = nrow(results_list$taxa))
-
-  log_debug("Exporting results to disk")
-
-  output_paths <- export_results(results_list, output, pattern)
-  rm(results_list)
-
-  log_info("Results exported: %s", basename(output_paths["full"]))
-  output_paths
 }
