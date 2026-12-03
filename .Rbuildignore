@@ -35,6 +35,7 @@
 ^\.lintr$
 ^\.opencode$
 ^\.poolside$
+^\.pytest_cache$
 ^\.quarto$
 ^\.ruff_cache$
 ^\.vscode$
@@ -56,6 +57,7 @@
 ^renv$
 ^renv\.lock$
 ^tests/python$
+^tests/python/__pycache__$
 ^tests/testthat/_snaps$
 ^vignettes/\.quarto$
 ^vignettes/articles$
