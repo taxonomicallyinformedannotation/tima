@@ -2,6 +2,7 @@
 
 #' Expand summarized (pipe-separated) results to one row per candidate
 #' @include coerce_utils.R
+#' @include write_mztab_format_utils.R
 #' @keywords internal
 .mztab_expand_summarized <- function(results) {
   # Heuristic: if any candidate/rank/score column contains "|", the table was
@@ -557,51 +558,18 @@
     ))
   }
 
-  # 1. Pre-compute theoretical_neutral_mass per feature_id in a single vectorized pass
-  theoretical_neutral_mass <- rep.int("null", n_fids)
-  if (
-    nrow(results_src) > 0L &&
-      "feature_id" %in% colnames(results_src) &&
-      "candidate_structure_exact_mass" %in% colnames(results_src)
-  ) {
-    res_fid_idx <- fastmatch::fmatch(
-      as.character(results_src$feature_id),
-      feature_ids
-    )
-    valid_res <- which(!is.na(res_fid_idx))
-    if (length(valid_res) > 0L) {
-      if ("score_final" %in% colnames(results_src)) {
-        rs <- .parse_numeric_vector(results_src$score_final[valid_res])
-        rs[is.na(rs)] <- -Inf
-        ord_res <- order(res_fid_idx[valid_res], -rs, method = "radix")
-        valid_res_sorted <- valid_res[ord_res]
-        first_res <- valid_res_sorted[
-          !duplicated(res_fid_idx[valid_res_sorted])
-        ]
-      } else {
-        first_res <- valid_res[!duplicated(res_fid_idx[valid_res])]
-      }
-      em <- .parse_numeric_vector(
-        results_src$candidate_structure_exact_mass[first_res]
-      )
-      fin <- is.finite(em)
-      if (any(fin)) {
-        u_em <- unique(em[fin])
-        u_em_chr <- as.character(round(u_em, 6))
-        theoretical_neutral_mass[res_fid_idx[first_res[fin]]] <-
-          u_em_chr[fastmatch::fmatch(em[fin], u_em)]
-      }
-    }
-  }
+  theoretical_neutral_mass <- .mztab_compute_theoretical_neutral_mass(
+    results_src = results_src,
+    feature_ids = feature_ids
+  )
 
-  # 2. Map SMF_ID_REFS once
-  smf_fids_chr <- as.character(smf_table$feature_id)
-  smf_ids_chr <- as.character(smf_table$SMF_ID)
-  smf_match <- fastmatch::fmatch(feature_ids, smf_fids_chr)
-  smf_id_refs <- smf_ids_chr[smf_match]
+  smf_match <- fastmatch::fmatch(
+    feature_ids,
+    as.character(smf_table$feature_id)
+  )
+  smf_id_refs <- as.character(smf_table$SMF_ID)[smf_match]
   smf_id_refs[is.na(smf_id_refs) | !nzchar(smf_id_refs)] <- "null"
 
-  # 3. Restrict sme_src to valid feature_ids and normalize columns once
   if (!all(valid_sme_mask)) {
     sme_src <- sme_src[valid_sme_mask, , drop = FALSE]
     sme_fids_chr <- sme_fids_chr[valid_sme_mask]
@@ -620,39 +588,18 @@
   method_vec <- .mztab_norm_scalar(sme_src$identification_method)
   score_raw <- .parse_numeric_vector(sme_src[["id_confidence_measure[1]"]])
 
-  score_and_reliability <- function(idx) {
-    best_score <- score_raw[idx]
-    best_score[!is.finite(best_score)] <- NA_real_
-    score_val <- rep.int("null", n_fids)
-    valid_bs <- which(!is.na(best_score))
-    if (length(valid_bs) > 0L) {
-      u_bs <- unique(best_score[valid_bs])
-      u_bs_chr <- as.character(round(u_bs, 6))
-      score_val[valid_bs] <- u_bs_chr[
-        fastmatch::fmatch(best_score[valid_bs], u_bs)
-      ]
-    }
-    list(
-      score_val = score_val,
-      reliability = as.character(.mztab_score_to_reliability(
-        best_score,
-        method_vec[idx]
-      ))
-    )
-  }
-
   if (all(counts == 1L)) {
     ord <- match(seq_len(n_fids), fid_idx)
-    sr <- score_and_reliability(ord)
-    score_val <- sr$score_val
-    reliability <- sr$reliability
+    sr <- .mztab_sml_score_and_reliability(
+      score_raw = score_raw[ord],
+      methods = method_vec[ord],
+      n_fids = n_fids
+    )
     sme_ids <- sme_id_vec[ord]
-    sme_id_refs <- ifelse(sme_ids != "null", sme_ids, "null")
-
     return(data.frame(
       SML_ID = as.character(seq_len(n_fids)),
       SMF_ID_REFS = smf_id_refs,
-      SME_ID_REFS = sme_id_refs,
+      SME_ID_REFS = ifelse(sme_ids != "null", sme_ids, "null"),
       database_identifier = db_vec[ord],
       chemical_formula = cf_vec[ord],
       smiles = sm_vec[ord],
@@ -661,15 +608,113 @@
       uri = ur_vec[ord],
       theoretical_neutral_mass = theoretical_neutral_mass,
       adduct_ions = ad_vec[ord],
-      reliability = reliability,
+      reliability = sr$reliability,
       best_id_confidence_measure = rep.int("id_confidence_measure[1]", n_fids),
-      best_id_evidence_value = score_val,
+      best_id_evidence_value = sr$score_val,
       stringsAsFactors = FALSE,
       check.names = FALSE
     ))
   }
 
-  # General case: sort all rows by (fid_idx, rank_num, -score_num, sme_num)
+  .mztab_sml_collapse_multi(
+    sme_src = sme_src,
+    fid_idx = fid_idx,
+    counts = counts,
+    n_fids = n_fids,
+    smf_id_refs = smf_id_refs,
+    theoretical_neutral_mass = theoretical_neutral_mass,
+    db_vec = db_vec,
+    cf_vec = cf_vec,
+    sm_vec = sm_vec,
+    in_vec = in_vec,
+    cn_vec = cn_vec,
+    ur_vec = ur_vec,
+    ad_vec = ad_vec,
+    sme_id_vec = sme_id_vec,
+    method_vec = method_vec,
+    score_raw = score_raw
+  )
+}
+
+#' @noRd
+.mztab_compute_theoretical_neutral_mass <- function(results_src, feature_ids) {
+  n_fids <- length(feature_ids)
+  theoretical_neutral_mass <- rep.int("null", n_fids)
+  if (
+    nrow(results_src) == 0L ||
+      !"feature_id" %in% colnames(results_src) ||
+      !"candidate_structure_exact_mass" %in% colnames(results_src)
+  ) {
+    return(theoretical_neutral_mass)
+  }
+  res_fid_idx <- fastmatch::fmatch(
+    as.character(results_src$feature_id),
+    feature_ids
+  )
+  valid_res <- which(!is.na(res_fid_idx))
+  if (length(valid_res) == 0L) {
+    return(theoretical_neutral_mass)
+  }
+  if ("score_final" %in% colnames(results_src)) {
+    rs <- .parse_numeric_vector(results_src$score_final[valid_res])
+    rs[is.na(rs)] <- -Inf
+    ord_res <- order(res_fid_idx[valid_res], -rs, method = "radix")
+    valid_res_sorted <- valid_res[ord_res]
+    first_res <- valid_res_sorted[!duplicated(res_fid_idx[valid_res_sorted])]
+  } else {
+    first_res <- valid_res[!duplicated(res_fid_idx[valid_res])]
+  }
+  em <- .parse_numeric_vector(
+    results_src$candidate_structure_exact_mass[first_res]
+  )
+  fin <- is.finite(em)
+  if (any(fin)) {
+    u_em <- unique(em[fin])
+    u_em_chr <- as.character(round(u_em, 6))
+    theoretical_neutral_mass[res_fid_idx[first_res[fin]]] <-
+      u_em_chr[fastmatch::fmatch(em[fin], u_em)]
+  }
+  theoretical_neutral_mass
+}
+
+#' @noRd
+.mztab_sml_score_and_reliability <- function(score_raw, methods, n_fids) {
+  best_score <- score_raw
+  best_score[!is.finite(best_score)] <- NA_real_
+  score_val <- rep.int("null", n_fids)
+  valid_bs <- which(!is.na(best_score))
+  if (length(valid_bs) > 0L) {
+    u_bs <- unique(best_score[valid_bs])
+    u_bs_chr <- as.character(round(u_bs, 6))
+    score_val[valid_bs] <- u_bs_chr[
+      fastmatch::fmatch(best_score[valid_bs], u_bs)
+    ]
+  }
+  list(
+    score_val = score_val,
+    reliability = as.character(.mztab_score_to_reliability(best_score, methods))
+  )
+}
+
+#' @noRd
+.mztab_sml_collapse_multi <- function(
+  sme_src,
+  fid_idx,
+  counts,
+  n_fids,
+  smf_id_refs,
+  theoretical_neutral_mass,
+  db_vec,
+  cf_vec,
+  sm_vec,
+  in_vec,
+  cn_vec,
+  ur_vec,
+  ad_vec,
+  sme_id_vec,
+  method_vec,
+  score_raw
+) {
   rank_num <- .parse_numeric_vector(sme_src$rank)
   rank_num[is.na(rank_num)] <- Inf
   score_num <- score_raw
@@ -680,7 +725,6 @@
   ord <- order(fid_idx, rank_num, -score_num, sme_num, method = "radix")
   fid_ord <- fid_idx[ord]
 
-  # Deduplicate 7-column tuple only for features with > 1 SME row
   multi_row_mask <- counts[fid_ord] > 1L
   if (any(multi_row_mask)) {
     m_ord <- ord[multi_row_mask]
@@ -701,12 +745,12 @@
   }
 
   dedup_counts <- tabulate(fid_ord, nbins = n_fids)
-  first_pos <- which(!duplicated(fid_ord))
-  best_idx <- ord[first_pos]
-
-  sr <- score_and_reliability(best_idx)
-  score_val <- sr$score_val
-  reliability <- sr$reliability
+  best_idx <- ord[!duplicated(fid_ord)]
+  sr <- .mztab_sml_score_and_reliability(
+    score_raw = score_raw[best_idx],
+    methods = method_vec[best_idx],
+    n_fids = n_fids
+  )
 
   out_db <- db_vec[best_idx]
   out_cf <- cf_vec[best_idx]
@@ -721,14 +765,12 @@
     "null"
   )
 
-  # For features with > 1 deduplicated candidate, collapse with "|"
   if (any(dedup_counts > 1L)) {
     multi_mask <- dedup_counts[fid_ord] > 1L
     m_ord <- ord[multi_mask]
     m_fid <- fid_ord[multi_mask]
     n_m <- length(m_ord)
-    new_f <- if (n_m > 1L) c(TRUE, m_fid[-1L] != m_fid[-n_m]) else TRUE
-    idx1 <- which(new_f)
+    idx1 <- which(if (n_m > 1L) c(TRUE, m_fid[-1L] != m_fid[-n_m]) else TRUE)
     u_m_fid <- m_fid[idx1]
     grp_len <- dedup_counts[u_m_fid]
     u_lens <- sort(unique(grp_len))
@@ -777,10 +819,10 @@
         s_fid <- m_fid[ok_s]
         s_val <- m_sme_ids[ok_s]
         u_sv <- unique(s_val)
-        sv_id <- fastmatch::fmatch(s_val, u_sv)
-        n_u_sv <- length(u_sv)
-        sv_key <- as.double(s_fid - 1L) * n_u_sv + sv_id
-        keep_s <- !duplicated(sv_key)
+        s_key <- as.double(s_fid - 1L) *
+          length(u_sv) +
+          fastmatch::fmatch(s_val, u_sv)
+        keep_s <- !duplicated(s_key)
         s_fid <- s_fid[keep_s]
         s_val <- s_val[keep_s]
         n_s <- length(s_fid)
@@ -816,21 +858,10 @@
     uri = out_ur,
     theoretical_neutral_mass = theoretical_neutral_mass,
     adduct_ions = out_ad,
-    reliability = reliability,
+    reliability = sr$reliability,
     best_id_confidence_measure = rep.int("id_confidence_measure[1]", n_fids),
-    best_id_evidence_value = score_val,
+    best_id_evidence_value = sr$score_val,
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
-}
-
-#' Normalize mzTab scalar strings (NA / empty -> "null")
-#' @noRd
-.mztab_norm_scalar <- function(x) {
-  x <- if (is.character(x)) x else as.character(x)
-  bad <- is.na(x) | !nzchar(x)
-  if (any(bad)) {
-    x[bad] <- "null"
-  }
-  x
 }
