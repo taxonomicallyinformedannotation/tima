@@ -228,66 +228,19 @@ read_mgf_opti <- function(
     return(NULL)
   }
 
-  sep1 <- regexpr("[ \t]+", pk_lines, perl = TRUE)
-  sep1_len <- attr(sep1, "match.length")
-  valid_pk_line <- sep1 > 1L & (sep1 + sep1_len) <= nchar(pk_lines)
-  if (!all(valid_pk_line)) {
-    pk_lines <- pk_lines[valid_pk_line]
-    pk_blocks <- pk_blocks[valid_pk_line]
-    sep1_len <- sep1_len[valid_pk_line]
-    sep1 <- sep1[valid_pk_line]
-  }
-  if (length(pk_lines) == 0L) {
+  parsed <- parse_mgf_peaks_wrapper(
+    pk_lines = pk_lines,
+    pk_blocks = pk_blocks,
+    n_blocks = n_blocks
+  )
+  if (is.null(parsed)) {
     return(NULL)
   }
 
-  mz_str <- substr(pk_lines, 1L, sep1 - 1L)
-  rest_str <- substring(pk_lines, sep1 + sep1_len)
-
-  sep2 <- regexpr("[ \t]", rest_str, perl = TRUE)
-  has_sep2 <- sep2 > 0L
-  if (any(has_sep2)) {
-    rest_str[has_sep2] <- substr(rest_str[has_sep2], 1L, sep2[has_sep2] - 1L)
-  }
-
-  valid_blocks <- unique(pk_blocks)
-  n_sp <- length(valid_blocks)
-  pk_sp_id <- if (n_sp < n_blocks) {
-    fastmatch::fmatch(pk_blocks, valid_blocks)
-  } else {
-    pk_blocks
-  }
-
-  mz_all <- as.double(mz_str)
-  int_all <- as.double(rest_str)
-
-  if (length(mz_all) > 1L) {
-    same_blk <- pk_sp_id[-1L] == pk_sp_id[-length(pk_sp_id)]
-    unsorted_edges <- which(same_blk & (mz_all[-1L] < mz_all[-length(mz_all)]))
-    if (length(unsorted_edges) > 0L) {
-      bad_sp <- unique(pk_sp_id[unsorted_edges + 1L])
-      bad_idx <- which(pk_sp_id %in% bad_sp)
-      ord <- bad_idx[order(pk_sp_id[bad_idx], mz_all[bad_idx])]
-      mz_all[bad_idx] <- mz_all[ord]
-      int_all[bad_idx] <- int_all[ord]
-    }
-  }
-
-  grp_fac <- structure(
-    pk_sp_id,
-    levels = as.character(seq_len(n_sp)),
-    class = "factor"
-  )
   list(
-    valid_blocks = valid_blocks,
-    mz_list = methods::as(
-      unname(split.default(mz_all, grp_fac)),
-      Class = "NumericList"
-    ),
-    int_list = methods::as(
-      unname(split.default(int_all, grp_fac)),
-      Class = "NumericList"
-    )
+    valid_blocks = parsed[[1L]],
+    mz_list = methods::new("SimpleNumericList", listData = parsed[[2L]]),
+    int_list = methods::new("SimpleNumericList", listData = parsed[[3L]])
   )
 }
 

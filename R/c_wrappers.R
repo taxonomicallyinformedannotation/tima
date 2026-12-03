@@ -195,3 +195,21 @@ hungarian_max_weight_wrapper <- function(weight_mat) {
   }
   .Call(C_hungarian_max_weight, weight_mat)
 }
+
+#' @title Wrapper for the C function "parse_mgf_peaks"
+#'
+#' @param pk_lines Character vector of trimmed MGF peak lines.
+#' @param pk_blocks Integer vector mapping each line to its 1-based MGF block.
+#' @param n_blocks Integer scalar total number of MGF blocks.
+#'
+#' @return NULL if no valid peak lines exist, otherwise a list containing
+#'   valid block indices, sorted m/z vectors, and intensity vectors.
+#' @keywords internal
+parse_mgf_peaks_wrapper <- function(pk_lines, pk_blocks, n_blocks) {
+  .Call(
+    C_parse_mgf_peaks,
+    pk_lines,
+    as.integer(pk_blocks),
+    as.integer(n_blocks)
+  )
+}
