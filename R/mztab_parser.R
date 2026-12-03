@@ -408,11 +408,10 @@ NULL
   json <- tryCatch(
     jsonlite::fromJSON(input, simplifyVector = FALSE),
     error = function(e) {
-      err_msg <- conditionMessage(e)
       cli::cli_abort(
         c(
           "Failed to parse mzTab JSON file {.file {basename(input)}}",
-          "x" = "{err_msg}"
+          "x" = "{conditionMessage(e)}"
         ),
         class = c("tima_io_error", "tima_error"),
         call = NULL
@@ -458,11 +457,10 @@ read_mztab_tables <- function(input, include_raw_lines = FALSE) {
   lines <- tryCatch(
     readLines(input, warn = FALSE, encoding = "UTF-8"),
     error = function(e) {
-      err_msg <- conditionMessage(e)
       cli::cli_abort(
         c(
           "Failed to read mzTab file {.file {basename(input)}}",
-          "x" = "{err_msg}"
+          "x" = "{conditionMessage(e)}"
         ),
         class = c("tima_io_error", "tima_error"),
         call = NULL
