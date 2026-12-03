@@ -78,13 +78,9 @@ test_that("annotate_spectra validates parameters", {
 # Basic run & output ----
 
 test_that("annotate_spectra produces output file and columns", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_basic"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   lib_path <- file.path(
     "data",
     "interim",
@@ -117,13 +113,9 @@ test_that("annotate_spectra produces output file and columns", {
 # Threshold filtering ----
 
 test_that("threshold filtering removes low similarity candidates", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_threshold"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   lib_path <- file.path(
     "data",
     "interim",
@@ -227,13 +219,9 @@ test_that("empty result exports template", {
 # Polarity-based library filtering ----
 
 test_that("polarity filtering drops non-matching libraries and handles none left", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_polarity_filter"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   # Create two libs: one pos, one neg
   lib_pos <- file.path("data", "interim", "libraries", "spectra", "lib_pos.mgf")
   lib_neg <- file.path("data", "interim", "libraries", "spectra", "lib_neg.mgf")
@@ -265,13 +253,9 @@ test_that("polarity filtering drops non-matching libraries and handles none left
 # Empty peaks in library cleaning ----
 
 test_that("library spectra with empty peaks are removed before concatenation", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_empty_peaks"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   # Create a normal library and an 'empty' one with MSLEVEL but no peaks
   lib_ok <- file.path(
     "data",
@@ -343,13 +327,9 @@ test_that("high cutoff removes all query peaks leading to empty template", {
 # Duplicate candidate collapse by connectivity layer ----
 
 test_that("duplicate candidates collapsed by SMILES are unique", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_dedupe"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   # Build two libraries with same SMILES but different spectrum IDs
   lib1 <- file.path("data", "interim", "libraries", "spectra", "lib1_pos.mgf")
   lib2 <- file.path("data", "interim", "libraries", "spectra", "lib2_pos.mgf")
@@ -376,13 +356,9 @@ test_that("duplicate candidates collapsed by SMILES are unique", {
 # NA metadata fallback handling ----
 
 test_that("NA fallback for smiles is applied", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("ann_spe_na_fallback"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
   # Create a library entry missing SMILES_2D to trigger fallback to SMILES
   lib_path <- file.path(
     "data",
@@ -540,14 +516,9 @@ test_that("filter_library_paths_by_polarity filters correctly", {
 })
 
 test_that("annotate_spectra handles empty library error", {
-  skip_if_no_network("https://github.com")
-  skip_on_cran()
   withr::local_dir(new = temp_test_dir("ann_spe_empty_lib"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
 
   expect_error(
     annotate_spectra(libraries = character(0), polarity = "pos"),
@@ -562,14 +533,9 @@ test_that("annotate_spectra handles empty library error", {
 })
 
 test_that("annotate_spectra applies intensity cutoff", {
-  skip_if_no_network("https://github.com")
-  skip_on_cran()
   withr::local_dir(new = temp_test_dir("ann_spe_cutoff"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
 
   lib_path <- file.path(
     "data",
@@ -595,14 +561,9 @@ test_that("annotate_spectra applies intensity cutoff", {
 })
 
 test_that("annotate_spectra handles different similarity methods", {
-  skip_if_no_network("https://github.com")
-  skip_on_cran()
   withr::local_dir(new = temp_test_dir("ann_spe_methods"))
   paths <- get_default_paths()
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  stage_spectra_mini_fixture(paths$data$source$spectra)
 
   lib_path <- file.path(
     "data",
