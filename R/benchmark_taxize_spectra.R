@@ -81,6 +81,20 @@ benchmark_taxize_spectra <- function(input, keys, org_tax_ott, output) {
     )
 
   log_debug("Sampling features with multiple organism associations")
+  had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  old_seed <- if (had_seed) {
+    get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  } else {
+    NULL
+  }
+  on.exit(
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = .GlobalEnv)
+    } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    },
+    add = TRUE
+  )
   set.seed(42L) # Reproducible sampling
 
   # For features with organism data: randomly select one per feature

@@ -655,3 +655,40 @@ test_that("build_components_from_edges honours the requested resolution", {
   expect_identical(n_comm(0.01), 1L)
   expect_gt(n_comm(10), 2L)
 })
+
+test_that("build_components_from_edges preserves caller .Random.seed", {
+  edges <- data.frame(
+    feature_source = c("a", "b", "c"),
+    feature_target = c("b", "c", "a"),
+    weight = c(1, 1, 1)
+  )
+
+  set.seed(12345L)
+  seed_before <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  res1 <- build_components_from_edges(edges, seed = 42L)
+  expect_identical(
+    get(".Random.seed", envir = .GlobalEnv, inherits = FALSE),
+    seed_before
+  )
+  res2 <- build_components_from_edges(edges, seed = 42L)
+  expect_identical(res1$components_table, res2$components_table)
+
+  had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  saved_seed <- if (had_seed) {
+    get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  } else {
+    NULL
+  }
+  withr::defer(
+    if (had_seed) {
+      assign(".Random.seed", saved_seed, envir = .GlobalEnv)
+    } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    }
+  )
+  if (had_seed) {
+    rm(".Random.seed", envir = .GlobalEnv)
+  }
+  build_components_from_edges(edges, seed = 42L)
+  expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+})
