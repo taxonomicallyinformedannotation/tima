@@ -93,13 +93,160 @@ create_edges_spectra <- function(
     n_input_files = length(input)
   )
 
+  cols <- .validate_create_edges_spectra_inputs(
+    input = input,
+    output = output,
+    name_source = name_source,
+    name_target = name_target,
+    method = method,
+    ppm = ppm,
+    dalton = dalton,
+    cutoff = cutoff,
+    resolution = resolution,
+    n_iterations = n_iterations,
+    seed = seed
+  )
+  source_col <- cols$source_col
+  target_col <- cols$target_col
+
+  log_info("Creating spectral similarity network edges")
+  log_debug("Parameters - Method: %s", method)
+  log_debug("Tolerances - PPM: %.2f, Dalton: %.2f", ppm, dalton)
+
+  spectra <- input |>
+    import_spectra(
+      cutoff = cutoff,
+      dalton = dalton,
+      min_fragments = min_fragments,
+      ppm = ppm
+    )
+
+  if (length(spectra) <= 1L) {
+    return(.handle_sparse_spectra_edges(
+      spectra = spectra,
+      output = output,
+      source_col = source_col,
+      target_col = target_col
+    ))
+  }
+
+  log_info("======================================")
+  log_info("Take yourself a break, you deserve it.")
+  log_info("======================================")
+
+  nspecz <- length(spectra)
+  fragz <- spectra@backend@peaksData
+  precz <- get_precursors(spectra)
+
+  edges <- create_edges(
+    frags = fragz,
+    nspecs = nspecz,
+    precs = precz,
+    method = method,
+    ms2_tolerance = dalton,
+    ppm_tolerance = ppm,
+    threshold = threshold,
+    matched_peaks = matched_peaks,
+    assume_sanitized = TRUE
+  )
+
+  entropy <- vapply(
+    X = fragz,
+    FUN = msentropy::calculate_spectral_entropy,
+    FUN.VALUE = numeric(1),
+    USE.NAMES = FALSE
+  )
+  npeaks <- vapply(X = fragz, FUN = nrow, FUN.VALUE = numeric(1))
+  rm(nspecz, fragz)
+
+  idz <- get_spectra_ids(spectra)
+  if (is.null(idz) || length(idz) != length(spectra)) {
+    idz <- seq_along(spectra)
+  }
+  rm(spectra)
+
+  edges <- .normalize_edge_table_ids(
+    edge_table = edges,
+    idz = idz,
+    source_col = source_col,
+    target_col = target_col
+  )
+
+  entropy_df <- tidytable::tidytable(
+    source = idz,
+    feature_spectrum_entropy = as.character(entropy),
+    feature_spectrum_peaks = as.character(npeaks)
+  )
+  names(entropy_df)[1L] <- source_col
+  entropy_df <- entropy_df[!duplicated(entropy_df[[source_col]]), ]
+  rm(entropy, npeaks, idz)
+
+  community_result <- .build_components_from_edges(
+    edges = edges,
+    name_source = source_col,
+    name_target = target_col,
+    resolution = resolution,
+    n_iterations = n_iterations,
+    seed = seed,
+    label_column = "community_id",
+    cut_to_communities = FALSE,
+    populate_edges = FALSE
+  )
+
+  edges <- .attach_edge_entropy_and_peaks(
+    edges = edges,
+    entropy_df = entropy_df,
+    source_col = source_col,
+    target_col = target_col
+  )
+  rm(entropy_df)
+
+  edges <- .prune_and_retain_isolated_edges(
+    edges = edges,
+    community_result = community_result,
+    source_col = source_col,
+    target_col = target_col
+  )
+
+  log_info(
+    "Found %d communities using %s",
+    length(unique(community_result$component_membership)),
+    community_result$method_used
+  )
+
+  export_output(x = edges, file = output)
+  n_edges <- nrow(edges)
+  n_features <- length(unique(c(
+    unique(edges[[source_col]]),
+    unique(edges[[target_col]])
+  )))
+  rm(edges)
+  log_info("Edges written to: %s", output)
+
+  log_complete(ctx, n_edges = n_edges, n_features = n_features)
+  invisible(output)
+}
+
+#' @noRd
+.validate_create_edges_spectra_inputs <- function(
+  input,
+  output,
+  name_source,
+  name_target,
+  method,
+  ppm,
+  dalton,
+  cutoff,
+  resolution,
+  n_iterations,
+  seed
+) {
   if (!method %in% VALID_SIMILARITY_METHODS) {
     cli::cli_abort(
       "{.arg method} must be one of {.or {.val {VALID_SIMILARITY_METHODS}}}, not {.val {method}}",
       class = "tima_validation_error"
     )
   }
-
   if (
     !is.numeric(cutoff) ||
       length(cutoff) != 1L ||
@@ -111,7 +258,6 @@ create_edges_spectra <- function(
       class = "tima_validation_error"
     )
   }
-
   if (
     !is.numeric(resolution) ||
       length(resolution) != 1L ||
@@ -123,7 +269,6 @@ create_edges_spectra <- function(
       class = "tima_validation_error"
     )
   }
-
   if (
     !is.numeric(n_iterations) ||
       length(n_iterations) != 1L ||
@@ -135,7 +280,6 @@ create_edges_spectra <- function(
       class = "tima_validation_error"
     )
   }
-
   if (
     !is.null(seed) &&
       (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed))
@@ -145,21 +289,18 @@ create_edges_spectra <- function(
       class = "tima_validation_error"
     )
   }
-
   if (!is.numeric(ppm) || ppm <= 0) {
     cli::cli_abort(
       "{.arg ppm} must be a positive number, got {.val {ppm}}",
       class = "tima_validation_error"
     )
   }
-
   if (!is.numeric(dalton) || dalton <= 0) {
     cli::cli_abort(
       "{.arg dalton} must be a positive number, got {.val {dalton}}",
       class = "tima_validation_error"
     )
   }
-
   .assert_single_char(output, "output")
 
   source_col <- if (
@@ -183,7 +324,6 @@ create_edges_spectra <- function(
     as.character(name_target)
   }
 
-  # Validate input file paths
   if (is.list(input)) {
     input_vec <- unlist(input)
     if (!is.character(input_vec)) {
@@ -193,7 +333,6 @@ create_edges_spectra <- function(
         call = NULL
       )
     }
-
     missing_files <- input_vec[!file.exists(input_vec)]
     if (length(missing_files) > 0L) {
       cli::cli_abort(
@@ -215,32 +354,23 @@ create_edges_spectra <- function(
     }
     if (!file.exists(input)) {
       cli::cli_abort(
-        c(
-          "input file not found",
-          "x" = input
-        ),
+        c("input file not found", "x" = input),
         class = c("tima_validation_error", "tima_error"),
         call = NULL
       )
     }
   }
 
-  log_info("Creating spectral similarity network edges")
-  log_debug("Parameters - Method: %s", method)
-  log_debug("Tolerances - PPM: %.2f, Dalton: %.2f", ppm, dalton)
+  list(source_col = source_col, target_col = target_col)
+}
 
-  # Import spectra with specified parameters
-  spectra <- input |>
-    import_spectra(
-      cutoff = cutoff,
-      dalton = dalton,
-      min_fragments = min_fragments,
-      ppm = ppm
-    )
-
-  # When no usable spectra remain (e.g. an MS1-only or empty MGF), degrade
-  # gracefully instead of aborting: emit a single warning and write an empty
-  # edges file with the correct schema so downstream targets don't break.
+#' @noRd
+.handle_sparse_spectra_edges <- function(
+  spectra,
+  output,
+  source_col,
+  target_col
+) {
   if (length(spectra) == 0L) {
     n_ms1_skipped <- attr(spectra, "tima_ms1_skipped")
     if (isTRUE(n_ms1_skipped > 0L)) {
@@ -276,112 +406,52 @@ create_edges_spectra <- function(
     return(output)
   }
 
-  if (length(spectra) == 1L) {
-    log_warn(
-      "Only %d spectrum found - need at least 2 for network edges",
-      length(spectra)
-    )
-    edges <- tidytable::tidytable(
-      source = NA,
-      target = NA,
-      feature_spectrum_entropy = NA,
-      feature_spectrum_peaks = NA,
-      candidate_score_similarity = NA,
-      candidate_count_similarity_peaks_matched = NA
-    )
-    names(edges) <- c(
-      source_col,
-      target_col,
-      names(edges)[3:length(names(edges))]
-    )
-    export_output(x = edges, file = output)
-    return(output)
+  log_warn(
+    "Only %d spectrum found - need at least 2 for network edges",
+    length(spectra)
+  )
+  edges <- tidytable::tidytable(
+    source = NA,
+    target = NA,
+    feature_spectrum_entropy = NA,
+    feature_spectrum_peaks = NA,
+    candidate_score_similarity = NA,
+    candidate_count_similarity_peaks_matched = NA
+  )
+  names(edges) <- c(
+    source_col,
+    target_col,
+    names(edges)[3:length(names(edges))]
+  )
+  export_output(x = edges, file = output)
+  output
+}
+
+#' @noRd
+.normalize_edge_table_ids <- function(
+  edge_table,
+  idz,
+  source_col,
+  target_col
+) {
+  if ("feature_id" %in% names(edge_table)) {
+    names(edge_table)[names(edge_table) == "feature_id"] <- source_col
   }
-
-  log_info("======================================")
-  log_info("Take yourself a break, you deserve it.")
-  log_info("======================================")
-
-  nspecz <- length(spectra)
-  fragz <- spectra@backend@peaksData
-  precz <- get_precursors(spectra)
-
-  # Compute the full pairwise similarity graph once and reuse it for both
-  # community detection and the exported edge list.
-  all_edges <- create_edges(
-    frags = fragz,
-    nspecs = nspecz,
-    precs = precz,
-    method = method,
-    ms2_tolerance = dalton,
-    ppm_tolerance = ppm,
-    threshold = threshold,
-    matched_peaks = matched_peaks,
-    assume_sanitized = TRUE
-  )
-
-  edges <- all_edges
-  rm(all_edges)
-
-  entropy <- vapply(
-    X = fragz,
-    FUN = msentropy::calculate_spectral_entropy,
-    FUN.VALUE = numeric(1),
-    USE.NAMES = FALSE
-  )
-  npeaks <- vapply(
-    X = fragz,
-    FUN = nrow,
-    FUN.VALUE = numeric(1)
-  )
-  rm(list = intersect(c("nspecz", "fragz"), ls()))
-
-  idz <- spectra |>
-    get_spectra_ids()
-  if (is.null(idz) || length(idz) != length(spectra)) {
-    idz <- seq_along(spectra)
+  if ("target_id" %in% names(edge_table)) {
+    names(edge_table)[names(edge_table) == "target_id"] <- target_col
   }
-  rm(list = intersect(c("spectra"), ls()))
+  edge_table[[source_col]] <- idz[edge_table[[source_col]]]
+  edge_table[[target_col]] <- idz[edge_table[[target_col]]]
+  edge_table[!is.na(edge_table[[source_col]]), , drop = FALSE]
+}
 
-  normalize_edge_table <- function(edge_table) {
-    if ("feature_id" %in% names(edge_table)) {
-      names(edge_table)[names(edge_table) == "feature_id"] <- source_col
-    }
-    if ("target_id" %in% names(edge_table)) {
-      names(edge_table)[names(edge_table) == "target_id"] <- target_col
-    }
-
-    edge_table[[source_col]] <- idz[edge_table[[source_col]]]
-    edge_table[[target_col]] <- idz[edge_table[[target_col]]]
-
-    edge_table[!is.na(edge_table[[source_col]]), , drop = FALSE]
-  }
-
-  edges <- normalize_edge_table(edges)
-
-  entropy_df <- tidytable::tidytable(
-    source = idz,
-    feature_spectrum_entropy = as.character(entropy),
-    feature_spectrum_peaks = as.character(npeaks)
-  )
-  names(entropy_df)[1L] <- source_col
-  entropy_df <- entropy_df[!duplicated(entropy_df[[source_col]]), ]
-  rm(list = intersect(c("entropy", "npeaks", "idz"), ls()))
-
-  # Build communities before adding entropy/peak metadata to all edges
-  community_result <- .build_components_from_edges(
-    edges = edges,
-    name_source = source_col,
-    name_target = target_col,
-    resolution = resolution,
-    n_iterations = n_iterations,
-    seed = seed,
-    label_column = "community_id",
-    cut_to_communities = FALSE,
-    populate_edges = FALSE
-  )
-
-  # Attach entropy and peak count via fastmatch instead of 22M-row full_join
+#' @noRd
+.attach_edge_entropy_and_peaks <- function(
+  edges,
+  entropy_df,
+  source_col,
+  target_col
+) {
   idx_ent <- fastmatch::fmatch(edges[[source_col]], entropy_df[[source_col]])
   edges$feature_spectrum_entropy <- entropy_df$feature_spectrum_entropy[idx_ent]
   edges$feature_spectrum_peaks <- entropy_df$feature_spectrum_peaks[idx_ent]
@@ -403,7 +473,6 @@ create_edges_spectra <- function(
   ) {
     edges$candidate_score_similarity <- as.numeric(edges$score)
   }
-
   if (
     !"candidate_count_similarity_peaks_matched" %in% names(edges) &&
       "matched_peaks" %in% names(edges)
@@ -412,15 +481,20 @@ create_edges_spectra <- function(
       edges$matched_peaks
     )
   }
-
   legacy_columns <- intersect(c("score", "matched_peaks"), names(edges))
   if (length(legacy_columns) > 0L) {
     edges <- edges[, setdiff(names(edges), legacy_columns), with = FALSE]
   }
+  edges
+}
 
-  rm(list = intersect(c("entropy_df"), ls()))
-
-  # Defined unconditionally: also needed below when no community was found
+#' @noRd
+.prune_and_retain_isolated_edges <- function(
+  edges,
+  community_result,
+  source_col,
+  target_col
+) {
   pre_cut_features <- unique(c(
     unique(edges[[source_col]]),
     unique(edges[[target_col]])
@@ -463,29 +537,7 @@ create_edges_spectra <- function(
       edges <- tidytable::bind_rows(edges, isolated_edges)
     }
   }
-
-  log_info(
-    "Found %d communities using %s",
-    length(unique(community_result$component_membership)),
-    community_result$method_used
-  )
-
-  export_output(x = edges, file = output)
-
-  n_edges <- nrow(edges)
-  n_features <- length(unique(c(
-    unique(edges[[source_col]]),
-    unique(edges[[target_col]])
-  )))
-  rm(list = intersect(c("edges"), ls()))
-  log_info("Edges written to: %s", output)
-
-  log_complete(
-    ctx,
-    n_edges = n_edges,
-    n_features = n_features
-  )
-  invisible(output)
+  edges
 }
 
 #' Build an empty spectral-edges template with the correct schema.
