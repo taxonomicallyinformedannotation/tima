@@ -432,7 +432,7 @@ collect_node_adduct_hypotheses <- function(
     baseline_adducts <- "[M+H]+"
   }
   baseline_adducts <- unique(stats::na.omit(as.character(baseline_adducts)))
-  # STEP 1: Solve for consistent M assignments across adduct edges
+
   consistency_result <- solve_consistent_adduct_assignments(
     adduct_edges = adduct_edges,
     features_table = features_table,
@@ -445,15 +445,134 @@ collect_node_adduct_hypotheses <- function(
   feature_m_map <- consistency_result$feature_m_map
   component_membership <- consistency_result$component_membership
 
-  # (a) pair-derived hypotheses - ONLY from consistent edges
+  if (missing(evidence_hypotheses) || is.null(evidence_hypotheses)) {
+    evidence_hypotheses <- tidytable::tidytable(
+      feature_id = character(),
+      adduct = character(),
+      source = character(),
+      is_preassigned = logical(),
+      adduct_support = integer(),
+      candidate_adduct_origin = character()
+    )
+  }
+
+  base_hyps <- .collect_base_node_hypotheses(
+    consistent_edges = consistent_edges,
+    preassigned = preassigned,
+    evidence_hypotheses = evidence_hypotheses,
+    baseline_adducts = baseline_adducts,
+    feature_m_map = feature_m_map,
+    features_table = features_table,
+    adduct_lookup = adduct_lookup,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    covariance_edges = covariance_edges
+  )
+
+  cluster_hyps <- .collect_modifier_node_hypotheses(
+    base_hyps = base_hyps,
+    edges = cluster_edges,
+    mod_col = "cluster",
+    source_label = "cluster"
+  )
+  loss_hyps <- .collect_modifier_node_hypotheses(
+    base_hyps = base_hyps,
+    edges = loss_edges,
+    mod_col = "loss",
+    source_label = "loss"
+  )
+
+  all_hyps <- tidytable::bind_rows(base_hyps, cluster_hyps, loss_hyps) |>
+    tidytable::mutate(adduct = trimws(adduct)) |>
+    tidytable::filter(!is.na(adduct) & nzchar(adduct)) |>
+    tidytable::filter(is.na(fastmatch::fmatch(adduct, adducts_forbidden)))
+
+  fea_meta <- features_table |>
+    tidytable::distinct(feature_id, mz, rt)
+  result <- all_hyps |>
+    tidytable::left_join(fea_meta, by = "feature_id") |>
+    dedupe_node_hypotheses()
+
+  attr(result, "component_membership") <- component_membership
+  attr(result, "feature_m_map") <- feature_m_map
+  result
+}
+
+#' @noRd
+.filter_m_compatible_hyps <- function(
+  hyps_dt,
+  feature_m_map,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton,
+  join_mz = TRUE
+) {
+  if (nrow(hyps_dt) == 0L || nrow(feature_m_map) == 0L) {
+    return(
+      hyps_dt |>
+        tidytable::select(
+          feature_id,
+          adduct,
+          source,
+          is_preassigned,
+          candidate_adduct_origin
+        )
+    )
+  }
+  if (join_mz) {
+    hyps_dt <- hyps_dt |>
+      tidytable::left_join(
+        features_table |> tidytable::distinct(feature_id, mz),
+        by = "feature_id"
+      )
+  }
+  hyps_dt |>
+    tidytable::left_join(
+      feature_m_map |> tidytable::select(feature_id, neutral_mass),
+      by = "feature_id"
+    ) |>
+    tidytable::mutate(
+      implied_m = calculate_neutral_mass_from_lookup(
+        mzs = as.numeric(mz),
+        adducts = adduct,
+        adduct_lookup = adduct_lookup
+      ),
+      compatible = is.na(neutral_mass) |
+        abs(implied_m - neutral_mass) <=
+          pmax(
+            tolerance_ppm * 1e-6 * neutral_mass,
+            tolerance_dalton %||% 0
+          )
+    ) |>
+    tidytable::filter(compatible) |>
+    tidytable::select(
+      feature_id,
+      adduct,
+      source,
+      is_preassigned,
+      candidate_adduct_origin
+    )
+}
+
+#' @noRd
+.collect_base_node_hypotheses <- function(
+  consistent_edges,
+  preassigned,
+  evidence_hypotheses,
+  baseline_adducts,
+  feature_m_map,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton,
+  covariance_edges
+) {
   pair_a <- consistent_edges |>
     tidytable::distinct(feature_id, adduct)
   pair_b <- consistent_edges |>
     tidytable::distinct(feature_id_dest, adduct_dest) |>
-    tidytable::rename(
-      feature_id = feature_id_dest,
-      adduct = adduct_dest
-    )
+    tidytable::rename(feature_id = feature_id_dest, adduct = adduct_dest)
   pair_hyps <- tidytable::bind_rows(pair_a, pair_b) |>
     tidytable::distinct() |>
     tidytable::mutate(
@@ -462,7 +581,6 @@ collect_node_adduct_hypotheses <- function(
       candidate_adduct_origin = "supported"
     )
 
-  # (b) preassigned (upstream tools) - ONLY if compatible with inferred M
   pre_propagated <- propagate_preassigned_over_adduct_edges(
     adduct_edges = consistent_edges,
     preassigned = preassigned
@@ -473,6 +591,13 @@ collect_node_adduct_hypotheses <- function(
       source = "preassigned",
       is_preassigned = TRUE,
       candidate_adduct_origin = "supported"
+    ) |>
+    .filter_m_compatible_hyps(
+      feature_m_map = feature_m_map,
+      features_table = features_table,
+      adduct_lookup = adduct_lookup,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton
     )
   pre_prop_hyps <- pre_propagated |>
     tidytable::distinct(feature_id, adduct) |>
@@ -480,70 +605,15 @@ collect_node_adduct_hypotheses <- function(
       source = "preassigned_propagated",
       is_preassigned = TRUE,
       candidate_adduct_origin = "supported"
+    ) |>
+    .filter_m_compatible_hyps(
+      feature_m_map = feature_m_map,
+      features_table = features_table,
+      adduct_lookup = adduct_lookup,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton
     )
 
-  # Filter hypotheses to be compatible with inferred M values
-  filter_m_compatible_hyps <- function(hyps_dt, join_mz = TRUE) {
-    if (nrow(hyps_dt) == 0L || nrow(feature_m_map) == 0L) {
-      return(
-        hyps_dt |>
-          tidytable::select(
-            feature_id,
-            adduct,
-            source,
-            is_preassigned,
-            candidate_adduct_origin
-          )
-      )
-    }
-    if (join_mz) {
-      hyps_dt <- hyps_dt |>
-        tidytable::left_join(
-          features_table |> tidytable::distinct(feature_id, mz),
-          by = "feature_id"
-        )
-    }
-    hyps_dt |>
-      tidytable::left_join(
-        feature_m_map |> tidytable::select(feature_id, neutral_mass),
-        by = "feature_id"
-      ) |>
-      tidytable::mutate(
-        implied_m = calculate_neutral_mass_from_lookup(
-          mzs = as.numeric(mz),
-          adducts = adduct,
-          adduct_lookup = adduct_lookup
-        ),
-        compatible = is.na(neutral_mass) |
-          abs(implied_m - neutral_mass) <=
-            pmax(
-              tolerance_ppm * 1e-6 * neutral_mass,
-              tolerance_dalton %||% 0
-            )
-      ) |>
-      tidytable::filter(compatible) |>
-      tidytable::select(
-        feature_id,
-        adduct,
-        source,
-        is_preassigned,
-        candidate_adduct_origin
-      )
-  }
-
-  pre_hyps <- filter_m_compatible_hyps(pre_hyps)
-  pre_prop_hyps <- filter_m_compatible_hyps(pre_prop_hyps)
-
-  # (d) evidence-derived adducts from typed-universe inference.
-  if (missing(evidence_hypotheses) || is.null(evidence_hypotheses)) {
-    evidence_hypotheses <- tidytable::tidytable(
-      feature_id = character(),
-      adduct = character(),
-      source = character(),
-      is_preassigned = logical(),
-      adduct_support = integer()
-    )
-  }
   if (!"source" %in% colnames(evidence_hypotheses)) {
     evidence_hypotheses <- evidence_hypotheses |>
       tidytable::mutate(source = "evidence")
@@ -561,7 +631,6 @@ collect_node_adduct_hypotheses <- function(
       tidytable::mutate(candidate_adduct_origin = "supported")
   }
 
-  # (c) baseline - only for nodes still unsupported after evidence/pair/preassigned
   supported_seed <- tidytable::bind_rows(
     pair_hyps,
     evidence_hypotheses |>
@@ -581,36 +650,35 @@ collect_node_adduct_hypotheses <- function(
   unsupported_features <- features_table |>
     tidytable::distinct(feature_id, mz) |>
     tidytable::anti_join(
-      supported_seed |>
-        tidytable::distinct(feature_id),
+      supported_seed |> tidytable::distinct(feature_id),
       by = "feature_id"
     )
 
   baseline_hyps <- unsupported_features |>
-    tidytable::cross_join(
-      tidytable::tidytable(adduct = baseline_adducts)
-    ) |>
+    tidytable::cross_join(tidytable::tidytable(adduct = baseline_adducts)) |>
     tidytable::mutate(
       source = "baseline",
       is_preassigned = FALSE,
       candidate_adduct_origin = "baseline"
     ) |>
-    filter_m_compatible_hyps(join_mz = FALSE)
+    .filter_m_compatible_hyps(
+      feature_m_map = feature_m_map,
+      features_table = features_table,
+      adduct_lookup = adduct_lookup,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton,
+      join_mz = FALSE
+    )
 
-  base_hyps <- tidytable::bind_rows(
-    supported_seed,
-    baseline_hyps
-  ) |>
+  base_hyps <- tidytable::bind_rows(supported_seed, baseline_hyps) |>
     tidytable::distinct() |>
     harmonize_adducts(adducts_translations = adducts_translations)
 
-  # Attach support count - compute from CONSISTENT edges only. Neighbors whose
-  # intensities co-vary with the feature count as stronger support
   support <- compute_feature_adduct_support(
     consistent_edges,
     covariance_edges = covariance_edges
   )
-  base_hyps <- base_hyps |>
+  base_hyps |>
     tidytable::left_join(support, by = c("feature_id", "adduct")) |>
     tidytable::mutate(
       is_preassigned = tidytable::if_else(
@@ -629,156 +697,114 @@ collect_node_adduct_hypotheses <- function(
         candidate_adduct_origin
       )
     )
+}
 
-  cluster_hyps <- if (
-    all(c("adduct", "adduct_dest") %in% colnames(cluster_edges))
-  ) {
-    tidytable::bind_rows(
-      cluster_edges |>
-        tidytable::transmute(
-          feature_id,
-          adduct,
-          source = "cluster",
-          is_preassigned = FALSE,
-          candidate_adduct_origin = "supported"
-        ),
-      cluster_edges |>
-        tidytable::transmute(
-          feature_id = feature_id_dest,
-          adduct = adduct_dest,
-          source = "cluster",
-          is_preassigned = FALSE,
-          candidate_adduct_origin = "supported"
-        )
-    ) |>
-      tidytable::distinct()
-  } else {
-    support_base <- base_hyps |>
-      tidytable::filter(candidate_adduct_origin == "supported")
-    # As for losses below: a cluster edge is pair evidence in itself, so a base
-    # ion without any supported adduct state still passes the cluster on from
-    # its plain baseline ions (a lone `[M-H]-` and its co-eluting acetate
-    # cluster give `[M-H+C2H4O2]-`), at baseline strength.
-    cluster_base <- base_hyps |>
-      tidytable::filter(
-        candidate_adduct_origin == "baseline",
-        is_plain_monomer_ion(adduct)
+#' @noRd
+.collect_modifier_node_hypotheses <- function(
+  base_hyps,
+  edges,
+  mod_col,
+  source_label
+) {
+  is_loss <- identical(source_label, "loss")
+  if (all(c("adduct", "adduct_dest") %in% colnames(edges))) {
+    if (is_loss) {
+      return(
+        tidytable::bind_rows(
+          edges |>
+            tidytable::transmute(
+              feature_id,
+              adduct,
+              source = "loss",
+              is_preassigned = FALSE,
+              candidate_adduct_origin = "supported",
+              loss_term = loss
+            ),
+          edges |>
+            tidytable::transmute(
+              feature_id = feature_id_dest,
+              adduct = adduct_dest,
+              source = "loss",
+              is_preassigned = FALSE,
+              candidate_adduct_origin = "supported",
+              loss_term = loss
+            )
+        ) |>
+          tidytable::distinct()
       )
-    tidytable::bind_rows(
+    }
+    return(
       tidytable::bind_rows(
-        propagate_modifier_dest_to_src(
-          base_hyps = support_base,
-          edges = cluster_edges,
-          mod_col = "cluster",
-          mod_sign = "-",
-          source_label = "cluster"
-        ),
-        propagate_modifier_src_to_dest(
-          base_hyps = support_base,
-          edges = cluster_edges,
-          mod_col = "cluster",
-          mod_sign = "+"
-        )
+        edges |>
+          tidytable::transmute(
+            feature_id,
+            adduct,
+            source = source_label,
+            is_preassigned = FALSE,
+            candidate_adduct_origin = "supported"
+          ),
+        edges |>
+          tidytable::transmute(
+            feature_id = feature_id_dest,
+            adduct = adduct_dest,
+            source = source_label,
+            is_preassigned = FALSE,
+            candidate_adduct_origin = "supported"
+          )
       ) |>
-        tidytable::mutate(candidate_adduct_origin = "supported"),
-      propagate_modifier_src_to_dest(
-        base_hyps = cluster_base,
-        edges = cluster_edges,
-        mod_col = "cluster",
-        mod_sign = "+"
-      ) |>
-        tidytable::mutate(candidate_adduct_origin = "baseline")
+        tidytable::distinct()
     )
   }
 
-  loss_hyps <- if (all(c("adduct", "adduct_dest") %in% colnames(loss_edges))) {
+  support_base <- base_hyps |>
+    tidytable::filter(candidate_adduct_origin == "supported")
+  baseline_plain <- base_hyps |>
+    tidytable::filter(
+      candidate_adduct_origin == "baseline",
+      is_plain_monomer_ion(adduct)
+    )
+  base_sign <- if (is_loss) "-" else "+"
+
+  tidytable::bind_rows(
     tidytable::bind_rows(
-      loss_edges |>
-        tidytable::transmute(
-          feature_id,
-          adduct,
-          source = "loss",
-          is_preassigned = FALSE,
-          candidate_adduct_origin = "supported",
-          loss_term = loss
-        ),
-      loss_edges |>
-        tidytable::transmute(
-          feature_id = feature_id_dest,
-          adduct = adduct_dest,
-          source = "loss",
-          is_preassigned = FALSE,
-          candidate_adduct_origin = "supported",
-          loss_term = loss
-        )
-    ) |>
-      tidytable::distinct()
-  } else {
-    support_base <- base_hyps |>
-      tidytable::filter(candidate_adduct_origin == "supported")
-    # A loss edge is pair evidence in itself: a precursor without any supported
-    # adduct state still passes the loss on from its plain baseline ions
-    # (single charge, monomer, no modifier), so a lone `[M-H]-` and its
-    # co-eluting water loss give `[M-H-H2O]-` to the product ion. Such a
-    # hypothesis is only as strong as the baseline it comes from: it keeps the
-    # "baseline" origin, so it never evicts the product's own alternatives.
-    baseline_precursors <- base_hyps |>
-      tidytable::filter(
-        candidate_adduct_origin == "baseline",
-        is_plain_monomer_ion(adduct)
-      )
-    tidytable::bind_rows(
-      tidytable::bind_rows(
-        propagate_modifier_dest_to_src(
-          base_hyps = support_base,
-          edges = loss_edges,
-          mod_col = "loss",
-          mod_sign = "-",
-          strip_label = TRUE,
-          source_label = "loss"
-        ),
-        propagate_modifier_src_to_dest(
-          base_hyps = support_base,
-          edges = loss_edges,
-          mod_col = "loss",
-          mod_sign = "+",
-          strip_label = TRUE,
-          source_label = "loss"
-        )
-      ) |>
-        tidytable::mutate(candidate_adduct_origin = "supported"),
       propagate_modifier_dest_to_src(
-        base_hyps = baseline_precursors,
-        edges = loss_edges,
-        mod_col = "loss",
+        base_hyps = support_base,
+        edges = edges,
+        mod_col = mod_col,
         mod_sign = "-",
+        strip_label = is_loss,
+        source_label = source_label
+      ),
+      propagate_modifier_src_to_dest(
+        base_hyps = support_base,
+        edges = edges,
+        mod_col = mod_col,
+        mod_sign = "+",
+        strip_label = is_loss,
+        source_label = source_label
+      )
+    ) |>
+      tidytable::mutate(candidate_adduct_origin = "supported"),
+    if (is_loss) {
+      propagate_modifier_dest_to_src(
+        base_hyps = baseline_plain,
+        edges = edges,
+        mod_col = mod_col,
+        mod_sign = base_sign,
         strip_label = TRUE,
-        source_label = "loss"
+        source_label = source_label
       ) |>
         tidytable::mutate(candidate_adduct_origin = "baseline")
-    )
-  }
-
-  all_hyps <- tidytable::bind_rows(
-    base_hyps,
-    cluster_hyps,
-    loss_hyps
-  ) |>
-    tidytable::mutate(adduct = trimws(adduct)) |>
-    tidytable::filter(!is.na(adduct) & nzchar(adduct)) |>
-    tidytable::filter(is.na(fastmatch::fmatch(adduct, adducts_forbidden)))
-
-  fea_meta <- features_table |>
-    tidytable::distinct(feature_id, mz, rt)
-  result <- all_hyps |>
-    tidytable::left_join(fea_meta, by = "feature_id") |>
-    dedupe_node_hypotheses()
-
-  # Store component membership as attribute for annotation propagation
-  attr(result, "component_membership") <- component_membership
-  attr(result, "feature_m_map") <- feature_m_map
-
-  result
+    } else {
+      propagate_modifier_src_to_dest(
+        base_hyps = baseline_plain,
+        edges = edges,
+        mod_col = mod_col,
+        mod_sign = base_sign
+      ) |>
+        tidytable::mutate(candidate_adduct_origin = "baseline")
+    }
+  )
 }
 
 
