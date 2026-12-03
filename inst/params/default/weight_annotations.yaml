@@ -203,5 +203,11 @@ options:
   #' Remove ties. BOOLEAN
   remove_ties: false
 
+  #' Spectral fusion method combining library similarity and SIRIUS. STRING
+  spectral_fusion: mean
+
   #' summarize results to one row per feature. BOOLEAN
   summarize: false
+
+  #' Weight SIRIUS scores by ZODIAC score when available. BOOLEAN
+  use_zodiac: false

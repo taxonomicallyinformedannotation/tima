@@ -227,6 +227,8 @@ prepare_params <- function(
   opt_cpd_nam <- params_advanced$options$compounds_names
   opt_for <- params_advanced$options$force
   opt_rem_tie <- params_advanced$options$remove_ties
+  opt_spe_fus <- params_advanced$options$spectral_fusion %||% "mean"
+  opt_use_zod <- params_advanced$options$use_zodiac %||% FALSE
 
   fil_pat <- params_small$files$pattern
   fil_fea_raw <- params_small$files$features$raw
@@ -739,8 +741,12 @@ prepare_params <- function(
     opt_hig_evi
   yamls_params$weight_annotations$options$remove_ties <-
     opt_rem_tie
+  yamls_params$weight_annotations$options$spectral_fusion <-
+    opt_spe_fus
   yamls_params$weight_annotations$options$summarize <-
     opt_sum
+  yamls_params$weight_annotations$options$use_zodiac <-
+    opt_use_zod
 
   ## write_mztab
   yamls_params$write_mztab$files$mztab$raw <-

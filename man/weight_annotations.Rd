@@ -87,7 +87,9 @@ weight_annotations(
   summarize = get_params(step = "weight_annotations")$options$summarize,
   pattern = get_params(step = "weight_annotations")$files$pattern,
   force = get_params(step = "weight_annotations")$options$force,
-  xrefs_file = NULL
+  xrefs_file = NULL,
+  spectral_fusion = get_params(step = "weight_annotations")$options$spectral_fusion,
+  use_zodiac = get_params(step = "weight_annotations")$options$use_zodiac
 )
 }
 \arguments{
@@ -220,6 +222,12 @@ candidates. The filtered and mini tables always are. BOOLEAN}
 \item{xrefs_file}{Optional character path to xrefs file from
 \code{\link[=get_compounds_xrefs]{get_compounds_xrefs()}}.
 If provided, external database identifiers will be added to results.}
+
+\item{spectral_fusion}{\link{character} Method to combine library MS2 similarity
+and SIRIUS score (\code{"mean"}, \code{"corroborated"}, or \code{"noisy_or"}).}
+
+\item{use_zodiac}{\link{logical} If \code{TRUE} and \code{candidate_score_sirius_zodiac}
+is present, weight SIRIUS score by ZODIAC score.}
 }
 \value{
 The path to the weighted annotations

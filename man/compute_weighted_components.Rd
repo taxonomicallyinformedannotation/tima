@@ -4,12 +4,7 @@
 \alias{compute_weighted_components}
 \title{Compute evidence-aware weighted sum (row-wise for data frames)}
 \usage{
-compute_weighted_components(
-  ...,
-  weights,
-  include_coverage = TRUE,
-  na_prior = 0
-)
+compute_weighted_components(..., weights, include_coverage = TRUE)
 }
 \arguments{
 \item{...}{\link{numeric} Columns/vectors of component values (passed as
@@ -20,10 +15,6 @@ component).}
 
 \item{include_coverage}{\link{logical} Whether to compute the per-row weight
 coverage fraction in \verb{[0, 1]}.}
-
-\item{na_prior}{\link{numeric} Prior value for missing (\code{NA})
-modalities: numeric scalar/vector in \verb{[0, 1]} (default \code{0}), or \code{"mean"}
-for Empirical Bayes shrinkage toward each component's observed mean.}
 }
 \value{
 List with \code{score} (weighted average over all components) and

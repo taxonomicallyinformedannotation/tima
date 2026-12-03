@@ -97,6 +97,10 @@
 #' @param xrefs_file Optional character path to xrefs file from
 #'     [get_compounds_xrefs()].
 #'     If provided, external database identifiers will be added to results.
+#' @param spectral_fusion [character] Method to combine library MS2 similarity
+#'     and SIRIUS score (`"mean"`, `"corroborated"`, or `"noisy_or"`).
+#' @param use_zodiac [logical] If `TRUE` and `candidate_score_sirius_zodiac`
+#'     is present, weight SIRIUS score by ZODIAC score.
 #'
 #' @return The path to the weighted annotations
 #'
@@ -315,8 +319,19 @@ weight_annotations <- function(
   summarize = get_params(step = "weight_annotations")$options$summarize,
   pattern = get_params(step = "weight_annotations")$files$pattern,
   force = get_params(step = "weight_annotations")$options$force,
-  xrefs_file = NULL
+  xrefs_file = NULL,
+  spectral_fusion = get_params(
+    step = "weight_annotations"
+  )$options$spectral_fusion,
+  use_zodiac = get_params(step = "weight_annotations")$options$use_zodiac
 ) {
+  spectral_fusion <- spectral_fusion %||% "mean"
+  use_zodiac <- use_zodiac %||% FALSE
+  spectral_fusion <- match.arg(
+    spectral_fusion,
+    c("mean", "corroborated", "noisy_or")
+  )
+  validate_logical(use_zodiac, param_name = "use_zodiac")
   validate_weight_annotations_inputs(
     library = library,
     components = components,
@@ -509,7 +524,9 @@ weight_annotations <- function(
     score_biological_subfamily = score_biological_subfamily,
     score_biological_subtribe = score_biological_subtribe,
     score_biological_subgenus = score_biological_subgenus,
-    score_biological_subspecies = score_biological_subspecies
+    score_biological_subspecies = score_biological_subspecies,
+    spectral_fusion = spectral_fusion,
+    use_zodiac = use_zodiac
   )
   rm(annotation_table_taxed)
   log_debug(

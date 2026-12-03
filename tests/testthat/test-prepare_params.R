@@ -115,3 +115,16 @@ test_that("prepare_params copies the edge thresholds into create_edges_spectra",
   expect_identical(ce$similarities$thresholds$edges, 0.7)
   expect_identical(ce$similarities$thresholds$matched_peaks, 6L)
 })
+
+test_that("prepare_params propagates spectral_fusion and use_zodiac to weight_annotations", {
+  withr::local_dir(new = temp_test_dir("prepare_params_fusion_zodiac"))
+  stage_installed_params()
+
+  adv <- get_params(step = "prepare_params_advanced")
+  adv$options$spectral_fusion <- "corroborated"
+  adv$options$use_zodiac <- TRUE
+  paths <- prepare_params(params_advanced = adv)
+  wa <- yaml::read_yaml(paths[grepl("weight_annotations", paths)][[1L]])
+  expect_identical(wa$options$spectral_fusion, "corroborated")
+  expect_true(isTRUE(wa$options$use_zodiac))
+})

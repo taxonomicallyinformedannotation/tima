@@ -540,7 +540,12 @@ parse_cli_params <- function(arguments, parameters) {
       type = as.logical
     ),
     remove_ties = list(path = c("options", "remove_ties"), type = as.logical),
-    summarize = list(path = c("options", "summarize"), type = as.logical)
+    spectral_fusion = list(
+      path = c("options", "spectral_fusion"),
+      type = as.character
+    ),
+    summarize = list(path = c("options", "summarize"), type = as.logical),
+    use_zodiac = list(path = c("options", "use_zodiac"), type = as.logical)
   )
 
   # Helper: recursively set a value in a nested list
