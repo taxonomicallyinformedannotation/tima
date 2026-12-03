@@ -24,3 +24,19 @@ jobs:
 
       - name: Check
         run: air format . --check
+
+      - name: Install jarl
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/etiennebacher/jarl/releases/latest/download/jarl-installer.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Lint R with jarl
+        run: jarl check .
+
+      - name: Lint and test Python helpers
+        run: |
+          python3 -m venv /tmp/tima-py-ci
+          /tmp/tima-py-ci/bin/pip install --quiet ruff pytest
+          /tmp/tima-py-ci/bin/ruff check inst/python tests/python
+          /tmp/tima-py-ci/bin/pytest tests/python
