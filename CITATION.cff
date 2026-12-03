@@ -2,7 +2,7 @@
 # CITATION.cff file created with {cffr} R package
 # See also: https://docs.ropensci.org/cffr/
 # ------------------------------------------------
-
+ 
 cff-version: 1.2.0
 message: 'To cite package "tima" in publications use:'
 type: software
@@ -473,33 +473,6 @@ references:
   doi: 10.32614/CRAN.package.altdoc
   version: '>= 0.7.2'
 - type: software
-  title: 'BiocManager: Access the Bioconductor Project Package Repository'
-  notes: Suggests
-  url: https://bioconductor.github.io/BiocManager/
-  repository: https://CRAN.R-project.org/package=BiocManager
-  authors:
-  - family-names: Morgan
-    given-names: Martin
-    email: martin.morgan@roswellpark.org
-    orcid: https://orcid.org/0000-0002-5874-8148
-  - family-names: Ramos
-    given-names: Marcel
-    email: marcel.ramos@sph.cuny.edu
-    orcid: https://orcid.org/0000-0002-3242-0582
-  year: '2025'
-  doi: 10.32614/CRAN.package.BiocManager
-  version: '>= 1.30.27'
-- type: software
-  title: 'BiocVersion: Set the appropriate version of Bioconductor packages'
-  notes: Suggests
-  repository: https://bioc.r-universe.dev
-  authors:
-  - family-names: Morgan
-    given-names: Martin
-    email: martin.morgan@roswellpark.org
-  year: '2025'
-  version: '>= 3.22.0'
-- type: software
   title: 'codetools: Code Analysis Tools for R'
   notes: Suggests
   url: https://gitlab.com/luke-tierney/codetools
@@ -766,3 +739,4 @@ references:
   year: '2026'
   doi: 10.32614/CRAN.package.withr
   version: '>= 3.0.2'
+
