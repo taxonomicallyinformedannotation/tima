@@ -1141,3 +1141,153 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
   expect_identical(idx_53, c(2L, 3L, 4L))
   expect_identical(idx_fb, c(2L, 3L, 4L))
 })
+
+test_that("weight_annotations forwards spectral_fusion and use_zodiac to weight_bio", {
+  td <- withr::local_tempdir()
+  seen <- new.env(parent = emptyenv())
+  seen$spectral_fusion <- NULL
+  seen$use_zodiac <- NULL
+
+  dummy <- file.path(td, "dummy.tsv")
+  writeLines("feature_id\t1", dummy)
+
+  local_mocked_bindings(
+    validate_weight_annotations_inputs = function(...) invisible(NULL),
+    safe_fread = function(...) tidytable::tidytable(feature_id = "1"),
+    load_edges_table = function(...) tidytable::tidytable(),
+    load_annotation_tables = function(...) {
+      tidytable::tidytable(
+        feature_id = "1",
+        rt = "1",
+        mz = "100",
+        candidate_structure_inchikey_connectivity_layer = "AAAAAAAAAAAAAA"
+      )
+    },
+    log_annotation_stats = function(...) invisible(NULL),
+    rearrange_annotations = function(annotation_table, ...) annotation_table,
+    select_weight_annotations_working_columns = function(x) x,
+    load_structure_organism_pairs = function(...) tidytable::tidytable(),
+    weight_bio = function(..., spectral_fusion, use_zodiac) {
+      seen$spectral_fusion <- spectral_fusion
+      seen$use_zodiac <- use_zodiac
+      cli::cli_abort("stop_after_capture", class = "capture_stop")
+    },
+    .package = "tima"
+  )
+
+  expect_error(
+    weight_annotations(
+      library = dummy,
+      org_tax_ott = dummy,
+      str_stereo = dummy,
+      annotations = dummy,
+      canopus = dummy,
+      formula = dummy,
+      components = dummy,
+      edges = dummy,
+      taxa = dummy,
+      output = file.path(td, "out.tsv"),
+      candidates_neighbors = 1L,
+      candidates_final = 1L,
+      best_percentile = 0,
+      weight_spectral = 0.4,
+      weight_chemical = 0.2,
+      weight_biological = 0.4,
+      score_biological_domain = 0.1,
+      score_biological_kingdom = 0.2,
+      score_biological_phylum = 0.3,
+      score_biological_class = 0.4,
+      score_biological_order = 0.5,
+      score_biological_infraorder = 0.55,
+      score_biological_family = 0.6,
+      score_biological_subfamily = 0.65,
+      score_biological_tribe = 0.7,
+      score_biological_subtribe = 0.75,
+      score_biological_genus = 0.8,
+      score_biological_subgenus = 0.85,
+      score_biological_species = 0.9,
+      score_biological_subspecies = 0.95,
+      score_biological_variety = 1.0,
+      score_biological_biota = 1.0,
+      score_chemical_cla_kingdom = 0.25,
+      score_chemical_cla_superclass = 0.5,
+      score_chemical_cla_class = 0.75,
+      score_chemical_cla_parent = 1.0,
+      score_chemical_npc_pathway = 0.333,
+      score_chemical_npc_superclass = 0.666,
+      score_chemical_npc_class = 1.0,
+      minimal_consistency = 0,
+      minimal_ms1_bio = 0,
+      minimal_ms1_chemo = 0,
+      minimal_ms1_condition = "OR",
+      ms1_only = FALSE,
+      compounds_names = FALSE,
+      high_evidence = FALSE,
+      remove_ties = FALSE,
+      summarize = FALSE,
+      pattern = "p",
+      force = FALSE,
+      spectral_fusion = "corroborated",
+      use_zodiac = TRUE
+    ),
+    class = "capture_stop"
+  )
+  expect_identical(seen$spectral_fusion, "corroborated")
+  expect_true(isTRUE(seen$use_zodiac))
+
+  expect_error(
+    weight_annotations(
+      library = dummy,
+      org_tax_ott = dummy,
+      str_stereo = dummy,
+      annotations = dummy,
+      canopus = dummy,
+      formula = dummy,
+      components = dummy,
+      edges = dummy,
+      taxa = dummy,
+      output = file.path(td, "out.tsv"),
+      candidates_neighbors = 1L,
+      candidates_final = 1L,
+      best_percentile = 0,
+      weight_spectral = 0.4,
+      weight_chemical = 0.2,
+      weight_biological = 0.4,
+      score_biological_domain = 0.1,
+      score_biological_kingdom = 0.2,
+      score_biological_phylum = 0.3,
+      score_biological_class = 0.4,
+      score_biological_order = 0.5,
+      score_biological_infraorder = 0.55,
+      score_biological_family = 0.6,
+      score_biological_subfamily = 0.65,
+      score_biological_tribe = 0.7,
+      score_biological_subtribe = 0.75,
+      score_biological_genus = 0.8,
+      score_biological_subgenus = 0.85,
+      score_biological_species = 0.9,
+      score_biological_subspecies = 0.95,
+      score_biological_variety = 1.0,
+      score_biological_biota = 1.0,
+      score_chemical_cla_kingdom = 0.25,
+      score_chemical_cla_superclass = 0.5,
+      score_chemical_cla_class = 0.75,
+      score_chemical_cla_parent = 1.0,
+      score_chemical_npc_pathway = 0.333,
+      score_chemical_npc_superclass = 0.666,
+      score_chemical_npc_class = 1.0,
+      minimal_consistency = 0,
+      minimal_ms1_bio = 0,
+      minimal_ms1_chemo = 0,
+      minimal_ms1_condition = "OR",
+      ms1_only = FALSE,
+      compounds_names = FALSE,
+      high_evidence = FALSE,
+      remove_ties = FALSE,
+      summarize = FALSE,
+      pattern = "p",
+      force = FALSE,
+      spectral_fusion = "invalid_method"
+    )
+  )
+})

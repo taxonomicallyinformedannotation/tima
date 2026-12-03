@@ -54,7 +54,9 @@ targets_section_weighting <- function() {
         summarize = par_wei_ann$options$summarize,
         pattern = par_wei_ann$files$pattern,
         force = par_wei_ann$options$force,
-        xrefs_file = lib_xrefs
+        xrefs_file = lib_xrefs,
+        spectral_fusion = par_wei_ann$options$spectral_fusion,
+        use_zodiac = par_wei_ann$options$use_zodiac
       )
     },
     format = "file",
