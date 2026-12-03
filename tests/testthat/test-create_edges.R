@@ -344,7 +344,6 @@ test_that("create_edges ensures feature_id < target_id", {
 ## Integration with create_edges_spectra ----
 
 test_that("create_edges integrates with extract_spectra output", {
-  skip_if_no_network("https://github.com")
   withr::local_dir(new = temp_test_dir("create_edges_integration"))
   paths <- get_default_paths()
 
@@ -353,13 +352,10 @@ test_that("create_edges integrates with extract_spectra output", {
     unlink(paths$data$source$spectra, force = TRUE)
   }
 
-  # Download test spectra
-  get_file(
-    url = paths$urls$examples$spectra_mini,
-    export = paths$data$source$spectra
-  )
+  # Stage local spectra fixture
+  stage_spectra_mini_fixture(paths$data$source$spectra)
 
-  # Verify file was downloaded
+  # Verify fixture was staged
   expect_true(file.exists(paths$data$source$spectra))
   expect_gt(file.size(paths$data$source$spectra), 0)
 

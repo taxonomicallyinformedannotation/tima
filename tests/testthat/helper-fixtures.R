@@ -33,7 +33,9 @@ fixture_roots <- local({
     roots <- unique(roots)
     roots <- roots[!is.na(roots)]
     roots <- normalizePath(roots, winslash = "/", mustWork = FALSE)
-    state$cache <- roots
+    if (any(dir.exists(roots))) {
+      state$cache <- roots
+    }
     roots
   }
 })
@@ -849,6 +851,20 @@ local_test_mgf <- function(lines, .local_envir = parent.frame()) {
   f
 }
 
+#' Stage the local minimal MGF fixture into a destination path
+#'
+#' @param dest Output MGF file path.
+#' @return Invisible destination path.
+stage_spectra_mini_fixture <- function(dest) {
+  src <- resolve_fixture_path("spectra_mini.mgf")
+  dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+  ok <- file.copy(src, dest, overwrite = TRUE)
+  if (!isTRUE(ok)) {
+    stop("Failed to stage spectra_mini.mgf fixture to: ", dest)
+  }
+  invisible(dest)
+}
+
 #' Build a minimal OTT organism taxonomy table for tests
 #'
 #' @param organism_name Vector of organism names.
@@ -931,3 +947,5 @@ write_test_ott_tsv <- function(
   write_test_tsv(df = df, path = path, quote = FALSE, na = "NA")
   path
 }
+
+invisible(fixture_roots())
