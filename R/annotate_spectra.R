@@ -134,7 +134,6 @@ annotate_spectra <- function(
   ms1_annotations = NULL,
   qutoff = deprecated()
 ) {
-  # Handle deprecated qutoff parameter
   if (lifecycle::is_present(qutoff)) {
     lifecycle::deprecate_warn(
       "2.13.0",
@@ -145,76 +144,30 @@ annotate_spectra <- function(
   }
 
   params <- get_params(step = "annotate_spectra")
-  output_path <- resolve_annotation_output(output)
+  cfg <- .validate_annotate_spectra_inputs(
+    input = input,
+    libraries = libraries,
+    polarity = polarity,
+    output = output,
+    method = method,
+    threshold = threshold,
+    ppm = ppm,
+    dalton = dalton,
+    cutoff = cutoff,
+    approx = approx
+  )
+  output_path <- cfg$output_path
+  input_vec <- cfg$input_vec
+  libs_vec <- cfg$libs_vec
 
-  assert_choice(polarity, VALID_MS_MODES, "polarity")
-  assert_choice(method, VALID_SIMILARITY_METHODS, "method")
-  assert_flag(approx, "approx")
-  assert_scalar_numeric(threshold, "threshold", min = 0, max = 1)
-  assert_scalar_numeric(ppm, "ppm", min = 0)
-  assert_scalar_numeric(dalton, "dalton", min = 0)
-  if (!is.null(cutoff) && (!is.numeric(cutoff) || cutoff < 0)) {
-    cli::cli_abort(
-      "{.arg cutoff} must be non-negative or NULL, got {.val {cutoff}}",
-      class = "tima_validation_error"
-    )
-  }
-
-  input_vec <- normalize_input_files(input, "Input")
-  libs_vec <- normalize_input_files(libraries, "Library")
-  if (length(libs_vec) == 0L) {
-    cli::cli_abort(
-      "at least one library must be provided",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  # Pre-flight data sanitizing for MGF files.
-  #
-  # "No MS2 spectra" / "No spectra found" are *recoverable*: spectral matching
-  # has nothing to annotate, so we emit a single clear warning and return an
-  # empty (correctly-typed) template instead of aborting the whole pipeline.
-  # Genuinely malformed MGFs (mismatched BEGIN/END IONS, parse failures,
-  # ...) remain fatal and abort as before.
-  log_debug("Running pre-flight checks on input MGF files...")
-  recoverable_issues <- unlist(
-    lapply(
-      input_vec,
-      function(mgf) {
-        pf <- sanitize_mgf(file = mgf, file_type = "MGF spectra")
-        fatal <- .preflight_mgf_fatal_issues(pf)
-        if (length(fatal) > 0L) {
-          tima_abort(
-            problem = "Input data validation failed",
-            received = paste(fatal, collapse = "; "),
-            fix = paste(
-              "1. Review the error messages above",
-              "2. Fix the identified issues in your input files",
-              "3. Re-run the validation",
-              sep = "\n"
-            ),
-            class = c("tima_validation_error", "tima_error")
-          )
-        }
-        if (length(pf$issues) > 0L) pf$issues else character(0L)
-      }
-    ),
-    use.names = FALSE
-  ) %||%
-    character(0L)
-
-  # If every input MGF had no usable MS2 spectra, degrade gracefully: one
-  # actionable warning, then return a valid empty template.
+  recoverable_issues <- .preflight_check_mgf_inputs(input_vec)
   if (length(recoverable_issues) > 0L) {
     .annotate_spectra_warn_no_ms2(recoverable_issues, input_vec)
-    return(
-      annotate_spectra_handle_empty_result(output_path, params)
-    )
+    return(annotate_spectra_handle_empty_result(output_path, params))
   }
 
   missing_lib <- libs_vec[!file.exists(libs_vec)]
-  if (length(missing_lib)) {
+  if (length(missing_lib) > 0L) {
     cli::cli_abort(
       c(
         "library file(s) not found",
@@ -243,20 +196,13 @@ annotate_spectra <- function(
     ppm = ppm
   )
   if (length(query_sp) == 0L) {
-    return(
-      annotate_spectra_handle_empty_result(
-        output_path,
-        params,
-        "No query spectra loaded"
-      )
-    )
+    return(annotate_spectra_handle_empty_result(
+      output_path,
+      params,
+      "No query spectra loaded"
+    ))
   }
 
-  # If the query contained MS1 (precursor-only) features alongside MS2 ones,
-  # they were silently dropped during import. Emit a single warning with the
-  # count of skipped features so the user knows their MS1 data was not
-  # annotated by spectral matching. (All-MS1 / empty inputs are handled
-  # earlier by the pre-flight warning; this only fires for genuine mixed.)
   n_ms1_skipped <- attr(query_sp, "tima_ms1_skipped")
   if (isTRUE(is.numeric(n_ms1_skipped) && n_ms1_skipped > 0L)) {
     cli::cli_warn(
@@ -280,16 +226,126 @@ annotate_spectra <- function(
 
   libs_vec <- filter_library_paths_by_polarity(libs_vec, polarity)
   if (length(libs_vec) == 0L) {
-    return(
-      annotate_spectra_handle_empty_result(
-        output_path,
-        params,
-        "No libraries remain after polarity filtering"
-      )
+    return(annotate_spectra_handle_empty_result(
+      output_path,
+      params,
+      "No libraries remain after polarity filtering"
+    ))
+  }
+
+  match_res <- .run_library_spectral_matching(
+    libs_vec = libs_vec,
+    query_sp = query_sp,
+    query_meta = query_meta,
+    query_precursors = query_precursors,
+    ms1_annotations = ms1_annotations,
+    polarity = polarity,
+    method = method,
+    threshold = threshold,
+    ppm = ppm,
+    dalton = dalton,
+    approx = approx
+  )
+  if (match_res$n_lib_count == 0L) {
+    msg <- if (isFALSE(approx)) {
+      "No spectra remain after precursor-based reduction"
+    } else {
+      "No spectra left in library after cleaning"
+    }
+    return(annotate_spectra_handle_empty_result(output_path, params, msg))
+  }
+
+  .finalize_and_export_spectral_annotations(
+    df_final = match_res$df_final,
+    n_query_count = length(query_sp),
+    n_lib_count = match_res$n_lib_count,
+    threshold = threshold,
+    output_path = output_path,
+    params = params
+  )
+}
+
+#' @noRd
+.validate_annotate_spectra_inputs <- function(
+  input,
+  libraries,
+  polarity,
+  output,
+  method,
+  threshold,
+  ppm,
+  dalton,
+  cutoff,
+  approx
+) {
+  output_path <- resolve_annotation_output(output)
+  assert_choice(polarity, VALID_MS_MODES, "polarity")
+  assert_choice(method, VALID_SIMILARITY_METHODS, "method")
+  assert_flag(approx, "approx")
+  assert_scalar_numeric(threshold, "threshold", min = 0, max = 1)
+  assert_scalar_numeric(ppm, "ppm", min = 0)
+  assert_scalar_numeric(dalton, "dalton", min = 0)
+  if (!is.null(cutoff) && (!is.numeric(cutoff) || cutoff < 0)) {
+    cli::cli_abort(
+      "{.arg cutoff} must be non-negative or NULL, got {.val {cutoff}}",
+      class = "tima_validation_error"
     )
   }
 
-  # Process one library at a time: load, compute, finalize, cleanup
+  input_vec <- normalize_input_files(input, "Input")
+  libs_vec <- normalize_input_files(libraries, "Library")
+  if (length(libs_vec) == 0L) {
+    cli::cli_abort(
+      "at least one library must be provided",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+
+  list(output_path = output_path, input_vec = input_vec, libs_vec = libs_vec)
+}
+
+#' @noRd
+.preflight_check_mgf_inputs <- function(input_vec) {
+  log_debug("Running pre-flight checks on input MGF files...")
+  unlist(
+    lapply(input_vec, function(mgf) {
+      pf <- sanitize_mgf(file = mgf, file_type = "MGF spectra")
+      fatal <- .preflight_mgf_fatal_issues(pf)
+      if (length(fatal) > 0L) {
+        tima_abort(
+          problem = "Input data validation failed",
+          received = paste(fatal, collapse = "; "),
+          fix = paste(
+            "1. Review the error messages above",
+            "2. Fix the identified issues in your input files",
+            "3. Re-run the validation",
+            sep = "\n"
+          ),
+          class = c("tima_validation_error", "tima_error")
+        )
+      }
+      if (length(pf$issues) > 0L) pf$issues else character(0L)
+    }),
+    use.names = FALSE
+  ) %||%
+    character(0L)
+}
+
+#' @noRd
+.run_library_spectral_matching <- function(
+  libs_vec,
+  query_sp,
+  query_meta,
+  query_precursors,
+  ms1_annotations,
+  polarity,
+  method,
+  threshold,
+  ppm,
+  dalton,
+  approx
+) {
   ms1_zero_tracker <- if (
     !is.null(ms1_annotations) && is.numeric(threshold) && threshold <= 0
   ) {
@@ -320,7 +376,6 @@ annotate_spectra <- function(
     }
 
     log_library_stats(spectral_library)
-
     if (!is.null(ms1_zero_tracker)) {
       update_ms1_zero_tracker(ms1_zero_tracker, spectral_library)
     }
@@ -367,22 +422,6 @@ annotate_spectra <- function(
   )
   rm(lib_results)
 
-  if (n_lib_count == 0L) {
-    msg <- if (isFALSE(approx)) {
-      "No spectra remain after precursor-based reduction"
-    } else {
-      "No spectra left in library after cleaning"
-    }
-    return(
-      annotate_spectra_handle_empty_result(
-        output_path,
-        params,
-        msg
-      )
-    )
-  }
-
-  # Concatenate all library results at end
   df_final <- if (length(df_chunks) > 0L) {
     tidytable::bind_rows(df_chunks)
   } else {
@@ -395,7 +434,6 @@ annotate_spectra <- function(
       tracker = ms1_zero_tracker,
       df_final = df_final
     )
-    rm(ms1_zero_tracker)
     if (nrow(zero_df) > 0L) {
       df_final <- if (nrow(df_final) > 0L) {
         tidytable::bind_rows(df_final, zero_df)
@@ -403,32 +441,37 @@ annotate_spectra <- function(
         zero_df
       }
     }
-    rm(zero_df)
   }
 
-  n_query_count <- length(query_sp)
+  list(n_lib_count = n_lib_count, df_final = df_final)
+}
+
+#' @noRd
+.finalize_and_export_spectral_annotations <- function(
+  df_final,
+  n_query_count,
+  n_lib_count,
+  threshold,
+  output_path,
+  params
+) {
   log_info(
     "Annotating %d query spectra against %d library references",
     n_query_count,
     n_lib_count
   )
-  rm(query_sp)
 
   if (nrow(df_final) == 0L) {
-    return(
-      annotate_spectra_handle_empty_result(
-        output_path,
-        params,
-        sprintf(
-          "All candidates fell below threshold (%s) or were duplicates",
-          threshold
-        )
+    return(annotate_spectra_handle_empty_result(
+      output_path,
+      params,
+      sprintf(
+        "All candidates fell below threshold (%s) or were duplicates",
+        threshold
       )
-    )
+    ))
   }
 
-  # Log distribution of annotation scores by 0.1 bins before export (0-0.1, ...,
-  # 0.9-1.0)
   if (
     nrow(df_final) > 0L && "candidate_score_similarity" %in% names(df_final)
   ) {

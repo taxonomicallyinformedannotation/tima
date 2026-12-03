@@ -84,239 +84,31 @@ prepare_libraries_rt <- function(
   name_smiles = get_params(step = "prepare_libraries_rt")$names$smiles,
   unit_rt = get_params(step = "prepare_libraries_rt")$units$rt
 ) {
-  # Validate RT unit
-  if (!unit_rt %in% c("seconds", "minutes")) {
-    cli::cli_abort(
-      "{.arg unit_rt} must be 'seconds' or 'minutes', got {.val {unit_rt}}",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  # Validate output paths and create directories
-  if (!is.character(output_rt) || length(output_rt) != 1L) {
-    cli::cli_abort(
-      "{.arg output_rt} must be a single character string",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  dir.create(dirname(output_rt), showWarnings = FALSE, recursive = TRUE)
-
-  if (!is.character(output_sop) || length(output_sop) != 1L) {
-    cli::cli_abort(
-      "{.arg output_sop} must be a single character string",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  dir.create(dirname(output_sop), showWarnings = FALSE, recursive = TRUE)
+  .validate_prepare_rt_inputs(
+    unit_rt = unit_rt,
+    output_rt = output_rt,
+    output_sop = output_sop
+  )
 
   log_info("Preparing retention time libraries")
   log_debug("RT unit: %s", unit_rt)
 
-  ## MGF fields are read as written in the file (upper-cased), so map the
-  ## `Spectra` variable names users may give back to the MGF keys
-  .to_mgf_key <- function(x) {
+  to_mgf_key <- function(x) {
     if (is.null(x) || is.na(x)) {
       return(NULL)
     }
     switch(x, rtime = "RTINSECONDS", smiles = "SMILES", toupper(x))
   }
-  col_rt <- .to_mgf_key(col_rt)
-  col_ik <- .to_mgf_key(col_ik)
-  col_na <- .to_mgf_key(col_na)
-  col_sm <- .to_mgf_key(col_sm)
-  # RTINSECONDS is in seconds by definition, whatever `unit_rt` says
+  col_rt <- to_mgf_key(col_rt)
+  col_ik <- to_mgf_key(col_ik)
+  col_na <- to_mgf_key(col_na)
+  col_sm <- to_mgf_key(col_sm)
   unit_rt_mgf <- if (identical(col_rt, "RTINSECONDS")) "seconds" else unit_rt
 
-  .normalize_input_vec <- function(x) {
-    # Accept NULL or character vectors, return NULL if empty/NA/blank
-    # Handle list() from YAML params (when fields are empty)
-    if (is.null(x) || (is.list(x) && length(x) == 0L)) {
-      return(NULL)
-    }
-    # If it's a list with elements, try to unlist
-    if (is.list(x)) {
-      x <- unlist(x, use.names = FALSE)
-    }
-    x <- as.character(x)
-    x <- x[!is.na(x) & nzchar(trimws(x))]
-    if (length(x) == 0L) {
-      NULL
-    } else {
-      x
-    }
-  }
-
-  mgf_exp <- .normalize_input_vec(mgf_exp)
-  mgf_is <- .normalize_input_vec(mgf_is)
-  temp_exp <- .normalize_input_vec(temp_exp)
-  temp_is <- .normalize_input_vec(temp_is)
-
-  rts_from_mgf <- function(mgf) {
-    # Metadata only: RT records need no peaks nor precursor, and importing
-    # them as spectra would drop such entries
-    lapply(mgf, read_mgf_metadata) |>
-      tidytable::bind_rows() |>
-      tidytable::select(
-        tidyselect::any_of(
-          x = c(
-            rt = col_rt,
-            inchikey = col_ik,
-            smiles = col_sm,
-            structure_name = col_na
-          )
-        )
-      )
-  }
-
-  rts_from_tab <- function(tab) {
-    Map(
-      function(x, y) {
-        safe_fread(
-          file = x,
-          file_type = paste0("RT library ", y)
-        )
-      },
-      tab,
-      seq_along(tab)
-    ) |>
-      tidytable::bind_rows() |>
-      tidytable::select(
-        tidyselect::any_of(
-          x = c(
-            rt = name_rt,
-            inchikey = name_inchikey,
-            smiles = name_smiles,
-            structure_name = name_name
-          )
-        )
-      )
-  }
-
-  polish_df <- function(df, type = "experimental", unit = unit_rt) {
-    df_tmp <- tidytable::as_tidytable(df)
-    miss_chr <- setdiff(
-      c("inchikey", "smiles", "structure_name"),
-      colnames(df_tmp)
-    )
-    if (length(miss_chr) > 0L) {
-      data.table::set(
-        df_tmp,
-        j = miss_chr,
-        value = rep(list(NA_character_), length(miss_chr))
-      )
-    }
-    if (!"rt" %in% colnames(df_tmp)) {
-      data.table::set(df_tmp, j = "rt", value = NA_real_)
-    }
-
-    rt_num <- .parse_numeric_vector(df_tmp$rt)
-    data.table::set(df_tmp, j = "rt", value = rt_num)
-    data.table::set(df_tmp, j = "type", value = type)
-
-    keep <- !is.na(rt_num) & !is.na(df_tmp$smiles)
-    df_tmp <- if (all(keep)) df_tmp else df_tmp[keep, ]
-    df_tmp <- tidytable::distinct(df_tmp)
-
-    if (nrow(df_tmp) > 0L) {
-      data.table::set(
-        df_tmp,
-        j = "rt",
-        value = normalize_rt_to_minutes(df_tmp$rt, unit = unit, quiet = TRUE)
-      )
-    }
-
-    df_tmp
-  }
-
-  complete_df <- function(df) {
-    if (nrow(df) == 0L) {
-      return(tidytable::tidytable(
-        rt = numeric(0),
-        structure_smiles = character(0),
-        structure_inchikey = character(0),
-        structure_name = character(0),
-        type = character(0)
-      ))
-    }
-
-    ik_col <- df$inchikey
-    has_ik <- !is.na(ik_col) & nzchar(ik_col)
-    df_full <- df[has_ik, ]
-    df_missing <- df[!has_ik, ]
-    missing_n <- nrow(df_missing)
-
-    if (missing_n > 0L) {
-      msg <- sprintf(
-        paste(
-          "There are %d entries without InChIKey.",
-          "We would recommend adding them; querying them on the fly."
-        ),
-        missing_n
-      )
-      log_warn(msg)
-      warning(msg, call. = FALSE)
-
-      smiles <- unique(df_missing$smiles)
-      smiles_df <- tidytable::tidytable(
-        structure_smiles_initial = smiles
-      )
-      processed <- process_smiles(smiles_df, cache = NULL)
-
-      m_idx <- fastmatch::fmatch(
-        df_missing$smiles,
-        processed$structure_smiles_initial
-      )
-      data.table::set(
-        df_missing,
-        j = "inchikey",
-        value = as.character(processed$structure_inchikey)[m_idx]
-      )
-      df_completed <- tidytable::bind_rows(df_full, df_missing)
-    } else {
-      df_completed <- df_full
-    }
-
-    char_cols <- intersect(
-      c("smiles", "inchikey", "structure_name", "type"),
-      names(df_completed)
-    )
-    data.table::set(
-      df_completed,
-      j = char_cols,
-      value = lapply(
-        as.list(df_completed)[char_cols],
-        function(v) {
-          v[!is.na(v) & v == "NA"] <- NA_character_
-          v
-        }
-      )
-    )
-
-    df_completed <- tidytable::tidytable(
-      rt = df_completed$rt,
-      structure_smiles = df_completed$smiles,
-      structure_inchikey = df_completed$inchikey,
-      structure_name = df_completed$structure_name,
-      type = df_completed$type
-    ) |>
-      tidytable::distinct()
-
-    missing_n2 <- sum(is.na(df_completed$structure_inchikey))
-
-    if (missing_n2 > 0L) {
-      msg2 <- sprintf(
-        "There were still %d entries for which no InChIKey could be found.",
-        missing_n2
-      )
-      log_warn(msg2)
-      warning(msg2, call. = FALSE)
-    }
-
-    df_completed
-  }
+  mgf_exp <- .normalize_rt_input_vec(mgf_exp)
+  mgf_is <- .normalize_rt_input_vec(mgf_is)
+  temp_exp <- .normalize_rt_input_vec(temp_exp)
+  temp_is <- .normalize_rt_input_vec(temp_is)
 
   empty_df <- tidytable::tidytable(
     rt = NA_real_,
@@ -326,52 +118,261 @@ prepare_libraries_rt <- function(
     type = NA_character_
   )
 
-  # from mgf
-  rts_exp_1 <- if (!is.null(mgf_exp)) {
-    mgf_exp |>
-      rts_from_mgf() |>
-      polish_df(unit = unit_rt_mgf) |>
-      complete_df()
-  } else {
-    empty_df
-  }
-  rts_is_1 <- if (!is.null(mgf_is)) {
-    mgf_is |>
-      rts_from_mgf() |>
-      polish_df(type = "predicted", unit = unit_rt_mgf) |>
-      complete_df()
-  } else {
-    empty_df
-  }
+  mgf_cols <- c(
+    rt = col_rt,
+    inchikey = col_ik,
+    smiles = col_sm,
+    structure_name = col_na
+  )
+  tab_cols <- c(
+    rt = name_rt,
+    inchikey = name_inchikey,
+    smiles = name_smiles,
+    structure_name = name_name
+  )
 
-  # from csv
-  rts_exp_2 <- if (!is.null(temp_exp)) {
-    temp_exp |>
-      rts_from_tab() |>
-      polish_df() |>
-      complete_df()
-  } else {
-    empty_df
-  }
-  rts_is_2 <- if (!is.null(temp_is)) {
-    temp_is |>
-      rts_from_tab() |>
-      polish_df(type = "predicted") |>
-      complete_df()
-  } else {
-    empty_df
-  }
+  rts_exp_1 <- .process_rt_source(
+    paths = mgf_exp,
+    reader = .read_rts_from_mgf,
+    col_map = mgf_cols,
+    type = "experimental",
+    unit = unit_rt_mgf,
+    empty_df = empty_df
+  )
+  rts_is_1 <- .process_rt_source(
+    paths = mgf_is,
+    reader = .read_rts_from_mgf,
+    col_map = mgf_cols,
+    type = "predicted",
+    unit = unit_rt_mgf,
+    empty_df = empty_df
+  )
+  rts_exp_2 <- .process_rt_source(
+    paths = temp_exp,
+    reader = .read_rts_from_tab,
+    col_map = tab_cols,
+    type = "experimental",
+    unit = unit_rt,
+    empty_df = empty_df
+  )
+  rts_is_2 <- .process_rt_source(
+    paths = temp_is,
+    reader = .read_rts_from_tab,
+    col_map = tab_cols,
+    type = "predicted",
+    unit = unit_rt,
+    empty_df = empty_df
+  )
 
   df_rts <- tidytable::bind_rows(rts_exp_1, rts_exp_2, rts_is_1, rts_is_2)
+  rm(rts_exp_1, rts_exp_2, rts_is_1, rts_is_2)
+
   rt_num <- if (is.numeric(df_rts$rt)) df_rts$rt else as.numeric(df_rts$rt)
   keep_rts <- !is.na(rt_num) & !is.na(df_rts$structure_inchikey)
   if (!all(keep_rts)) {
     df_rts <- df_rts[keep_rts, ]
   }
+  rm(rt_num, keep_rts)
 
-  # Free memory
-  rm(rts_exp_1, rts_exp_2, rts_is_1, rts_is_2, rt_num, keep_rts)
+  .build_and_export_rt_tables(
+    df_rts = df_rts,
+    output_rt = output_rt,
+    output_sop = output_sop
+  )
+}
 
+#' @noRd
+.validate_prepare_rt_inputs <- function(unit_rt, output_rt, output_sop) {
+  if (!unit_rt %in% c("seconds", "minutes")) {
+    cli::cli_abort(
+      "{.arg unit_rt} must be 'seconds' or 'minutes', got {.val {unit_rt}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (!is.character(output_rt) || length(output_rt) != 1L) {
+    cli::cli_abort(
+      "{.arg output_rt} must be a single character string",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  dir.create(dirname(output_rt), showWarnings = FALSE, recursive = TRUE)
+  if (!is.character(output_sop) || length(output_sop) != 1L) {
+    cli::cli_abort(
+      "{.arg output_sop} must be a single character string",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  dir.create(dirname(output_sop), showWarnings = FALSE, recursive = TRUE)
+}
+
+#' @noRd
+.normalize_rt_input_vec <- function(x) {
+  if (is.null(x) || (is.list(x) && length(x) == 0L)) {
+    return(NULL)
+  }
+  if (is.list(x)) {
+    x <- unlist(x, use.names = FALSE)
+  }
+  x <- as.character(x)
+  x <- x[!is.na(x) & nzchar(trimws(x))]
+  if (length(x) == 0L) NULL else x
+}
+
+#' @noRd
+.read_rts_from_mgf <- function(mgf, col_map) {
+  lapply(mgf, read_mgf_metadata) |>
+    tidytable::bind_rows() |>
+    tidytable::select(tidyselect::any_of(x = col_map))
+}
+
+#' @noRd
+.read_rts_from_tab <- function(tab, col_map) {
+  Map(
+    function(x, y) {
+      safe_fread(file = x, file_type = paste0("RT library ", y))
+    },
+    tab,
+    seq_along(tab)
+  ) |>
+    tidytable::bind_rows() |>
+    tidytable::select(tidyselect::any_of(x = col_map))
+}
+
+#' @noRd
+.polish_rt_library_df <- function(df, type, unit) {
+  df_tmp <- tidytable::as_tidytable(df)
+  miss_chr <- setdiff(
+    c("inchikey", "smiles", "structure_name"),
+    colnames(df_tmp)
+  )
+  if (length(miss_chr) > 0L) {
+    data.table::set(
+      df_tmp,
+      j = miss_chr,
+      value = rep(list(NA_character_), length(miss_chr))
+    )
+  }
+  if (!"rt" %in% colnames(df_tmp)) {
+    data.table::set(df_tmp, j = "rt", value = NA_real_)
+  }
+
+  rt_num <- .parse_numeric_vector(df_tmp$rt)
+  data.table::set(df_tmp, j = "rt", value = rt_num)
+  data.table::set(df_tmp, j = "type", value = type)
+
+  keep <- !is.na(rt_num) & !is.na(df_tmp$smiles)
+  df_tmp <- if (all(keep)) df_tmp else df_tmp[keep, ]
+  df_tmp <- tidytable::distinct(df_tmp)
+
+  if (nrow(df_tmp) > 0L) {
+    data.table::set(
+      df_tmp,
+      j = "rt",
+      value = normalize_rt_to_minutes(df_tmp$rt, unit = unit, quiet = TRUE)
+    )
+  }
+  df_tmp
+}
+
+#' @noRd
+.complete_rt_library_inchikeys <- function(df) {
+  if (nrow(df) == 0L) {
+    return(tidytable::tidytable(
+      rt = numeric(0),
+      structure_smiles = character(0),
+      structure_inchikey = character(0),
+      structure_name = character(0),
+      type = character(0)
+    ))
+  }
+
+  ik_col <- df$inchikey
+  has_ik <- !is.na(ik_col) & nzchar(ik_col)
+  df_full <- df[has_ik, ]
+  df_missing <- df[!has_ik, ]
+  missing_n <- nrow(df_missing)
+
+  if (missing_n > 0L) {
+    msg <- sprintf(
+      paste(
+        "There are %d entries without InChIKey.",
+        "We would recommend adding them; querying them on the fly."
+      ),
+      missing_n
+    )
+    log_warn(msg)
+    warning(msg, call. = FALSE)
+
+    processed <- process_smiles(
+      tidytable::tidytable(
+        structure_smiles_initial = unique(df_missing$smiles)
+      ),
+      cache = NULL
+    )
+    m_idx <- fastmatch::fmatch(
+      df_missing$smiles,
+      processed$structure_smiles_initial
+    )
+    data.table::set(
+      df_missing,
+      j = "inchikey",
+      value = as.character(processed$structure_inchikey)[m_idx]
+    )
+    df_completed <- tidytable::bind_rows(df_full, df_missing)
+  } else {
+    df_completed <- df_full
+  }
+
+  char_cols <- intersect(
+    c("smiles", "inchikey", "structure_name", "type"),
+    names(df_completed)
+  )
+  data.table::set(
+    df_completed,
+    j = char_cols,
+    value = lapply(as.list(df_completed)[char_cols], function(v) {
+      v[!is.na(v) & v == "NA"] <- NA_character_
+      v
+    })
+  )
+
+  df_completed <- tidytable::tidytable(
+    rt = df_completed$rt,
+    structure_smiles = df_completed$smiles,
+    structure_inchikey = df_completed$inchikey,
+    structure_name = df_completed$structure_name,
+    type = df_completed$type
+  ) |>
+    tidytable::distinct()
+
+  missing_n2 <- sum(is.na(df_completed$structure_inchikey))
+  if (missing_n2 > 0L) {
+    msg2 <- sprintf(
+      "There were still %d entries for which no InChIKey could be found.",
+      missing_n2
+    )
+    log_warn(msg2)
+    warning(msg2, call. = FALSE)
+  }
+  df_completed
+}
+
+#' @noRd
+.process_rt_source <- function(paths, reader, col_map, type, unit, empty_df) {
+  if (is.null(paths)) {
+    return(empty_df)
+  }
+  paths |>
+    reader(col_map = col_map) |>
+    .polish_rt_library_df(type = type, unit = unit) |>
+    .complete_rt_library_inchikeys()
+}
+
+#' @noRd
+.build_and_export_rt_tables <- function(df_rts, output_rt, output_sop) {
   sop <- tidytable::tidytable(
     structure_smiles = df_rts$structure_smiles,
     structure_inchikey = df_rts$structure_inchikey,
@@ -394,9 +395,6 @@ prepare_libraries_rt <- function(
     value = rep.int(NA_character_, nrow(sop))
   )
 
-  # Keep only unique RT entries per structure connectivity layer and type.
-  # This deduplicates stereoisomers while preserving both experimental and
-  # predicted RTs.
   m_all <- fastmatch::fmatch(df_rts$structure_inchikey, u_ik_sop)
   rts <- tidytable::tidytable(
     rt = df_rts$rt,
@@ -405,9 +403,7 @@ prepare_libraries_rt <- function(
   ) |>
     tidytable::distinct()
 
-  rm(df_rts)
-
-  if (nrow(rts) == 0) {
+  if (nrow(rts) == 0L) {
     log_warn(
       "No retention time library found, returning empty retention time and sop tables."
     )
@@ -430,7 +426,6 @@ prepare_libraries_rt <- function(
     step = "prepare_libraries_rt"
   )
   export_output(x = rts, file = output_rt)
-  # Write SOP with organism_name encoded as 'NA' to roundtrip to NA on read
   sop_to_write <- tidytable::as_tidytable(as.list(sop))
   org_col <- sop_to_write$organism_name
   org_col[is.na(org_col)] <- "NA"

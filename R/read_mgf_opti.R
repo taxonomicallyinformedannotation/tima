@@ -64,43 +64,7 @@ read_mgf_opti <- function(
     precursorCharge = "CHARGE"
   )
 ) {
-  if (missing(f) || is.null(f) || length(f) == 0L) {
-    cli::cli_abort(
-      "file path 'f' must be provided",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  if (length(f) != 1L) {
-    cli::cli_abort(
-      "please provide a single MGF file. for multiple files, call this function separately for each.",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  if (!file.exists(f)) {
-    cli::cli_abort(
-      c(
-        "MGF file not found",
-        "x" = f
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  if (!is.numeric(msLevel) || msLevel < 1L) {
-    cli::cli_abort(
-      c(
-        "msLevel must be a positive integer",
-        "x" = as.character(msLevel)
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  .validate_read_mgf_inputs(f = f, msLevel = msLevel)
 
   file_size_mb <- file.info(f)$size / 1024^2
   log_info(
@@ -110,6 +74,120 @@ read_mgf_opti <- function(
   )
   log_debug("Using MS level: %d", msLevel)
 
+  blocks <- .read_mgf_blocks(f)
+  n_blocks <- blocks$n_blocks
+  log_info("Total spectra read: %s", n_blocks)
+
+  if (n_blocks == 0L) {
+    return(.make_empty_mgf_df())
+  }
+
+  s_idx <- blocks$begins[seq_len(n_blocks)] + 1L
+  e_idx <- blocks$ends[seq_len(n_blocks)] - 1L
+  lens <- pmax(0L, e_idx - s_idx + 1L)
+  line_idx <- sequence(lens, from = s_idx)
+  block_id <- rep.int(seq_len(n_blocks), lens)
+  inner_lines <- blocks$lines[line_idx]
+  rm(blocks, line_idx)
+
+  non_empty <- nzchar(inner_lines) & !startsWith(inner_lines, "#")
+  if (!all(non_empty)) {
+    inner_lines <- inner_lines[non_empty]
+    block_id <- block_id[non_empty]
+  }
+  if (length(inner_lines) == 0L) {
+    return(.make_empty_mgf_df())
+  }
+
+  eq_pos <- regexpr("=", inner_lines, fixed = TRUE)
+  is_desc <- eq_pos > 0L
+
+  peaks <- .parse_mgf_peak_lists(
+    pk_lines = inner_lines[!is_desc],
+    pk_blocks = block_id[!is_desc],
+    n_blocks = n_blocks
+  )
+  if (is.null(peaks)) {
+    return(.make_empty_mgf_df())
+  }
+
+  res <- .parse_mgf_descriptors(
+    desc_lines = inner_lines[is_desc],
+    desc_blocks = block_id[is_desc],
+    desc_eq = eq_pos[is_desc],
+    valid_blocks = peaks$valid_blocks,
+    n_blocks = n_blocks,
+    mapping = mapping
+  )
+  rm(inner_lines, block_id, eq_pos, is_desc)
+
+  res <- methods::as(object = res, Class = "DataFrame")
+  res$mz <- peaks$mz_list
+  res$intensity <- peaks$int_list
+  res$dataOrigin <- f
+
+  if (!"msLevel" %in% colnames(res)) {
+    res$msLevel <- as.integer(msLevel)
+  }
+
+  res
+}
+
+#' @noRd
+.validate_read_mgf_inputs <- function(f, msLevel) {
+  if (missing(f) || is.null(f) || length(f) == 0L) {
+    cli::cli_abort(
+      "file path 'f' must be provided",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (length(f) != 1L) {
+    cli::cli_abort(
+      "please provide a single MGF file. for multiple files, call this function separately for each.",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (!file.exists(f)) {
+    cli::cli_abort(
+      c("MGF file not found", "x" = f),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (!is.numeric(msLevel) || msLevel < 1L) {
+    cli::cli_abort(
+      c("msLevel must be a positive integer", "x" = as.character(msLevel)),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+}
+
+#' @noRd
+.make_empty_mgf_df <- function() {
+  log_warn(
+    "No spectra with fragment peaks found in file; returning empty result"
+  )
+  empty <- methods::as(
+    data.frame(
+      TITLE = character(0L),
+      precursorMz = numeric(0L),
+      precursorIntensity = numeric(0L),
+      stringsAsFactors = FALSE
+    ),
+    Class = "DataFrame"
+  )
+  empty$mz <- methods::as(list(), Class = "NumericList")
+  empty$intensity <- methods::as(list(), Class = "NumericList")
+  empty$msLevel <- integer(0L)
+  empty$dataOrigin <- character(0L)
+  empty
+}
+
+#' @noRd
+.read_mgf_blocks <- function(f) {
   lines <- readLines(f, warn = FALSE)
   needs_line_trim <- startsWith(lines, " ") |
     startsWith(lines, "\t") |
@@ -141,60 +219,13 @@ read_mgf_opti <- function(
       call = NULL
     )
   }
+  list(lines = lines, begins = begins, ends = ends, n_blocks = n_blocks)
+}
 
-  log_info("Total spectra read: %s", n_blocks)
-
-  make_empty_mgf_df <- function() {
-    log_warn(
-      "No spectra with fragment peaks found in file; returning empty result"
-    )
-    empty <- methods::as(
-      data.frame(
-        TITLE = character(0L),
-        precursorMz = numeric(0L),
-        precursorIntensity = numeric(0L),
-        stringsAsFactors = FALSE
-      ),
-      Class = "DataFrame"
-    )
-    empty$mz <- methods::as(list(), Class = "NumericList")
-    empty$intensity <- methods::as(list(), Class = "NumericList")
-    empty$msLevel <- integer(0L)
-    empty$dataOrigin <- character(0L)
-    empty
-  }
-
-  if (n_blocks == 0L) {
-    return(make_empty_mgf_df())
-  }
-
-  s_idx <- begins[seq_len(n_blocks)] + 1L
-  e_idx <- ends[seq_len(n_blocks)] - 1L
-  lens <- pmax(0L, e_idx - s_idx + 1L)
-
-  line_idx <- sequence(lens, from = s_idx)
-  block_id <- rep.int(seq_len(n_blocks), lens)
-  inner_lines <- lines[line_idx]
-  rm(lines, line_idx)
-
-  non_empty <- nzchar(inner_lines) & !startsWith(inner_lines, "#")
-  if (!all(non_empty)) {
-    inner_lines <- inner_lines[non_empty]
-    block_id <- block_id[non_empty]
-  }
-
-  if (length(inner_lines) == 0L) {
-    return(make_empty_mgf_df())
-  }
-
-  eq_pos <- regexpr("=", inner_lines, fixed = TRUE)
-  is_desc <- eq_pos > 0L
-
-  pk_lines <- inner_lines[!is_desc]
-  pk_blocks <- block_id[!is_desc]
-
+#' @noRd
+.parse_mgf_peak_lists <- function(pk_lines, pk_blocks, n_blocks) {
   if (length(pk_lines) == 0L) {
-    return(make_empty_mgf_df())
+    return(NULL)
   }
 
   sep1 <- regexpr("[ \t]+", pk_lines, perl = TRUE)
@@ -206,43 +237,36 @@ read_mgf_opti <- function(
     sep1_len <- sep1_len[valid_pk_line]
     sep1 <- sep1[valid_pk_line]
   }
-
   if (length(pk_lines) == 0L) {
-    return(make_empty_mgf_df())
+    return(NULL)
   }
 
   mz_str <- substr(pk_lines, 1L, sep1 - 1L)
   rest_str <- substring(pk_lines, sep1 + sep1_len)
-  rm(pk_lines, sep1, sep1_len)
 
   sep2 <- regexpr("[ \t]", rest_str, perl = TRUE)
   has_sep2 <- sep2 > 0L
   if (any(has_sep2)) {
     rest_str[has_sep2] <- substr(rest_str[has_sep2], 1L, sep2[has_sep2] - 1L)
   }
-  rm(sep2, has_sep2)
 
   valid_blocks <- unique(pk_blocks)
   n_sp <- length(valid_blocks)
-
-  if (n_sp < n_blocks) {
-    pk_sp_id <- fastmatch::fmatch(pk_blocks, valid_blocks)
+  pk_sp_id <- if (n_sp < n_blocks) {
+    fastmatch::fmatch(pk_blocks, valid_blocks)
   } else {
-    pk_sp_id <- pk_blocks
+    pk_blocks
   }
 
   mz_all <- as.double(mz_str)
   int_all <- as.double(rest_str)
-  rm(mz_str, rest_str, pk_blocks)
 
-  # Check and fix unsorted m/z within any spectrum block
   if (length(mz_all) > 1L) {
     same_blk <- pk_sp_id[-1L] == pk_sp_id[-length(pk_sp_id)]
     unsorted_edges <- which(same_blk & (mz_all[-1L] < mz_all[-length(mz_all)]))
     if (length(unsorted_edges) > 0L) {
       bad_sp <- unique(pk_sp_id[unsorted_edges + 1L])
-      in_bad <- pk_sp_id %in% bad_sp
-      bad_idx <- which(in_bad)
+      bad_idx <- which(pk_sp_id %in% bad_sp)
       ord <- bad_idx[order(pk_sp_id[bad_idx], mz_all[bad_idx])]
       mz_all[bad_idx] <- mz_all[ord]
       int_all[bad_idx] <- int_all[ord]
@@ -254,21 +278,29 @@ read_mgf_opti <- function(
     levels = as.character(seq_len(n_sp)),
     class = "factor"
   )
-  mz_list <- methods::as(
-    unname(split.default(mz_all, grp_fac)),
-    Class = "NumericList"
+  list(
+    valid_blocks = valid_blocks,
+    mz_list = methods::as(
+      unname(split.default(mz_all, grp_fac)),
+      Class = "NumericList"
+    ),
+    int_list = methods::as(
+      unname(split.default(int_all, grp_fac)),
+      Class = "NumericList"
+    )
   )
-  int_list <- methods::as(
-    unname(split.default(int_all, grp_fac)),
-    Class = "NumericList"
-  )
-  rm(mz_all, int_all, pk_sp_id, grp_fac)
+}
 
-  desc_lines <- inner_lines[is_desc]
-  desc_blocks <- block_id[is_desc]
-  desc_eq <- eq_pos[is_desc]
-  rm(inner_lines, block_id, eq_pos, is_desc)
-
+#' @noRd
+.parse_mgf_descriptors <- function(
+  desc_lines,
+  desc_blocks,
+  desc_eq,
+  valid_blocks,
+  n_blocks,
+  mapping
+) {
+  n_sp <- length(valid_blocks)
   if (n_sp < n_blocks) {
     desc_sp_id <- fastmatch::fmatch(desc_blocks, valid_blocks)
     keep_d <- !is.na(desc_sp_id)
@@ -278,11 +310,9 @@ read_mgf_opti <- function(
   } else {
     desc_sp_id <- desc_blocks
   }
-  rm(desc_blocks)
 
   all_nms <- substr(desc_lines, 1L, desc_eq - 1L)
   all_vals <- substring(desc_lines, desc_eq + 1L)
-  rm(desc_lines, desc_eq)
 
   all_keys <- unique(c(all_nms, "PEPMASS", "PEPMASSINT"))
   n_keys <- length(all_keys)
@@ -301,7 +331,6 @@ read_mgf_opti <- function(
       stringsAsFactors = FALSE
     )
   }
-  rm(all_nms, all_vals, desc_sp_id)
 
   if ("PEPMASS" %in% colnames(res)) {
     pm_raw <- res$PEPMASS
@@ -334,26 +363,19 @@ read_mgf_opti <- function(
     res$PEPMASSINT <- pm_int
   }
 
-  # Format charge field if present
   if ("CHARGE" %in% colnames(res)) {
     res$CHARGE <- .format_charge(res$CHARGE)
   }
 
-  # Map MGF field names to standard spectra variable names
   idx <- match(colnames(res), mapping)
   not_na <- !is.na(idx)
   if (any(not_na)) {
     colnames(res)[not_na] <- names(mapping)[idx][not_na]
   }
 
-  # Convert column types to match core spectra variables
   spv <- Spectra::coreSpectraVariables()
   spv <- spv[!names(spv) %in% c("mz", "intensity")]
-
-  col_names <- colnames(res)
-  spv_names <- names(spv)
-
-  col_matches <- match(col_names, spv_names, nomatch = 0L)
+  col_matches <- match(colnames(res), names(spv), nomatch = 0L)
   needs_conversion <- col_matches > 0L
   if (any(needs_conversion)) {
     res[needs_conversion] <- Map(
@@ -362,17 +384,6 @@ read_mgf_opti <- function(
       spv[col_matches[needs_conversion]]
     )
   }
-
-  # Convert to DataFrame and set up peak lists
-  res <- methods::as(object = res, Class = "DataFrame")
-  res$mz <- mz_list
-  res$intensity <- int_list
-  res$dataOrigin <- f
-
-  if (!"msLevel" %in% colnames(res)) {
-    res$msLevel <- as.integer(msLevel)
-  }
-
   res
 }
 

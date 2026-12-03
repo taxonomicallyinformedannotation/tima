@@ -236,7 +236,6 @@ get_organism_taxonomy_ott <- function(
       call = NULL
     )
   }
-
   if (!"organism" %in% names(df)) {
     cli::cli_abort(
       "data frame must contain an 'organism' column",
@@ -245,21 +244,80 @@ get_organism_taxonomy_ott <- function(
     )
   }
 
-  n_organisms <- nrow(df)
   log_info(
     "Processing %d organism name(s) for OTT taxonomy lookup",
-    n_organisms
+    nrow(df)
   )
 
-  # Clean and prepare organism names on unique values
+  prep <- .prepare_ott_organism_table(df)
+  if (is.null(prep)) {
+    return(.empty_organism_taxonomy_table())
+  }
+  organism_table <- prep$organism_table
+  organisms <- prep$organisms
+
+  if (!.check_ott_api_available(url, length(organism_table$canonical_name))) {
+    return(.empty_organism_taxonomy_table())
+  }
+
+  organism_batches <- .create_batches(organisms, 100L)
+  log_info("Querying OTT API in %d batches", length(organism_batches))
+  taxonomy_matches <- lapply(organism_batches, .query_ott_batch)
+  log_debug("Initial taxonomy queries completed")
+
+  new_matched_otl_exact <- taxonomy_matches |>
+    tidytable::bind_rows() |>
+    tidytable::mutate(tidytable::across(
+      .cols = tidyselect::where(fn = is.logical),
+      .fns = as.character
+    ))
+
+  new_ott_id <- new_matched_otl_exact |>
+    tidytable::filter(!is.na(ott_id)) |>
+    tidytable::distinct(ott_id)
+
+  failed_names <- new_matched_otl_exact$search_string[
+    is.na(new_matched_otl_exact$ott_id)
+  ]
+  if (retry && length(failed_names) > 0L) {
+    retried <- .retry_ott_genus_matches(new_matched_otl_exact, organism_table)
+    new_ott_id <- retried$new_ott_id
+    new_matched_otl_exact <- retried$new_matched_otl_exact
+  }
+
+  if (nrow(new_ott_id) != 0L) {
+    ott_ids <- new_ott_id$ott_id
+    log_info(
+      "Retrieving detailed taxonomy for %d unique OTT IDs",
+      length(ott_ids)
+    )
+    taxon_info <- rotl::taxonomy_taxon_info(
+      ott_ids = ott_ids,
+      include_lineage = TRUE,
+      include_terminal_descendants = TRUE
+    )
+    log_debug("Taxonomy information retrieved successfully")
+    otl <- .build_taxonomy_lineage(
+      taxon_info,
+      rotl::tax_lineage(taxon_info),
+      ott_ids
+    )
+  } else {
+    log_warn("No OTT IDs found, returning empty dataframe")
+    otl <- .create_empty_taxonomy_template()$taxonomy
+  }
+
+  .build_ott_taxonomy_table(otl, new_matched_otl_exact, organism_table)
+}
+
+#' @noRd
+.prepare_ott_organism_table <- function(df) {
   u_org <- unique(df$organism)
   u_org <- u_org[!is.na(u_org)]
   if (length(u_org) == 0L) {
-    return(.empty_organism_taxonomy_table())
+    return(NULL)
   }
   u_org <- unique(trimws(as.character(u_org)))
-  # Hybrid markers (" x ", "\u00D7 ") are removed for the OTT query only;
-  # the output keeps the input name so callers can join back on it.
   query_org <- stri_replace_all_fixed(
     str = u_org,
     pattern = " x ",
@@ -276,15 +334,14 @@ get_organism_taxonomy_ott <- function(
     canonical_name = u_org,
     search_string = tolower(query_org)
   )
-
   organisms <- unique(query_org)
-  n_unique <- length(organisms)
+  log_debug("Cleaned to %d unique organism name(s)", length(organisms))
+  list(organism_table = organism_table, organisms = organisms)
+}
 
-  log_debug("Cleaned to %d unique organism name(s)", n_unique)
-
-  # Test OTT API availability
+#' @noRd
+.check_ott_api_available <- function(url, n_organisms) {
   log_debug("Testing Open Tree of Life API availability")
-
   api_status <- tryCatch(
     {
       url |>
@@ -302,7 +359,6 @@ get_organism_taxonomy_ott <- function(
     }
   )
 
-  # Handle API unavailability
   if (api_status != "OK") {
     log_error(
       "Open Tree of Life API is unavailable (status: %s)",
@@ -311,145 +367,79 @@ get_organism_taxonomy_ott <- function(
     cli::cli_warn(
       c(
         "Open Tree of Life API is unavailable",
-        "i" = "{length(organism_table$canonical_name)} organism(s) left without taxonomy"
+        "i" = "{n_organisms} organism(s) left without taxonomy"
       ),
       class = c("tima_ott_unavailable_warning", "tima_warning")
     )
-    return(.empty_organism_taxonomy_table())
+    return(FALSE)
   }
 
   log_debug("OTT API is available, proceeding with taxonomy queries")
+  TRUE
+}
 
-  # Split into smaller batches to avoid API limits
-  batch_size <- 100L
-  organism_batches <- .create_batches(organisms, batch_size)
+#' @noRd
+.retry_ott_genus_matches <- function(new_matched_otl_exact, organism_table) {
+  log_info("Retrying failed queries using genus names only")
+  successful_matches <- new_matched_otl_exact |>
+    tidytable::filter(!is.na(ott_id))
+  successful_ott_ids <- successful_matches |>
+    tidytable::distinct(ott_id)
 
-  log_info("Querying OTT API in %d batches", length(organism_batches))
+  failed_organisms <- organism_table |>
+    tidytable::filter(!search_string %in% successful_matches$search_string) |>
+    tidytable::mutate(genus_string = .extract_genus_names(search_string))
 
-  # Query OTT API for each batch
-  taxonomy_matches <- lapply(organism_batches, .query_ott_batch)
+  genus_names <- unique(failed_organisms$genus_string)
+  log_info(
+    "Retrying with %d genus names: %s %s",
+    length(genus_names),
+    paste(utils::head(x = genus_names, n = 5L), collapse = ", "),
+    ifelse(test = length(genus_names) > 5, yes = "...", no = "")
+  )
 
-  log_debug("Initial taxonomy queries completed")
-
-  # Combine batch results
-  new_matched_otl_exact <- taxonomy_matches |>
+  genus_batches <- .create_batches(genus_names, 100L)
+  retry_matches <- lapply(genus_batches, .query_ott_batch) |>
     tidytable::bind_rows() |>
+    tidytable::filter(!is.na(ott_id)) |>
     tidytable::mutate(tidytable::across(
       .cols = tidyselect::where(fn = is.logical),
       .fns = as.character
     ))
 
-  new_ott_id <- new_matched_otl_exact |>
-    tidytable::filter(!is.na(ott_id)) |>
+  retry_ott_ids <- retry_matches |>
     tidytable::distinct(ott_id)
+  retry_linked <- failed_organisms |>
+    tidytable::select(tidyselect::all_of(c(
+      "search_string",
+      "genus_string"
+    ))) |>
+    tidytable::inner_join(
+      retry_matches |> tidytable::rename(genus_string = search_string),
+      by = "genus_string"
+    ) |>
+    tidytable::select(-tidyselect::all_of("genus_string"))
 
-  # Retry failed queries with genus-only names if requested. Only names
-  # without an OTT id failed; several names may share one id (synonyms)
-  failed_names <- new_matched_otl_exact$search_string[
-    is.na(new_matched_otl_exact$ott_id)
-  ]
-  if (retry && length(failed_names) > 0L) {
-    log_info("Retrying failed queries using genus names only")
-
-    # Keep successfully matched results
-    successful_matches <- new_matched_otl_exact |>
-      tidytable::filter(!is.na(ott_id))
-
-    successful_ott_ids <- successful_matches |>
-      tidytable::distinct(ott_id)
-
-    # Identify failed organism names, keeping their full search string so
-    # genus matches can be linked back to them
-    failed_organisms <- organism_table |>
-      tidytable::filter(
-        !search_string %in% successful_matches$search_string
-      ) |>
-      tidytable::mutate(
-        genus_string = .extract_genus_names(search_string)
-      )
-
-    genus_names <- unique(failed_organisms$genus_string)
-
-    log_info(
-      "Retrying with %d genus names: %s %s",
-      length(genus_names),
-      paste(utils::head(x = genus_names, n = 5L), collapse = ", "),
-      ifelse(test = length(genus_names) > 5, yes = "...", no = "")
-    )
-
-    # Query OTT API with genus names only
-    batch_size <- 100L
-    genus_batches <- .create_batches(genus_names, batch_size)
-
-    retry_matches <- lapply(genus_batches, .query_ott_batch) |>
-      tidytable::bind_rows() |>
-      tidytable::filter(!is.na(ott_id)) |>
-      tidytable::mutate(tidytable::across(
-        .cols = tidyselect::where(fn = is.logical),
-        .fns = as.character
-      ))
-
-    retry_ott_ids <- retry_matches |>
-      tidytable::distinct(ott_id)
-
-    # Attach each genus match to the organisms it was retried for
-    retry_linked <- failed_organisms |>
-      tidytable::select(tidyselect::all_of(c(
-        "search_string",
-        "genus_string"
-      ))) |>
-      tidytable::inner_join(
-        retry_matches |>
-          tidytable::rename(genus_string = search_string),
-        by = "genus_string"
-      ) |>
-      tidytable::select(-tidyselect::all_of("genus_string"))
-
-    # Combine original and retry results
-    new_ott_id <- tidytable::bind_rows(successful_ott_ids, retry_ott_ids) |>
-      tidytable::distinct()
-    new_matched_otl_exact <- tidytable::bind_rows(
+  log_debug(
+    "Retry complete: %d additional matches found",
+    nrow(retry_ott_ids)
+  )
+  list(
+    new_ott_id = tidytable::bind_rows(successful_ott_ids, retry_ott_ids) |>
+      tidytable::distinct(),
+    new_matched_otl_exact = tidytable::bind_rows(
       successful_matches,
       retry_linked
     )
+  )
+}
 
-    log_debug(
-      "Retry complete: %d additional matches found",
-      nrow(retry_ott_ids)
-    )
-  }
-
-  # Retrieve detailed taxonomy information
-  if (nrow(new_ott_id) != 0) {
-    ott_ids <- new_ott_id$ott_id
-
-    log_info(
-      "Retrieving detailed taxonomy for %d unique OTT IDs",
-      length(ott_ids)
-    )
-
-    # Query OTT API for detailed taxonomic information
-    # SSL verification disabled due to rotl package issue #147
-    # httr is an indirect dependency via rotl, so always available here
-    taxon_info <- rotl::taxonomy_taxon_info(
-      ott_ids = ott_ids,
-      include_lineage = TRUE,
-      include_terminal_descendants = TRUE
-    )
-
-    log_debug("Taxonomy information retrieved successfully")
-
-    taxon_lineage <- taxon_info |>
-      rotl::tax_lineage()
-
-    otl <- .build_taxonomy_lineage(taxon_info, taxon_lineage, ott_ids)
-  } else {
-    log_warn("No OTT IDs found, returning empty dataframe")
-    empty_template <- .create_empty_taxonomy_template()
-    otl <- empty_template$taxonomy
-  }
-
-  # Join organism names with taxonomy data
+#' @noRd
+.build_ott_taxonomy_table <- function(
+  otl,
+  new_matched_otl_exact,
+  organism_table
+) {
   valid_ranks <- c(
     "domain",
     "kingdom",
@@ -473,6 +463,7 @@ get_organism_taxonomy_ott <- function(
   if (!any(keep_otl)) {
     return(.empty_organism_taxonomy_table())
   }
+
   otl_sub_id <- otl$id[keep_otl]
   otl_sub_rank <- otl$rank[keep_otl]
   otl_sub_name <- as.character(otl$name[keep_otl])
@@ -485,20 +476,20 @@ get_organism_taxonomy_ott <- function(
       nomatch = 0L
     ) >
       0L
-  m_ss <- new_matched_otl_exact$search_string[keep_m]
-  m_ott <- new_matched_otl_exact$ott_id[keep_m]
-
   joined_orgs <- tidytable::inner_join(
     organism_table,
-    tidytable::tidytable(search_string = m_ss, ott_id = m_ott),
+    tidytable::tidytable(
+      search_string = new_matched_otl_exact$search_string[keep_m],
+      ott_id = new_matched_otl_exact$ott_id[keep_m]
+    ),
     by = "search_string"
   )
   if (nrow(joined_orgs) == 0L) {
     return(.empty_organism_taxonomy_table())
   }
+
   cn_vec <- joined_orgs$canonical_name
   ott_vec <- joined_orgs$ott_id
-
   ord_org <- order(cn_vec, ott_vec)
   cn_vec <- cn_vec[ord_org]
   ott_vec <- ott_vec[ord_org]
@@ -518,7 +509,6 @@ get_organism_taxonomy_ott <- function(
     names(.OTT_RANK_COL_MAP),
     unname(.OTT_RANK_COL_MAP)
   )
-
   n_rk <- length(target_ranks)
   u_otts <- unique(ott_vec)
   n_uo <- length(u_otts)
@@ -534,15 +524,11 @@ get_organism_taxonomy_ott <- function(
   ott_u_id <- if (n_uo > 0L) fastmatch::fmatch(ott_vec, u_otts) else integer(0L)
   rk_cols <- lapply(seq_len(n_rk), function(j) rk_mat[ott_u_id, j])
   names(rk_cols) <- names(target_ranks)
-  out_list <- c(
-    list(
-      organism_name = cn_vec,
-      organism_taxonomy_ottid = ott_vec
-    ),
-    rk_cols
-  )
-  biological_metadata <- tidytable::as_tidytable(out_list)
 
+  biological_metadata <- tidytable::as_tidytable(c(
+    list(organism_name = cn_vec, organism_taxonomy_ottid = ott_vec),
+    rk_cols
+  ))
   log_info("Got OTTaxonomy!")
   biological_metadata
 }
