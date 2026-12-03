@@ -320,38 +320,173 @@ NULL
     return(NULL)
   }
 
-  # Identify InChIKeys that appear at rank 1 across distinct RT windows
   r1_cids <- base_rt_cid[r1_rows]
   r1_fids <- fids[r1_rows]
   has_row_rt <- !is.null(row_rt) && any(is.finite(row_rt[r1_rows]))
-  if (has_row_rt) {
-    r1_rts <- row_rt[r1_rows]
-    dup_r1_iks <- unique(r1_iks[duplicated(r1_iks)])
-    sub_r1 <- which(r1_iks %in% dup_r1_iks & is.finite(r1_rts))
-    s_ik <- r1_iks[sub_r1]
-    s_rt <- r1_rts[sub_r1]
-    ord_min <- order(s_ik, s_rt, method = "radix")
-    ord_max <- order(s_ik, -s_rt, method = "radix")
-    u_min <- !duplicated(s_ik[ord_min])
-    u_max <- !duplicated(s_ik[ord_max])
-    u_iks <- s_ik[ord_min][u_min]
-    span_rt <- s_rt[ord_max][u_max] - s_rt[ord_min][u_min]
-    conflict_iks <- sort(u_iks[span_rt > rt_tolerance + 1e-12])
-  } else {
-    u_r1_pair <- !duplicated(paste(r1_iks, r1_cids, sep = "\r"))
-    r1_iks_distinct <- r1_iks[u_r1_pair]
-    conflict_iks <- sort(unique(r1_iks_distinct[duplicated(r1_iks_distinct)]))
-  }
+  r1_rts <- if (has_row_rt) row_rt[r1_rows] else NULL
+  conflict_iks <- .find_cross_rt_conflict_iks(
+    r1_iks = r1_iks,
+    r1_cids = r1_cids,
+    r1_rts = r1_rts,
+    has_row_rt = has_row_rt,
+    rt_tolerance = rt_tolerance
+  )
   if (length(conflict_iks) == 0L) {
     return(NULL)
   }
 
-  # Expand conflict closure over features using bounded top-rank candidates
-  # so low-rank candidates never trigger cascading percolation across the dataset.
   active_fids <- sort(unique(r1_fids[r1_iks %in% conflict_iks]))
   valid_rows <- which(valid_ik & !is.na(base_rt_cid) & col_rk <= 8L)
-  v_fids <- fids[valid_rows]
+  closure <- .expand_cross_rt_conflict_closure(
+    active_fids = active_fids,
+    valid_rows = valid_rows,
+    fids = fids,
+    iks = iks,
+    base_rt_cid = base_rt_cid,
+    col_rk = col_rk,
+    row_prio_rank = row_prio_rank,
+    row_weights = row_weights,
+    row_rt = row_rt,
+    has_row_rt = has_row_rt,
+    rt_tolerance = rt_tolerance,
+    r1_iks = r1_iks,
+    r1_fids = r1_fids,
+    r1_cids = r1_cids,
+    r1_rts = r1_rts
+  )
 
+  active_fids <- closure$active_fids
+  u_orig_cid <- closure$cid_base_map
+  max_cid <- max(base_rt_cid, na.rm = TRUE)
+  dup_mask <- duplicated(u_orig_cid)
+  u_orig_cid[dup_mask] <- max_cid + seq_len(sum(dup_mask))
+  af_new_cid <- u_orig_cid[closure$af_local_cid]
+  rt_cid <- af_new_cid[fastmatch::fmatch(fids, active_fids)]
+
+  kept_keys <- closure$cid_ik_key[closure$u_cid_ik][closure$keep_u]
+  act_rows <- closure$v_rows_s[closure$cid_ik_key %in% kept_keys]
+  act_iks <- sort(unique(iks[act_rows]))
+  m_all <- length(act_iks)
+  ik_pos <- fastmatch::fmatch(iks[act_rows], act_iks)
+  act_local_cid <- closure$af_local_cid[fastmatch::fmatch(
+    fids[act_rows],
+    active_fids
+  )]
+  comp_id <- max(closure$comp_cid)
+
+  active_cids <- sort(unique(u_orig_cid))
+  k_all <- length(active_cids)
+  target_iks_by_cid <- stats::setNames(
+    vector("list", k_all),
+    as.character(active_cids)
+  )
+  optimal_cids_by_ik <- stats::setNames(
+    replicate(m_all, integer(0L), simplify = FALSE),
+    act_iks
+  )
+  holder_fids_by_ik <- stats::setNames(
+    replicate(m_all, character(0L), simplify = FALSE),
+    act_iks
+  )
+
+  rows_by_comp <- split(
+    seq_along(act_rows),
+    factor(closure$comp_cid[act_local_cid], levels = seq_len(comp_id))
+  )
+
+  comp_sols <- lapply(seq_len(comp_id), function(cc) {
+    .solve_cross_rt_component(
+      c_idx = rows_by_comp[[cc]],
+      act_rows = act_rows,
+      rt_cid = rt_cid,
+      active_cids = active_cids,
+      ik_pos = ik_pos,
+      act_iks = act_iks,
+      fids = fids,
+      row_weights = row_weights,
+      row_prio_rank = row_prio_rank
+    )
+  })
+
+  all_ci_global <- unlist(
+    lapply(comp_sols, `[[`, "sub_ci_global"),
+    use.names = FALSE
+  )
+  target_iks_by_cid[all_ci_global] <- unlist(
+    lapply(comp_sols, `[[`, "target_iks"),
+    recursive = FALSE,
+    use.names = FALSE
+  )
+  all_ik_idx <- unlist(
+    lapply(comp_sols, `[[`, "ik_indices"),
+    use.names = FALSE
+  )
+  optimal_cids_by_ik[all_ik_idx] <- unlist(
+    lapply(comp_sols, `[[`, "opt_cids"),
+    recursive = FALSE,
+    use.names = FALSE
+  )
+  holder_fids_by_ik[all_ik_idx] <- unlist(
+    lapply(comp_sols, `[[`, "holders"),
+    recursive = FALSE,
+    use.names = FALSE
+  )
+
+  list(
+    rt_cid = rt_cid,
+    active_cids = active_cids,
+    active_fids = active_fids,
+    target_iks_by_cid = target_iks_by_cid,
+    optimal_cids_by_ik = optimal_cids_by_ik,
+    holder_fids_by_ik = holder_fids_by_ik
+  )
+}
+
+#' @noRd
+.find_cross_rt_conflict_iks <- function(
+  r1_iks,
+  r1_cids,
+  r1_rts,
+  has_row_rt,
+  rt_tolerance
+) {
+  if (!has_row_rt) {
+    u_r1_pair <- !duplicated(paste(r1_iks, r1_cids, sep = "\r"))
+    r1_iks_distinct <- r1_iks[u_r1_pair]
+    return(sort(unique(r1_iks_distinct[duplicated(r1_iks_distinct)])))
+  }
+  dup_r1_iks <- unique(r1_iks[duplicated(r1_iks)])
+  sub_r1 <- which(r1_iks %in% dup_r1_iks & is.finite(r1_rts))
+  s_ik <- r1_iks[sub_r1]
+  s_rt <- r1_rts[sub_r1]
+  ord_min <- order(s_ik, s_rt, method = "radix")
+  ord_max <- order(s_ik, -s_rt, method = "radix")
+  u_min <- !duplicated(s_ik[ord_min])
+  u_max <- !duplicated(s_ik[ord_max])
+  u_iks <- s_ik[ord_min][u_min]
+  span_rt <- s_rt[ord_max][u_max] - s_rt[ord_min][u_min]
+  sort(u_iks[span_rt > rt_tolerance + 1e-12])
+}
+
+#' @noRd
+.expand_cross_rt_conflict_closure <- function(
+  active_fids,
+  valid_rows,
+  fids,
+  iks,
+  base_rt_cid,
+  col_rk,
+  row_prio_rank,
+  row_weights,
+  row_rt,
+  has_row_rt,
+  rt_tolerance,
+  r1_iks,
+  r1_fids,
+  r1_cids,
+  r1_rts
+) {
+  v_fids <- fids[valid_rows]
   iter <- 0L
   repeat {
     iter <- iter + 1L
@@ -359,15 +494,12 @@ NULL
     n_af <- length(active_fids)
     af_pos_v <- fastmatch::fmatch(fids[af_v_rows], active_fids)
 
-    # Group co-eluting active features that share a rank-1 InChIKey into the
-    # same RT cluster while keeping features with unrelated rank-1 InChIKeys separate.
     af_r1_rows <- af_v_rows[col_rk[af_v_rows] == 1L]
     af_r1_iks <- sort(unique(iks[af_r1_rows]))
     n_r1_ik <- length(af_r1_iks)
     r1_af_pos <- fastmatch::fmatch(fids[af_r1_rows], active_fids)
     r1_ik_pos <- fastmatch::fmatch(iks[af_r1_rows], af_r1_iks)
-    r1_edge_key <- (r1_af_pos - 1L) * n_r1_ik + r1_ik_pos
-    u_r1_edge <- !duplicated(r1_edge_key)
+    u_r1_edge <- !duplicated((r1_af_pos - 1L) * n_r1_ik + r1_ik_pos)
     g_r1 <- igraph::make_graph(
       edges = rbind(r1_af_pos[u_r1_edge], n_af + r1_ik_pos[u_r1_edge]),
       n = n_af + n_r1_ik,
@@ -388,6 +520,7 @@ NULL
       af_local_cid[ord_af] <- cid_ord
       n_cids <- max(af_local_cid)
     } else {
+      af_rt <- NULL
       r1_cid_key <- paste(af_base_cid, r1_comp_af, sep = ":")
       u_r1_cid <- unique(r1_cid_key)
       af_local_cid <- fastmatch::fmatch(r1_cid_key, u_r1_cid)
@@ -395,7 +528,6 @@ NULL
     }
     v_local_cid <- af_local_cid[af_pos_v]
 
-    # Rank distinct (local_cid, ik) pairs within each local_cid by best weight
     ord_v <- order(
       v_local_cid,
       -row_weights[af_v_rows],
@@ -487,193 +619,139 @@ NULL
     active_fids <- merged_fids
   }
 
-  # Assign distinct rt_cid integers to split co-eluting clusters
-  u_orig_cid <- cid_base_map
-  max_cid <- max(base_rt_cid, na.rm = TRUE)
-  dup_mask <- duplicated(u_orig_cid)
-  u_orig_cid[dup_mask] <- max_cid + seq_len(sum(dup_mask))
-  af_new_cid <- u_orig_cid[af_local_cid]
-  in_af <- fastmatch::fmatch(fids, active_fids)
-  rt_cid <- af_new_cid[in_af]
-
-  kept_keys <- cid_ik_key[u_cid_ik][keep_u]
-  act_rows <- v_rows_s[cid_ik_key %in% kept_keys]
-  act_iks <- sort(unique(iks[act_rows]))
-  m_all <- length(act_iks)
-  ik_pos <- fastmatch::fmatch(iks[act_rows], act_iks)
-  act_local_cid <- af_local_cid[fastmatch::fmatch(fids[act_rows], active_fids)]
-  comp_id <- max(comp_cid)
-
-  active_cids <- sort(unique(u_orig_cid))
-  k_all <- length(active_cids)
-
-  target_iks_by_cid <- stats::setNames(
-    vector("list", k_all),
-    as.character(active_cids)
+  list(
+    active_fids = active_fids,
+    af_local_cid = af_local_cid,
+    cid_base_map = cid_base_map,
+    cid_ik_key = cid_ik_key,
+    u_cid_ik = u_cid_ik,
+    keep_u = keep_u,
+    v_rows_s = v_rows_s,
+    comp_cid = comp_cid
   )
-  optimal_cids_by_ik <- stats::setNames(
-    replicate(m_all, integer(0L), simplify = FALSE),
-    act_iks
-  )
-  holder_fids_by_ik <- stats::setNames(
-    replicate(m_all, character(0L), simplify = FALSE),
-    act_iks
-  )
+}
 
-  rows_by_comp <- split(
-    seq_along(act_rows),
-    factor(comp_cid[act_local_cid], levels = seq_len(comp_id))
+#' @noRd
+.solve_cross_rt_component <- function(
+  c_idx,
+  act_rows,
+  rt_cid,
+  active_cids,
+  ik_pos,
+  act_iks,
+  fids,
+  row_weights,
+  row_prio_rank
+) {
+  c_rows <- act_rows[c_idx]
+  sub_cids <- sort(unique(rt_cid[c_rows]))
+  sub_ci_global <- fastmatch::fmatch(sub_cids, active_cids)
+  sub_js <- sort(unique(ik_pos[c_idx]))
+  k_sub <- length(sub_cids)
+  m_sub <- length(sub_js)
+  sub_cid_pos <- fastmatch::fmatch(rt_cid[c_rows], sub_cids)
+  sub_ik_pos <- fastmatch::fmatch(ik_pos[c_idx], sub_js)
+
+  ord_c <- order(
+    -row_weights[c_rows],
+    row_prio_rank[c_rows],
+    method = "radix"
   )
+  c_rows_s <- c_rows[ord_c]
+  cell_idx <- (sub_ik_pos[ord_c] - 1L) * k_sub + sub_cid_pos[ord_c]
+  best_keep <- !duplicated(cell_idx)
+  best_cells <- cell_idx[best_keep]
+  best_rows <- c_rows_s[best_keep]
+  sub_w <- matrix(-Inf, nrow = k_sub, ncol = m_sub)
+  sub_best_row <- matrix(NA_integer_, nrow = k_sub, ncol = m_sub)
+  sub_w[best_cells] <- row_weights[best_rows]
+  sub_best_row[best_cells] <- best_rows
 
-  comp_sols <- lapply(seq_len(comp_id), function(cc) {
-    c_idx <- rows_by_comp[[cc]]
-    c_rows <- act_rows[c_idx]
-    sub_cids <- sort(unique(rt_cid[c_rows]))
-    sub_ci_global <- fastmatch::fmatch(sub_cids, active_cids)
-    sub_js <- sort(unique(ik_pos[c_idx]))
-    k_sub <- length(sub_cids)
-    m_sub <- length(sub_js)
-    sub_cid_pos <- fastmatch::fmatch(rt_cid[c_rows], sub_cids)
-    sub_ik_pos <- fastmatch::fmatch(ik_pos[c_idx], sub_js)
+  col_keys <- do.call(
+    paste,
+    c(lapply(seq_len(k_sub), function(i) sub_w[i, ]), list(sep = ";"))
+  )
+  u_keys <- unique(col_keys)
+  col_grp <- fastmatch::fmatch(col_keys, u_keys)
+  n_grp <- length(u_keys)
+  rep_cols <- unlist(
+    lapply(seq_len(n_grp), function(g) {
+      g_cols <- which(col_grp == g)
+      g_cols[seq_len(min(length(g_cols), k_sub))]
+    }),
+    use.names = FALSE
+  )
+  red_w <- sub_w[, rep_cols, drop = FALSE]
+  red_grp <- col_grp[rep_cols]
+  first_rep <- match(seq_len(n_grp), red_grp)
 
-    ord_c <- order(
-      -row_weights[c_rows],
-      row_prio_rank[c_rows],
-      method = "radix"
+  red_match <- .solve_bipartite_max_weight(red_w)
+  rc_red <- attr(red_match, "reduced_cost")
+  tight_dummy <- attr(red_match, "reduced_cost_dummy") <= 1e-9
+  tight_red <- is.finite(red_w) & (rc_red <= 1e-9)
+  repeat {
+    deg1_rows <- which(
+      rowSums(tight_red) == 1L & !tight_dummy & !is.na(red_match)
     )
-    c_rows_s <- c_rows[ord_c]
-    cell_idx <- (sub_ik_pos[ord_c] - 1L) * k_sub + sub_cid_pos[ord_c]
-    best_keep <- !duplicated(cell_idx)
-    best_cells <- cell_idx[best_keep]
-    best_rows <- c_rows_s[best_keep]
-    sub_w <- matrix(-Inf, nrow = k_sub, ncol = m_sub)
-    sub_best_row <- matrix(NA_integer_, nrow = k_sub, ncol = m_sub)
-    sub_w[best_cells] <- row_weights[best_rows]
-    sub_best_row[best_cells] <- best_rows
-
-    # Collapse columns with identical weight profiles across the component rows
-    col_keys <- do.call(
-      paste,
-      c(lapply(seq_len(k_sub), function(i) sub_w[i, ]), list(sep = ";"))
-    )
-    u_keys <- unique(col_keys)
-    col_grp <- fastmatch::fmatch(col_keys, u_keys)
-    n_grp <- length(u_keys)
-    rep_cols <- unlist(
-      lapply(seq_len(n_grp), function(g) {
-        g_cols <- which(col_grp == g)
-        g_cols[seq_len(min(length(g_cols), k_sub))]
-      }),
-      use.names = FALSE
-    )
-    red_w <- sub_w[, rep_cols, drop = FALSE]
-    red_grp <- col_grp[rep_cols]
-    first_rep <- match(seq_len(n_grp), red_grp)
-
-    red_match <- .solve_bipartite_max_weight(red_w)
-    rc_red <- attr(red_match, "reduced_cost")
-    tight_dummy <- attr(red_match, "reduced_cost_dummy") <= 1e-9
-    tight_red <- is.finite(red_w) & (rc_red <= 1e-9)
-    repeat {
-      deg1_rows <- which(
-        rowSums(tight_red) == 1L & !tight_dummy & !is.na(red_match)
-      )
-      c_idx_d1 <- red_match[deg1_rows]
-      n_before <- sum(tight_red)
-      tight_red[, c_idx_d1] <- FALSE
-      tight_red[cbind(deg1_rows, c_idx_d1)] <- TRUE
-      if (sum(tight_red) == n_before) {
-        break
-      }
+    c_idx_d1 <- red_match[deg1_rows]
+    n_before <- sum(tight_red)
+    tight_red[, c_idx_d1] <- FALSE
+    tight_red[cbind(deg1_rows, c_idx_d1)] <- TRUE
+    if (sum(tight_red) == n_before) {
+      break
     }
-    w_star <- .bipartite_matching_weight(red_w, red_match)
-    tol <- 1e-13 * max(1, abs(w_star))
+  }
+  w_star <- .bipartite_matching_weight(red_w, red_match)
+  tol <- 1e-13 * max(1, abs(w_star))
 
-    opt_grp <- matrix(FALSE, nrow = k_sub, ncol = n_grp)
-    ok_m <- which(!is.na(red_match))
-    opt_grp[cbind(ok_m, red_grp[red_match[ok_m]])] <- TRUE
-    cand_pairs <- which(
-      !opt_grp & tight_red[, first_rep, drop = FALSE],
-      arr.ind = TRUE
-    )
-    if (nrow(cand_pairs) > 0L && nrow(cand_pairs) <= 32L) {
-      is_opt_pair <- vapply(
-        seq_len(nrow(cand_pairs)),
-        function(p_idx) {
-          ii <- cand_pairs[p_idx, 1L]
-          g <- cand_pairs[p_idx, 2L]
-          r_col <- first_rep[[g]]
-          w_rem <- if (ncol(red_w) == 1L) {
-            0
-          } else {
-            sub_w_rem <- red_w[-ii, -r_col, drop = FALSE]
-            rem_match <- .solve_bipartite_max_weight(sub_w_rem)
-            .bipartite_matching_weight(sub_w_rem, rem_match)
-          }
-          (w_star - (red_w[ii, r_col] + w_rem)) <= tol
-        },
-        logical(1L)
-      )
-      opt_grp[cand_pairs[is_opt_pair, , drop = FALSE]] <- TRUE
-    }
-    opt_edge <- opt_grp[, col_grp, drop = FALSE]
-    pos_jj <- which(colSums(opt_edge) > 0L)
-
-    list(
-      sub_ci_global = sub_ci_global,
-      target_iks = lapply(
-        seq_len(k_sub),
-        function(ii) act_iks[sub_js[which(opt_edge[ii, ])]]
-      ),
-      ik_indices = sub_js[pos_jj],
-      opt_cids = lapply(
-        pos_jj,
-        function(jj) sub_cids[which(opt_edge[, jj])]
-      ),
-      holders = lapply(
-        pos_jj,
-        function(jj) {
-          opt_ii <- which(opt_edge[, jj])
-          stats::setNames(
-            fids[sub_best_row[cbind(opt_ii, jj)]],
-            as.character(sub_cids[opt_ii])
-          )
+  opt_grp <- matrix(FALSE, nrow = k_sub, ncol = n_grp)
+  ok_m <- which(!is.na(red_match))
+  opt_grp[cbind(ok_m, red_grp[red_match[ok_m]])] <- TRUE
+  cand_pairs <- which(
+    !opt_grp & tight_red[, first_rep, drop = FALSE],
+    arr.ind = TRUE
+  )
+  if (nrow(cand_pairs) > 0L && nrow(cand_pairs) <= 32L) {
+    is_opt_pair <- vapply(
+      seq_len(nrow(cand_pairs)),
+      function(p_idx) {
+        ii <- cand_pairs[p_idx, 1L]
+        g <- cand_pairs[p_idx, 2L]
+        r_col <- first_rep[[g]]
+        w_rem <- if (ncol(red_w) == 1L) {
+          0
+        } else {
+          sub_w_rem <- red_w[-ii, -r_col, drop = FALSE]
+          rem_match <- .solve_bipartite_max_weight(sub_w_rem)
+          .bipartite_matching_weight(sub_w_rem, rem_match)
         }
-      )
+        (w_star - (red_w[ii, r_col] + w_rem)) <= tol
+      },
+      logical(1L)
     )
-  })
-
-  all_ci_global <- unlist(
-    lapply(comp_sols, `[[`, "sub_ci_global"),
-    use.names = FALSE
-  )
-  target_iks_by_cid[all_ci_global] <- unlist(
-    lapply(comp_sols, `[[`, "target_iks"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
-  all_ik_idx <- unlist(
-    lapply(comp_sols, `[[`, "ik_indices"),
-    use.names = FALSE
-  )
-  optimal_cids_by_ik[all_ik_idx] <- unlist(
-    lapply(comp_sols, `[[`, "opt_cids"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
-  holder_fids_by_ik[all_ik_idx] <- unlist(
-    lapply(comp_sols, `[[`, "holders"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
+    opt_grp[cand_pairs[is_opt_pair, , drop = FALSE]] <- TRUE
+  }
+  opt_edge <- opt_grp[, col_grp, drop = FALSE]
+  pos_jj <- which(colSums(opt_edge) > 0L)
 
   list(
-    rt_cid = rt_cid,
-    active_cids = active_cids,
-    active_fids = active_fids,
-    target_iks_by_cid = target_iks_by_cid,
-    optimal_cids_by_ik = optimal_cids_by_ik,
-    holder_fids_by_ik = holder_fids_by_ik
+    sub_ci_global = sub_ci_global,
+    target_iks = lapply(
+      seq_len(k_sub),
+      function(ii) act_iks[sub_js[which(opt_edge[ii, ])]]
+    ),
+    ik_indices = sub_js[pos_jj],
+    opt_cids = lapply(pos_jj, function(jj) sub_cids[which(opt_edge[, jj])]),
+    holders = lapply(
+      pos_jj,
+      function(jj) {
+        opt_ii <- which(opt_edge[, jj])
+        stats::setNames(
+          fids[sub_best_row[cbind(opt_ii, jj)]],
+          as.character(sub_cids[opt_ii])
+        )
+      }
+    )
   )
 }
 
