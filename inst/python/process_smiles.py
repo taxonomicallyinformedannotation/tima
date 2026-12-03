@@ -140,7 +140,11 @@ def validate_output_file(
     output_file: str, *, _logger: logging.Logger | None = None
 ) -> Path:
     """Ensure the parent directory of the output path exists and is writable."""
+    if not output_file or not str(output_file).strip():
+        raise FileValidationError("Output file path must be non-empty")
     path = Path(output_file)
+    if path.exists() and path.is_dir():
+        raise FileValidationError(f"Output path is a directory: {output_file}")
     out_dir = path.parent
     if not out_dir.exists():
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -186,6 +190,8 @@ def process_molecule(mol: Any, original_smiles: str) -> list[Any] | None:
     try:
         # Clone before standardizing/stripping stereo so callers keep their Mol intact.
         m = standardizer.standardize_mol(Mol(mol))
+        if m is None:
+            return None
 
         smiles = MolToSmiles(m)
         inchikey = MolToInchiKey(m)
@@ -205,7 +211,7 @@ def process_molecule(mol: Any, original_smiles: str) -> list[Any] | None:
             smiles_no_stereo,
             xlogp,
         ]
-    except (RuntimeError, ValueError, TypeError) as e:
+    except (RuntimeError, ValueError, TypeError, AttributeError) as e:
         logger.warning(f"Failed to process SMILES '{original_smiles}': {e}")
         return None
 
@@ -278,6 +284,13 @@ def process_smiles(
         num_workers, batch_size, progress_interval, _logger=log
     )
 
+    if input_path.stat().st_size == 0:
+        log.warning("Input SMILES file is empty; writing header-only output")
+        with open_output_file(output_path) as f:
+            writer = csv.writer(f)
+            writer.writerow(OUTPUT_COLUMNS)
+        return 0
+
     try:
         supplier = SmilesMolSupplier(str(input_path), nameColumn=-1)
         log.info("SMILES supplier initialized")
@@ -285,6 +298,7 @@ def process_smiles(
         raise SmilesProcessingError(f"Failed to load SMILES file: {e}") from e
 
     molecules_processed = 0
+    molecules_invalid = 0
 
     with open_output_file(output_path) as f:
         writer = csv.writer(f)
@@ -294,23 +308,32 @@ def process_smiles(
         originals: list[str] = []
 
         with ThreadPoolExecutor(max_workers=num_workers) as executor:
-            for i, mol in enumerate(supplier):
-                if mol:
-                    batch.append(mol)
-                    originals.append(supplier.GetItemText(i))
+            try:
+                for i, mol in enumerate(supplier):
+                    if mol:
+                        batch.append(mol)
+                        originals.append(supplier.GetItemText(i).strip())
 
-                    if len(batch) >= batch_size:
-                        molecules_processed += process_batch(
-                            executor,
-                            batch,
-                            originals,
-                            writer,
-                            molecules_processed,
-                            progress_interval,
-                            _logger=log,
-                        )
-                        batch.clear()
-                        originals.clear()
+                        if len(batch) >= batch_size:
+                            molecules_processed += process_batch(
+                                executor,
+                                batch,
+                                originals,
+                                writer,
+                                molecules_processed,
+                                progress_interval,
+                                _logger=log,
+                            )
+                            batch.clear()
+                            originals.clear()
+                    else:
+                        molecules_invalid += 1
+            except RuntimeError as e:
+                if "ran out of lines" not in str(e):
+                    raise SmilesProcessingError(
+                        f"Failed while reading SMILES records: {e}"
+                    ) from e
+                log.info("Input SMILES file contained no data rows")
 
             if batch:
                 molecules_processed += process_batch(
@@ -323,6 +346,8 @@ def process_smiles(
                     _logger=log,
                 )
 
+    if molecules_invalid > 0:
+        log.warning(f"Skipped {molecules_invalid} invalid SMILES record(s)")
     log.info(f"Processing complete. Total molecules processed: {molecules_processed}")
     return molecules_processed
 
