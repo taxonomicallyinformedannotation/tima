@@ -1,0 +1,448 @@
+#' Normalize mzTab scalar strings (NA / empty -> "null")
+#' @noRd
+.mztab_norm_scalar <- function(x) {
+  x <- if (is.character(x)) x else as.character(x)
+  bad <- is.na(x) | !nzchar(x)
+  if (any(bad)) {
+    x[bad] <- "null"
+  }
+  x
+}
+
+#' Shared length-bucket pipe-concatenation helper for contiguous sorted runs
+#' @noRd
+.mztab_paste_grouped_runs <- function(lookup_refs, u_fid, idx1, grp_len, vals) {
+  Reduce(
+    function(cur_refs, L) {
+      f_pos <- which(grp_len == L)
+      f_ids_L <- u_fid[f_pos]
+      starts <- idx1[f_pos]
+      cols_L <- lapply(0L:(L - 1L), function(off) vals[starts + off])
+      cur_refs[f_ids_L] <- do.call(paste, c(cols_L, list(sep = "|")))
+      cur_refs
+    },
+    sort(unique(grp_len)),
+    init = lookup_refs
+  )
+}
+
+#' Map a TIMA candidate_library string to an mzTab-M Param for identification_method.
+#'
+#' The mzTab-M spec requires `identification_method` to be a CV Param
+#' `[cv_label, accession, name, value]`.  TIMA evidence items originate from
+#' different upstream sources; this function maps known patterns to the most
+#' appropriate Param.
+#'
+#' @include logs_utils.R
+#' @include safe_fread.R
+#' @include create_dir.R
+#' @param lib Character vector of `candidate_library` values.
+#' @return Character vector of mzTab Param strings.
+#' @keywords internal
+.mztab_library_to_identification_method <- function(lib) {
+  lib_chr <- as.character(lib)
+  if (length(lib_chr) == 0L) {
+    return(character(0))
+  }
+  u_lib <- unique(lib_chr)
+  u_trimmed <- trimws(u_lib)
+  u_out <- ifelse(
+    grepl("^\\[.*,.*,.*,.*\\]$", u_trimmed),
+    u_trimmed,
+    tidytable::case_when(
+      grepl("sirius", u_lib, ignore.case = TRUE) ~
+        "[, , SIRIUS in-silico structure elucidation, ]",
+      grepl("gnps", u_lib, ignore.case = TRUE) ~
+        "[, , GNPS spectral library matching, ]",
+      grepl("mzmine|mztab", u_lib, ignore.case = TRUE) ~
+        "[, , spectral library matching, ]",
+      grepl("spectral|library|ms2|msms", u_lib, ignore.case = TRUE) ~
+        "[, , spectral library matching, ]",
+      grepl("ms1|exact.mass", u_lib, ignore.case = TRUE) ~
+        "[, , exact mass database search, ]",
+      is.na(u_lib) | u_lib %in% c("", "null", "NULL", "NA") ~
+        "[, , unknown identification method, ]",
+      TRUE ~ paste0("[, , ", u_trimmed, ", ]")
+    )
+  )
+  u_out[fastmatch::fmatch(lib_chr, u_lib)]
+}
+
+#' Escape characters that would break mzTab tab-delimited row/column structure
+#'
+#' Replaces TAB, carriage-return and newline characters with a single space so
+#' that free-text values (metadata, chemical names, URIs, ...) never corrupt the
+#' tab-delimited layout of the mzTab file, as required by the mzTab specification.
+#' @keywords internal
+.mztab_escape <- function(x) {
+  x <- as.character(x)
+  bad <- grep("[\t\r\n]", x, perl = TRUE)
+  if (length(bad) > 0L) {
+    x[bad] <- gsub("[\t\r\n]+", " ", x[bad], perl = TRUE)
+  }
+  x
+}
+
+#' Derive charge values from adduct notation
+#' @keywords internal
+.mztab_charge_from_adduct <- function(adduct) {
+  adduct_chr <- as.character(adduct)
+  if (length(adduct_chr) == 0L) {
+    return(character(0))
+  }
+  u_add <- unique(adduct_chr)
+  u_out <- vapply(
+    X = u_add,
+    FUN = function(a) {
+      if (is.na(a) || !nzchar(a) || a == "null") {
+        return("null")
+      }
+      m <- regexec("([0-9]*)([+-])$", a, perl = TRUE)
+      reg <- regmatches(a, m)[[1L]]
+      if (length(reg) < 3L) {
+        return("null")
+      }
+      mag <- if (nzchar(reg[[2L]])) as.integer(reg[[2L]]) else 1L
+      sign <- if (identical(reg[[3L]], "-")) -1L else 1L
+      as.character(sign * mag)
+    },
+    FUN.VALUE = character(1L),
+    USE.NAMES = FALSE
+  )
+  out <- u_out[fastmatch::fmatch(adduct_chr, u_add)]
+  if (!is.null(names(adduct))) {
+    names(out) <- names(adduct)
+  } else {
+    names(out) <- adduct_chr
+  }
+  out
+}
+
+#' Convert a TIMA score to MSI reliability level (1-4)
+#'
+#' The mapping is intentionally conservative to avoid overstating evidence:
+#' * 1 - confirmed by spectral library match AND score >= 0.7
+#' * 2 - probable structure; spectral evidence or score >= 0.5
+#' * 3 - putative annotation; score >= 0.2
+#' * 4 - unambiguous compound class only
+#' @keywords internal
+.mztab_score_to_reliability <- function(score, library) {
+  if (length(score) == 0L) {
+    return(integer(0))
+  }
+  if (length(library) != length(score)) {
+    library <- rep(library, length.out = length(score))
+  }
+  is_spectral <- grepl(
+    "spectral|gnps|sirius|mzmine|mztab",
+    library,
+    ignore.case = TRUE
+  )
+  score <- .parse_numeric_vector(score)
+  is_na_score <- is.na(score)
+
+  out <- rep(4L, length(score))
+  cond1 <- is_spectral & !is_na_score & score >= 0.7
+  cond2 <- is_spectral | (!is_na_score & score >= 0.5)
+  cond3 <- !is_na_score & score >= 0.2
+
+  out[cond1] <- 1L
+  out[!cond1 & cond2] <- 2L
+  out[!cond1 & !cond2 & cond3] <- 3L
+  out
+}
+
+# ── xrefs helpers ─────────────────────────────────────────────────────────────
+
+.MZTAB_XREF_PRIORITY_PREFIXES <- c(
+  "wikidata",
+  "chebi",
+  "pubchem.compound",
+  "hmdb",
+  "chembl.compound",
+  "drugbank",
+  "chemspider",
+  "surechembl",
+  "kegg",
+  "cas",
+  "lipidmaps",
+  "knapsack"
+)
+
+.XREF_KNOWN_PREFIXES <- list(
+  wikidata = list(
+    name = "Wikidata",
+    uri = "https://www.wikidata.org/wiki/",
+    prefix = "wd"
+  ),
+  chebi = list(
+    name = "Chemical Entities of Biological Interest (ChEBI)",
+    uri = "https://www.ebi.ac.uk/chebi/searchId.do?chebiId=CHEBI:",
+    prefix = "CHEBI"
+  ),
+  "pubchem.compound" = list(
+    name = "PubChem Compound",
+    uri = "https://pubchem.ncbi.nlm.nih.gov/compound/",
+    prefix = "CID"
+  ),
+  hmdb = list(
+    name = "Human Metabolome Database (HMDB)",
+    uri = "https://hmdb.ca/metabolites/",
+    prefix = "HMDB"
+  ),
+  "chembl.compound" = list(
+    name = "ChEMBL",
+    uri = "https://www.ebi.ac.uk/chembl/compound_report_card/",
+    prefix = "CHEMBL"
+  ),
+  kegg = list(
+    name = "KEGG Compound",
+    uri = "https://www.genome.jp/entry/",
+    prefix = "C"
+  ),
+  cas = list(
+    name = "CAS Registry",
+    uri = "https://commonchemistry.cas.org/detail?cas_rn=",
+    prefix = "CAS"
+  ),
+  lipidmaps = list(
+    name = "LIPID MAPS",
+    uri = "https://www.lipidmaps.org/databases/lmsd/",
+    prefix = "LM"
+  ),
+  knapsack = list(
+    name = "KNApSAcK",
+    uri = "https://www.knapsackfamily.com/knapsack_core/information.php?word=",
+    prefix = "C"
+  ),
+  drugbank = list(
+    name = "DrugBank",
+    uri = "https://go.drugbank.com/drugs/",
+    prefix = "DB"
+  ),
+  chemspider = list(
+    name = "ChemSpider",
+    uri = "https://www.chemspider.com/Chemical-Structure-",
+    prefix = "CSID"
+  ),
+  surechembl = list(
+    name = "SureChEMBL",
+    uri = "https://www.surechembl.org/compound/",
+    prefix = "SCHEMBL"
+  )
+)
+
+#' Normalize an xref prefix into the canonical internal form used by mzTab export.
+#' @keywords internal
+.mztab_normalize_xref_prefix <- function(prefix) {
+  x <- as.character(prefix)
+  x[is.na(x)] <- ""
+  x <- trimws(tolower(x))
+  x <- sub("^pubchem$", "pubchem.compound", x)
+  x <- sub("^chembl$", "chembl.compound", x)
+  x <- sub("^pubchem\\.compound$", "pubchem.compound", x)
+  sub("^chembl\\.compound$", "chembl.compound", x)
+}
+
+#' Build a named list (InChIKey -> data.frame) for fast xrefs look-up.
+#' @keywords internal
+.mztab_build_xrefs_index <- function(xrefs_file) {
+  if (
+    is.null(xrefs_file) ||
+      !nzchar(xrefs_file) ||
+      xrefs_file == "null" ||
+      !file.exists(xrefs_file)
+  ) {
+    return(NULL)
+  }
+
+  xrefs <- tryCatch(
+    safe_fread(xrefs_file),
+    error = function(e) {
+      log_warn(
+        "Failed to load xrefs file '%s': %s",
+        basename(xrefs_file),
+        conditionMessage(e)
+      )
+      NULL
+    }
+  )
+
+  if (is.null(xrefs) || nrow(xrefs) == 0L) {
+    return(NULL)
+  }
+
+  required_cols <- c("inchikey", "prefix", "id")
+  if (!all(required_cols %in% colnames(xrefs))) {
+    log_warn(
+      "xrefs file missing required columns (%s); skipping xref enrichment",
+      paste(setdiff(required_cols, colnames(xrefs)), collapse = ", ")
+    )
+    return(NULL)
+  }
+
+  xrefs_df <- as.data.frame(
+    xrefs,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  xrefs_df$inchikey <- as.character(xrefs_df$inchikey)
+  xrefs_df$prefix <- .mztab_normalize_xref_prefix(xrefs_df$prefix)
+  xrefs_df$id <- as.character(xrefs_df$id)
+
+  xrefs_df <- xrefs_df[
+    !is.na(xrefs_df$inchikey) & nzchar(xrefs_df$inchikey),
+    ,
+    drop = FALSE
+  ]
+  xrefs_df$ik14 <- .mztab_connectivity_layer_key(xrefs_df$inchikey)
+  xrefs_df <- xrefs_df[
+    !is.na(xrefs_df$ik14) & nzchar(xrefs_df$ik14),
+    ,
+    drop = FALSE
+  ]
+  xrefs_df <- xrefs_df[
+    !duplicated(paste(xrefs_df$ik14, xrefs_df$prefix, xrefs_df$id, sep = "\r")),
+    ,
+    drop = FALSE
+  ]
+
+  split(xrefs_df, xrefs_df$ik14)
+}
+
+#' Resolve xref-derived URI and database identifier values for a vector of InChIKeys.
+#' @keywords internal
+.mztab_resolve_xref_fields <- function(
+  inchikeys,
+  xrefs_index,
+  fallback = NULL
+) {
+  inchikeys <- as.character(inchikeys)
+  n <- length(inchikeys)
+  if (n == 0L) {
+    return(list(uri = character(0), database_identifier = character(0)))
+  }
+
+  fallback <- as.character(fallback %||% inchikeys)
+  if (length(fallback) != n) {
+    fallback <- rep(fallback, length.out = n)
+  }
+
+  uri_out <- rep("null", n)
+  db_out <- rep("null", n)
+  if (is.null(xrefs_index) || length(xrefs_index) == 0L) {
+    return(list(uri = uri_out, database_identifier = db_out))
+  }
+
+  valid_idx <- !is.na(inchikeys) & nzchar(inchikeys) & inchikeys != "null"
+  if (!any(valid_idx)) {
+    return(list(uri = uri_out, database_identifier = db_out))
+  }
+
+  keys <- .mztab_connectivity_layer_key(inchikeys)
+  unique_keys <- unique(keys[valid_idx])
+  first_key_idx <- fastmatch::fmatch(unique_keys, keys)
+  idx_match <- fastmatch::fmatch(unique_keys, names(xrefs_index))
+  uri_lookup <- rep("null", length(unique_keys))
+  db_lookup <- rep("null", length(unique_keys))
+
+  hit_i <- which(!is.na(idx_match))
+  if (length(hit_i) > 0L) {
+    rows_list <- xrefs_index[idx_match[hit_i]]
+    non_empty <- vapply(
+      rows_list,
+      function(r) !is.null(r) && nrow(r) > 0L,
+      logical(1L)
+    )
+    ok_i <- hit_i[non_empty]
+    if (length(ok_i) > 0L) {
+      ok_rows <- rows_list[non_empty]
+      row_idx <- first_key_idx[ok_i]
+      fb_vals <- ifelse(!is.na(row_idx), fallback[row_idx], "null")
+      uri_lookup[ok_i] <- vapply(ok_rows, .mztab_pick_best_uri, character(1L))
+      db_lookup[ok_i] <- mapply(
+        .mztab_pick_best_database_identifier,
+        ok_rows,
+        fb_vals,
+        SIMPLIFY = TRUE,
+        USE.NAMES = FALSE
+      )
+    }
+  }
+
+  key_match <- fastmatch::fmatch(keys[valid_idx], unique_keys)
+  uri_out[valid_idx] <- uri_lookup[key_match]
+  db_out[valid_idx] <- db_lookup[key_match]
+  list(uri = uri_out, database_identifier = db_out)
+}
+
+#' Select the "best" URI from a set of xref rows for a single compound.
+#' @keywords internal
+.mztab_pick_best_uri <- function(rows) {
+  priority_prefixes <- intersect(
+    .MZTAB_XREF_PRIORITY_PREFIXES,
+    names(.XREF_KNOWN_PREFIXES)
+  )
+  m <- match(priority_prefixes, rows$prefix, nomatch = 0L)
+  m <- m[m > 0L]
+  if (length(m) > 0L) {
+    row_idx <- m[[1L]]
+    info <- .XREF_KNOWN_PREFIXES[[rows$prefix[[row_idx]]]]
+    return(paste0(info$uri, as.character(rows$id[[row_idx]])))
+  }
+  "null"
+}
+
+#' Select the best database_identifier value as prefix:id.
+#' @keywords internal
+.mztab_pick_best_database_identifier <- function(rows, fallback = "null") {
+  if (!is.null(rows) && nrow(rows) > 0L) {
+    priority_prefixes <- c(
+      setdiff(.MZTAB_XREF_PRIORITY_PREFIXES, "wikidata"),
+      "wikidata"
+    )
+    ids <- as.character(rows$id)
+    ok <- !is.na(ids) &
+      nzchar(ids) &
+      rows$prefix %in% names(.XREF_KNOWN_PREFIXES)
+    if (any(ok)) {
+      m <- match(priority_prefixes, rows$prefix[ok], nomatch = 0L)
+      m <- m[m > 0L]
+      if (length(m) > 0L) {
+        idx <- which(ok)[[m[[1L]]]]
+        info <- .XREF_KNOWN_PREFIXES[[rows$prefix[[idx]]]]
+        return(paste0(info$prefix, ":", ids[[idx]]))
+      }
+    }
+  }
+  fb <- as.character(fallback)[[1L]]
+  if (is.na(fb) || !nzchar(fb)) "null" else fb
+}
+
+#' Derive additional database[n] metadata blocks from xrefs index.
+#' @keywords internal
+.mztab_xref_database_blocks <- function(xrefs_index) {
+  if (is.null(xrefs_index) || length(xrefs_index) == 0L) {
+    return(list())
+  }
+  all_prefixes <- unique(unlist(lapply(xrefs_index, function(df) {
+    as.character(df$prefix)
+  })))
+  selected <- intersect(.MZTAB_XREF_PRIORITY_PREFIXES, all_prefixes)
+  lapply(selected, function(pfx) {
+    info <- .XREF_KNOWN_PREFIXES[[pfx]]
+    list(
+      name = info$name,
+      prefix = info$prefix,
+      uri = gsub("/$", "", sub(":[^/]*$", "", info$uri))
+    )
+  })
+}
+
+#' Normalize an InChIKey value to its connectivity-layer fragment.
+#' @keywords internal
+.mztab_connectivity_layer_key <- function(x) {
+  x <- as.character(x)
+  x[is.na(x) | !nzchar(x)] <- NA_character_
+  substr(x, 1L, 14L)
+}

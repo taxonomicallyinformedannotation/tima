@@ -6,7 +6,7 @@
 #' Passthrough lines are emitted before the TIMA-managed metadata section.
 #'
 #' @keywords internal
-#' @include coerce_utils.R mztab_parser.R read_mztab.R
+#' @include coerce_utils.R mztab_parser.R read_mztab.R write_mztab_format_utils.R
 .mztab_read_base <- function(path) {
   if (.mztab_is_json_path(path)) {
     tabs <- read_mztab_tables(path)
@@ -152,11 +152,7 @@
   # Keep optional/unknown columns to avoid information loss in merge mode.
   ordered_cols <- c(cols, setdiff(colnames(tbl), cols))
   tbl <- tbl[, ordered_cols, drop = FALSE]
-  tbl[] <- lapply(tbl, function(x) {
-    x <- as.character(x)
-    x[is.na(x) | !nzchar(x)] <- "null"
-    x
-  })
+  tbl[] <- lapply(tbl, .mztab_norm_scalar)
   rm(cols, ordered_cols)
   tidytable::as_tidytable(tbl)
 }
@@ -440,17 +436,12 @@
         idx1_m <- which(new_fm)
         u_fid_m <- mm_u[idx1_m]
         grp_len_m <- n_mm_all[u_fid_m]
-        lookup_refs <- Reduce(
-          function(cur_refs, L) {
-            f_pos <- which(grp_len_m == L)
-            f_ids_L <- u_fid_m[f_pos]
-            starts <- idx1_m[f_pos]
-            cols_L <- lapply(0L:(L - 1L), function(off) mm_sml[starts + off])
-            cur_refs[f_ids_L] <- do.call(paste, c(cols_L, list(sep = "|")))
-            cur_refs
-          },
-          sort(unique(grp_len_m)),
-          init = lookup_refs
+        lookup_refs <- .mztab_paste_grouped_runs(
+          lookup_refs = lookup_refs,
+          u_fid = u_fid_m,
+          idx1 = idx1_m,
+          grp_len = grp_len_m,
+          vals = mm_sml
         )
       }
     }
@@ -534,46 +525,26 @@
     m_pos <- m_pos[ord_m]
     m_fid <- m_fid[ord_m]
 
-    db_clean <- as.character(sme_df$database_identifier[valid_sme_idx])
-    db_clean[
-      is.na(db_clean) | !nzchar(db_clean) | db_clean == "null"
-    ] <- NA_character_
-    method_clean <- as.character(sme_df$identification_method[valid_sme_idx])
-    method_clean[
-      is.na(method_clean) | !nzchar(method_clean) | method_clean == "null"
-    ] <- NA_character_
-
-    # Count distinct non-NA database_identifier per feature_id
-    n_db_all <- integer(n_u)
-    m_db <- db_clean[m_pos]
-    ok_db <- which(!is.na(m_db))
-    if (length(ok_db) > 0L) {
-      db_sub <- m_db[ok_db]
-      fid_db <- m_fid[ok_db]
-      u_db <- unique(db_sub)
-      db_id <- fastmatch::fmatch(db_sub, u_db)
-      n_u_db <- length(u_db)
-      db_key <- as.double(fid_db - 1L) * n_u_db + db_id
-      keep_db <- !duplicated(db_key)
-      n_db_all <- tabulate(fid_db[keep_db], nbins = n_u)
+    count_distinct_col <- function(vals) {
+      clean <- as.character(vals)
+      clean[is.na(clean) | !nzchar(clean) | clean == "null"] <- NA_character_
+      m_vals <- clean[m_pos]
+      ok <- which(!is.na(m_vals))
+      if (length(ok) == 0L) {
+        return(integer(n_u))
+      }
+      sub_v <- m_vals[ok]
+      fid_v <- m_fid[ok]
+      u_v <- unique(sub_v)
+      v_key <- as.double(fid_v - 1L) *
+        length(u_v) +
+        fastmatch::fmatch(sub_v, u_v)
+      tabulate(fid_v[!duplicated(v_key)], nbins = n_u)
     }
 
-    # Count distinct non-NA identification_method per feature_id
-    n_mt_all <- integer(n_u)
-    m_mt <- method_clean[m_pos]
-    ok_mt <- which(!is.na(m_mt))
-    if (length(ok_mt) > 0L) {
-      mt_sub <- m_mt[ok_mt]
-      fid_mt <- m_fid[ok_mt]
-      u_mt <- unique(mt_sub)
-      mt_id <- fastmatch::fmatch(mt_sub, u_mt)
-      n_u_mt <- length(u_mt)
-      mt_key <- as.double(fid_mt - 1L) * n_u_mt + mt_id
-      keep_mt <- !duplicated(mt_key)
-      n_mt_all <- tabulate(fid_mt[keep_mt], nbins = n_u)
-    }
+    n_db_all <- count_distinct_col(sme_df$database_identifier[valid_sme_idx])
+    n_mt_all <- count_distinct_col(sme_df$identification_method[valid_sme_idx])
 
-    # Collapse distinct non-NA SME_IDs per feature_id
     m_refs <- sme_ids_clean[m_pos]
     ok_r <- which(!is.na(m_refs))
     if (length(ok_r) > 0L) {
@@ -581,30 +552,26 @@
       fid_r <- m_fid[ok_r]
       if (anyDuplicated(r_sub) > 0L) {
         u_r <- unique(r_sub)
-        r_id <- fastmatch::fmatch(r_sub, u_r)
-        n_u_r <- length(u_r)
-        r_key <- as.double(fid_r - 1L) * n_u_r + r_id
+        r_key <- as.double(fid_r - 1L) *
+          length(u_r) +
+          fastmatch::fmatch(r_sub, u_r)
         keep_r <- !duplicated(r_key)
         r_sub <- r_sub[keep_r]
         fid_r <- fid_r[keep_r]
       }
       n_r_all <- tabulate(fid_r, nbins = n_u)
       n_m_r <- length(r_sub)
-      new_fr <- if (n_m_r > 1L) c(TRUE, fid_r[-1L] != fid_r[-n_m_r]) else TRUE
-      idx1_r <- which(new_fr)
+      idx1_r <- which(
+        if (n_m_r > 1L) c(TRUE, fid_r[-1L] != fid_r[-n_m_r]) else TRUE
+      )
       u_fid_r <- fid_r[idx1_r]
       grp_len_r <- n_r_all[u_fid_r]
-      lookup_refs <- Reduce(
-        function(cur_refs, L) {
-          f_pos <- which(grp_len_r == L)
-          f_ids_L <- u_fid_r[f_pos]
-          starts <- idx1_r[f_pos]
-          cols_L <- lapply(0L:(L - 1L), function(off) r_sub[starts + off])
-          cur_refs[f_ids_L] <- do.call(paste, c(cols_L, list(sep = "|")))
-          cur_refs
-        },
-        sort(unique(grp_len_r)),
-        init = lookup_refs
+      lookup_refs <- .mztab_paste_grouped_runs(
+        lookup_refs = lookup_refs,
+        u_fid = u_fid_r,
+        idx1 = idx1_r,
+        grp_len = grp_len_r,
+        vals = r_sub
       )
 
       gt1_fids <- u_fid_r[grp_len_r > 1L]
@@ -729,40 +696,4 @@
   nums <- .parse_integer_vector(ids)
   nums <- nums[!is.na(nums)]
   if (length(nums) == 0L) 1L else max(nums) + 1L
-}
-
-#' Convert a TIMA score to MSI reliability level (1-4)
-#'
-#' The mapping is intentionally conservative to avoid overstating evidence:
-#' * 1 – confirmed by spectral library match AND score >= 0.7
-#' * 2 – probable structure; spectral evidence or score >= 0.5
-#' * 3 – putative annotation; score >= 0.2
-#' * 4 – unambiguous compound class only
-#' @keywords internal
-.mztab_score_to_reliability <- function(score, library) {
-  if (length(score) == 0L) {
-    return(integer(0))
-  }
-
-  if (length(library) != length(score)) {
-    library <- rep(library, length.out = length(score))
-  }
-
-  is_spectral <- grepl(
-    "spectral|gnps|sirius|mzmine|mztab",
-    library,
-    ignore.case = TRUE
-  )
-  score <- .parse_numeric_vector(score)
-  is_na_score <- is.na(score)
-
-  out <- rep(4L, length(score))
-  cond1 <- is_spectral & !is_na_score & score >= 0.7
-  cond2 <- is_spectral | (!is_na_score & score >= 0.5)
-  cond3 <- !is_na_score & score >= 0.2
-
-  out[cond1] <- 1L
-  out[!cond1 & cond2] <- 2L
-  out[!cond1 & !cond2 & cond3] <- 3L
-  out
 }
