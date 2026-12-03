@@ -11,8 +11,7 @@ library(tima)
 .log_trace("Authors: AR")
 .log_trace("Contributors: ...")
 
-## TODO check md5 if possible
-## (see https://twitter.com/Adafede/status/1592543895094788096)
+## HMDB does not publish static MD5 checksums for rolling archive URLs.
 .log_trace("Downloading HMDB (might be long)")
 paths <- getFromNamespace("get_default_paths", "tima")()
 get_file(

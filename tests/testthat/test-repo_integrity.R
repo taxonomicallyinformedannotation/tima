@@ -302,3 +302,97 @@ test_that("tests only use declared or base package namespaces", {
   }))))
   expect_identical(setdiff(used, allowed), character(0))
 })
+
+test_that("every docopt flag is mapped in parse_cli_params or consumed by its script", {
+  root <- .repo_root()
+  doc_dir <- file.path(root, "inst", "scripts", "docopt")
+  scripts_dir <- file.path(root, "inst", "scripts")
+  params_dir <- file.path(root, "inst", "params")
+  skip_if_not(
+    dir.exists(doc_dir) && dir.exists(scripts_dir) && dir.exists(params_dir)
+  )
+
+  has_path <- function(lst, path) {
+    cur <- lst
+    for (k in path) {
+      if (!is.list(cur) || !(k %in% names(cur))) {
+        return(FALSE)
+      }
+      cur <- cur[[k]]
+    }
+    TRUE
+  }
+
+  find_leaf_path <- function(x) {
+    if (!is.list(x) || length(x) == 0L) {
+      return(character(0))
+    }
+    c(names(x)[[1L]], find_leaf_path(x[[1L]]))
+  }
+
+  txts <- sort(list.files(doc_dir, pattern = "\\.txt$", full.names = TRUE))
+  issues <- character(0)
+  for (tf in txts) {
+    stem <- sub("\\.txt$", "", basename(tf))
+    doc <- paste(
+      readLines(tf, warn = FALSE, encoding = "UTF-8"),
+      collapse = "\n"
+    )
+    parsed <- docopt::docopt(doc, args = character(0))
+    long_flags <- setdiff(
+      grep("^--", names(parsed), value = TRUE),
+      c("--help", "--version")
+    )
+    script_txt <- paste(
+      readLines(
+        file.path(scripts_dir, paste0(stem, ".R")),
+        warn = FALSE,
+        encoding = "UTF-8"
+      ),
+      collapse = "\n"
+    )
+    yaml_trees <- if (identical(stem, "prepare_params")) {
+      list(
+        yaml::read_yaml(file.path(params_dir, "prepare_params.yaml")),
+        yaml::read_yaml(file.path(params_dir, "prepare_params_advanced.yaml"))
+      )
+    } else {
+      list(
+        yaml::read_yaml(file.path(params_dir, "default", paste0(stem, ".yaml")))
+      )
+    }
+
+    for (fl in long_flags) {
+      nm_dash <- sub("^--", "", fl)
+      nm <- gsub("-", "_", nm_dash, fixed = TRUE)
+      mapped <- parse_cli_params(stats::setNames(list("1"), nm), list())
+      if (length(mapped) > 0L) {
+        p <- find_leaf_path(mapped)
+        if (!any(vapply(yaml_trees, has_path, logical(1L), path = p))) {
+          issues <- c(
+            issues,
+            sprintf(
+              "%s: %s -> %s missing in YAML",
+              stem,
+              fl,
+              paste(p, collapse = "$")
+            )
+          )
+        }
+      } else {
+        pat <- paste0(
+          "(?<![a-zA-Z0-9_-])(",
+          nm_dash,
+          "|",
+          nm,
+          ")(?![a-zA-Z0-9_-])"
+        )
+        if (!grepl(pat, script_txt, perl = TRUE)) {
+          issues <- c(issues, sprintf("%s: %s unconsumed", stem, fl))
+        }
+      }
+    }
+  }
+
+  expect_identical(issues, character(0))
+})

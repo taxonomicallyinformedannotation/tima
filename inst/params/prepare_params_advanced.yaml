@@ -148,8 +148,7 @@ files:
         #' MCDB structure organism pairs library. STRING
         mcdb: data/source/libraries/sop/mcdb/structures.zip
 
-        #' Exposome Explorer structure organism pairs library. STRING
-        # TODO too different format for now
+        #' Exposome Explorer structure organism pairs library (unsupported format). STRING
         # exposome_explorer: data/source/libraries/sop/exposome_explorer/structures.zip
 
         #' SMPDB structure organism pairs library. STRING
@@ -164,12 +163,10 @@ files:
         #' BovineDB structure organism pairs library. STRING
         bovinedb: data/source/libraries/sop/bovinedb/structures.zip
 
-        #' ContaminantDB structure organism pairs library. STRING
-        # TODO too different format for now
+        #' ContaminantDB structure organism pairs library (unsupported format). STRING
         # contaminantdb: data/source/libraries/sop/contaminantdb/structures.zip
 
-        #' MarkerDB structure organism pairs library. STRING
-        # TODO too different format for now
+        #' MarkerDB structure organism pairs library (unsupported format). STRING
         # markerdb: data/source/libraries/sop/markerdb/structures.zip
 
         #' YMDB structure organism pairs library. STRING
@@ -231,8 +228,7 @@ files:
         #' MCDB prepared structure organism pairs library. STRING
         mcdb: data/interim/libraries/sop/mcdb_prepared.tsv.gz
 
-        #' Exposome Explorer prepared structure organism pairs library. STRING
-        # TODO too different format for now
+        #' Exposome Explorer prepared structure organism pairs library (unsupported format). STRING
         # exposome_explorer: data/interim/libraries/sop/exposome_explorer_prepared.tsv.gz
 
         #' SMPDB prepared structure organism pairs library. STRING
@@ -247,12 +243,10 @@ files:
         #' BovineDB prepared structure organism pairs library. STRING
         bovinedb: data/interim/libraries/sop/bovinedb_prepared.tsv.gz
 
-        #' ContaminantDB prepared structure organism pairs library. STRING
-        # TODO too different format for now
+        #' ContaminantDB prepared structure organism pairs library (unsupported format). STRING
         # contaminantdb: data/interim/libraries/sop/contaminantdb_prepared.tsv.gz
 
-        #' MarkerDB prepared structure organism pairs library. STRING
-        # TODO too different format for now
+        #' MarkerDB prepared structure organism pairs library (unsupported format). STRING
         # markerdb: data/interim/libraries/sop/markerdb_prepared.tsv.gz
 
         #' YMDB prepared structure organism pairs library. STRING

@@ -28,17 +28,12 @@ data:
         sweatmetabolome: data/interim/libraries/sop/sweatmetabolome_prepared.tsv.gz
         urinemetabolome: data/interim/libraries/sop/urinemetabolome_prepared.tsv.gz
         mcdb: data/interim/libraries/sop/mcdb_prepared.tsv.gz
-        # TODO too different format for now
         # exposome_explorer: data/interim/libraries/sop/exposome_explorer_prepared.tsv.gz
         smpdb: data/interim/libraries/sop/smpdb_prepared.tsv.gz
-        # TODO can contain improved tags
         mimedb: data/interim/libraries/sop/mimedb_prepared.tsv.gz
         t3db: data/interim/libraries/sop/t3db_prepared.tsv.gz
-        # TODO can contain improved tags
         bovinedb: data/interim/libraries/sop/bovinedb_prepared.tsv.gz
-        # TODO "Downloads will be available after official publication"
         # contaminantdb: data/interim/libraries/sop/contaminantdb_prepared.tsv.gz
-        # TODO too different format for now
         # markerdb: data/interim/libraries/sop/markerdb_prepared.tsv.gz
         ymdb: data/interim/libraries/sop/ymdb_prepared.tsv.gz
         cannabisdatabase: data/interim/libraries/sop/cannabisdatabase_prepared.tsv.gz
@@ -136,17 +131,12 @@ data:
         sweatmetabolome: data/source/libraries/sop/sweatmetabolome/structures.zip
         urinemetabolome: data/source/libraries/sop/urinemetabolome/structures.zip
         mcdb: data/source/libraries/sop/mcdb/structures.zip
-        # TODO too different format for now
         # exposome_explorer: data/source/libraries/sop/exposome_explorer/structures.zip
         smpdb: data/source/libraries/sop/smpdb/structures.zip
-        # TODO can contain improved tags
         mimedb: data/source/libraries/sop/mimedb/structures.zip
         t3db: data/source/libraries/sop/t3db/structures.zip
-        # TODO can contain improved tags
         bovinedb: data/source/libraries/sop/bovinedb/structures.zip
-        # TODO "Downloads will be available after official publication"
         # contaminantdb: data/source/libraries/sop/contaminantdb/structures.zip
-        # TODO too different format for now
         # markerdb: data/source/libraries/sop/markerdb/structures.zip
         ymdb: data/source/libraries/sop/ymdb/structures.zip
         cannabisdatabase: data/source/libraries/sop/cannabisdatabase/compounds.sdf
@@ -284,17 +274,12 @@ urls:
     sweatmetabolome: https://www.sweatmetabolome.ca/system/downloads/current/sweat_metabolites_structures.zip
     urinemetabolome: https://www.urinemetabolome.ca/system/downloads/current/urine_metabolites_structures.zip
     mcdb: https://mcdb.ca/system/downloads/current/milk_metabolites_structures.zip
-    # TODO too different format for now
     # exposome_explorer: http://exposome-explorer.iarc.fr/downloads
     smpdb: https://smpdb.ca/downloads/smpdb_structures.zip
-    # TODO can contain improved tags
     mimedb: https://mimedb.org/system/downloads/2.0/mimedb.sdf.zip
     t3db: https://t3db.ca/system/downloads/current/structures.zip
-    # TODO can contain improved tags
     bovinedb: https://bovinedb.ca/system/downloads/current/structures.zip
-    # TODO "Downloads will be available after official publication"
     # contaminantdb: https://contaminantdb.ca/contaminants
-    # TODO too different format for now
     # markerdb: https://markerdb.ca/downloads
     ymdb: https://www.ymdb.ca/system/downloads/current/ymdb.sdf.zip
     cannabisdatabase: https://cannabisdatabase.ca/simple/download_compound_as_sdf
