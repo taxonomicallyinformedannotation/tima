@@ -287,7 +287,7 @@ process_smiles <- function(
         .smiles_cache_store$invalidate()
       },
       error = function(e) {
-        log_debug("Could not update SMILES cache %s: %s", cache, e$message)
+        log_warn("Could not update SMILES cache %s: %s", cache, e$message)
       }
     )
   }

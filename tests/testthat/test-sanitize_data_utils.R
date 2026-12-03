@@ -406,7 +406,7 @@ test_that("sanitize_sirius counts structure annotations when present", {
   expect_equal(result$n_features, 2L)
 })
 
-test_that("sanitize_sirius keeps validation status when structure count read fails", {
+test_that("sanitize_sirius invalidates result when structure count read fails", {
   d <- withr::local_tempdir(pattern = "tima-sirius-v6-readfail-")
 
   structure_file <- file.path(d, "structure_identifications_all.tsv")
@@ -429,9 +429,13 @@ test_that("sanitize_sirius keeps validation status when structure count read fai
     },
     {
       result <- sanitize_sirius(d)
-      expect_true(result$valid)
+      expect_false(result$valid)
       expect_true(result$has_structure)
       expect_equal(result$n_features, 0L)
+      expect_true(any(grepl(
+        "Failed to read SIRIUS structure file",
+        result$issues
+      )))
     },
     .package = "tima"
   )

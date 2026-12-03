@@ -745,12 +745,17 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
 
   tf_bad_json <- withr::local_tempfile(fileext = ".json")
   writeLines("{invalid_json", tf_bad_json)
-  bad_j_res <- .read_mztab_json_tables(tf_bad_json)
-  expect_equal(nrow(bad_j_res$metadata), 0L)
+  expect_error(
+    .read_mztab_json_tables(tf_bad_json),
+    class = "tima_io_error"
+  )
 
   tf_scalar_json <- withr::local_tempfile(fileext = ".json")
   writeLines('"just_a_string"', tf_scalar_json)
-  expect_equal(nrow(.read_mztab_json_tables(tf_scalar_json)$metadata), 0L)
+  expect_error(
+    .read_mztab_json_tables(tf_scalar_json),
+    class = "tima_validation_error"
+  )
 
   tf_bom <- withr::local_tempfile(fileext = ".mztab")
   writeLines("\ufeffMTD\tmzTab-version\t2.0.0-M", tf_bom, useBytes = TRUE)
@@ -760,7 +765,10 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
   testthat::with_mocked_bindings(
     readLines = function(...) stop("io error"),
     .package = "base",
-    expect_equal(nrow(read_mztab_tables(tf_bom)$metadata), 0L)
+    expect_error(
+      read_mztab_tables(tf_bom),
+      class = "tima_io_error"
+    )
   )
 
   # read_mztab helper branches

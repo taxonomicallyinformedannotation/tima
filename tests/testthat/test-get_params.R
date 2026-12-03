@@ -221,7 +221,7 @@ test_that("get_params errors when parsed parameters are empty", {
   )
 })
 
-test_that("get_params uses user yaml and falls back when CLI parsing fails", {
+test_that("get_params merges user yaml with valid docopt and aborts on CLI parse failure", {
   mocked_paths <- make_mock_paths()
   mocked_root <- make_mock_pkg_root(steps = "annotate_masses")
   mocked_paths$params$user$path <- file.path(mocked_root, "params", "user")
@@ -236,7 +236,7 @@ test_that("get_params uses user yaml and falls back when CLI parsing fails", {
   )
   write_mock_file(
     file.path(mocked_root, "scripts", "docopt", "annotate_masses.txt"),
-    "not a docopt spec"
+    "Usage:\n  annotate_masses.R [--x=<x>]\n"
   )
 
   seen <- new.env(parent = emptyenv())
@@ -259,13 +259,9 @@ test_that("get_params uses user yaml and falls back when CLI parsing fails", {
       list(alpha = 1L)
     },
     parse_cli_params = function(arguments, parameters) {
-      expect_identical(arguments, list())
+      expect_true(is.list(arguments))
       expect_identical(parameters, list(alpha = 1L))
       c(parameters, list(from_cli = TRUE))
-    },
-    log_debug = function(...) {
-      force(list(...))
-      invisible(NULL)
     },
     {
       get_params(step = "annotate_masses")
@@ -277,4 +273,33 @@ test_that("get_params uses user yaml and falls back when CLI parsing fails", {
     file.path(mocked_root, "params", "user", "annotate_masses.yaml")
   )
   expect_true(isTRUE(out$from_cli))
+
+  write_mock_file(
+    file.path(mocked_root, "scripts", "docopt", "annotate_masses.txt"),
+    "not a docopt spec"
+  )
+
+  with_mocked_bindings(
+    get_default_paths = function() mocked_paths,
+    get_path = function(path) path,
+    pkg_system_file = function(..., package = NULL) {
+      force(package)
+      pieces <- c(...)
+      if (length(pieces) == 0L) {
+        return(mocked_root)
+      }
+      file.path(mocked_root, pieces)
+    },
+    parse_yaml_params = function(def, usr) {
+      force(def)
+      force(usr)
+      list(alpha = 1L)
+    },
+    {
+      expect_error(
+        get_params(step = "annotate_masses"),
+        class = "tima_validation_error"
+      )
+    }
+  )
 })
