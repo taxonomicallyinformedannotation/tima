@@ -211,7 +211,8 @@
 #endif
 
 static void *xmalloc(size_t n) {
-    void *p = malloc(n);
+    size_t alloc_n = (n == 0) ? 1 : n;
+    void *p = malloc(alloc_n);
 #if GNPS_HAS_R_API
     if (!p && GNPS_SAFE_R_ERROR()) error("gnps: memory allocation failed (%zu bytes)", n);
 #endif
@@ -219,7 +220,9 @@ static void *xmalloc(size_t n) {
 }
 
 static void *xcalloc(size_t n, size_t s) {
-    void *p = calloc(n, s);
+    size_t alloc_n = (n == 0 || s == 0) ? 1 : n;
+    size_t alloc_s = (n == 0 || s == 0) ? 1 : s;
+    void *p = calloc(alloc_n, alloc_s);
 #if GNPS_HAS_R_API
     if (!p && GNPS_SAFE_R_ERROR()) error("gnps: memory allocation failed (%zu bytes)", n * s);
 #endif
@@ -737,6 +740,7 @@ int gnps_chain_dp_core_api(
     double tol, double ppm_val,
     GnpsCoreResult *out) {
     if (!x_mz || !x_int || !y_mz || !y_int || !out || nx < 0 || ny < 0) return -1;
+    if (gnps_is_missing(tol) || gnps_is_missing(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
 
     out->score = 0.0;
     out->matches = 0;
@@ -900,6 +904,7 @@ int gnps_aligned_core_api(
     if (n == 0) return 0;
 
     KP *buf = (KP *) xmalloc((size_t) n * sizeof(KP));
+    if (!buf) return -1;
     int m = 0;
     for (int i = 0; i < n; i++) {
         if (!gnps_is_missing(x_mz[i])) {
@@ -908,7 +913,7 @@ int gnps_aligned_core_api(
             m++;
         }
     }
-    qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
+    if (m > 1) qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
     double xs_sum = 0.0;
     for (int i = 0; i < m; i++) {
         if (i == 0 || buf[i].key != buf[i - 1].key) xs_sum += x_int[buf[i].pos];
@@ -922,7 +927,7 @@ int gnps_aligned_core_api(
             m++;
         }
     }
-    qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
+    if (m > 1) qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
     double ys_sum = 0.0;
     for (int i = 0; i < m; i++) {
         if (i == 0 || buf[i].key != buf[i - 1].key) ys_sum += y_int[buf[i].pos];
@@ -941,6 +946,13 @@ int gnps_aligned_core_api(
     double *keep_ymz = (double *) xmalloc((size_t) l * sizeof(double));
     double *keep_xin = (double *) xmalloc((size_t) l * sizeof(double));
     double *keep_yin = (double *) xmalloc((size_t) l * sizeof(double));
+    if (!keep_xmz || !keep_ymz || !keep_xin || !keep_yin) {
+        free(keep_xmz);
+        free(keep_ymz);
+        free(keep_xin);
+        free(keep_yin);
+        return -1;
+    }
     {
         int k = 0;
         for (int i = 0; i < n; i++) {
@@ -956,13 +968,23 @@ int gnps_aligned_core_api(
 
     int *x_fac = (int *) xmalloc((size_t) l * sizeof(int));
     int *y_fac = (int *) xmalloc((size_t) l * sizeof(int));
+    KP *kpb = (KP *) xmalloc((size_t) l * sizeof(KP));
+    if (!x_fac || !y_fac || !kpb) {
+        free(x_fac);
+        free(y_fac);
+        free(kpb);
+        free(keep_xmz);
+        free(keep_ymz);
+        free(keep_xin);
+        free(keep_yin);
+        return -1;
+    }
     {
-        KP *kpb = (KP *) xmalloc((size_t) l * sizeof(KP));
         for (int i = 0; i < l; i++) {
             kpb[i].key = keep_xmz[i];
             kpb[i].pos = i;
         }
-        qsort(kpb, (size_t) l, sizeof(KP), kp_cmp);
+        if (l > 1) qsort(kpb, (size_t) l, sizeof(KP), kp_cmp);
         int rank = 0;
         for (int i = 0; i < l; i++) {
             if (i == 0 || kpb[i].key != kpb[i - 1].key) rank++;
@@ -972,7 +994,7 @@ int gnps_aligned_core_api(
             kpb[i].key = keep_ymz[i];
             kpb[i].pos = i;
         }
-        qsort(kpb, (size_t) l, sizeof(KP), kp_cmp);
+        if (l > 1) qsort(kpb, (size_t) l, sizeof(KP), kp_cmp);
         rank = 0;
         for (int i = 0; i < l; i++) {
             if (i == 0 || kpb[i].key != kpb[i - 1].key) rank++;
@@ -990,6 +1012,15 @@ int gnps_aligned_core_api(
     int N = (n_xg > n_yg) ? n_xg : n_yg;
     double inv_sxs = 1.0 / sqrt(xs_sum), inv_sys = 1.0 / sqrt(ys_sum);
     double *sm = (double *) xcalloc((size_t) N * (size_t) N, sizeof(double));
+    if (!sm) {
+        free(x_fac);
+        free(y_fac);
+        free(keep_xmz);
+        free(keep_ymz);
+        free(keep_xin);
+        free(keep_yin);
+        return -1;
+    }
     for (int i = 0; i < l; i++) {
         size_t r = (size_t) (x_fac[i] - 1), c = (size_t) (y_fac[i] - 1);
         sm[r * (size_t) N + c] = sqrt(keep_xin[i]) * inv_sxs
@@ -1008,6 +1039,10 @@ int gnps_aligned_core_api(
                     + N1 * sizeof(double)
                     + N1 * sizeof(int);
     char *hbuf = (char *) xmalloc(buf_sz);
+    if (!hbuf) {
+        free(sm);
+        return -1;
+    }
 
     double *u = (double *) hbuf;
     double *v = u + N1;
@@ -1108,10 +1143,13 @@ int gnps_join_core_api(
     double tol, double ppm_val,
     GnpsJoinResult *out) {
     if (!x || !y || !out || nx < 0 || ny < 0) return -1;
+    if (gnps_is_missing(tol) || gnps_is_missing(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
 
     out->x_idx = NULL;
     out->y_idx = NULL;
     out->n_rows = 0;
+
+    if (nx == 0 && ny == 0) return 0;
 
     const double pdiff = y_pre - x_pre;
     const double max_pre = (x_pre > y_pre) ? x_pre : y_pre;
@@ -1122,6 +1160,11 @@ int gnps_join_core_api(
 
     MI *xs_arr = (MI *) xmalloc((size_t) nx * sizeof(MI));
     MI *ys_arr = (MI *) xmalloc((size_t) ny * sizeof(MI));
+    if (!xs_arr || !ys_arr) {
+        free(xs_arr);
+        free(ys_arr);
+        return -1;
+    }
     int vx = 0, vy = 0;
     for (int i = 0; i < nx; i++) {
         if (!gnps_is_missing(x[i])) {
@@ -1137,13 +1180,20 @@ int gnps_join_core_api(
             vy++;
         }
     }
-    qsort(xs_arr, (size_t) vx, sizeof(MI), mi_cmp);
-    qsort(ys_arr, (size_t) vy, sizeof(MI), mi_cmp);
+    if (vx > 1) qsort(xs_arr, (size_t) vx, sizeof(MI), mi_cmp);
+    if (vy > 1) qsort(ys_arr, (size_t) vy, sizeof(MI), mi_cmp);
 
     int *dm_x = (int *) xmalloc((size_t) vx * sizeof(int));
     int *dm_y = (int *) xmalloc((size_t) vy * sizeof(int));
-    memset(dm_x, 0xFF, (size_t)vx * sizeof(int));
-    memset(dm_y, 0xFF, (size_t)vy * sizeof(int));
+    if (!dm_x || !dm_y) {
+        free(xs_arr);
+        free(ys_arr);
+        free(dm_x);
+        free(dm_y);
+        return -1;
+    }
+    if (vx > 0) memset(dm_x, 0xFF, (size_t) vx * sizeof(int));
+    if (vy > 0) memset(dm_y, 0xFF, (size_t) vy * sizeof(int));
 
     {
         int ilo = 0;
@@ -1182,7 +1232,14 @@ int gnps_join_core_api(
     }
 
     int *sm_x = (int *) xmalloc((size_t) vx * sizeof(int));
-    memset(sm_x, 0xFF, (size_t)vx * sizeof(int));
+    if (!sm_x) {
+        free(xs_arr);
+        free(ys_arr);
+        free(dm_x);
+        free(dm_y);
+        return -1;
+    }
+    if (vx > 0) memset(sm_x, 0xFF, (size_t) vx * sizeof(int));
 
     if (do_pdiff) {
         int ilo = 0;
@@ -1216,8 +1273,16 @@ int gnps_join_core_api(
         }
     }
 
-    const size_t bsz = ((size_t) ny + 7u) >> 3;
+    const size_t bsz = (ny > 0) ? (((size_t) ny + 7u) >> 3) : 1u;
     unsigned char *y_used = (unsigned char *) xcalloc(bsz, 1);
+    if (!y_used) {
+        free(xs_arr);
+        free(ys_arr);
+        free(dm_x);
+        free(dm_y);
+        free(sm_x);
+        return -1;
+    }
 
     int cnt = 0;
     for (int i = 0; i < nx; i++) if (gnps_is_missing(x[i])) cnt++;
@@ -1238,6 +1303,17 @@ int gnps_join_core_api(
 
     int *ox = (int *) xmalloc((size_t) cnt * sizeof(int));
     int *oy = (int *) xmalloc((size_t) cnt * sizeof(int));
+    if (!ox || !oy) {
+        free(xs_arr);
+        free(ys_arr);
+        free(y_used);
+        free(dm_x);
+        free(dm_y);
+        free(sm_x);
+        free(ox);
+        free(oy);
+        return -1;
+    }
     int pos = 0;
 
     for (int i = 0; i < nx; i++) {

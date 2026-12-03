@@ -420,3 +420,82 @@ test_that("join_gnps_wrapper and gnps_wrapper cover shifted matches, NAs, and ti
     "y_list\\[\\[2\\]\\].*at least 2 columns"
   )
 })
+
+test_that("C wrappers handle empty, single-peak, all-NA, and extreme tolerance inputs", {
+  # C_join_gnps: both empty, one empty, all-NA (vx == 0 / vy == 0)
+  j_empty <- join_gnps_wrapper(numeric(0), numeric(0), 500, 500, 0.01, 10)
+  expect_identical(j_empty$x, integer(0))
+  expect_identical(j_empty$y, integer(0))
+
+  j_x_empty <- join_gnps_wrapper(numeric(0), c(100, 200), 500, 500, 0.01, 10)
+  expect_identical(j_x_empty$x, c(NA_integer_, NA_integer_))
+  expect_identical(j_x_empty$y, c(1L, 2L))
+
+  j_y_empty <- join_gnps_wrapper(c(100, 200), numeric(0), 500, 500, 0.01, 10)
+  expect_identical(j_y_empty$x, c(1L, 2L))
+  expect_identical(j_y_empty$y, c(NA_integer_, NA_integer_))
+
+  j_all_na <- join_gnps_wrapper(
+    c(NA_real_, NA_real_),
+    c(NA_real_),
+    500,
+    500,
+    0.01,
+    10
+  )
+  expect_identical(j_all_na$x, c(1L, 2L))
+  expect_identical(j_all_na$y, c(NA_integer_, NA_integer_))
+
+  # Single-peak match and zero / extreme tolerance
+  j_single <- join_gnps_wrapper(100.0, 100.0, 500, 500, 0, 0)
+  expect_identical(j_single$x, 1L)
+  expect_identical(j_single$y, 1L)
+
+  j_extreme <- join_gnps_wrapper(100.0, 5000.0, 500, 500, 1e6, 1e6)
+  expect_identical(j_extreme$x, 1L)
+  expect_identical(j_extreme$y, 1L)
+
+  # C_gnps: 0-row, 1-row, all-NA m/z (l == 0), zero intensities
+  m0 <- matrix(numeric(0), ncol = 2L)
+  expect_identical(gnps_wrapper(m0, m0), c(0, 0, 0, 0))
+
+  m1 <- cbind(mz = 100.0, intensity = 50.0)
+  expect_equal(gnps_wrapper(m1, m1), c(1, 1, 1, 1), tolerance = 1e-12)
+
+  m_na <- cbind(mz = c(NA_real_, 100.0), intensity = c(50.0, 50.0))
+  m_na2 <- cbind(mz = c(100.0, NA_real_), intensity = c(50.0, 50.0))
+  expect_identical(gnps_wrapper(m_na, m_na2), c(0, 0, 0, 0))
+
+  m_zero <- cbind(mz = c(100.0, 200.0), intensity = c(0, 0))
+  expect_identical(gnps_wrapper(m_zero, m_zero), c(0, 0, 0, 0))
+
+  # C_gnps_chain_dp: single-peak exact/shifted, extreme tolerance, negative tol error
+  r_single <- gnps_chain_dp_wrapper(
+    m1,
+    cbind(mz = 120.0, intensity = 25.0),
+    xPrecursorMz = 300.0,
+    yPrecursorMz = 320.0,
+    tolerance = 0,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(r_single, c(1, 1, 1, 1), tolerance = 1e-12)
+
+  r_extreme <- gnps_chain_dp_wrapper(
+    m1,
+    cbind(mz = 5000.0, intensity = 25.0),
+    xPrecursorMz = NA_real_,
+    yPrecursorMz = 320.0,
+    tolerance = 1e6,
+    ppm = 1e6,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(r_extreme, c(1, 1, 1, 1), tolerance = 1e-12)
+
+  expect_error(
+    gnps_chain_dp_wrapper(m1, m1, 300.0, 300.0, tolerance = -0.01, ppm = 0)
+  )
+  expect_error(
+    join_gnps_wrapper(100.0, 100.0, 300.0, 300.0, tolerance = 0, ppm = -5)
+  )
+})
