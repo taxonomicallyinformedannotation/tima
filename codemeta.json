@@ -58,29 +58,15 @@
     },
     {
       "@type": "SoftwareApplication",
-      "identifier": "BiocManager",
-      "name": "BiocManager",
-      "version": ">= 1.30.27",
+      "identifier": "codetools",
+      "name": "codetools",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
         "name": "Comprehensive R Archive Network (CRAN)",
         "url": "https://cran.r-project.org"
       },
-      "sameAs": "https://CRAN.R-project.org/package=BiocManager"
-    },
-    {
-      "@type": "SoftwareApplication",
-      "identifier": "BiocVersion",
-      "name": "BiocVersion",
-      "version": ">= 3.22.0",
-      "provider": {
-        "@id": "https://www.bioconductor.org",
-        "@type": "Organization",
-        "name": "Bioconductor",
-        "url": "https://www.bioconductor.org"
-      },
-      "sameAs": "https://bioconductor.org/packages/release/bioc/html/BiocVersion.html"
+      "sameAs": "https://CRAN.R-project.org/package=codetools"
     },
     {
       "@type": "SoftwareApplication",

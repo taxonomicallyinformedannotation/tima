@@ -6,6 +6,7 @@ Adducts
 Allaire
 Antonov
 Apocynaceae
+Arun
 Attali
 Averick
 BMDB
@@ -50,6 +51,7 @@ DataFrame
 Deisotoping
 Dervieux
 Dounoue
+Dowle
 ECMDB
 Enveda
 FBMN
@@ -159,6 +161,7 @@ Sievert
 Simonov
 SpectRalLibRaRies
 Spectrometry
+Srinivasan
 Stodden
 Superdomain
 Sys
@@ -169,6 +172,7 @@ Tamás
 Taxonomically
 Thom
 Tidytable
+Tierney
 Tomasz
 Traag
 UHFFFAOYSA
@@ -202,6 +206,7 @@ chemontid
 chromatographic
 cli
 cliqueMS
+codetools
 coli
 columnName
 complementation
@@ -391,4 +396,3 @@ xenobiotics
 xlogp
 yaml
 zenodo
-️

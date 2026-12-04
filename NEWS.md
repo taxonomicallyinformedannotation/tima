@@ -341,9 +341,24 @@
 - Removed `pak` install and switched to `r-universe`
 - Replaced internal functions by `Spectra` equivalents (#166)
 - Shinylive version available at
-  <https://taxonomicallyinformedannotation.github.io/tima-shinylive>
+  <https://taxonomicallyinformedannotation.github.io/tima-shinylive/>
 - Simplified install and vignettes
 - Switched from `base::lapply` to `purrr::map`
+
+## Bug fixes and performance improvements
+
+- Fixed `C_parse_mgf_peaks()` so spectra starting with `NA` m/z values are
+  correctly detected as unsorted before sorting
+- Fixed `complement_metadata_index()` to size newly added missing identifier
+  columns from `nrow(df)` instead of `length(conn)`
+- Fixed `calculate_mass_of_m()` scalar fast-path guards for `NA` or
+  non-character adduct inputs, and indexed parsed adduct components by position
+  for lower allocation overhead
+- Aligned `is_spectrum_sanitized()` duplicate-peak boundary (`<=`) with
+  `sanitize_spectrum_matrix()` and avoided redundant sorting/checking on already
+  clean spectra
+- Hardened `src/gnps.c` tolerance/precursor finite checks, allocation-size
+  arithmetic, and R function-pointer registration casts (`src/init.c`)
 
 # tima 2.10.0
 
@@ -412,7 +427,7 @@
 
 # tima 2.9.1
 
-- Added [Waystation](https://caltechlibrary.github.io/waystation/) action
+- Added [Waystation](https://software.library.caltech.edu/waystation/) action
 - Added structures from spectral libraries to SOP library (#113)
 - Exposed all parameters (#107, #108)
 - Fixed for Zenodo API
@@ -451,9 +466,8 @@
 - Fixed not classified taxa
 - GitHub Actions improvement
 - [renv](https://rstudio.github.io/renv/index.html) removal
-- Performance improvement by replacing the
-  [tidyverse](https://www.tidyverse.org) by the
-  [fastverse](https://fastverse.org/) (in progress)
+- Performance improvement by replacing the [tidyverse](https://tidyverse.org/)
+  by the [fastverse](https://fastverse.org/) (in progress)
 - Reduced warnings (CRAN and jscpd)
 
 # tima 2.8.1
@@ -464,9 +478,8 @@
 - Minor fixes
 - Moved `/params` and `paths.yaml` to `/inst` as more standard. (see
   <https://r-pkgs.org/misc.html#other-directories>)
-- Performance improvement by replacing the
-  [tidyverse](https://www.tidyverse.org) by the
-  [fastverse](https://fastverse.org/) (in progress)
+- Performance improvement by replacing the [tidyverse](https://tidyverse.org/)
+  by the [fastverse](https://fastverse.org/) (in progress)
 - Replaced `extdata` loading
 
 # tima 2.8.0
@@ -582,7 +595,7 @@
 # tima 2.2.2
 
 - Additional benchmark figure ([Candidates
-  distribution](https://taxonomicallyinformedannotation.github.io/tima/articles/IV-benchmarking.html#candidates-distribution))
+  distribution](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html#candidates-distribution))
 - Minor fixes
 
 # tima 2.2.1
@@ -592,7 +605,7 @@
 # tima 2.2.0
 
 - Added benchmark
-  ([here](https://taxonomicallyinformedannotation.github.io/tima/articles/IV-benchmarking.html))
+  ([here](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html))
 - Various fixes
 
 # tima 2.1.0
