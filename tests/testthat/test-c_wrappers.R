@@ -506,6 +506,16 @@ test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak ed
   h_res <- hungarian_max_weight_wrapper(w_int)
   expect_identical(h_res[[1L]], c(1L, 2L))
 
+  # 3x3 Hungarian test verifying assignment, reduced cost matrix, and dummy costs
+  w3 <- matrix(c(10, 9, 1, 9, 8, 5, 1, 5, 2), nrow = 3L, byrow = TRUE)
+  h3 <- hungarian_max_weight_wrapper(w3)
+  expect_identical(h3[[1L]], c(1L, 2L, 3L))
+  expect_equal(
+    h3[[2L]],
+    matrix(c(0, 0, 5, 0, 0, 0, 5, 0, 0), nrow = 3L, byrow = TRUE)
+  )
+  expect_equal(h3[[3L]], c(6, 5, 2))
+
   expect_error(
     .Call(C_hungarian_max_weight, w_int),
     "double matrix"
@@ -613,4 +623,91 @@ test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak ed
     matchedPeaksCount = TRUE
   )
   expect_equal(r_inf_pre, c(1, 1, 1, 1), tolerance = 1e-12)
+
+  # One-sided zero intensities must return 0 (never NaN)
+  m_zero1 <- cbind(mz = 100.0, intensity = 0.0)
+  expect_identical(
+    gnps_chain_dp_wrapper(
+      m_zero1,
+      m1,
+      xPrecursorMz = 300.0,
+      yPrecursorMz = 300.0,
+      tolerance = 0.01,
+      ppm = 0,
+      matchedPeaksCount = TRUE
+    ),
+    c(0, 0, 0, 0)
+  )
+  expect_identical(
+    gnps_chain_dp_wrapper(
+      m1,
+      m_zero1,
+      xPrecursorMz = 300.0,
+      yPrecursorMz = 300.0,
+      tolerance = 0.01,
+      ppm = 0,
+      matchedPeaksCount = TRUE
+    ),
+    c(0, 0, 0, 0)
+  )
+
+  # parse_mgf_peaks_wrapper direct call exercises integer coercions cleanly
+  pw <- parse_mgf_peaks_wrapper(
+    c("100.0 10", "200.0 20"),
+    c(1, 2),
+    2
+  )
+  expect_identical(pw[[1L]], c(1L, 2L))
+  expect_equal(pw[[2L]], list(100.0, 200.0))
+  expect_equal(pw[[3L]], list(10.0, 20.0))
+
+  # Exact precursor diff boundary <= tol disables shifted match
+  expect_identical(
+    gnps_chain_dp_wrapper(
+      cbind(mz = 100.0, intensity = 50.0),
+      cbind(mz = 100.0234375, intensity = 50.0),
+      xPrecursorMz = 500.0,
+      yPrecursorMz = 500.015625,
+      tolerance = 0.015625,
+      ppm = 0,
+      matchedPeaksCount = TRUE
+    ),
+    c(0, 0, 0, 0)
+  )
+
+  # PPM-driven matching in chain DP (tol = 0, ppm = 20 -> 0.01 Da at m/z 500)
+  expect_equal(
+    gnps_chain_dp_wrapper(
+      cbind(mz = 500.0, intensity = 50.0),
+      cbind(mz = 500.005, intensity = 50.0),
+      xPrecursorMz = 600.0,
+      yPrecursorMz = 600.0,
+      tolerance = 0,
+      ppm = 20,
+      matchedPeaksCount = TRUE
+    ),
+    c(1, 1, 1, 1),
+    tolerance = 1e-12
+  )
+
+  # join_gnps shifted match hitting 1st element (0-based index 0) of x
+  j0 <- join_gnps_wrapper(
+    x = c(100.0, 300.0),
+    y = 120.0,
+    xPrecursorMz = 300.0,
+    yPrecursorMz = 320.0,
+    tolerance = 0.01,
+    ppm = 0
+  )
+  expect_identical(j0$x, c(1L, 2L, 1L, NA_integer_))
+  expect_identical(j0$y, c(NA_integer_, NA_integer_, 1L, 1L))
+
+  # gnps_wrapper rejects nrow(x) > nrow(y)
+  expect_error(
+    gnps_wrapper(
+      cbind(mz = c(100.0, 200.0), intensity = c(10.0, 20.0)),
+      cbind(mz = 100.0, intensity = 10.0)
+    ),
+    "number of rows"
+  )
 })

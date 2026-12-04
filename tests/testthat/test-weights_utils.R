@@ -178,4 +178,11 @@ test_that("compute_weighted_components rejects invalid inputs", {
   res_bc <- compute_weighted_components(1, c(0, 1), weights = c(0.25, 0.75))
   expect_equal(res_bc$score, c(0.25, 1.0))
   expect_equal(res_bc$coverage, c(1.0, 1.0))
+
+  # Empty component list produces zero-length outputs without warning
+  expect_no_warning(
+    res_empty <- compute_weighted_components(weights = numeric(0))
+  )
+  expect_identical(res_empty$score, numeric(0))
+  expect_identical(res_empty$coverage, numeric(0))
 })
