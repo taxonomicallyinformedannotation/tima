@@ -242,7 +242,7 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
         int_ptrs[s][k] = int_buf[i];
         if (k > 0) {
             double prev = mz_ptrs[s][k - 1];
-            if (!ISNAN(mz_val) && !ISNAN(prev) && mz_val < prev) {
+            if (!ISNAN(mz_val) && (ISNAN(prev) || mz_val < prev)) {
                 unsorted[s] = 1;
             }
         }
