@@ -2,7 +2,7 @@
 # CITATION.cff file created with {cffr} R package
 # See also: https://docs.ropensci.org/cffr/
 # ------------------------------------------------
-
+ 
 cff-version: 1.2.0
 message: 'To cite package "tima" in publications use:'
 type: software
@@ -715,6 +715,19 @@ references:
   doi: 10.32614/CRAN.package.testthat
   version: '>= 3.3.2'
 - type: software
+  title: 'visNetwork: Network Visualization using ''vis.js'' Library'
+  notes: Suggests
+  url: https://datastorm-open.github.io/visNetwork/
+  repository: https://CRAN.R-project.org/package=visNetwork
+  authors:
+  - name: Almende B.V. and Contributors
+  - family-names: Thieurmel
+    given-names: Benoit
+    email: bthieurmel@gmail.com
+  year: '2025'
+  doi: 10.32614/CRAN.package.visNetwork
+  version: '>= 2.1.4'
+- type: software
   title: 'withr: Run Code ''With'' Temporarily Modified Global State'
   notes: Suggests
   url: https://withr.r-lib.org
@@ -739,3 +752,4 @@ references:
   year: '2026'
   doi: 10.32614/CRAN.package.withr
   version: '>= 3.0.2'
+
