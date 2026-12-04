@@ -1171,3 +1171,12 @@ test_that("calculate_mass_of_m handles NA adduct cleanly without fast-path crash
   )
   expect_identical(res, 0)
 })
+
+test_that("calculate_mass_of_m returns exact zero (not NA) when neutral mass is zero", {
+  h_ion_mz <- ATOMIC_MONOISOTOPIC_MASS[["H"]] - ELECTRON_MASS_DALTONS
+  expect_equal(
+    calculate_mass_of_m(mz = h_ion_mz, adduct_string = "[M+H]+"),
+    0,
+    tolerance = 1e-15
+  )
+})

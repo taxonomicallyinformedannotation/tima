@@ -269,3 +269,70 @@ def test_process_smiles_additional_error_and_logging_branches(
         process_smiles_mod.SmilesProcessingError, match="Failed while reading"
     ):
         process_smiles_mod.process_smiles(str(f_in), str(tmp_path / "y.csv"))
+
+
+def test_process_smiles_mutation_boundaries(
+    process_smiles_mod, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog
+) -> None:
+    # Whitespace-only output path must still be rejected
+    with pytest.raises(process_smiles_mod.FileValidationError, match="non-empty"):
+        process_smiles_mod.validate_output_file("   ")
+
+    # Existing regular output file path must be accepted (only directories rejected)
+    existing_out = tmp_path / "already_exists.csv"
+    existing_out.write_text("old\n", encoding="utf-8")
+    assert process_smiles_mod.validate_output_file(str(existing_out)) == existing_out
+
+    # Minimum valid boundary values (1) for num_workers, batch_size, progress_interval
+    assert process_smiles_mod.validate_processing_params(1, 1, 1) == (1, 1, 1)
+
+    # None standardized molecule returns None cleanly without warning
+    monkeypatch.setattr(process_smiles_mod, "Mol", lambda m: m)
+    monkeypatch.setattr(
+        process_smiles_mod.standardizer, "standardize_mol", lambda _m: None
+    )
+    with caplog.at_level("WARNING", logger=process_smiles_mod.logger.name):
+        assert process_smiles_mod.process_molecule(object(), "CCO") is None
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+    monkeypatch.undo()
+
+    # Supplier yielding None + valid molecules with batch_size=1 never forwards None to process_batch
+    seen_batches: list[list[object]] = []
+    orig_process_batch = process_smiles_mod.process_batch
+
+    def _spy_process_batch(executor, batch, smiles_list, *args, **kwargs):
+        seen_batches.append(list(batch))
+        return orig_process_batch(executor, batch, smiles_list, *args, **kwargs)
+
+    class _MixedSupplier:
+        def __iter__(self):
+            return iter([None, "CCO", "c1ccccc1"])
+
+        @staticmethod
+        def GetItemText(_i):
+            return ""
+
+    if HAS_REAL_RDKIT:
+        smi_file = tmp_path / "mixed.smi"
+        smi_file.write_text("smiles\nINVALID\nCCO\nc1ccccc1\n", encoding="utf-8")
+        out_csv = tmp_path / "mixed.csv"
+        monkeypatch.setattr(process_smiles_mod, "process_batch", _spy_process_batch)
+        cnt = process_smiles_mod.process_smiles(
+            str(smi_file), str(out_csv), batch_size=1, progress_interval=1
+        )
+        assert cnt == 2
+        assert seen_batches and all(
+            len(b) == 1 and b[0] is not None for b in seen_batches
+        )
+    else:
+        monkeypatch.setattr(
+            process_smiles_mod, "SmilesMolSupplier", lambda *_a, **_kw: _MixedSupplier()
+        )
+        monkeypatch.setattr(process_smiles_mod, "process_batch", _spy_process_batch)
+        smi_file = tmp_path / "mixed.smi"
+        smi_file.write_text("smiles\nINVALID\nCCO\n", encoding="utf-8")
+        out_csv = tmp_path / "mixed.csv"
+        process_smiles_mod.process_smiles(
+            str(smi_file), str(out_csv), batch_size=1, progress_interval=1
+        )
+        assert seen_batches and all(None not in b for b in seen_batches)

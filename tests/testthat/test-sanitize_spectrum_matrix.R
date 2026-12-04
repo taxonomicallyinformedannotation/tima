@@ -175,3 +175,12 @@ test_that("is_spectrum_sanitized rejects exact tolerance boundary matching merge
   expect_equal(nrow(merged), 1L)
   expect_equal(merged[1L, "intensity"] |> unname(), 30)
 })
+
+test_that("sanitize_spectrum_matrix and is_spectrum_sanitized apply ppm tolerance", {
+  sp <- cbind(mz = c(500.0, 500.005), intensity = c(10, 30))
+  # 20 ppm at m/z 500 = 0.01 Da > 0.005 Da diff -> not sanitized, merges to 1 peak
+  expect_false(is_spectrum_sanitized(sp, tolerance = 0, ppm = 20))
+  merged <- sanitize_spectrum_matrix(sp, tolerance = 0, ppm = 20)
+  expect_equal(nrow(merged), 1L)
+  expect_equal(merged[1L, "intensity"] |> unname(), 40)
+})
