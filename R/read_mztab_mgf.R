@@ -177,19 +177,14 @@
     )
   }
 
-  has_peaks <- n_peaks_vec > 0L
-  if (!any(has_peaks)) {
-    return(list(peak_vals = character(0), peak_ids = integer(0)))
-  }
-
-  idx_hp <- both_raw[has_peaks]
-  np_hp <- n_peaks_vec[has_peaks]
+  idx_hp <- both_raw
+  np_hp <- n_peaks_vec
   flat_mz_num <- .parse_numeric_vector(unlist(
-    mz_sp[has_peaks],
+    mz_sp,
     use.names = FALSE
   ))
   flat_int_num <- .parse_numeric_vector(unlist(
-    int_sp[has_peaks],
+    int_sp,
     use.names = FALSE
   ))
   valid_p <- !is.na(flat_mz_num) &
