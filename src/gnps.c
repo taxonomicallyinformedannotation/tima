@@ -161,6 +161,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <float.h>
+#include <limits.h>
 #include <stdio.h>
 
 #include "gnps_portable.h"
@@ -406,7 +407,7 @@ static double score_matched(
     GnpsScratch *sc = &g_scratch;
     const double eps_tol = sqrt(DBL_EPSILON);
 
-    size_t int_need = (size_t) (nx + nx + ny) * sizeof(int);
+    size_t int_need = ((size_t) nx + (size_t) nx + (size_t) ny) * sizeof(int);
     if (!scratch_ensure((void **) &sc->idx_buf, &sc->idx_buf_cap, int_need))
         return -1.0;
     int *dm_arr = sc->idx_buf;
@@ -740,7 +741,7 @@ int gnps_chain_dp_core_api(
     double tol, double ppm_val,
     GnpsCoreResult *out) {
     if (!x_mz || !x_int || !y_mz || !y_int || !out || nx < 0 || ny < 0) return -1;
-    if (gnps_is_missing(tol) || gnps_is_missing(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
+    if (!isfinite(tol) || !isfinite(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
 
     out->score = 0.0;
     out->matches = 0;
@@ -756,7 +757,7 @@ int gnps_chain_dp_core_api(
 
     double inv_sx = 1.0 / sqrt(xsum), inv_sy = 1.0 / sqrt(ysum);
 
-    int do_shift = (!gnps_is_missing(x_pre) && !gnps_is_missing(y_pre));
+    int do_shift = (isfinite(x_pre) && isfinite(y_pre));
     double pdiff = 0.0;
     if (do_shift) {
         pdiff = y_pre - x_pre;
@@ -1143,7 +1144,7 @@ int gnps_join_core_api(
     double tol, double ppm_val,
     GnpsJoinResult *out) {
     if (!x || !y || !out || nx < 0 || ny < 0) return -1;
-    if (gnps_is_missing(tol) || gnps_is_missing(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
+    if (!isfinite(tol) || !isfinite(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
 
     out->x_idx = NULL;
     out->y_idx = NULL;
@@ -1154,7 +1155,7 @@ int gnps_join_core_api(
     const double pdiff = y_pre - x_pre;
     const double max_pre = (x_pre > y_pre) ? x_pre : y_pre;
     const double pdiff_tol = tol + ppm_val * fabs(max_pre) * 1e-6;
-    const int do_pdiff = (!gnps_is_missing(x_pre) && !gnps_is_missing(y_pre) &&
+    const int do_pdiff = (isfinite(x_pre) && isfinite(y_pre) &&
                           fabs(pdiff) > pdiff_tol);
     const double eps_tol = sqrt(DBL_EPSILON);
 
@@ -1528,7 +1529,9 @@ SEXP C_join_gnps(SEXP x, SEXP y,
     const double *xp = REAL(x), *yp = REAL(y);
     const double x_pre = asReal(xPrecursorMz), y_pre = asReal(yPrecursorMz);
     const double tol = asReal(tolerance), ppm_val = asReal(ppm);
-    const int nx = (int) xlength(x), ny = (int) xlength(y);
+    const R_xlen_t xlen = xlength(x), ylen = xlength(y);
+    if (xlen > INT_MAX || ylen > INT_MAX) error("spectrum too long");
+    const int nx = (int) xlen, ny = (int) ylen;
 
     GnpsJoinResult joined;
     int rc = gnps_join_core_api(xp, nx, yp, ny, x_pre, y_pre, tol, ppm_val, &joined);
