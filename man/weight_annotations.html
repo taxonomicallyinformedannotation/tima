@@ -697,7 +697,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   summarize = get_params(step = "weight_annotations")\$options\$summarize,
   pattern = get_params(step = "weight_annotations")\$files\$pattern,
   force = get_params(step = "weight_annotations")\$options\$force,
-  xrefs_file = NULL
+  xrefs_file = NULL,
+  spectral_fusion = get_params(step = "weight_annotations")\$options\$spectral_fusion,
+  use_zodiac = get_params(step = "weight_annotations")\$options\$use_zodiac
 )
 </code></pre>
 </section>
@@ -1110,6 +1112,22 @@ Force parameters. Use it at your own risk
 </td>
 <td>
 Optional character path to xrefs file from <code>get_compounds_xrefs()</code>. If provided, external database identifiers will be added to results.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="spectral_fusion">spectral_fusion</code>
+</td>
+<td>
+character Method to combine library MS2 similarity and SIRIUS score (<code>“mean”</code>, <code>“corroborated”</code>, or <code>“noisy_or”</code>).
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="use_zodiac">use_zodiac</code>
+</td>
+<td>
+logical If <code>TRUE</code> and <code>candidate_score_sirius_zodiac</code> is present, weight SIRIUS score by ZODIAC score.
 </td>
 </tr>
 </tbody></table>

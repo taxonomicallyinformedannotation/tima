@@ -644,7 +644,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="bug-fixes" class="level2">
 <h2 class="anchored" data-anchor-id="bug-fixes">Bug fixes</h2>
 <ul>
-<li><strong>Scientific consistency audit</strong> (changed numeric outputs; see <code>AUDIT.md</code>):
+<li><strong>Scientific consistency audit</strong> (changed numeric outputs):
 <ul>
 <li>Automatic RT unit detection treats values as seconds only if every RT is <code>&gt; 120</code> or the 95th percentile is <code>&gt; 180</code> (minute-scale runs starting after 2 min were divided by 60)</li>
 <li>Candidate structure identifiers resolve by exact SMILES, then no-stereo InChIKey, and only then by connectivity layer (a candidate no longer takes the formula and mass of a same-skeleton library entry)</li>
@@ -678,7 +678,13 @@ ul.task-list li input[type="checkbox"] {
 <li>Taxon and chemical class names are matched as exact tokens rather than substrings (<code>Ara</code> no longer matches <code>Arabidopsis</code>)</li>
 <li>High-evidence filtering uses anchor scores for cluster-promoted rows; <code>high_evidence</code> only toggles the <code>full</code> table (<code>filtered</code> and <code>mini</code> always filter to high evidence)</li>
 <li>Default Biota biological score is capped at <code>1.0</code> (was <code>1.007276</code>)</li>
-<li>Added helpers for per-row evidence <code>coverage</code> (<code>present_weight / weight_sum</code>, <code>compute_weighted_components()</code>), <code>na_prior</code> shrinkage, Cauchy RT/<code>m/z</code> error decay (<code>compute_rt_mz_penalty()</code>), <code>"corroborated"</code> and <code>"noisy_or"</code> spectral score fusion, and SIRIUS Zodiac modulation; these are not yet wired into <code>weight_annotations()</code>. Scored all 15 taxonomic ranks (including <code>infraorder</code>, <code>subfamily</code>, <code>subtribe</code>, <code>subgenus</code>, <code>subspecies</code>), weighted neighbor consistency in <code>clean_bio()</code> by edge similarity, used complete-linkage 1D RT clustering in <code>resolve_cross_rt_duplicate_candidates()</code>, and filtered trace sample attributions in <code>prepare_taxa()</code> via <code>min_rel_intensity</code></li>
+<li>Added helpers for per-row evidence <code>coverage</code> (<code>present_weight / weight_sum</code>, <code>compute_weighted_components()</code>), <code>na_prior</code> shrinkage, <code>"corroborated"</code> and <code>"noisy_or"</code> spectral score fusion, and SIRIUS Zodiac modulation; <code>spectral_fusion</code> (<code>"mean"</code>, <code>"corroborated"</code>, <code>"noisy_or"</code>) and <code>use_zodiac</code> are now wired through <code>weight_annotations()</code>, <code>prepare_params()</code>, CLI (<code>parse_cli_params()</code>), YAML defaults, and targets, and dead <code>weights_utils</code> branches were removed. Scored all 15 taxonomic ranks (including <code>infraorder</code>, <code>subfamily</code>, <code>subtribe</code>, <code>subgenus</code>, <code>subspecies</code>), weighted neighbor consistency in <code>clean_bio()</code> by edge similarity, used complete-linkage 1D RT clustering in <code>resolve_cross_rt_duplicate_candidates()</code>, and filtered trace sample attributions in <code>prepare_taxa()</code> via <code>min_rel_intensity</code></li>
+</ul></li>
+<li><strong>Reliability, RNG, and error handling</strong>:
+<ul>
+<li>Preserved the caller’s <code>.Random.seed</code> in <code>create_components()</code> and <code>benchmark_taxize_spectra()</code></li>
+<li>Replaced silent <code>tryCatch()</code> fallback handlers in <code>get_params()</code>, <code>mztab_parser</code>, <code>process_smiles()</code>, and <code>sanitize_data_utils</code> with structured <code>tima_*_error</code> conditions</li>
+<li>Hardened <code>src/gnps.c</code> against zero-byte allocations and degenerate peak inputs, and hardened Python helpers (<code>inst/python/process_smiles.py</code>, <code>inst/python/gnps_portable_demo.py</code>) with <code>pytest</code> coverage</li>
 </ul></li>
 <li><strong>Masses and spectra</strong>:
 <ul>
