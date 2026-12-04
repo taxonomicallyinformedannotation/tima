@@ -74,41 +74,23 @@ calculate_mass_of_m <- function(
   }
 
   # Fast-path for common scalar case: when adduct_string is a single
-  # cached entry and mz is a single finite numeric value. This avoids the
-  # relatively-expensive validation helpers on the hot inner-loop and keeps
-  # scalar calls (e.g. vapply over 1000 values) fast while preserving
-  # correctness.
+  # non-empty string and mz is a single finite positive numeric value.
   if (
-    !missing(adduct_string) &&
-      !missing(mz) &&
+    is.character(adduct_string) &&
       length(adduct_string) == 1L &&
+      !is.na(adduct_string) &&
       nzchar(adduct_string) &&
+      is.numeric(mz) &&
       length(mz) == 1L &&
       is.finite(mz) &&
       mz > 0 &&
       identical(electron_mass, ELECTRON_MASS_DALTONS)
   ) {
     parsed_adduct <- parse_adduct(adduct_string)
-    # Minimal inline validation
     if (is.null(parsed_adduct) || all(parsed_adduct == 0L)) {
-      warning(
-        paste0(
-          "Failed to parse adduct '",
-          adduct_string,
-          "', ",
-          "cannot calculate neutral mass"
-        ),
-        call. = FALSE
-      )
-      log_warn(paste0(
-        "Failed to parse adduct '",
-        adduct_string,
-        "', cannot calculate neutral mass"
-      ))
-      return(0)
+      return(.warn_unparsed_adduct(adduct_string))
     }
 
-    # Extract parsed components and compute directly without repeated checks
     n_charges <- parsed_adduct["n_charges"][[1L]]
     charge_sign <- parsed_adduct["charge"][[1L]]
     n_mer <- parsed_adduct["n_mer"][[1L]]
@@ -131,19 +113,7 @@ calculate_mass_of_m <- function(
       mass_modifications +
       z_signed * electron_mass) /
       n_mer
-    if (!is.finite(neutral_mass)) {
-      log_error(
-        "Calculated neutral mass is not finite for adduct '%s' and m/z %s",
-        adduct_string,
-        mz
-      )
-      return(0)
-    }
-    if (neutral_mass < 0) {
-      return(NA_real_)
-    }
-
-    return(neutral_mass)
+    return(.finalize_neutral_mass(neutral_mass, adduct_string, mz))
   }
 
   validate_mz(mz)
@@ -151,15 +121,7 @@ calculate_mass_of_m <- function(
   parsed_adduct <- parse_adduct(adduct_string)
 
   if (is_parse_failed(parsed_adduct)) {
-    msg <- paste0(
-      "Failed to parse adduct '",
-      adduct_string,
-      "', ",
-      "cannot calculate neutral mass"
-    )
-    warning(msg, call. = FALSE)
-    log_warn(msg)
-    return(0)
+    return(.warn_unparsed_adduct(adduct_string))
   }
 
   n_charges <- parsed_adduct["n_charges"][[1L]]
@@ -196,6 +158,24 @@ calculate_mass_of_m <- function(
     electron_mass = electron_mass
   )
 
+  .finalize_neutral_mass(neutral_mass, adduct_string, mz)
+}
+
+#' @noRd
+.warn_unparsed_adduct <- function(adduct_string) {
+  msg <- paste0(
+    "Failed to parse adduct '",
+    adduct_string,
+    "', ",
+    "cannot calculate neutral mass"
+  )
+  warning(msg, call. = FALSE)
+  log_warn(msg)
+  0
+}
+
+#' @noRd
+.finalize_neutral_mass <- function(neutral_mass, adduct_string, mz) {
   if (is.na(neutral_mass) || !is.finite(neutral_mass)) {
     log_error(
       "Calculated neutral mass is not finite for adduct '%s' and m/z %s",
@@ -207,7 +187,6 @@ calculate_mass_of_m <- function(
   if (neutral_mass < 0) {
     return(NA_real_)
   }
-
   neutral_mass
 }
 

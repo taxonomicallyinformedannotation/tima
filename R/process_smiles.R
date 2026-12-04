@@ -420,61 +420,72 @@ with_temp_envvar <- function(vars, code) {
 })
 
 #' @noRd
+.resolve_existing_uv <- function(candidate) {
+  if (!is.character(candidate) || length(candidate) != 1L) {
+    return(NULL)
+  }
+  if (!nzchar(candidate) || identical(candidate, "managed")) {
+    return(NULL)
+  }
+  if (file.exists(candidate)) {
+    return(candidate)
+  }
+  found <- unname(Sys.which(candidate))
+  if (nzchar(found) && file.exists(found)) {
+    return(found)
+  }
+  NULL
+}
+
+#' @noRd
+.resolve_first_uv_file <- function(candidates) {
+  for (cand in candidates) {
+    if (
+      is.character(cand) &&
+        length(cand) == 1L &&
+        nzchar(cand) &&
+        file.exists(cand)
+    ) {
+      return(cand)
+    }
+  }
+  NULL
+}
+
+#' @noRd
 resolve_uv_binary <- function() {
   configured_uv <- Sys.getenv("RETICULATE_UV", unset = NA_character_)
-  if (
-    !is.na(configured_uv) &&
-      nzchar(configured_uv) &&
-      !identical(configured_uv, "managed")
-  ) {
-    if (file.exists(configured_uv)) {
-      return(configured_uv)
-    }
-    found <- unname(Sys.which(configured_uv))
-    if (nzchar(found) && file.exists(found)) {
-      return(found)
+  if (!is.na(configured_uv)) {
+    resolved <- .resolve_existing_uv(configured_uv)
+    if (!is.null(resolved)) {
+      return(resolved)
     }
   }
 
   cached_uv <- getOption("reticulate.uv_binary")
-  if (
-    is.na(configured_uv) &&
-      is.character(cached_uv) &&
-      length(cached_uv) == 1L &&
-      nzchar(cached_uv) &&
-      !identical(cached_uv, "managed") &&
-      file.exists(cached_uv)
-  ) {
-    return(cached_uv)
+  if (is.na(configured_uv) && !identical(cached_uv, "managed")) {
+    resolved <- .resolve_first_uv_file(list(cached_uv))
+    if (!is.null(resolved)) {
+      return(resolved)
+    }
   }
 
   force_managed <- identical(configured_uv, "managed") ||
     identical(cached_uv, "managed")
   if (!force_managed) {
-    candidates <- c(
+    resolved <- .resolve_first_uv_file(c(
       unname(Sys.which("uv")),
       path.expand("~/.local/bin/uv"),
       path.expand("~/.local/bin/uv.exe")
-    )
-    for (cand in candidates) {
-      if (
-        is.character(cand) &&
-          length(cand) == 1L &&
-          nzchar(cand) &&
-          file.exists(cand)
-      ) {
-        return(cand)
-      }
+    ))
+    if (!is.null(resolved)) {
+      return(resolved)
     }
   }
 
+  uv_bin <- if (identical(.Platform$OS.type, "windows")) "uv.exe" else "uv"
   managed_uv <- normalizePath(
-    file.path(
-      tools::R_user_dir("reticulate", "cache"),
-      "uv",
-      "bin",
-      if (identical(.Platform$OS.type, "windows")) "uv.exe" else "uv"
-    ),
+    file.path(tools::R_user_dir("reticulate", "cache"), "uv", "bin", uv_bin),
     mustWork = FALSE
   )
   if (!file.exists(managed_uv)) {
@@ -497,14 +508,11 @@ resolve_uv_binary <- function() {
   }
 
   boot_uv <- getOption("reticulate.uv_binary")
-  if (
-    is.character(boot_uv) &&
-      length(boot_uv) == 1L &&
-      nzchar(boot_uv) &&
-      !identical(boot_uv, "managed") &&
-      file.exists(boot_uv)
-  ) {
-    return(boot_uv)
+  if (!identical(boot_uv, "managed")) {
+    resolved <- .resolve_first_uv_file(list(boot_uv))
+    if (!is.null(resolved)) {
+      return(resolved)
+    }
   }
 
   stop("uv executable not found.", call. = FALSE)

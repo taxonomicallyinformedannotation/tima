@@ -53,7 +53,7 @@ is_spectrum_sanitized <- function(spectrum, tolerance = 0.01, ppm = 10) {
       # Check for duplicates within tolerance
       diffs <- diff(mz)
       allowed <- tolerance + ppm * mz[-length(mz)] * 1e-6
-      if (any(diffs < allowed, na.rm = TRUE)) {
+      if (any(diffs <= allowed, na.rm = TRUE)) {
         return(FALSE)
       }
 
@@ -165,5 +165,5 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
   # Finalize last group
   merged_mz[k] <- merged_mz[k] / merged_int[k]
 
-  cbind(mz = merged_mz[1L:k], intensity = merged_int[1L:k])
+  cbind(mz = merged_mz[seq_len(k)], intensity = merged_int[seq_len(k)])
 }

@@ -167,3 +167,11 @@ test_that("output of sanitize_spectrum_matrix always passes is_spectrum_sanitize
     expect_true(is_spectrum_sanitized(out, tolerance = 0.01, ppm = 0))
   }
 })
+
+test_that("is_spectrum_sanitized rejects exact tolerance boundary matching merge rule", {
+  sp <- cbind(mz = c(100.0, 100.015625), intensity = c(10, 20))
+  expect_false(is_spectrum_sanitized(sp, tolerance = 0.015625, ppm = 0))
+  merged <- sanitize_spectrum_matrix(sp, tolerance = 0.015625, ppm = 0)
+  expect_equal(nrow(merged), 1L)
+  expect_equal(merged[1L, "intensity"] |> unname(), 30)
+})

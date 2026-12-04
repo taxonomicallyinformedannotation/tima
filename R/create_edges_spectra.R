@@ -228,102 +228,28 @@ create_edges_spectra <- function(
 }
 
 #' @noRd
-.validate_create_edges_spectra_inputs <- function(
-  input,
-  output,
-  name_source,
-  name_target,
-  method,
-  ppm,
-  dalton,
-  cutoff,
-  resolution,
-  n_iterations,
-  seed
-) {
-  if (!method %in% VALID_SIMILARITY_METHODS) {
-    cli::cli_abort(
-      "{.arg method} must be one of {.or {.val {VALID_SIMILARITY_METHODS}}}, not {.val {method}}",
-      class = "tima_validation_error"
-    )
+.is_valid_scalar_num <- function(x, min_val = -Inf, strict_min = FALSE) {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x)) {
+    return(FALSE)
   }
-  if (
-    !is.numeric(cutoff) ||
-      length(cutoff) != 1L ||
-      !is.finite(cutoff) ||
-      cutoff < 0
-  ) {
-    cli::cli_abort(
-      "{.arg cutoff} must be a non-negative number, got {.val {cutoff}}",
-      class = "tima_validation_error"
-    )
-  }
-  if (
-    !is.numeric(resolution) ||
-      length(resolution) != 1L ||
-      !is.finite(resolution) ||
-      resolution <= 0
-  ) {
-    cli::cli_abort(
-      "{.arg resolution} must be a positive number, got {.val {resolution}}",
-      class = "tima_validation_error"
-    )
-  }
-  if (
-    !is.numeric(n_iterations) ||
-      length(n_iterations) != 1L ||
-      !is.finite(n_iterations) ||
-      n_iterations < 1
-  ) {
-    cli::cli_abort(
-      "{.arg n_iterations} must be a positive integer, got {.val {n_iterations}}",
-      class = "tima_validation_error"
-    )
-  }
-  if (
-    !is.null(seed) &&
-      (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed))
-  ) {
-    cli::cli_abort(
-      "{.arg seed} must be NULL or a single numeric value, got {.val {seed}}",
-      class = "tima_validation_error"
-    )
-  }
-  if (!is.numeric(ppm) || ppm <= 0) {
-    cli::cli_abort(
-      "{.arg ppm} must be a positive number, got {.val {ppm}}",
-      class = "tima_validation_error"
-    )
-  }
-  if (!is.numeric(dalton) || dalton <= 0) {
-    cli::cli_abort(
-      "{.arg dalton} must be a positive number, got {.val {dalton}}",
-      class = "tima_validation_error"
-    )
-  }
-  .assert_single_char(output, "output")
+  if (strict_min) x > min_val else x >= min_val
+}
 
-  source_col <- if (
-    is.null(name_source) ||
-      length(name_source) != 1L ||
-      !is.character(name_source) ||
-      !nzchar(name_source)
+#' @noRd
+.resolve_edge_col_name <- function(name, default_name) {
+  if (
+    is.null(name) ||
+      length(name) != 1L ||
+      !is.character(name) ||
+      !nzchar(name)
   ) {
-    "source"
-  } else {
-    as.character(name_source)
+    return(default_name)
   }
-  target_col <- if (
-    is.null(name_target) ||
-      length(name_target) != 1L ||
-      !is.character(name_target) ||
-      !nzchar(name_target)
-  ) {
-    "target"
-  } else {
-    as.character(name_target)
-  }
+  as.character(name)
+}
 
+#' @noRd
+.validate_create_edges_input_files <- function(input) {
   if (is.list(input)) {
     input_vec <- unlist(input)
     if (!is.character(input_vec)) {
@@ -344,24 +270,88 @@ create_edges_spectra <- function(
         call = NULL
       )
     }
-  } else {
-    if (!is.character(input) || length(input) != 1L) {
-      cli::cli_abort(
-        "input must be a single character string or a list of character strings",
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    if (!file.exists(input)) {
-      cli::cli_abort(
-        c("input file not found", "x" = input),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
+    return(invisible(NULL))
   }
+  if (!is.character(input) || length(input) != 1L) {
+    cli::cli_abort(
+      "input must be a single character string or a list of character strings",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (!file.exists(input)) {
+    cli::cli_abort(
+      c("input file not found", "x" = input),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(NULL)
+}
 
-  list(source_col = source_col, target_col = target_col)
+#' @noRd
+.validate_create_edges_spectra_inputs <- function(
+  input,
+  output,
+  name_source,
+  name_target,
+  method,
+  ppm,
+  dalton,
+  cutoff,
+  resolution,
+  n_iterations,
+  seed
+) {
+  if (!method %in% VALID_SIMILARITY_METHODS) {
+    cli::cli_abort(
+      "{.arg method} must be one of {.or {.val {VALID_SIMILARITY_METHODS}}}, not {.val {method}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!.is_valid_scalar_num(cutoff, min_val = 0, strict_min = FALSE)) {
+    cli::cli_abort(
+      "{.arg cutoff} must be a non-negative number, got {.val {cutoff}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!.is_valid_scalar_num(resolution, min_val = 0, strict_min = TRUE)) {
+    cli::cli_abort(
+      "{.arg resolution} must be a positive number, got {.val {resolution}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!.is_valid_scalar_num(n_iterations, min_val = 1, strict_min = FALSE)) {
+    cli::cli_abort(
+      "{.arg n_iterations} must be a positive integer, got {.val {n_iterations}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!is.null(seed) && !.is_valid_scalar_num(seed)) {
+    cli::cli_abort(
+      "{.arg seed} must be NULL or a single numeric value, got {.val {seed}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!is.numeric(ppm) || ppm <= 0) {
+    cli::cli_abort(
+      "{.arg ppm} must be a positive number, got {.val {ppm}}",
+      class = "tima_validation_error"
+    )
+  }
+  if (!is.numeric(dalton) || dalton <= 0) {
+    cli::cli_abort(
+      "{.arg dalton} must be a positive number, got {.val {dalton}}",
+      class = "tima_validation_error"
+    )
+  }
+  .assert_single_char(output, "output")
+  .validate_create_edges_input_files(input)
+
+  list(
+    source_col = .resolve_edge_col_name(name_source, "source"),
+    target_col = .resolve_edge_col_name(name_target, "target")
+  )
 }
 
 #' @noRd
