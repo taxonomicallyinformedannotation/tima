@@ -55,7 +55,7 @@ Here is what you *minimally* need:
 - **Structure-organism pairs library** - We provide
   [**LOTUS**](https://lotus.nprod.net/lotus-manuscript/) (>650k pairs) as
   default
-- **External annotations** - 'SIRIUS' (v5/v6), 'GNPS-FBMN' results
+- **External annotations** - `SIRIUS` (v5/v6), `GNPS-FBMN` results
 - **Custom spectral libraries** - For in-house compound matching
 
 **Tip**: All column names and file paths are customizable through the Shiny app
@@ -89,7 +89,7 @@ manually. To avoid such issues, we offer a containerized version (see
 [Docker](#docker)).
 
 Once installed, you are ready to go through our
-[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/),
+[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/tima.html),
 with the major steps detailed.
 
 In case you do not have your data ready, you can obtain some example data using:
@@ -156,7 +156,7 @@ adafede/tima-r
 ```
 
 Adapt the memory limit as needed. The app will be available at
-<http://localhost:3838>. Results will be written to `.tima/data` (your mounted
+`http://localhost:3838`. Results will be written to `.tima/data` (your mounted
 folder).
 
 ## Main Citations

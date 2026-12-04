@@ -48,7 +48,7 @@ Here is what you *minimally* need:
 - **Structure-organism pairs library** - We provide
   [**LOTUS**](https://lotus.nprod.net/lotus-manuscript/) (\>650k pairs) as
   default
-- **External annotations** - 'SIRIUS' (v5/v6), 'GNPS-FBMN' results
+- **External annotations** - `SIRIUS` (v5/v6), `GNPS-FBMN` results
 - **Custom spectral libraries** - For in-house compound matching
 
 **Tip**: All column names and file paths are customizable through the Shiny app
@@ -82,7 +82,7 @@ manually. To avoid such issues, we offer a containerized version (see
 [Docker](#docker)).
 
 Once installed, you are ready to go through our
-[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/),
+[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/tima.html),
 with the major steps detailed.
 
 In case you do not have your data ready, you can obtain some example data using:
@@ -149,7 +149,7 @@ adafede/tima-r
 ```
 
 Adapt the memory limit as needed. The app will be available at
-<http://localhost:3838>. Results will be written to `.tima/data` (your mounted
+`http://localhost:3838`. Results will be written to `.tima/data` (your mounted
 folder).
 
 ## Main Citations
@@ -213,47 +213,51 @@ General: <https://doi.org/10.1038/s41592-019-0344-8>
 
 ## Additional software credits
 
-  | Package         | Version     | Citation                                                              |
-  | :---            | :---        | :---                                                                  |
-  | archive         | 1.1.14      | Hester and Csárdi (2026)                                              |
-  | base            | 4.6.1       | R Core Team (2026a)                                                   |
-  | BiocManager     | 1.30.27     | Morgan and Ramos (2025)                                               |
-  | BiocVersion     | 3.23.1      | Morgan (2025)                                                         |
-  | curl            | 8.1.0       | Ooms (2026)                                                           |
-  | docopt          | 0.7.2       | <span class="nocase">de Jonge</span> (2025)                           |
-  | fastmatch       | 1.1.8       | Urbanek (2026)                                                        |
-  | fs              | 2.1.0       | Hester, Wickham, et al. (2026)                                        |
-  | httr2           | 1.3.0       | Wickham (2026)                                                        |
-  | igraph          | 2.3.4       | Csárdi and Nepusz (2006); Antonov et al. (2023); Csárdi et al. (2026) |
-  | knitr           | 1.52        | Xie (2014); Xie (2015); Xie (2026)                                    |
-  | lgr             | 0.5.2       | Fleck (2026)                                                          |
-  | lifecycle       | 1.0.5       | Henry and Wickham (2026)                                              |
-  | MetaboCoreUtils | 1.20.1      | Rainer et al. (2022a)                                                 |
-  | MsBackendMgf    | 1.20.1      | Gatto et al. (2026)                                                   |
-  | MsBackendMsp    | 1.16.0      | Rainer et al. (2022b)                                                 |
-  | MsCoreUtils     | 1.24.0      | Rainer et al. (2022c)                                                 |
-  | msentropy       | 0.1.4       | Li (2023)                                                             |
-  | pkgload         | 1.5.3       | Wickham et al. (2026)                                                 |
-  | R.utils         | 2.13.0      | Bengtsson (2025)                                                      |
-  | reticulate      | 1.47.0      | Kalinowski et al. (2026)                                              |
-  | rmarkdown       | 2.32        | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)           |
-  | rotl            | 3.1.1       | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                |
-  | shiny           | 1.14.0      | Chang et al. (2026)                                                   |
-  | shinyhelper     | 0.3.2       | Mason-Thom (2019)                                                     |
-  | shinyjs         | 2.1.1       | Attali (2026)                                                         |
-  | shinytest2      | 0.5.1       | Schloerke (2026)                                                      |
-  | shinyvalidate   | 0.1.3       | Sievert et al. (2023)                                                 |
-  | Spectra         | 1.22.2      | Rainer et al. (2022d)                                                 |
-  | spelling        | 2.3.2       | Ooms and Hester (2025)                                                |
-  | targets         | 1.12.0      | Landau (2021)                                                         |
-  | testthat        | 3.3.2       | Wickham (2011)                                                        |
-  | tidyselect      | 1.2.1       | Henry and Wickham (2024)                                              |
-  | tidytable       | 0.11.2      | Fairbanks (2024)                                                      |
-  | tidyverse       | 2.0.0       | Wickham et al. (2019)                                                 |
-  | tima            | 2.13.0.9000 | Rutz et al. (2019); Rutz and Allard (2026)                            |
-  | tools           | 4.6.1       | R Core Team (2026b)                                                   |
-  | withr           | 3.0.3       | Hester, Henry, et al. (2026)                                          |
-  | yaml            | 2.3.12      | Stephens and Simonov (2025)                                           |
+```
+A large number of files (1121 in total) have been discovered.
+It may take renv a long time to scan these files for dependencies.
+Consider using .renvignore to ignore irrelevant files.
+See `?renv::dependencies` for more information.
+Set `options(renv.config.dependencies.limit = Inf)` to disable this warning.
+```
+
+  | Package       | Version     | Citation                                                              |
+  | :---          | :---        | :---                                                                  |
+  | base          | 4.6.2       | R Core Team (2026)                                                    |
+  | BiocManager   | 1.30.27     | Morgan and Ramos (2025)                                               |
+  | BiocVersion   | 3.23.1      | Morgan (2025)                                                         |
+  | codetools     | 0.2.20      | Tierney (2024)                                                        |
+  | curl          | 8.1.0       | Ooms (2026)                                                           |
+  | data.table    | 1.18.6.1    | Barrett et al. (2026)                                                 |
+  | docopt        | 0.7.2       | <span class="nocase">de Jonge</span> (2025)                           |
+  | fastmatch     | 1.1.8       | Urbanek (2026)                                                        |
+  | httr2         | 1.3.0       | Wickham (2026)                                                        |
+  | igraph        | 2.3.4       | Csárdi and Nepusz (2006); Antonov et al. (2023); Csárdi et al. (2026) |
+  | knitr         | 1.52        | Xie (2014); Xie (2015); Xie (2026)                                    |
+  | lgr           | 0.5.2       | Fleck (2026)                                                          |
+  | lifecycle     | 1.0.5       | Henry and Wickham (2026)                                              |
+  | MsBackendMgf  | 1.20.1      | Gatto et al. (2026)                                                   |
+  | MsBackendMsp  | 1.16.0      | Rainer et al. (2022a)                                                 |
+  | msentropy     | 0.1.4       | Li (2023)                                                             |
+  | pkgload       | 1.5.3       | Wickham et al. (2026)                                                 |
+  | reticulate    | 1.47.0      | Kalinowski et al. (2026)                                              |
+  | rmarkdown     | 2.32        | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)           |
+  | rotl          | 3.1.1       | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                |
+  | shiny         | 1.14.0      | Chang et al. (2026)                                                   |
+  | shinyhelper   | 0.3.2       | Mason-Thom (2019)                                                     |
+  | shinyjs       | 2.1.1       | Attali (2026)                                                         |
+  | shinytest2    | 0.6.0       | Schloerke (2026)                                                      |
+  | shinyvalidate | 0.1.3       | Sievert et al. (2023)                                                 |
+  | Spectra       | 1.22.2      | Rainer et al. (2022b)                                                 |
+  | spelling      | 2.3.2       | Ooms and Hester (2025)                                                |
+  | targets       | 1.12.0      | Landau (2021)                                                         |
+  | testthat      | 3.3.2       | Wickham (2011)                                                        |
+  | tidyselect    | 1.2.1       | Henry and Wickham (2024)                                              |
+  | tidytable     | 0.11.2      | Fairbanks (2024)                                                      |
+  | tidyverse     | 2.0.0       | Wickham et al. (2019)                                                 |
+  | tima          | 2.13.0.9000 | Rutz et al. (2019); Rutz and Allard (2026)                            |
+  | withr         | 3.0.3       | Hester et al. (2026)                                                  |
+  | yaml          | 2.3.12      | Stephens and Simonov (2025)                                           |
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 
@@ -282,10 +286,12 @@ the User Experience of Your Shiny Apps in Seconds*.
 
 </div>
 
-<div id="ref-Rutils" class="csl-entry">
+<div id="ref-datatable" class="csl-entry">
 
-Bengtsson, Henrik. 2025. *<span class="nocase">R.utils</span>: Various
-Programming Utilities*. <https://doi.org/10.32614/CRAN.package.R.utils>.
+Barrett, Tyson, Matt Dowle, Arun Srinivasan, et al. 2026.
+*<span class="nocase">data.table</span>: Extension of
+“<span class="nocase">data.frame</span>”*.
+<https://doi.org/10.32614/CRAN.package.data.table>.
 
 </div>
 
@@ -360,29 +366,12 @@ Package Functions*. <https://doi.org/10.32614/CRAN.package.lifecycle>.
 
 </div>
 
-<div id="ref-archive" class="csl-entry">
-
-Hester, Jim, and Gábor Csárdi. 2026.
-*<span class="nocase">archive</span>: Multi-Format Archive and
-Compression Support*. <https://doi.org/10.32614/CRAN.package.archive>.
-
-</div>
-
 <div id="ref-withr" class="csl-entry">
 
 Hester, Jim, Lionel Henry, Kirill Müller, Kevin Ushey, Hadley Wickham,
 and Winston Chang. 2026. *<span class="nocase">withr</span>: Run Code
 “With” Temporarily Modified Global State*.
 <https://doi.org/10.32614/CRAN.package.withr>.
-
-</div>
-
-<div id="ref-fs" class="csl-entry">
-
-Hester, Jim, Hadley Wickham, and Gábor Csárdi. 2026.
-*<span class="nocase">fs</span>: Cross-Platform File System Operations
-Based on “<span class="nocase">libuv</span>”*.
-<https://doi.org/10.32614/CRAN.package.fs>.
 
 </div>
 
@@ -469,21 +458,13 @@ OpenTreeOfLife, Benjamin Redelings, Luna Luisa Sanchez Reyes, et al.
 
 <div id="ref-base" class="csl-entry">
 
-R Core Team. 2026a. *R: A Language and Environment for Statistical
+R Core Team. 2026. *R: A Language and Environment for Statistical
 Computing*. R Foundation for Statistical Computing.
 <https://doi.org/10.32614/R.manuals>.
 
 </div>
 
-<div id="ref-tools" class="csl-entry">
-
-R Core Team. 2026b. *R: A Language and Environment for Statistical
-Computing*. R Foundation for Statistical Computing.
-<https://doi.org/10.32614/R.manuals>.
-
-</div>
-
-<div id="ref-MetaboCoreUtils" class="csl-entry">
+<div id="ref-MsBackendMsp" class="csl-entry">
 
 Rainer, Johannes, Andrea Vicini, Liesa Salzer, et al. 2022a. “A Modular
 and Expandable Ecosystem for Metabolomics Data Annotation in r.”
@@ -491,25 +472,9 @@ and Expandable Ecosystem for Metabolomics Data Annotation in r.”
 
 </div>
 
-<div id="ref-MsBackendMsp" class="csl-entry">
-
-Rainer, Johannes, Andrea Vicini, Liesa Salzer, et al. 2022b. “A Modular
-and Expandable Ecosystem for Metabolomics Data Annotation in r.”
-*Metabolites* 12: 173. <https://doi.org/10.3390/metabo12020173>.
-
-</div>
-
-<div id="ref-MsCoreUtils" class="csl-entry">
-
-Rainer, Johannes, Andrea Vicini, Liesa Salzer, et al. 2022c. “A Modular
-and Expandable Ecosystem for Metabolomics Data Annotation in r.”
-*Metabolites* 12: 173. <https://doi.org/10.3390/metabo12020173>.
-
-</div>
-
 <div id="ref-Spectra" class="csl-entry">
 
-Rainer, Johannes, Andrea Vicini, Liesa Salzer, et al. 2022d. “A Modular
+Rainer, Johannes, Andrea Vicini, Liesa Salzer, et al. 2022b. “A Modular
 and Expandable Ecosystem for Metabolomics Data Annotation in r.”
 *Metabolites* 12: 173. <https://doi.org/10.3390/metabo12020173>.
 
@@ -552,6 +517,14 @@ Apps*. <https://doi.org/10.32614/CRAN.package.shinyvalidate>.
 Stephens, Jeremy, and Kirill Simonov. 2025.
 *<span class="nocase">yaml</span>: Methods to Convert r Data to YAML and
 Back*. <https://doi.org/10.32614/CRAN.package.yaml>.
+
+</div>
+
+<div id="ref-codetools" class="csl-entry">
+
+Tierney, Luke. 2024. *<span class="nocase">codetools</span>: Code
+Analysis Tools for r*.
+<https://doi.org/10.32614/CRAN.package.codetools>.
 
 </div>
 
