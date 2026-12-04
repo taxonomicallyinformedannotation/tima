@@ -51,7 +51,11 @@ def process_smiles_mod(monkeypatch: pytest.MonkeyPatch):
         def __iter__(self):
             for row in self._rows:
                 tok = row.strip().split()[0]
-                if "INVALID" in tok or "NOT_A_VALID" in tok or ("\t" in row and "BAD" in row):
+                if (
+                    "INVALID" in tok
+                    or "NOT_A_VALID" in tok
+                    or ("\t" in row and "BAD" in row)
+                ):
                     yield None
                 else:
                     yield _FakeMol(tok)
@@ -124,12 +128,7 @@ def test_process_smiles_valid_salts_and_malformed(
 ) -> None:
     smi_file = tmp_path / "inputs.smi"
     smi_file.write_text(
-        "smiles\n"
-        "CCO\n"
-        "C[C@H](O)C(=O)O\n"
-        "CC(=O)O.[Na+]\n"
-        "NOT_A_VALID_SMILES\n"
-        "c1ccccc1\n",
+        "smiles\nCCO\nC[C@H](O)C(=O)O\nCC(=O)O.[Na+]\nNOT_A_VALID_SMILES\nc1ccccc1\n",
         encoding="utf-8",
     )
     out_gz = tmp_path / "out.csv.gz"
@@ -208,3 +207,65 @@ def test_cli_main_exit_codes(process_smiles_mod, tmp_path: Path) -> None:
 
     missing = tmp_path / "missing.smi"
     assert process_smiles_mod.main([str(missing), str(out_csv)]) == 1
+
+
+def test_process_smiles_additional_error_and_logging_branches(
+    process_smiles_mod, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import logging
+    import os
+
+    # MillisecondFormatter without explicit datefmt
+    fmt = process_smiles_mod.MillisecondFormatter()
+    rec = logging.LogRecord("t", logging.INFO, "", 1, "hi", (), None)
+    assert "." in fmt.formatTime(rec, datefmt=None)
+
+    # _resolve_log_level_from_env with unknown/non-string values
+    monkeypatch.setenv("TIMA_LOG_LEVEL", "TRACE")
+    assert process_smiles_mod._resolve_log_level_from_env() == logging.DEBUG
+    monkeypatch.setenv("TIMA_LOG_LEVEL", "UNKNOWN_LVL")
+    assert (
+        process_smiles_mod._resolve_log_level_from_env(logging.WARNING)
+        == logging.WARNING
+    )
+
+    # Permission validation failures via os.access mock
+    f_in = tmp_path / "ro.smi"
+    f_in.write_text("smiles\nCCO\n", encoding="utf-8")
+    monkeypatch.setattr(os, "access", lambda _p, _m: False)
+    with pytest.raises(process_smiles_mod.FileValidationError, match="not readable"):
+        process_smiles_mod.validate_input_file(str(f_in))
+    with pytest.raises(process_smiles_mod.FileValidationError, match="not writable"):
+        process_smiles_mod.validate_output_file(str(tmp_path / "out.csv"))
+    monkeypatch.undo()
+
+    # standardize_mol returning None yields None and triggers batch_failed warning
+    monkeypatch.setattr(
+        process_smiles_mod.standardizer, "standardize_mol", lambda _m: None
+    )
+    assert process_smiles_mod.process_molecule(object(), "CCO") is None
+
+    out_fail = tmp_path / "fail_batch.csv"
+    assert process_smiles_mod.process_smiles(str(f_in), str(out_fail)) == 0
+
+    # SmilesMolSupplier init failure and unexpected RuntimeError during iteration
+    def _bad_supplier(*_args, **_kwargs):
+        raise OSError("cannot open")
+
+    monkeypatch.setattr(process_smiles_mod, "SmilesMolSupplier", _bad_supplier)
+    with pytest.raises(
+        process_smiles_mod.SmilesProcessingError, match="Failed to load"
+    ):
+        process_smiles_mod.process_smiles(str(f_in), str(tmp_path / "x.csv"))
+
+    class _BoomIter:
+        def __iter__(self):
+            raise RuntimeError("corrupt record")
+
+    monkeypatch.setattr(
+        process_smiles_mod, "SmilesMolSupplier", lambda *_a, **_kw: _BoomIter()
+    )
+    with pytest.raises(
+        process_smiles_mod.SmilesProcessingError, match="Failed while reading"
+    ):
+        process_smiles_mod.process_smiles(str(f_in), str(tmp_path / "y.csv"))

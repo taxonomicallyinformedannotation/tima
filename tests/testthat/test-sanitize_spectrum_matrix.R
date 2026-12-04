@@ -40,6 +40,11 @@ test_that("is_spectrum_sanitized returns TRUE for single-row matrix", {
   expect_true(is_spectrum_sanitized(sp))
 })
 
+test_that("is_spectrum_sanitized returns TRUE for 0-row numeric matrix", {
+  sp0 <- matrix(numeric(0), nrow = 0L, ncol = 2L)
+  expect_true(is_spectrum_sanitized(sp0))
+})
+
 test_that("is_spectrum_sanitized rejects non-finite, non-positive, and non-numeric peaks", {
   expect_false(is_spectrum_sanitized(cbind(mz = NA_real_, intensity = 100)))
   expect_false(is_spectrum_sanitized(cbind(mz = 100, intensity = NaN)))

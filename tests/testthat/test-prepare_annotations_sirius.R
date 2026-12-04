@@ -573,3 +573,15 @@ test_that("split_sirius_results splits table correctly", {
   expect_true(tidytable::is_tidytable(result$formula))
   expect_true(tidytable::is_tidytable(result$structures))
 })
+
+test_that("read_sirius_internal_file falls back gracefully when zip entry fails", {
+  tmp_dir <- withr::local_tempdir()
+  fake_zip <- file.path(tmp_dir, "corrupt.zip")
+  writeLines("not a valid zip archive", fake_zip)
+
+  res <- suppressWarnings(
+    read_sirius_internal_file(fake_zip, "missing_entry.tsv")
+  )
+  expect_true(tidytable::is_tidytable(res))
+  expect_identical(nrow(res), 0L)
+})

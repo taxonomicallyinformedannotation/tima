@@ -324,3 +324,11 @@ test_that(".validate_formula_tokens warns about dropped formulas", {
   expect_length(msgs$x, 1L)
   expect_match(msgs$x, "C2Tc", fixed = TRUE)
 })
+
+test_that(".parse_single_legacy_adduct_row rejects invalid or empty adduct inputs", {
+  expect_null(.parse_single_legacy_adduct_row(NULL))
+  expect_null(.parse_single_legacy_adduct_row(character(0)))
+  expect_null(.parse_single_legacy_adduct_row(NA_character_))
+  expect_null(.parse_single_legacy_adduct_row(""))
+  expect_null(.parse_single_legacy_adduct_row(123))
+})

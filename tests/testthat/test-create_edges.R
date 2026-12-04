@@ -556,3 +556,24 @@ test_that("create_edges keeps entropy edges under the default matched_peaks filt
   expect_equal(nrow(result), 3L)
   expect_true(all(result$candidate_count_similarity_peaks_matched == n_peaks))
 })
+
+test_that("create_edges handles scalar calculate_similarity return values", {
+  sp_a <- cbind(mz = c(100, 150), intensity = c(10, 20))
+  sp_b <- cbind(mz = c(100, 150), intensity = c(12, 25))
+  out <- with_mocked_bindings(
+    calculate_similarity = function(...) 0.85,
+    create_edges(
+      frags = list(sp_a, sp_b),
+      nspecs = 2L,
+      precs = c(200, 250),
+      method = "cosine",
+      ms2_tolerance = 0.01,
+      ppm_tolerance = 10,
+      threshold = 0.5,
+      matched_peaks = NULL
+    )
+  )
+  expect_identical(nrow(out), 1L)
+  expect_identical(out$score[[1L]], 0.85)
+  expect_identical(out$matched_peaks[[1L]], 0L)
+})

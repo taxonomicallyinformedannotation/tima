@@ -369,4 +369,46 @@ test_that("get_compounds_xrefs writes a complete QLever response", {
       )
     }
   )
+
+  # .fetch_banana error handler and req_error callback
+  out_banana_err <- temp_test_path("xrefs_banana_err.tsv.gz")
+  testthat::with_mocked_bindings(
+    fromJSON = function(...) {
+      list(chebi = list(wikidata.property = list(prefix = "P683")))
+    },
+    .package = "jsonlite",
+    {
+      testthat::with_mocked_bindings(
+        req_perform = function(req, ...) {
+          resp <- structure(list(url = req$url), class = "mock_resp")
+          if (
+            is.list(req$policies) &&
+              is.function(req$policies$error_is_error)
+          ) {
+            req$policies$error_is_error(resp)
+          }
+          if (grepl("bioregistry", req$url, fixed = TRUE)) {
+            stop("simulated bioregistry timeout")
+          }
+          resp
+        },
+        resp_status = function(resp) 200L,
+        resp_body_string = function(resp, ...) {
+          paste(.qlever_header, .qlever_row, sep = "\n")
+        },
+        .package = "httr2",
+        {
+          expect_no_error(
+            get_compounds_xrefs(
+              props = "P683",
+              output = out_banana_err,
+              max_age_hours = 0
+            )
+          )
+          out_e <- safe_fread(out_banana_err)
+          expect_true("chebi" %in% out_e$prefix)
+        }
+      )
+    }
+  )
 })

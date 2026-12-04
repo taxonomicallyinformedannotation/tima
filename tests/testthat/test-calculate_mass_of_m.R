@@ -1157,3 +1157,10 @@ test_that("calculate_mass_of_m returns NA for a negative neutral mass", {
     electron_mass = ELECTRON_MASS_DALTONS * (1 + 1e-12)
   )))
 })
+
+test_that(".parse_adduct_batch_matrix returns NA rows for empty or invalid entries", {
+  mat <- .parse_adduct_batch_matrix(c("", NA_character_, "[M+H]+"))
+  expect_true(all(is.na(mat[, 1L])))
+  expect_true(all(is.na(mat[, 2L])))
+  expect_true(all(is.finite(mat[, 3L])))
+})

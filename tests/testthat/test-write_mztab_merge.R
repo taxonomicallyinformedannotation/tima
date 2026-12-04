@@ -836,3 +836,16 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     "CHEMBL1"
   )
 })
+
+test_that(".mztab_refresh_smf_sme_refs handles multi-SME features with all-null identifiers", {
+  smf <- tidytable::tidytable(SMF_ID = "1", feature_id = "F1")
+  sme <- tidytable::tidytable(
+    SME_ID = c("10", "11"),
+    feature_id = c("F1", "F1"),
+    database_identifier = c("null", NA_character_),
+    identification_method = c("", "null")
+  )
+  out <- .mztab_refresh_smf_sme_refs(smf, sme)
+  expect_identical(out$SME_ID_REFS, "10|11")
+  expect_identical(out$SME_ID_REF_ambiguity_code, "1")
+})
