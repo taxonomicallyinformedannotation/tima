@@ -130,7 +130,7 @@ NULL
   smiles <- df$candidate_structure_smiles_no_stereo
   no_stereo <- df$candidate_structure_inchikey_no_stereo
   conn <- df$candidate_structure_inchikey_connectivity_layer
-  n <- length(conn)
+  n <- nrow(df)
   if (is.null(smiles)) {
     smiles <- rep.int(NA_character_, n)
   }
