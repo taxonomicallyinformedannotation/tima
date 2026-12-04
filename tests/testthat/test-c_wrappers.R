@@ -594,4 +594,23 @@ test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak ed
   )
   expect_equal(p_sort[[2L]][[1L]], c(100, 200, 300, NA_real_, NA_real_))
   expect_equal(p_sort[[3L]][[1L]], c(4, 5, 3, 1, 2))
+
+  # Non-finite tol/ppm are rejected and Inf precursor disables shift safely
+  m1 <- cbind(mz = 100.0, intensity = 50.0)
+  expect_error(
+    gnps_chain_dp_wrapper(m1, m1, 300.0, 300.0, tolerance = Inf, ppm = 0)
+  )
+  expect_error(
+    join_gnps_wrapper(100.0, 100.0, 300.0, 300.0, tolerance = 0, ppm = Inf)
+  )
+  r_inf_pre <- gnps_chain_dp_wrapper(
+    m1,
+    m1,
+    xPrecursorMz = Inf,
+    yPrecursorMz = 300.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(r_inf_pre, c(1, 1, 1, 1), tolerance = 1e-12)
 })
