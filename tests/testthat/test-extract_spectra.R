@@ -207,13 +207,13 @@ test_that("extract_spectra drops pre-existing target columns when harmonizing so
 })
 
 test_that("extract_spectra coerces non-character spectrum_id to character", {
-  df <- S4Vectors::DataFrame(
+  df <- data.frame(
     msLevel = 2L,
     precursorMz = 200.0,
     spectrum_id = 42L
   )
-  df$mz <- IRanges::NumericList(c(100, 200))
-  df$intensity <- IRanges::NumericList(c(10, 20))
+  df$mz <- list(c(100, 200))
+  df$intensity <- list(c(10, 20))
 
   sp <- Spectra::Spectra(object = df)
   res <- extract_spectra(object = sp)

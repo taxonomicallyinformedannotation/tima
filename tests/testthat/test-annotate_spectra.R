@@ -1173,13 +1173,13 @@ test_that("update_ms1_zero_tracker handles duplicated library SMILES outside tol
     ppm = 10
   )
 
-  df_lib <- S4Vectors::DataFrame(
+  df_lib <- data.frame(
     msLevel = c(2L, 2L),
     precursorMz = c(300.0, 400.0),
     smiles_no_stereo = c("CCO", "CCO")
   )
-  df_lib$mz <- IRanges::NumericList(c(100, 200), c(100, 200))
-  df_lib$intensity <- IRanges::NumericList(c(10, 20), c(10, 20))
+  df_lib$mz <- list(c(100, 200), c(100, 200))
+  df_lib$intensity <- list(c(10, 20), c(10, 20))
   lib_sp <- Spectra::Spectra(df_lib)
 
   update_ms1_zero_tracker(tracker, lib_sp)
