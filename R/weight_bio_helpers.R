@@ -541,12 +541,6 @@
   win_sc <- d1_sc[win_d1]
   win_occ <- d1_occ[win_d1]
 
-  if (length(win_sc) == 0L) {
-    return(list(
-      score_biological = rep(NA_real_, n_ann),
-      occ_closest = rep(NA_character_, n_ann)
-    ))
-  }
   m_ik_ann <- match(
     annot_table_wei_bio$candidate_structure_inchikey_connectivity_layer,
     u_ik_d1
