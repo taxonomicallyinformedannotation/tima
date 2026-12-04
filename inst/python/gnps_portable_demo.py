@@ -73,7 +73,14 @@ def load_lib(path: Path) -> ctypes.CDLL:
 
 def find_lib_path(root: Path) -> Path:
     src_dir = root / "src"
-    candidates = ("tima.so", "tima.dylib", "tima.dll", "gnps.so", "gnps.dylib", "gnps.dll")
+    candidates = (
+        "tima.so",
+        "tima.dylib",
+        "tima.dll",
+        "gnps.so",
+        "gnps.dylib",
+        "gnps.dll",
+    )
     for name in candidates:
         candidate = src_dir / name
         if candidate.is_file():
