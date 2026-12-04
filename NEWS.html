@@ -578,7 +578,10 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#data-updates-1" id="toc-data-updates-1" class="nav-link" data-scroll-target="#data-updates-1">Data updates</a></li>
   </ul></li>
   <li><a href="#tima-2.11.1-unreleased" id="toc-tima-2.11.1-unreleased" class="nav-link" data-scroll-target="#tima-2.11.1-unreleased">tima 2.11.1 (unreleased)</a></li>
-  <li><a href="#tima-2.11.0" id="toc-tima-2.11.0" class="nav-link" data-scroll-target="#tima-2.11.0">tima 2.11.0</a></li>
+  <li><a href="#tima-2.11.0" id="toc-tima-2.11.0" class="nav-link" data-scroll-target="#tima-2.11.0">tima 2.11.0</a>
+  <ul class="collapse">
+  <li><a href="#bug-fixes-and-performance-improvements" id="toc-bug-fixes-and-performance-improvements" class="nav-link" data-scroll-target="#bug-fixes-and-performance-improvements">Bug fixes and performance improvements</a></li>
+  </ul></li>
   <li><a href="#tima-2.10.0" id="toc-tima-2.10.0" class="nav-link" data-scroll-target="#tima-2.10.0">tima 2.10.0</a></li>
   <li><a href="#tima-2.9.6" id="toc-tima-2.9.6" class="nav-link" data-scroll-target="#tima-2.9.6">tima 2.9.6</a></li>
   <li><a href="#tima-2.9.5" id="toc-tima-2.9.5" class="nav-link" data-scroll-target="#tima-2.9.5">tima 2.9.5</a></li>
@@ -868,10 +871,20 @@ ul.task-list li input[type="checkbox"] {
 <li>Removed <code>CompoundDb</code> dependency as it was causing too many issues</li>
 <li>Removed <code>pak</code> install and switched to <code>r-universe</code></li>
 <li>Replaced internal functions by <code>Spectra</code> equivalents (<a href="https://github.com/taxonomicallyinformedannotation/tima/issues/166">#166</a>)</li>
-<li>Shinylive version available at <a href="https://taxonomicallyinformedannotation.github.io/tima-shinylive" class="uri">https://taxonomicallyinformedannotation.github.io/tima-shinylive</a></li>
+<li>Shinylive version available at <a href="https://taxonomicallyinformedannotation.github.io/tima-shinylive/" class="uri">https://taxonomicallyinformedannotation.github.io/tima-shinylive/</a></li>
 <li>Simplified install and vignettes</li>
 <li>Switched from <code>base::lapply</code> to <code>purrr::map</code></li>
 </ul>
+<section id="bug-fixes-and-performance-improvements" class="level2">
+<h2 class="anchored" data-anchor-id="bug-fixes-and-performance-improvements">Bug fixes and performance improvements</h2>
+<ul>
+<li>Fixed <code>C_parse_mgf_peaks()</code> so spectra starting with <code>NA</code> m/z values are correctly detected as unsorted before sorting</li>
+<li>Fixed <code>complement_metadata_index()</code> to size newly added missing identifier columns from <code>nrow(df)</code> instead of <code>length(conn)</code></li>
+<li>Fixed <code>calculate_mass_of_m()</code> scalar fast-path guards for <code>NA</code> or non-character adduct inputs, and indexed parsed adduct components by position for lower allocation overhead</li>
+<li>Aligned <code>is_spectrum_sanitized()</code> duplicate-peak boundary (<code>&lt;=</code>) with <code>sanitize_spectrum_matrix()</code> and avoided redundant sorting/checking on already clean spectra</li>
+<li>Hardened <code>src/gnps.c</code> tolerance/precursor finite checks, allocation-size arithmetic, and R function-pointer registration casts (<code>src/init.c</code>)</li>
+</ul>
+</section>
 </section>
 <section id="tima-2.10.0" class="level1">
 <h1>tima 2.10.0</h1>
@@ -951,7 +964,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="tima-2.9.1" class="level1">
 <h1>tima 2.9.1</h1>
 <ul>
-<li>Added <a href="https://caltechlibrary.github.io/waystation/">Waystation</a> action</li>
+<li>Added <a href="https://software.library.caltech.edu/waystation/">Waystation</a> action</li>
 <li>Added structures from spectral libraries to SOP library (<a href="https://github.com/taxonomicallyinformedannotation/tima/issues/113">#113</a>)</li>
 <li>Exposed all parameters (<a href="https://github.com/taxonomicallyinformedannotation/tima/issues/107">#107</a>, <a href="https://github.com/taxonomicallyinformedannotation/tima/issues/108">#108</a>)</li>
 <li>Fixed for Zenodo API</li>
@@ -994,7 +1007,7 @@ ul.task-list li input[type="checkbox"] {
 <li>Fixed not classified taxa</li>
 <li>GitHub Actions improvement</li>
 <li><a href="https://rstudio.github.io/renv/index.html">renv</a> removal</li>
-<li>Performance improvement by replacing the <a href="https://www.tidyverse.org">tidyverse</a> by the <a href="https://fastverse.org/">fastverse</a> (in progress)</li>
+<li>Performance improvement by replacing the <a href="https://tidyverse.org/">tidyverse</a> by the <a href="https://fastverse.org/">fastverse</a> (in progress)</li>
 <li>Reduced warnings (CRAN and jscpd)</li>
 </ul>
 </section>
@@ -1006,7 +1019,7 @@ ul.task-list li input[type="checkbox"] {
 <li>Dependencies update</li>
 <li>Minor fixes</li>
 <li>Moved <code>/params</code> and <code>paths.yaml</code> to <code>/inst</code> as more standard. (see <a href="https://r-pkgs.org/misc.html#other-directories" class="uri">https://r-pkgs.org/misc.html#other-directories</a>)</li>
-<li>Performance improvement by replacing the <a href="https://www.tidyverse.org">tidyverse</a> by the <a href="https://fastverse.org/">fastverse</a> (in progress)</li>
+<li>Performance improvement by replacing the <a href="https://tidyverse.org/">tidyverse</a> by the <a href="https://fastverse.org/">fastverse</a> (in progress)</li>
 <li>Replaced <code>extdata</code> loading</li>
 </ul>
 </section>
@@ -1153,7 +1166,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="tima-2.2.2" class="level1">
 <h1>tima 2.2.2</h1>
 <ul>
-<li>Additional benchmark figure (<a href="https://taxonomicallyinformedannotation.github.io/tima/articles/IV-benchmarking.html#candidates-distribution">Candidates distribution</a>)</li>
+<li>Additional benchmark figure (<a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html#candidates-distribution">Candidates distribution</a>)</li>
 <li>Minor fixes</li>
 </ul>
 </section>
@@ -1166,7 +1179,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="tima-2.2.0" class="level1">
 <h1>tima 2.2.0</h1>
 <ul>
-<li>Added benchmark (<a href="https://taxonomicallyinformedannotation.github.io/tima/articles/IV-benchmarking.html">here</a>)</li>
+<li>Added benchmark (<a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">here</a>)</li>
 <li>Various fixes</li>
 </ul>
 </section>
