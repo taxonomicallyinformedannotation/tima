@@ -1164,3 +1164,10 @@ test_that(".parse_adduct_batch_matrix returns NA rows for empty or invalid entri
   expect_true(all(is.na(mat[, 2L])))
   expect_true(all(is.finite(mat[, 3L])))
 })
+
+test_that("calculate_mass_of_m handles NA adduct cleanly without fast-path crash", {
+  suppressWarnings(
+    res <- calculate_mass_of_m(mz = 100, adduct_string = NA_character_)
+  )
+  expect_identical(res, 0)
+})
