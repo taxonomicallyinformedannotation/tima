@@ -979,4 +979,7 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
       "valid Windows x86_64 Python executable"
     )
   )
+
+  expect_null(.resolve_existing_uv(123L))
+  expect_null(.resolve_existing_uv("nonexistent_uv_bin_xyz_999"))
 })

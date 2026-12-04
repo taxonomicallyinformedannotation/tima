@@ -411,4 +411,5 @@ test_that("create_edges_spectra applies the edge score and matched-peak threshol
   }
   expect_gt(n_edges(threshold = 0, matched_peaks = 1L), 0L)
   expect_identical(n_edges(threshold = 0, matched_peaks = 10L), 0L)
+  expect_null(.validate_create_edges_input_files(list(mgf_file)))
 })

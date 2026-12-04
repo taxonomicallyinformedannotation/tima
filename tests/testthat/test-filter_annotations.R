@@ -1092,7 +1092,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     .suppress_ms1_by_quality_spectral(
       ms1,
       spec_cross,
-      qual_idx = 1L,
+      qual_idx = c(1L, 2L),
       join_cols = c(
         "feature_id",
         "candidate_structure_inchikey_connectivity_layer"
@@ -1104,7 +1104,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     .transfer_zero_sim_to_ms1(
       ms1,
       spec_cross,
-      zero_idx = 2L,
+      zero_idx = c(1L, 2L),
       join_cols = c(
         "feature_id",
         "candidate_structure_inchikey_connectivity_layer"
