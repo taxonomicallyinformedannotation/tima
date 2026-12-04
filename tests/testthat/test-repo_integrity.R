@@ -303,6 +303,43 @@ test_that("tests only use declared or base package namespaces", {
   expect_identical(setdiff(used, allowed), character(0))
 })
 
+test_that("vignettes using tar_visnetwork declare visNetwork in DESCRIPTION", {
+  root <- .repo_root()
+  desc_path <- file.path(root, "DESCRIPTION")
+  vignettes_dir <- file.path(root, "vignettes")
+  skip_if_not(file.exists(desc_path) && dir.exists(vignettes_dir))
+
+  desc <- read.dcf(desc_path)
+  cols <- intersect(
+    c("Depends", "Imports", "Suggests", "Enhances"),
+    colnames(desc)
+  )
+  raw_deps <- unlist(strsplit(paste(desc[, cols], collapse = ","), ","))
+  declared <- trimws(sub("\\(.*", "", raw_deps))
+  declared <- declared[nzchar(declared) & declared != "R"]
+
+  qmds <- list.files(
+    vignettes_dir,
+    pattern = "\\.qmd$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  uses_vis <- any(vapply(
+    qmds,
+    function(f) {
+      any(grepl(
+        "tar_visnetwork\\s*\\(",
+        readLines(f, warn = FALSE, encoding = "UTF-8"),
+        perl = TRUE
+      ))
+    },
+    logical(1L)
+  ))
+  if (uses_vis) {
+    expect_true("visNetwork" %in% declared)
+  }
+})
+
 test_that("every docopt flag is mapped in parse_cli_params or consumed by its script", {
   root <- .repo_root()
   doc_dir <- file.path(root, "inst", "scripts", "docopt")
