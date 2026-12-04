@@ -106,10 +106,13 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
 
   # 1. Remove NaN/NA rows and non-positive intensities
   valid <- is.finite(mz) & is.finite(int) & (int > 0)
-  mz <- mz[valid]
-  int <- int[valid]
+  if (!all(valid)) {
+    mz <- mz[valid]
+    int <- int[valid]
+  }
 
-  if (length(mz) == 0L) {
+  n <- length(mz)
+  if (n == 0L) {
     return(matrix(
       numeric(0L),
       ncol = 2L,
@@ -117,24 +120,24 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
     ))
   }
 
-  # 2. Sort by m/z
-  ord <- order(mz)
-  mz <- mz[ord]
-  int <- int[ord]
+  # 2. Sort by m/z only if needed
+  if (n > 1L && is.unsorted(mz, na.rm = FALSE)) {
+    ord <- order(mz)
+    mz <- mz[ord]
+    int <- int[ord]
+  }
 
-  res <- cbind(mz = mz, intensity = int)
-  if (
-    is_spectrum_sanitized(
-      res,
-      tolerance = tolerance,
-      ppm = ppm
-    )
-  ) {
-    return(res)
+  if (n == 1L) {
+    return(cbind(mz = mz, intensity = int))
+  }
+
+  diffs <- diff(mz)
+  allowed <- tolerance + ppm * mz[-n] * 1e-6
+  if (!any(diffs <= allowed, na.rm = TRUE)) {
+    return(cbind(mz = mz, intensity = int))
   }
 
   # 3. Merge peaks within tolerance (greedy: merge consecutive close peaks)
-  n <- length(mz)
   merged_mz <- numeric(n)
   merged_int <- numeric(n)
   k <- 1L
