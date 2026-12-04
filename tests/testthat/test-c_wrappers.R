@@ -516,6 +516,12 @@ test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak ed
   )
   expect_equal(h3[[3L]], c(6, 5, 2))
 
+  # Row with all -Inf triggers Hungarian infeasible-row tie fallback (j1 == 0)
+  h_inf <- hungarian_max_weight_wrapper(
+    matrix(c(-Inf, -Inf, 1, 2), nrow = 2L, byrow = TRUE)
+  )
+  expect_identical(h_inf[[1L]], c(NA_integer_, 2L))
+
   expect_error(
     .Call(C_hungarian_max_weight, w_int),
     "double matrix"
