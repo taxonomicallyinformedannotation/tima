@@ -91,11 +91,11 @@ calculate_mass_of_m <- function(
       return(.warn_unparsed_adduct(adduct_string))
     }
 
-    n_charges <- parsed_adduct["n_charges"][[1L]]
-    charge_sign <- parsed_adduct["charge"][[1L]]
-    n_mer <- parsed_adduct["n_mer"][[1L]]
-    n_iso <- parsed_adduct["n_iso"][[1L]]
-    mass_modifications <- parsed_adduct["los_add_clu"][[1L]]
+    n_mer <- parsed_adduct[[1L]]
+    n_iso <- parsed_adduct[[2L]]
+    mass_modifications <- parsed_adduct[[3L]]
+    n_charges <- parsed_adduct[[4L]]
+    charge_sign <- parsed_adduct[[5L]]
 
     if (n_mer == 0L || n_charges == 0L) {
       log_error(
@@ -113,7 +113,18 @@ calculate_mass_of_m <- function(
       mass_modifications +
       z_signed * electron_mass) /
       n_mer
-    return(.finalize_neutral_mass(neutral_mass, adduct_string, mz))
+    if (!is.finite(neutral_mass)) {
+      log_error(
+        "Calculated neutral mass is not finite for adduct '%s' and m/z %s",
+        adduct_string,
+        mz
+      )
+      return(0)
+    }
+    if (neutral_mass < 0) {
+      return(NA_real_)
+    }
+    return(neutral_mass)
   }
 
   validate_mz(mz)
