@@ -43,6 +43,5 @@ vignettes/*.pdf
 !.claudeignore
 !.agentignore
 
-# Knowledge base and graph outputs (not shipped)
+# Knowledge base (not shipped)
 kb/
-graphify-out/
