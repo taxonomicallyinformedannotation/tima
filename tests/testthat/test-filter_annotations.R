@@ -1016,3 +1016,122 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
   )
   expect_true(file.exists(out_f))
 })
+
+test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handle non-matching guards", {
+  ms1 <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
+    candidate_score_similarity = c(NA_real_, NA_real_)
+  )
+  spec_no_fid <- tidytable::tidytable(
+    feature_id = "F99",
+    candidate_structure_inchikey_connectivity_layer = "IK1",
+    candidate_score_similarity = c(0.9)
+  )
+  expect_identical(
+    .suppress_ms1_by_quality_spectral(
+      ms1,
+      spec_no_fid,
+      qual_idx = 1L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+  expect_identical(
+    .transfer_zero_sim_to_ms1(
+      ms1,
+      spec_no_fid,
+      zero_idx = 1L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+
+  spec_no_ik <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "IK99",
+    candidate_score_similarity = c(0.9)
+  )
+  expect_identical(
+    .suppress_ms1_by_quality_spectral(
+      ms1,
+      spec_no_ik,
+      qual_idx = 1L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+  expect_identical(
+    .transfer_zero_sim_to_ms1(
+      ms1,
+      spec_no_ik,
+      zero_idx = 1L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+
+  spec_cross <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("IK2", "IK1"),
+    candidate_score_similarity = c(0.9, 0.0)
+  )
+  expect_identical(
+    .suppress_ms1_by_quality_spectral(
+      ms1,
+      spec_cross,
+      qual_idx = 1L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+  expect_identical(
+    .transfer_zero_sim_to_ms1(
+      ms1,
+      spec_cross,
+      zero_idx = 2L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1
+  )
+
+  expect_identical(
+    .transfer_zero_sim_to_ms1(
+      ms1[0L, ],
+      spec_cross,
+      zero_idx = 2L,
+      join_cols = c(
+        "feature_id",
+        "candidate_structure_inchikey_connectivity_layer"
+      )
+    ),
+    ms1[0L, ]
+  )
+  expect_identical(
+    .transfer_zero_sim_to_ms1(
+      ms1,
+      spec_cross,
+      zero_idx = 2L,
+      join_cols = "feature_id"
+    ),
+    ms1
+  )
+})

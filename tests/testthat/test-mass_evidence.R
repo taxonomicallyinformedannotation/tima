@@ -640,3 +640,10 @@ test_that("library prefilter rejects masses outside tolerance_ppm when tolerance
   expect_false(any(r$candidate_adduct_origin[far] == "supported"))
   expect_true(all(r$evidence_count[far] == 0L))
 })
+
+test_that(".split_transitive_rt_runs splits chained RT clusters exceeding tolerance_rt", {
+  step_rt <- c(TRUE, FALSE, FALSE, FALSE)
+  rt_vec <- c(1.00, 1.03, 1.06, 1.09)
+  split_res <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt = 0.05)
+  expect_identical(split_res, c(TRUE, FALSE, TRUE, FALSE))
+})

@@ -1499,3 +1499,31 @@ test_that("mztab helpers deduplicate SML tuples, compute ambiguity codes, and pr
     c("1", "2", "3", "null")
   )
 })
+
+test_that("write_mztab handles get_params failure when base_mztab is NULL", {
+  td <- withr::local_tempdir()
+  in_tsv <- file.path(td, "ann.tsv")
+  out_mztab <- file.path(td, "out.mztab")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = "F1",
+      feature_mz = 195.0877,
+      feature_rt = 1.5
+    ),
+    in_tsv,
+    sep = "\t"
+  )
+
+  with_mocked_bindings(
+    get_params = function(...) stop("no params in temp dir"),
+    {
+      res <- write_mztab(
+        input = in_tsv,
+        output = out_mztab,
+        base_mztab = NULL
+      )
+      expect_identical(res, out_mztab)
+      expect_true(file.exists(out_mztab))
+    }
+  )
+})

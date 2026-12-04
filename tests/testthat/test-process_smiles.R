@@ -871,4 +871,112 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
     ),
     "process_smiles\\.py failed with exit code 1"
   )
+
+  # 6. Additional branches: .system2, empty with_temp_envvar, resolve_uv_binary paths, missing exe
+  expect_identical(with_temp_envvar(character(0), 42L), 42L)
+  expect_identical(
+    testthat::with_mocked_bindings(
+      system2 = function(command, args = character(), ...) {
+        list(command = command, args = args)
+      },
+      .package = "base",
+      .system2("echo", c("ok"))
+    ),
+    list(command = "echo", args = "ok")
+  )
+
+  # RETICULATE_UV as executable name on PATH
+  bin_dir <- file.path(tmp_dir, "bin")
+  dir.create(bin_dir)
+  path_uv <- file.path(bin_dir, "my-uv-tool")
+  file.create(path_uv)
+  Sys.chmod(path_uv, "0755")
+  withr::with_envvar(
+    c(
+      RETICULATE_UV = "my-uv-tool",
+      PATH = paste(bin_dir, Sys.getenv("PATH"), sep = .Platform$path.sep)
+    ),
+    expect_identical(resolve_uv_binary(), path_uv)
+  )
+
+  # Fallback candidate ~/.local/bin/uv when RETICULATE_UV and option are unset
+  fake_home <- file.path(tmp_dir, "home-uv")
+  dir.create(file.path(fake_home, ".local", "bin"), recursive = TRUE)
+  local_uv <- file.path(fake_home, ".local", "bin", "uv")
+  file.create(local_uv)
+  withr::with_envvar(
+    c(RETICULATE_UV = NA_character_, HOME = fake_home, PATH = ""),
+    withr::with_options(
+      list(reticulate.uv_binary = NULL),
+      expect_identical(
+        normalizePath(resolve_uv_binary(), mustWork = FALSE),
+        normalizePath(local_uv, mustWork = FALSE)
+      )
+    )
+  )
+
+  # Managed uv created by uv_run_tool
+  managed_cache <- file.path(tmp_dir, "managed-cache")
+  dir.create(managed_cache)
+  withr::with_envvar(
+    c(RETICULATE_UV = "managed", R_USER_CACHE_DIR = managed_cache),
+    withr::with_options(
+      list(reticulate.uv_binary = NULL),
+      {
+        uv_bin <- normalizePath(
+          file.path(
+            tools::R_user_dir("reticulate", "cache"),
+            "uv",
+            "bin",
+            if (identical(.Platform$OS.type, "windows")) "uv.exe" else "uv"
+          ),
+          mustWork = FALSE
+        )
+        with_mocked_bindings(
+          uv_run_tool = function(...) {
+            dir.create(dirname(uv_bin), recursive = TRUE, showWarnings = FALSE)
+            file.create(uv_bin)
+            NULL
+          },
+          .package = "reticulate",
+          {
+            found_m <- resolve_uv_binary()
+            expect_identical(as.character(found_m), uv_bin)
+            expect_true(isTRUE(attr(found_m, "reticulate-managed")))
+          }
+        )
+      }
+    )
+  )
+
+  # uv_run_tool error caught + boot_uv option populated
+  empty_cache2 <- file.path(tmp_dir, "boot-cache")
+  dir.create(empty_cache2)
+  withr::with_envvar(
+    c(RETICULATE_UV = "managed", R_USER_CACHE_DIR = empty_cache2),
+    withr::with_options(
+      list(reticulate.uv_binary = NULL),
+      with_mocked_bindings(
+        uv_run_tool = function(...) {
+          options(reticulate.uv_binary = fake_uv_opt)
+          stop("uv probe boom")
+        },
+        .package = "reticulate",
+        expect_identical(resolve_uv_binary(), fake_uv_opt)
+      )
+    )
+  )
+
+  # resolve_win_arm64_python errors when out_file is not written
+  .win_arm64_python_store$clear()
+  with_mocked_bindings(
+    resolve_uv_binary = function() fake_uv_env,
+    .system2 = function(command, args = character(), ...) {
+      structure(character(0), status = 0L)
+    },
+    expect_error(
+      resolve_win_arm64_python(),
+      "valid Windows x86_64 Python executable"
+    )
+  )
 })

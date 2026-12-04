@@ -1113,3 +1113,17 @@ test_that("SIRIUS utility helpers cover low-duplicate key guard, whitespace over
     }
   )
 })
+
+test_that("split_sirius_results handles tables missing feature_id column", {
+  tbl <- tidytable::tidytable(
+    feature_mz = 200.0,
+    candidate_structure_molecular_formula = "C6H12O6",
+    candidate_structure_inchikey_connectivity_layer = "WQZGKKKJIJFFOK",
+    candidate_score_sirius_csi = -5.0
+  )
+  out <- split_sirius_results(tbl)
+  expect_true(is.list(out))
+  expect_identical(nrow(out$canopus), 1L)
+  expect_identical(nrow(out$formula), 1L)
+  expect_identical(nrow(out$structures), 1L)
+})

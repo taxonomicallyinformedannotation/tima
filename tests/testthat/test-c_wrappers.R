@@ -499,3 +499,99 @@ test_that("C wrappers handle empty, single-peak, all-NA, and extreme tolerance i
     join_gnps_wrapper(100.0, 100.0, 300.0, 300.0, tolerance = 0, ppm = -5)
   )
 })
+
+test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak edge cases", {
+  # Integer matrix storage conversion in hungarian_max_weight_wrapper and C type guard
+  w_int <- matrix(c(10L, 1L, 1L, 10L), nrow = 2L, ncol = 2L)
+  h_res <- hungarian_max_weight_wrapper(w_int)
+  expect_identical(h_res[[1L]], c(1L, 2L))
+
+  expect_error(
+    .Call(C_hungarian_max_weight, w_int),
+    "double matrix"
+  )
+  expect_error(
+    .Call(C_hungarian_max_weight, c(1, 2, 3)),
+    "double matrix"
+  )
+
+  # 0-row and 0-col matrices in C_hungarian_max_weight
+  h_0r <- .Call(
+    C_hungarian_max_weight,
+    matrix(numeric(0), nrow = 0L, ncol = 2L)
+  )
+  expect_identical(h_0r[[1L]], integer(0))
+  expect_identical(dim(h_0r[[2L]]), c(0L, 2L))
+  expect_identical(h_0r[[3L]], numeric(0))
+
+  h_0c <- .Call(
+    C_hungarian_max_weight,
+    matrix(numeric(0), nrow = 2L, ncol = 0L)
+  )
+  expect_identical(h_0c[[1L]], c(NA_integer_, NA_integer_))
+  expect_identical(dim(h_0c[[2L]]), c(2L, 0L))
+  expect_identical(h_0c[[3L]], numeric(0))
+
+  # Non-double matrix check in C_gnps_chain_dp
+  expect_error(
+    .Call(
+      C_gnps_chain_dp,
+      w_int,
+      cbind(mz = c(100, 200), intensity = c(10, 20)),
+      300.0,
+      300.0,
+      0.01,
+      10.0
+    ),
+    "numeric \\(double\\) 2-column matrix"
+  )
+
+  # C_parse_mgf_peaks validation and edge cases
+  expect_error(
+    .Call(C_parse_mgf_peaks, 123, 1L, 1L),
+    "character vector"
+  )
+  expect_error(
+    .Call(C_parse_mgf_peaks, "100 10", 1.0, 1L),
+    "integer vector"
+  )
+  expect_error(
+    .Call(C_parse_mgf_peaks, c("100 10", "200 20"), 1L, 1L),
+    "equal length"
+  )
+  expect_null(.Call(C_parse_mgf_peaks, character(0), integer(0), 0L))
+  expect_null(.Call(C_parse_mgf_peaks, "100 10", 1L, 0L))
+  expect_error(
+    .Call(C_parse_mgf_peaks, "100 10", 2L, 1L),
+    "out of valid block range"
+  )
+  expect_error(
+    .Call(C_parse_mgf_peaks, "100 10", 0L, 1L),
+    "out of valid block range"
+  )
+
+  # NA_STRING, trailing-separator line without intensity, NA literal, long token (>128), coercion warning
+  long_line <- paste0("100.", paste(rep("0", 130L), collapse = ""), " 42")
+  expect_warning(
+    p_res <- .Call(
+      C_parse_mgf_peaks,
+      c(NA_character_, "100.0 ", "NA 50", long_line, "200.0 abc"),
+      c(1L, 1L, 1L, 1L, 1L),
+      1L
+    ),
+    "NAs introduced by coercion"
+  )
+  expect_identical(p_res[[1L]], 1L)
+  expect_equal(p_res[[2L]][[1L]], c(100.0, 200.0, NA_real_))
+  expect_equal(p_res[[3L]][[1L]], c(42.0, NA_real_, 50.0))
+
+  # Unsorted peaks with NA m/z values and length >= 5 (exercises merge sort NA & odd-tail branches)
+  p_sort <- .Call(
+    C_parse_mgf_peaks,
+    c("NA 1", "300 3", "NA 2", "100 4", "200 5"),
+    rep.int(1L, 5L),
+    1L
+  )
+  expect_equal(p_sort[[2L]][[1L]], c(100, 200, 300, NA_real_, NA_real_))
+  expect_equal(p_sort[[3L]][[1L]], c(4, 5, 3, 1, 2))
+})

@@ -382,3 +382,10 @@ test_that("compute_intensity_covariance_edges covers edge cases and alternative 
   )
   expect_gt(nrow(res_mixed), 0L)
 })
+
+test_that(".extract_intensity_vectors handles all-empty character entries", {
+  expect_identical(
+    .extract_intensity_vectors(c("", "")),
+    list(numeric(0L), numeric(0L))
+  )
+})

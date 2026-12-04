@@ -238,3 +238,14 @@ test_that(".mztab_build_sml returns a skeleton row for empty SME data", {
   expect_equal(sml$SME_ID_REFS, "null")
   expect_equal(sml$database_identifier, "null")
 })
+
+test_that(".mztab_compute_theoretical_neutral_mass returns 'null' when no feature_ids match", {
+  res_src <- tidytable::tidytable(
+    feature_id = "F_OTHER",
+    candidate_structure_exact_mass = "180.0634"
+  )
+  expect_identical(
+    .mztab_compute_theoretical_neutral_mass(res_src, c("F1", "F2")),
+    c("null", "null")
+  )
+})

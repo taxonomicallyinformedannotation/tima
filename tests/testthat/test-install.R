@@ -598,4 +598,37 @@ test_that("install emits lifecycle deprecation warning and delegates to install_
     }
   )
   expect_identical(win_py, file.path("C:/miniconda", "python.exe"))
+
+  # .normalize_install_type exact and NULL branches, plus direct wrapper delegation
+  expect_identical(.normalize_install_type(NULL), NA_character_)
+  expect_identical(.normalize_install_type(character(0)), NA_character_)
+  expect_identical(.normalize_install_type("source"), "source")
+  expect_identical(.normalize_install_type("binary"), "binary")
+  expect_true(.require_namespace("stats"))
+  expect_true(.path_exists(tempdir()))
+  expect_true(is.environment(.load_namespace("stats")))
+
+  inst_capture <- new.env(parent = emptyenv())
+  testthat::with_mocked_bindings(
+    install.packages = function(package, repos, dependencies, type, ...) {
+      inst_capture$args <- list(
+        package = package,
+        repos = repos,
+        dependencies = dependencies,
+        type = type
+      )
+      invisible(NULL)
+    },
+    .package = "utils",
+    {
+      .install_packages(
+        package = "tima",
+        repos = "https://cran.r-project.org",
+        dependencies = FALSE,
+        type = "source"
+      )
+    }
+  )
+  expect_identical(inst_capture$args$package, "tima")
+  expect_identical(inst_capture$args$type, "source")
 })

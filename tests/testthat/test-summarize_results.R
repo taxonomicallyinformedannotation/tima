@@ -622,3 +622,12 @@ test_that("summarize_results and helpers cover empty tables, notes lookup branch
   )
   expect_equal(nrow(cons_chr), 1L)
 })
+
+test_that(".summarize_attach_notes returns df_joined unchanged when no join columns overlap", {
+  df_joined <- tidytable::tidytable(other_id = "X", value = 1.0)
+  notes_lookup <- tidytable::tidytable(
+    feature_id = "F1",
+    annotation_note = "note"
+  )
+  expect_identical(.summarize_attach_notes(df_joined, notes_lookup), df_joined)
+})

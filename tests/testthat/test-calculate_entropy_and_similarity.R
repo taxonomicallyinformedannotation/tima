@@ -635,3 +635,37 @@ test_that("calculate_entropy_and_similarity handles NA query precursors and empt
   expect_equal(nrow(out_500), 1L)
   expect_equal(out_500$feature_id[[1L]], 500L)
 })
+
+test_that(".score_query_gnps_batch falls back to pairwise scoring when batch C call errors", {
+  q_sp <- cbind(mz = c(100.0, 200.0), intensity = c(50.0, 100.0))
+  lib_sp <- list(
+    cbind(mz = c(100.0, 200.0), intensity = c(50.0, 100.0)),
+    matrix(numeric(0), ncol = 2L)
+  )
+  warns <- new.env(parent = emptyenv())
+  warns$msgs <- character(0)
+  res <- with_mocked_bindings(
+    gnps_chain_dp_batch_wrapper = function(...) stop("batch failure"),
+    log_warn = function(fmt, ...) {
+      warns$msgs <- c(warns$msgs, sprintf(fmt, ...))
+      invisible(NULL)
+    },
+    .score_query_gnps_batch(
+      current_spectrum = q_sp,
+      current_precursor = 300.0,
+      current_ion_precursor = 300.0,
+      current_id = "F1",
+      lib_indices_sub = c(1L, 2L),
+      lib_precursors = c(300.0, 300.0),
+      lib_spectra = lib_sp,
+      dalton = 0.01,
+      ppm = 10,
+      threshold = 0.5
+    )
+  )
+  expect_length(warns$msgs, 1L)
+  expect_match(warns$msgs, "falling back to pairwise", fixed = TRUE)
+  expect_identical(res$feature_id, "F1")
+  expect_identical(res$lib_pos, 1L)
+  expect_equal(res$candidate_score_similarity[[1L]], 1.0, tolerance = 1e-12)
+})

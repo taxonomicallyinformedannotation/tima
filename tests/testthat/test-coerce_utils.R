@@ -131,4 +131,17 @@ test_that(".parse_integer_vector handles integer/numeric inputs, overflow, and m
     ),
     "Invalid integer value\\(s\\) in chr_col: abc, 9999999999999"
   )
+
+  expect_warning(
+    .parse_numeric_vector("abc", warn_invalid = TRUE, context = NULL),
+    "^Invalid numeric value\\(s\\): abc$"
+  )
+  expect_warning(
+    .parse_integer_vector(1.5, warn_invalid = TRUE, context = NULL),
+    "^Invalid integer value\\(s\\): 1\\.5$"
+  )
+  expect_warning(
+    .parse_integer_vector("abc", warn_invalid = TRUE, context = ""),
+    "^Invalid integer value\\(s\\): abc$"
+  )
 })

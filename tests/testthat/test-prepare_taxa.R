@@ -974,3 +974,24 @@ test_that("prepare_taxa covers intensity filtering, missing OTT lookups, missing
   df_mix <- tidytable::fread(output_mix)
   expect_equal(nrow(df_mix), 200L)
 })
+
+test_that(".prepare_taxa_filter_intensity returns input unchanged on empty or missing weight column", {
+  empty_tbl <- tidytable::tidytable(
+    feature_id = character(0),
+    organismOriginal = character(0),
+    .int_w = numeric(0)
+  )
+  expect_identical(
+    .prepare_taxa_filter_intensity(empty_tbl, min_rel_intensity = 0.01),
+    empty_tbl
+  )
+
+  no_w <- tidytable::tidytable(
+    feature_id = "F1",
+    organismOriginal = "Gentiana lutea"
+  )
+  expect_identical(
+    .prepare_taxa_filter_intensity(no_w, min_rel_intensity = 0.01),
+    no_w
+  )
+})

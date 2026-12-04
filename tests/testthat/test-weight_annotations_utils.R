@@ -449,3 +449,58 @@ test_that("rearrange_annotations handles 3-column dedup_cols and consume_input =
     res_zero$candidate_score_similarity[res_zero$feature_id == "F2"]
   ))
 })
+
+test_that(".rearrange_transfer_zero_sim and .rearrange_merge_sirius_scores handle edge guards", {
+  tbl <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2")
+  )
+  dedup_cols <- c(
+    "feature_id",
+    "candidate_structure_inchikey_connectivity_layer"
+  )
+
+  # No kept NA rows -> immediate return
+  res_no_na <- .rearrange_transfer_zero_sim(
+    tbl,
+    dedup_cols,
+    sim_num = c(0, 0.8),
+    keep1_idx = c(1L, 2L)
+  )
+  expect_identical(res_no_na$zero_transfer_rows, integer(0L))
+
+  # Kept NA row with non-matching feature_id
+  res_no_fid <- .rearrange_transfer_zero_sim(
+    tbl,
+    dedup_cols,
+    sim_num = c(0, NA_real_),
+    keep1_idx = c(2L)
+  )
+  expect_identical(res_no_fid$zero_transfer_rows, integer(0L))
+
+  # Kept NA row with matching feature_id but non-matching IK
+  tbl_same_fid <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2")
+  )
+  res_no_ik <- .rearrange_transfer_zero_sim(
+    tbl_same_fid,
+    dedup_cols,
+    sim_num = c(0, NA_real_),
+    keep1_idx = c(2L)
+  )
+  expect_identical(res_no_ik$zero_transfer_rows, integer(0L))
+
+  # .rearrange_merge_sirius_scores when csi_idx non-empty but sirius_sub is NULL
+  merged <- tidytable::tidytable(feature_id = "F1")
+  res_sir <- .rearrange_merge_sirius_scores(
+    merged,
+    list(
+      csi_idx = 1L,
+      sirius_new_cols = character(0),
+      sirius_protos = list(),
+      sirius_sub = NULL
+    )
+  )
+  expect_identical(res_sir, merged)
+})

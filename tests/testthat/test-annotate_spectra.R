@@ -1156,3 +1156,32 @@ test_that("annotate_spectra and helpers cover validation, preflight, RDS librari
   sp_stats@backend@spectraData$inchikey <- c("IK1", "IK2")
   expect_null(log_library_stats(sp_stats))
 })
+
+test_that("update_ms1_zero_tracker handles duplicated library SMILES outside tolerance", {
+  ms1_tbl <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_smiles_no_stereo = "CCO"
+  )
+  q_meta <- tidytable::tidytable(
+    feature_id = "F1",
+    query_precursorMz = 200.0
+  )
+  tracker <- init_ms1_zero_tracker(
+    ms1_annotations = ms1_tbl,
+    query_meta = q_meta,
+    dalton = 0.01,
+    ppm = 10
+  )
+
+  df_lib <- S4Vectors::DataFrame(
+    msLevel = c(2L, 2L),
+    precursorMz = c(300.0, 400.0),
+    smiles_no_stereo = c("CCO", "CCO")
+  )
+  df_lib$mz <- IRanges::NumericList(c(100, 200), c(100, 200))
+  df_lib$intensity <- IRanges::NumericList(c(10, 20), c(10, 20))
+  lib_sp <- Spectra::Spectra(df_lib)
+
+  update_ms1_zero_tracker(tracker, lib_sp)
+  expect_false(tracker$measured[[1L]])
+})

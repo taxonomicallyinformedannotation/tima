@@ -1030,3 +1030,25 @@ test_that(".build_stereo_bridge prefers the no-stereo InChIKey over the connecti
     c("AAAAAAAAAAAAAA-UHFFFAOYSA-N", "AAAAAAAAAAAAAA-UHFFFAOYSA-O")
   )
 })
+
+test_that(".resolve_structure_identifiers initializes missing identifier columns", {
+  df_missing <- tidytable::tidytable(feature_id = c("F1", "F2"))
+  empty_ref <- tidytable::tidytable()
+  out <- .resolve_structure_identifiers(
+    df = df_missing,
+    stereo_i_conn = empty_ref,
+    stereo_s = empty_ref
+  )
+  expect_identical(
+    out$candidate_structure_smiles_no_stereo,
+    c(NA_character_, NA_character_)
+  )
+  expect_identical(
+    out$candidate_structure_inchikey_no_stereo,
+    c(NA_character_, NA_character_)
+  )
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c(NA_character_, NA_character_)
+  )
+})

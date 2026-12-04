@@ -884,3 +884,17 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
   )
   expect_true(any(grepl("PEPMASS=0.00001", emb, fixed = TRUE)))
 })
+
+test_that(".extract_mgf_format_peaks returns empty output on missing, empty, or non-finite peaks", {
+  res_null <- .extract_mgf_format_peaks(c(NA_character_, "null"), c("10", "20"))
+  expect_identical(res_null$peak_vals, character(0))
+  expect_identical(res_null$peak_ids, integer(0))
+
+  res_empty_split <- .extract_mgf_format_peaks("|", "10")
+  expect_identical(res_empty_split$peak_vals, character(0))
+  expect_identical(res_empty_split$peak_ids, integer(0))
+
+  res_nonfin <- .extract_mgf_format_peaks("bad|NaN", "10|20")
+  expect_identical(res_nonfin$peak_vals, character(0))
+  expect_identical(res_nonfin$peak_ids, integer(0))
+})
