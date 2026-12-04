@@ -1,7 +1,6 @@
 .agent-work/
 .kb/
 kb/
-graphify-out/
 _targets/
 inst/_targets/
 _quarto/
