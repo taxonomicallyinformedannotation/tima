@@ -72,7 +72,7 @@ class MillisecondFormatter(logging.Formatter):
     def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
         """Format log record timestamp with local timezone and milliseconds."""
         ct = datetime.datetime.fromtimestamp(
-            record.created, tz=datetime.timezone.utc
+            record.created, tz=datetime.UTC
         ).astimezone()
         if datefmt:
             s = ct.strftime(datefmt)

@@ -473,10 +473,18 @@ resolve_uv_binary <- function() {
   force_managed <- identical(configured_uv, "managed") ||
     identical(cached_uv, "managed")
   if (!force_managed) {
+    home_dirs <- unique(Filter(
+      nzchar,
+      c(
+        Sys.getenv("HOME", unset = ""),
+        Sys.getenv("USERPROFILE", unset = ""),
+        path.expand("~")
+      )
+    ))
     resolved <- .resolve_first_uv_file(c(
       unname(Sys.which("uv")),
-      path.expand("~/.local/bin/uv"),
-      path.expand("~/.local/bin/uv.exe")
+      file.path(home_dirs, ".local", "bin", "uv"),
+      file.path(home_dirs, ".local", "bin", "uv.exe")
     ))
     if (!is.null(resolved)) {
       return(resolved)
