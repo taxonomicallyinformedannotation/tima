@@ -39,33 +39,142 @@ resource_files:
   - benchmark_comparison_neg.svg
 ---
 
-This vignette summarizes benchmark outputs for TIMA and clarifies what is being
-measured.
+This vignette summarizes benchmark outputs for TIMA (`2.13.0.9000`, evaluated
+`2026-12-05`) and clarifies what is being measured.
 
-The benchmarking dataset was built using <https://zenodo.org/record/11566051>.
+The benchmarking query dataset was built from the cleaned GNPS spectral library
+(<https://zenodo.org/record/11566051>). It contains positive and negative MS^2^
+spectra across multiple ion species (`[M+H]+`, `[M+Na]+`, `[M+H4N]+`, `[M-H]-`,
+...) acquired on different mass spectrometers.
 
-It contained positive and negative MS^2^ spectra of multiple ion species
-(`[M+H]^+^, [M+Na]^+^, [M+H~4~N]^+^, ...`) coming from different mass
-spectrometers.
+## Query dataset & reference library coverage
 
-In positive mode, it was filtered to 27,468 spectra, representing 17,897
-structures without stereo. Of those, only around half corresponded to structures
-present in the libraries we used to annotate (except GNPS itself).
+Before scoring, `benchmark_prepared` filters and harmonizes the GNPS collection
+separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 
-In negative mode, it was filtered to 11,760 spectra, representing 8,883
-structures without stereo. Of those, only around half corresponded to structures
-present in the libraries we used to annotate (except GNPS itself).
+- **Anti-leakage & spectral quality filters:** retains spectra with a valid
+  `inchikey`, between `5` and `250` peaks, and excludes library-leak names
+  matching `"ReSpect"`, `"Spectral Match to"`, or `"putative"`, as well as
+  low-precision precursor masses (`<= 1` decimal digit in `precursorMz`).
+- **One spectrum per 2D structure and adduct:** deduplicates on
+  `(inchikey_connectivity_layer, adduct)` (`distinct(..., .keep_all = TRUE)`),
+  leaving **27,468** positive spectra (**17,897** unique 2D structures) and
+  **11,760** negative spectra (**8,883** unique 2D structures).
+- **Non-GNPS annotation libraries:** spectral matching queries all 7 non-GNPS
+  libraries while keeping `gnps_11566051` strictly excluded to prevent
+  query-to-library leakage:
+  - `wikidata_5607185` (ISDB - Wikidata/LOTUS): 994,408 positive / 946,045
+    negative spectra (994,392 / 945,968 unique 2D structures)
+  - `isdbnormansusdat_14854025` (ISDB - NormanSusDat): 210,419 positive /
+    169,651 negative spectra (87,088 / 76,725 unique 2D structures)
+  - `enveda180`: 920,760 positive / 252,187 negative spectra (177,840 / 71,335
+    unique 2D structures)
+  - `merlin_16984129`: 336,677 positive / 223,123 negative spectra (42,530 /
+    24,910 unique 2D structures)
+  - `massbank_202510`: 62,855 positive / 27,649 negative spectra (6,938 / 4,915
+    unique 2D structures)
+  - `multims2_17417089`: 32,610 positive / 11,108 negative spectra (2,441 /
+    1,163 unique 2D structures)
+  - `internal` (user internal library placeholder): 1 placeholder entry (`0` 2D
+    structures)
+- **Exact in-library recoverable subset (2D connectivity layer):** across the
+  union of the 7 non-GNPS spectral libraries (**1,216,841** unique 2D structures
+  in positive mode; **1,044,287** in negative mode):
+  - **Positive:** **20,453 / 27,468** query spectra (**74.46%**) and **12,931 /
+    17,897** unique 2D structures (**72.25%**) appear in the reference spectral
+    libraries.
+  - **Negative:** **9,251 / 11,760** query spectra (**78.66%**) and **7,157 /
+    8,883** unique 2D structures (**80.57%**) appear in the reference spectral
+    libraries.
 
-## Evaluation notes
+## Evaluation summary
 
-- The curves below are **top-k hit-rate** curves.
-- Positive class is exact InChIKey connectivity-layer recovery.
-- The benchmark includes out-of-library structures, so we report both:
-  - all-query behavior (realistic throughput), and
-  - in-library behavior (recoverable subset).
-- MCC-based summaries are produced by the targets pipeline in:
-  - `data/interim/benchmark/benchmark_metrics_pos.tsv.gz`
-  - `data/interim/benchmark/benchmark_metrics_neg.tsv.gz`
+The metrics below measure exact 2D InChIKey connectivity-layer recovery across
+`data/interim/benchmark/benchmark_lotus_*_{pos,neg}.tsv.gz`, evaluating both the
+full open-library query set and the in-library recoverable subset.
+
+### Positive mode (27,468 all queries; 20,453 in-library)
+
+  | Regime                               | Subset     | Top-1 (%) | Top-5 (%) | Top-10 (%) | Top-25 (%) | Top-100 (%) |
+  | ---                                  | ---        | ---       | ---       | ---        | ---        | ---         |
+  | `MS2 only`                           | All        | 35.46     | 46.39     | 50.25      | 54.69      | 59.99       |
+  | `MS2 taxo informed`                  | All        | 47.51     | 53.55     | 55.13      | 56.98      | 60.07       |
+  | `MS2 taxo informed + MS1 completion` | All        | 48.99     | 55.68     | 57.79      | 60.56      | 64.26       |
+  | `MS2 taxo + chemo`                   | All        | 46.68     | 53.04     | 54.63      | 56.62      | 59.82       |
+  | `MS1 + MS2 taxo + chemo`             | All        | 48.18     | 55.54     | 57.67      | 60.37      | 64.09       |
+  | `MS2 only`                           | In-library | 47.62     | 62.30     | 67.49      | 73.45      | 80.57       |
+  | `MS2 taxo informed`                  | In-library | 63.81     | 71.92     | 74.03      | 76.53      | 80.67       |
+  | `MS2 taxo informed + MS1 completion` | In-library | 65.61     | 74.24     | 76.49      | 79.15      | 83.56       |
+  | `MS2 taxo + chemo`                   | In-library | 62.69     | 71.23     | 73.37      | 76.04      | 80.33       |
+  | `MS1 + MS2 taxo + chemo`             | In-library | 64.54     | 73.59     | 75.83      | 78.71      | 83.28       |
+
+### Negative mode (11,760 all queries; 9,251 in-library)
+
+  | Regime                               | Subset     | Top-1 (%) | Top-5 (%) | Top-10 (%) | Top-25 (%) | Top-100 (%) |
+  | ---                                  | ---        | ---       | ---       | ---        | ---        | ---         |
+  | `MS2 only`                           | All        | 46.45     | 55.94     | 58.85      | 62.33      | 65.59       |
+  | `MS2 taxo informed`                  | All        | 54.42     | 59.07     | 60.50      | 62.40      | 64.68       |
+  | `MS2 taxo informed + MS1 completion` | All        | 56.73     | 62.50     | 64.84      | 67.30      | 70.03       |
+  | `MS2 taxo + chemo`                   | All        | 54.04     | 59.05     | 60.49      | 62.36      | 64.68       |
+  | `MS1 + MS2 taxo + chemo`             | All        | 56.23     | 62.83     | 65.06      | 67.34      | 70.09       |
+  | `MS2 only`                           | In-library | 59.04     | 71.12     | 74.81      | 79.23      | 83.37       |
+  | `MS2 taxo informed`                  | In-library | 69.18     | 75.09     | 76.91      | 79.32      | 82.22       |
+  | `MS2 taxo informed + MS1 completion` | In-library | 71.95     | 78.54     | 80.56      | 83.04      | 86.23       |
+  | `MS2 taxo + chemo`                   | In-library | 68.70     | 75.06     | 76.90      | 79.27      | 82.22       |
+  | `MS1 + MS2 taxo + chemo`             | In-library | 71.34     | 78.47     | 80.56      | 83.03      | 86.27       |
+
+## Evaluation notes and caveats
+
+- **Synthetic harmonized retention times:** `rt` and `rtime` are assigned as
+  integer group IDs grouped by `inchikey_connectivity_layer`, rather than
+  measured LC gradients (`tolerance_rt` filtering uses `rts = list()`).
+- **Cross-RT duplicate disambiguation
+  (`resolve_cross_rt_duplicate_candidates()`):** Because synthetic integer RTs
+  for distinct 2D structures are at least `1` min apart (exceeding the `0.05`
+  min co-elution window), global cross-RT rank-1 disambiguation runs across
+  independent GNPS queries as in real TIMA runs. Auditing pre- vs.
+  post-disambiguation ranks shows a modest Top-1 effect between `-0.31` and
+  `+0.84` percentage points across all queries (`+0.33` pp in `ms2_bio` pos,
+  `-0.29` pp in `ms1_ms2_bio` pos, `+0.27` pp in `ms2_bio` neg, `-0.31` pp in
+  `ms1_ms2_bio` neg), while demoting displaced cross-RT candidates reduces Top-5
+  hit rate by `2.8`--`3.8` pp. Default end-to-end TIMA behavior is retained here
+  so benchmark scores reflect the full production pipeline.
+- **Single-taxon SOP sampling (`benchmark_taxize_spectra()`):** each feature's
+  biological origin is sampled reproducibly (`set.seed(42L)`) as one reported
+  organism from the merged SOP keys per `inchikey_connectivity_layer`.
+- **No SIRIUS/CANOPUS inputs:** `benchmark_ann_sir_pre` runs against a missing
+  stub (`"doesNotExist4Now"`), so SIRIUS/CANOPUS and chemical-class boosts
+  reflect empty SIRIUS inputs.
+
+## Weighting regimes & reproduction (`30_targets_benchmark.R`)
+
+The pipeline evaluates four weighting combinations per polarity (`pos`, `neg`)
+with `candidates_final = 500`, `high_evidence = FALSE`, and current
+`weight_annotations()` defaults (`best_percentile = 0.0`,
+`candidates_neighbors = 16`, `score_biological_biota = 1.0`,
+`spectral_fusion = "mean"`, `use_zodiac = FALSE`):
+
+  | Target (`<pol>` = `pos` \| `neg`)     | Input annotations           | Spectral | Chemical | Biological | Output (`data/interim/benchmark/`)               |
+  | ---                                   | ---                         | ---      | ---      | ---        | ---                                              |
+  | `benchmark_ann_pre_ms2_b_<pol>`       | MS^2^ + SIRIUS stub         | `0.333`  | `0`      | `0.666`    | `benchmark_lotus_ms2_bio_<pol>.tsv.gz`           |
+  | `benchmark_ann_pre_ms1_ms2_b_<pol>`   | MS^2^ + MS^1^ + SIRIUS stub | `0.333`  | `0`      | `0.666`    | `benchmark_lotus_ms1_ms2_bio_<pol>.tsv.gz`       |
+  | `benchmark_ann_pre_ms2_b_c_<pol>`     | MS^2^ + SIRIUS stub         | `0.333`  | `0.166`  | `0.5`      | `benchmark_lotus_ms2_bio_chemo_<pol>.tsv.gz`     |
+  | `benchmark_ann_pre_ms1_ms2_b_c_<pol>` | MS^2^ + MS^1^ + SIRIUS stub | `0.333`  | `0.166`  | `0.5`      | `benchmark_lotus_ms1_ms2_bio_chemo_<pol>.tsv.gz` |
+
+`benchmark_file` consumes the cleaned GNPS `.rds` library targets
+(`lib_spe_exp_gnp_pre_pos` and `lib_spe_exp_gnp_pre_neg`) directly inside the
+`targets` workflow (while `inst/scripts/get_benchmark.R` downloads the
+standalone Zenodo `11566051` MGF archive). To run all benchmark targets inside
+your TIMA cache and regenerate the summary tables and SVG plots from the
+repository root:
+
+```r
+targets::tar_make(names = tidyselect::starts_with("benchmark_"))
+```
+
+```sh
+Rscript --vanilla benchmarks/evaluate_benchmark.R
+```
 
 ## Best 100 candidates
 
