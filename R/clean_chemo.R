@@ -240,6 +240,7 @@ clean_chemo <- function(
     annot_table_wei_chemo = annot_table_wei_chemo,
     model = model
   )
+  rm(annot_table_wei_chemo)
 
   # The filtered tier (and the mini tier built from it) is always restricted
   # to high-evidence candidates; `high_evidence` only governs the full tier
@@ -310,7 +311,7 @@ clean_chemo <- function(
   }
 
   results_full <- finalize_tier(df_full)
-  rm(annot_table_wei_chemo, annotation_notes_lookup, results_candidates)
+  rm(annotation_notes_lookup, results_candidates)
 
   rm(df_full, df_ranked, feature_consensus_table)
 
