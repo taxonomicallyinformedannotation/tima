@@ -888,15 +888,24 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
   # RETICULATE_UV as executable name on PATH
   bin_dir <- file.path(tmp_dir, "bin")
   dir.create(bin_dir)
-  path_uv <- file.path(bin_dir, "my-uv-tool")
+  bin_dir <- normalizePath(bin_dir, mustWork = TRUE)
+  uv_exe <- if (identical(.Platform$OS.type, "windows")) {
+    "my-uv-tool.exe"
+  } else {
+    "my-uv-tool"
+  }
+  path_uv <- file.path(bin_dir, uv_exe)
   file.create(path_uv)
   Sys.chmod(path_uv, "0755")
   withr::with_envvar(
     c(
-      RETICULATE_UV = "my-uv-tool",
+      RETICULATE_UV = uv_exe,
       PATH = paste(bin_dir, Sys.getenv("PATH"), sep = .Platform$path.sep)
     ),
-    expect_identical(resolve_uv_binary(), path_uv)
+    expect_identical(
+      normalizePath(resolve_uv_binary(), mustWork = FALSE),
+      normalizePath(path_uv, mustWork = FALSE)
+    )
   )
 
   # Fallback candidate ~/.local/bin/uv when RETICULATE_UV and option are unset
@@ -905,7 +914,12 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
   local_uv <- file.path(fake_home, ".local", "bin", "uv")
   file.create(local_uv)
   withr::with_envvar(
-    c(RETICULATE_UV = NA_character_, HOME = fake_home, PATH = ""),
+    c(
+      RETICULATE_UV = NA_character_,
+      HOME = fake_home,
+      USERPROFILE = fake_home,
+      PATH = ""
+    ),
     withr::with_options(
       list(reticulate.uv_binary = NULL),
       expect_identical(

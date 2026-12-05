@@ -1522,7 +1522,10 @@ test_that("write_mztab handles get_params failure when base_mztab is NULL", {
         output = out_mztab,
         base_mztab = NULL
       )
-      expect_identical(res, out_mztab)
+      expect_identical(
+        normalizePath(res, mustWork = FALSE),
+        normalizePath(out_mztab, mustWork = FALSE)
+      )
       expect_true(file.exists(out_mztab))
     }
   )

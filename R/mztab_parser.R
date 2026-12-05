@@ -74,7 +74,9 @@ NULL
 #' @keywords internal
 .strip_utf8_bom <- function(lines) {
   has_bom <- !is.na(lines) & grepl("^\xef\xbb\xbf", lines, useBytes = TRUE)
-  lines[has_bom] <- substring(lines[has_bom], 2L)
+  stripped <- sub("^\xef\xbb\xbf", "", lines[has_bom], useBytes = TRUE)
+  Encoding(stripped) <- "UTF-8"
+  lines[has_bom] <- stripped
   lines
 }
 
