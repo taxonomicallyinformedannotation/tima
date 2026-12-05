@@ -320,24 +320,21 @@ filter_high_evidence_only <- function(
     m_anc <- fastmatch::fmatch(grp_col[prom_idx], grp_col[anchor_u_idx])
     has_anc <- which(!is.na(m_anc))
     if (length(has_anc) > 0L) {
-      df_src <- data.table::copy(df_src)
+      cols <- as.list(df_src)
       p_sub <- prom_idx[has_anc]
       a_sub <- anchor_u_idx[m_anc[has_anc]]
-      data.table::set(
-        df_src,
-        j = inherit_cols,
-        value = lapply(
-          as.list(df_src)[inherit_cols],
-          function(cur_v) {
-            anc_v <- cur_v[a_sub]
-            use_anc <- !is.na(anc_v)
-            if (any(use_anc)) {
-              cur_v[p_sub[use_anc]] <- anc_v[use_anc]
-            }
-            cur_v
+      cols[inherit_cols] <- lapply(
+        cols[inherit_cols],
+        function(cur_v) {
+          anc_v <- cur_v[a_sub]
+          use_anc <- !is.na(anc_v)
+          if (any(use_anc)) {
+            cur_v[p_sub[use_anc]] <- anc_v[use_anc]
           }
-        )
+          cur_v
+        }
       )
+      df_src <- tidytable::as_tidytable(cols)
     }
   }
   list(df_src = df_src, prom_idx = prom_idx)

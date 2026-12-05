@@ -400,6 +400,10 @@ apply_percentile_filter <- function(df, best_percentile) {
     keep <- keep | (!is.na(cc) & cc)
   }
 
+  if (all(keep)) {
+    return(tidytable::as_tidytable(as.list(df)))
+  }
+
   df[keep, , drop = FALSE]
 }
 
