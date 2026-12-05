@@ -41,6 +41,11 @@
 
 - Added Enveda180 spectral library
 - Added MultiMS2 spectral library
+- Updated the `targets` benchmark pipeline (`30_targets_benchmark*.R`) to
+  include Enveda180 and MultiMS2 alongside existing non-GNPS libraries, decouple
+  MS1 benchmark parameters from user YAML overrides, sync `weight_annotations()`
+  defaults, add `benchmarks/evaluate_benchmark.R`, and regenerate the benchmark
+  vignette metrics and SVG figures
 
 ## Bug fixes
 
