@@ -28,6 +28,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -574,7 +609,14 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#evaluation-notes" id="toc-evaluation-notes" class="nav-link active" data-scroll-target="#evaluation-notes">Evaluation notes</a></li>
+  <li><a href="#query-dataset-reference-library-coverage" id="toc-query-dataset-reference-library-coverage" class="nav-link active" data-scroll-target="#query-dataset-reference-library-coverage">Query dataset &amp; reference library coverage</a></li>
+  <li><a href="#evaluation-summary" id="toc-evaluation-summary" class="nav-link" data-scroll-target="#evaluation-summary">Evaluation summary</a>
+  <ul class="collapse">
+  <li><a href="#positive-mode-27468-all-queries-20453-in-library" id="toc-positive-mode-27468-all-queries-20453-in-library" class="nav-link" data-scroll-target="#positive-mode-27468-all-queries-20453-in-library">Positive mode (27,468 all queries; 20,453 in-library)</a></li>
+  <li><a href="#negative-mode-11760-all-queries-9251-in-library" id="toc-negative-mode-11760-all-queries-9251-in-library" class="nav-link" data-scroll-target="#negative-mode-11760-all-queries-9251-in-library">Negative mode (11,760 all queries; 9,251 in-library)</a></li>
+  </ul></li>
+  <li><a href="#evaluation-notes-and-caveats" id="toc-evaluation-notes-and-caveats" class="nav-link" data-scroll-target="#evaluation-notes-and-caveats">Evaluation notes and caveats</a></li>
+  <li><a href="#weighting-regimes-reproduction-30_targets_benchmark.r" id="toc-weighting-regimes-reproduction-30_targets_benchmark.r" class="nav-link" data-scroll-target="#weighting-regimes-reproduction-30_targets_benchmark.r">Weighting regimes &amp; reproduction (<code>30_targets_benchmark.R</code>)</a></li>
   <li><a href="#best-100-candidates" id="toc-best-100-candidates" class="nav-link" data-scroll-target="#best-100-candidates">Best 100 candidates</a>
   <ul class="collapse">
   <li><a href="#positive" id="toc-positive" class="nav-link" data-scroll-target="#positive">Positive</a></li>
@@ -627,27 +669,338 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>This vignette summarizes benchmark outputs for TIMA and clarifies what is being measured.</p>
-<p>The benchmarking dataset was built using <a href="https://zenodo.org/record/11566051" class="uri">https://zenodo.org/record/11566051</a>.</p>
-<p>It contained positive and negative MS<sup>2</sup> spectra of multiple ion species (<code>[M+H]^+^, [M+Na]^+^, [M+H~4~N]^+^, ...</code>) coming from different mass spectrometers.</p>
-<p>In positive mode, it was filtered to 27,468 spectra, representing 17,897 structures without stereo. Of those, only around half corresponded to structures present in the libraries we used to annotate (except GNPS itself).</p>
-<p>In negative mode, it was filtered to 11,760 spectra, representing 8,883 structures without stereo. Of those, only around half corresponded to structures present in the libraries we used to annotate (except GNPS itself).</p>
-<section id="evaluation-notes" class="level2">
-<h2 class="anchored" data-anchor-id="evaluation-notes">Evaluation notes</h2>
+<p>This vignette summarizes benchmark outputs for TIMA (<code>2.13.0.9000</code>, evaluated <code>2026-12-05</code>) and clarifies what is being measured.</p>
+<p>The benchmarking query dataset was built from the cleaned GNPS spectral library (<a href="https://zenodo.org/record/11566051" class="uri">https://zenodo.org/record/11566051</a>). It contains positive and negative MS<sup>2</sup> spectra across multiple ion species (<code>[M+H]+</code>, <code>[M+Na]+</code>, <code>[M+H4N]+</code>, <code>[M-H]-</code>, …) acquired on different mass spectrometers.</p>
+<section id="query-dataset-reference-library-coverage" class="level2">
+<h2 class="anchored" data-anchor-id="query-dataset-reference-library-coverage">Query dataset &amp; reference library coverage</h2>
+<p>Before scoring, <code>benchmark_prepared</code> filters and harmonizes the GNPS collection separately per polarity (<code>pos</code> via <code>]+</code> adducts, <code>neg</code> via <code>]-</code> adducts):</p>
 <ul>
-<li>The curves below are <strong>top-k hit-rate</strong> curves.</li>
-<li>Positive class is exact InChIKey connectivity-layer recovery.</li>
-<li>The benchmark includes out-of-library structures, so we report both:
+<li><strong>Anti-leakage &amp; spectral quality filters:</strong> retains spectra with a valid <code>inchikey</code>, between <code>5</code> and <code>250</code> peaks, and excludes library-leak names matching <code>"ReSpect"</code>, <code>"Spectral Match to"</code>, or <code>"putative"</code>, as well as low-precision precursor masses (<code>&lt;= 1</code> decimal digit in <code>precursorMz</code>).</li>
+<li><strong>One spectrum per 2D structure and adduct:</strong> deduplicates on <code>(inchikey_connectivity_layer, adduct)</code> (<code>distinct(..., .keep_all = TRUE)</code>), leaving <strong>27,468</strong> positive spectra (<strong>17,897</strong> unique 2D structures) and <strong>11,760</strong> negative spectra (<strong>8,883</strong> unique 2D structures).</li>
+<li><strong>Non-GNPS annotation libraries:</strong> spectral matching queries all 7 non-GNPS libraries while keeping <code>gnps_11566051</code> strictly excluded to prevent query-to-library leakage:
 <ul>
-<li>all-query behavior (realistic throughput), and</li>
-<li>in-library behavior (recoverable subset).</li>
+<li><code>wikidata_5607185</code> (ISDB - Wikidata/LOTUS): 994,408 positive / 946,045 negative spectra (994,392 / 945,968 unique 2D structures)</li>
+<li><code>isdbnormansusdat_14854025</code> (ISDB - NormanSusDat): 210,419 positive / 169,651 negative spectra (87,088 / 76,725 unique 2D structures)</li>
+<li><code>enveda180</code>: 920,760 positive / 252,187 negative spectra (177,840 / 71,335 unique 2D structures)</li>
+<li><code>merlin_16984129</code>: 336,677 positive / 223,123 negative spectra (42,530 / 24,910 unique 2D structures)</li>
+<li><code>massbank_202510</code>: 62,855 positive / 27,649 negative spectra (6,938 / 4,915 unique 2D structures)</li>
+<li><code>multims2_17417089</code>: 32,610 positive / 11,108 negative spectra (2,441 / 1,163 unique 2D structures)</li>
+<li><code>internal</code> (user internal library placeholder): 1 placeholder entry (<code>0</code> 2D structures)</li>
 </ul></li>
-<li>MCC-based summaries are produced by the targets pipeline in:
+<li><strong>Exact in-library recoverable subset (2D connectivity layer):</strong> across the union of the 7 non-GNPS spectral libraries (<strong>1,216,841</strong> unique 2D structures in positive mode; <strong>1,044,287</strong> in negative mode):
 <ul>
-<li><code>data/interim/benchmark/benchmark_metrics_pos.tsv.gz</code></li>
-<li><code>data/interim/benchmark/benchmark_metrics_neg.tsv.gz</code></li>
+<li><strong>Positive:</strong> <strong>20,453 / 27,468</strong> query spectra (<strong>74.46%</strong>) and <strong>12,931 / 17,897</strong> unique 2D structures (<strong>72.25%</strong>) appear in the reference spectral libraries.</li>
+<li><strong>Negative:</strong> <strong>9,251 / 11,760</strong> query spectra (<strong>78.66%</strong>) and <strong>7,157 / 8,883</strong> unique 2D structures (<strong>80.57%</strong>) appear in the reference spectral libraries.</li>
 </ul></li>
 </ul>
+</section>
+<section id="evaluation-summary" class="level2">
+<h2 class="anchored" data-anchor-id="evaluation-summary">Evaluation summary</h2>
+<p>The metrics below measure exact 2D InChIKey connectivity-layer recovery across <code>data/interim/benchmark/benchmark_lotus_*_{pos,neg}.tsv.gz</code>, evaluating both the full open-library query set and the in-library recoverable subset.</p>
+<section id="positive-mode-27468-all-queries-20453-in-library" class="level3">
+<h3 class="anchored" data-anchor-id="positive-mode-27468-all-queries-20453-in-library">Positive mode (27,468 all queries; 20,453 in-library)</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Regime</th>
+<th>Subset</th>
+<th>Top-1 (%)</th>
+<th>Top-5 (%)</th>
+<th>Top-10 (%)</th>
+<th>Top-25 (%)</th>
+<th>Top-100 (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MS2 only</code></td>
+<td>All</td>
+<td>35.46</td>
+<td>46.39</td>
+<td>50.25</td>
+<td>54.69</td>
+<td>59.99</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo informed</code></td>
+<td>All</td>
+<td>47.51</td>
+<td>53.55</td>
+<td>55.13</td>
+<td>56.98</td>
+<td>60.07</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo informed + MS1 completion</code></td>
+<td>All</td>
+<td>48.99</td>
+<td>55.68</td>
+<td>57.79</td>
+<td>60.56</td>
+<td>64.26</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo + chemo</code></td>
+<td>All</td>
+<td>46.68</td>
+<td>53.04</td>
+<td>54.63</td>
+<td>56.62</td>
+<td>59.82</td>
+</tr>
+<tr class="odd">
+<td><code>MS1 + MS2 taxo + chemo</code></td>
+<td>All</td>
+<td>48.18</td>
+<td>55.54</td>
+<td>57.67</td>
+<td>60.37</td>
+<td>64.09</td>
+</tr>
+<tr class="even">
+<td><code>MS2 only</code></td>
+<td>In-library</td>
+<td>47.62</td>
+<td>62.30</td>
+<td>67.49</td>
+<td>73.45</td>
+<td>80.57</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo informed</code></td>
+<td>In-library</td>
+<td>63.81</td>
+<td>71.92</td>
+<td>74.03</td>
+<td>76.53</td>
+<td>80.67</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo informed + MS1 completion</code></td>
+<td>In-library</td>
+<td>65.61</td>
+<td>74.24</td>
+<td>76.49</td>
+<td>79.15</td>
+<td>83.56</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo + chemo</code></td>
+<td>In-library</td>
+<td>62.69</td>
+<td>71.23</td>
+<td>73.37</td>
+<td>76.04</td>
+<td>80.33</td>
+</tr>
+<tr class="even">
+<td><code>MS1 + MS2 taxo + chemo</code></td>
+<td>In-library</td>
+<td>64.54</td>
+<td>73.59</td>
+<td>75.83</td>
+<td>78.71</td>
+<td>83.28</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="negative-mode-11760-all-queries-9251-in-library" class="level3">
+<h3 class="anchored" data-anchor-id="negative-mode-11760-all-queries-9251-in-library">Negative mode (11,760 all queries; 9,251 in-library)</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Regime</th>
+<th>Subset</th>
+<th>Top-1 (%)</th>
+<th>Top-5 (%)</th>
+<th>Top-10 (%)</th>
+<th>Top-25 (%)</th>
+<th>Top-100 (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MS2 only</code></td>
+<td>All</td>
+<td>46.45</td>
+<td>55.94</td>
+<td>58.85</td>
+<td>62.33</td>
+<td>65.59</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo informed</code></td>
+<td>All</td>
+<td>54.42</td>
+<td>59.07</td>
+<td>60.50</td>
+<td>62.40</td>
+<td>64.68</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo informed + MS1 completion</code></td>
+<td>All</td>
+<td>56.73</td>
+<td>62.50</td>
+<td>64.84</td>
+<td>67.30</td>
+<td>70.03</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo + chemo</code></td>
+<td>All</td>
+<td>54.04</td>
+<td>59.05</td>
+<td>60.49</td>
+<td>62.36</td>
+<td>64.68</td>
+</tr>
+<tr class="odd">
+<td><code>MS1 + MS2 taxo + chemo</code></td>
+<td>All</td>
+<td>56.23</td>
+<td>62.83</td>
+<td>65.06</td>
+<td>67.34</td>
+<td>70.09</td>
+</tr>
+<tr class="even">
+<td><code>MS2 only</code></td>
+<td>In-library</td>
+<td>59.04</td>
+<td>71.12</td>
+<td>74.81</td>
+<td>79.23</td>
+<td>83.37</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo informed</code></td>
+<td>In-library</td>
+<td>69.18</td>
+<td>75.09</td>
+<td>76.91</td>
+<td>79.32</td>
+<td>82.22</td>
+</tr>
+<tr class="even">
+<td><code>MS2 taxo informed + MS1 completion</code></td>
+<td>In-library</td>
+<td>71.95</td>
+<td>78.54</td>
+<td>80.56</td>
+<td>83.04</td>
+<td>86.23</td>
+</tr>
+<tr class="odd">
+<td><code>MS2 taxo + chemo</code></td>
+<td>In-library</td>
+<td>68.70</td>
+<td>75.06</td>
+<td>76.90</td>
+<td>79.27</td>
+<td>82.22</td>
+</tr>
+<tr class="even">
+<td><code>MS1 + MS2 taxo + chemo</code></td>
+<td>In-library</td>
+<td>71.34</td>
+<td>78.47</td>
+<td>80.56</td>
+<td>83.03</td>
+<td>86.27</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="evaluation-notes-and-caveats" class="level2">
+<h2 class="anchored" data-anchor-id="evaluation-notes-and-caveats">Evaluation notes and caveats</h2>
+<ul>
+<li><strong>Synthetic harmonized retention times:</strong> <code>rt</code> and <code>rtime</code> are assigned as integer group IDs grouped by <code>inchikey_connectivity_layer</code>, rather than measured LC gradients (<code>tolerance_rt</code> filtering uses <code>rts = list()</code>).</li>
+<li><strong>Cross-RT duplicate disambiguation (<code>resolve_cross_rt_duplicate_candidates()</code>):</strong> Because synthetic integer RTs for distinct 2D structures are at least <code>1</code> min apart (exceeding the <code>0.05</code> min co-elution window), global cross-RT rank-1 disambiguation runs across independent GNPS queries as in real TIMA runs. Auditing pre- vs. post-disambiguation ranks shows a modest Top-1 effect between <code>-0.31</code> and <code>+0.84</code> percentage points across all queries (<code>+0.33</code> pp in <code>ms2_bio</code> pos, <code>-0.29</code> pp in <code>ms1_ms2_bio</code> pos, <code>+0.27</code> pp in <code>ms2_bio</code> neg, <code>-0.31</code> pp in <code>ms1_ms2_bio</code> neg), while demoting displaced cross-RT candidates reduces Top-5 hit rate by <code>2.8</code>–<code>3.8</code> pp.&nbsp;Default end-to-end TIMA behavior is retained here so benchmark scores reflect the full production pipeline.</li>
+<li><strong>Single-taxon SOP sampling (<code>benchmark_taxize_spectra()</code>):</strong> each feature’s biological origin is sampled reproducibly (<code>set.seed(42L)</code>) as one reported organism from the merged SOP keys per <code>inchikey_connectivity_layer</code>.</li>
+<li><strong>No SIRIUS/CANOPUS inputs:</strong> <code>benchmark_ann_sir_pre</code> runs against a missing stub (<code>"doesNotExist4Now"</code>), so SIRIUS/CANOPUS and chemical-class boosts reflect empty SIRIUS inputs.</li>
+</ul>
+</section>
+<section id="weighting-regimes-reproduction-30_targets_benchmark.r" class="level2">
+<h2 class="anchored" data-anchor-id="weighting-regimes-reproduction-30_targets_benchmark.r">Weighting regimes &amp; reproduction (<code>30_targets_benchmark.R</code>)</h2>
+<p>The pipeline evaluates four weighting combinations per polarity (<code>pos</code>, <code>neg</code>) with <code>candidates_final = 500</code>, <code>high_evidence = FALSE</code>, and current <code>weight_annotations()</code> defaults (<code>best_percentile = 0.0</code>, <code>candidates_neighbors = 16</code>, <code>score_biological_biota = 1.0</code>, <code>spectral_fusion = "mean"</code>, <code>use_zodiac = FALSE</code>):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Target (<code>&lt;pol&gt;</code> = <code>pos</code> | <code>neg</code>)</th>
+<th>Input annotations</th>
+<th>Spectral</th>
+<th>Chemical</th>
+<th>Biological</th>
+<th>Output (<code>data/interim/benchmark/</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>benchmark_ann_pre_ms2_b_&lt;pol&gt;</code></td>
+<td>MS<sup>2</sup> + SIRIUS stub</td>
+<td><code>0.333</code></td>
+<td><code>0</code></td>
+<td><code>0.666</code></td>
+<td><code>benchmark_lotus_ms2_bio_&lt;pol&gt;.tsv.gz</code></td>
+</tr>
+<tr class="even">
+<td><code>benchmark_ann_pre_ms1_ms2_b_&lt;pol&gt;</code></td>
+<td>MS<sup>2</sup> + MS<sup>1</sup> + SIRIUS stub</td>
+<td><code>0.333</code></td>
+<td><code>0</code></td>
+<td><code>0.666</code></td>
+<td><code>benchmark_lotus_ms1_ms2_bio_&lt;pol&gt;.tsv.gz</code></td>
+</tr>
+<tr class="odd">
+<td><code>benchmark_ann_pre_ms2_b_c_&lt;pol&gt;</code></td>
+<td>MS<sup>2</sup> + SIRIUS stub</td>
+<td><code>0.333</code></td>
+<td><code>0.166</code></td>
+<td><code>0.5</code></td>
+<td><code>benchmark_lotus_ms2_bio_chemo_&lt;pol&gt;.tsv.gz</code></td>
+</tr>
+<tr class="even">
+<td><code>benchmark_ann_pre_ms1_ms2_b_c_&lt;pol&gt;</code></td>
+<td>MS<sup>2</sup> + MS<sup>1</sup> + SIRIUS stub</td>
+<td><code>0.333</code></td>
+<td><code>0.166</code></td>
+<td><code>0.5</code></td>
+<td><code>benchmark_lotus_ms1_ms2_bio_chemo_&lt;pol&gt;.tsv.gz</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>benchmark_file</code> consumes the cleaned GNPS <code>.rds</code> library targets (<code>lib_spe_exp_gnp_pre_pos</code> and <code>lib_spe_exp_gnp_pre_neg</code>) directly inside the <code>targets</code> workflow (while <code>inst/scripts/get_benchmark.R</code> downloads the standalone Zenodo <code>11566051</code> MGF archive). To run all benchmark targets inside your TIMA cache and regenerate the summary tables and SVG plots from the repository root:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>targets<span class="sc">::</span><span class="fu">tar_make</span>(<span class="at">names =</span> tidyselect<span class="sc">::</span><span class="fu">starts_with</span>(<span class="st">"benchmark_"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">--vanilla</span> benchmarks/evaluate_benchmark.R</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="best-100-candidates" class="level2">
 <h2 class="anchored" data-anchor-id="best-100-candidates">Best 100 candidates</h2>
