@@ -114,6 +114,8 @@ targets_section_benchmark <- function() {
         org_tax_ott = lib_mer_org_tax_ott,
         str_stereo = lib_mer_str_stereo,
         candidates_final = 500,
+        best_percentile = benchmark_def_wei_ann$annotations$candidates$best_percentile,
+        candidates_neighbors = benchmark_def_wei_ann$annotations$candidates$neighbors,
         score_biological_domain = benchmark_def_wei_ann$weights$biological$domain,
         score_biological_kingdom = benchmark_def_wei_ann$weights$biological$kingdom,
         score_biological_phylum = benchmark_def_wei_ann$weights$biological$phylum,
@@ -129,6 +131,7 @@ targets_section_benchmark <- function() {
         score_biological_species = benchmark_def_wei_ann$weights$biological$species,
         score_biological_subspecies = benchmark_def_wei_ann$weights$biological$subspecies,
         score_biological_variety = benchmark_def_wei_ann$weights$biological$variety,
+        score_biological_biota = benchmark_def_wei_ann$weights$biological$biota,
         score_chemical_cla_kingdom = benchmark_def_wei_ann$weights$chemical$cla$kingdom,
         score_chemical_cla_superclass = benchmark_def_wei_ann$weights$chemical$cla$superclass,
         score_chemical_cla_class = benchmark_def_wei_ann$weights$chemical$cla$class,
@@ -144,8 +147,10 @@ targets_section_benchmark <- function() {
         high_evidence = FALSE,
         remove_ties = benchmark_def_wei_ann$options$remove_ties,
         summarize = benchmark_def_wei_ann$options$summarize,
-        pattern = benchmark_def_wei_ann$files$pattern,
-        force = benchmark_def_wei_ann$options$force
+        pattern = "benchmark",
+        force = benchmark_def_wei_ann$options$force,
+        spectral_fusion = benchmark_def_wei_ann$options$spectral_fusion,
+        use_zodiac = benchmark_def_wei_ann$options$use_zodiac
       )
     }),
     lapply(c("pos", "neg"), .benchmark_weight_targets)

@@ -113,6 +113,16 @@
   df_clean_pos <- select_benchmark_columns(spectra_harmonized_pos)
   df_clean_neg <- select_benchmark_columns(spectra_harmonized_neg)
 
+  dir.create(
+    dirname(benchmark_path_mgf_pos),
+    recursive = TRUE,
+    showWarnings = FALSE
+  )
+  dir.create(
+    dirname(benchmark_path_mgf_neg),
+    recursive = TRUE,
+    showWarnings = FALSE
+  )
   Spectra::export(
     Spectra::Spectra(spectra_harmonized_pos),
     backend = MsBackendMgf::MsBackendMgf(),
@@ -157,9 +167,11 @@
         c(
           "lib_spe_is_nor_pre_",
           "lib_spe_is_wik_pre_",
+          "lib_spe_exp_env_pre_",
           "lib_spe_exp_int_pre_",
           "lib_spe_exp_mb_pre_",
-          "lib_spe_exp_mer_pre_"
+          "lib_spe_exp_mer_pre_",
+          "lib_spe_exp_mul_pre_"
         ),
         pol
       ),
@@ -200,12 +212,13 @@
           str_met = lib_mer_str_met,
           str_tax_cla = lib_mer_str_tax_cla,
           str_tax_npc = lib_mer_str_tax_npc,
-          adducts_list = par_ann_mas$ms$adducts,
-          clusters_list = par_ann_mas$ms$clusters,
-          solvents_list = par_ann_mas$ms$solvents,
-          neutral_losses_list = par_ann_mas$ms$neutral_losses,
+          adducts_list = benchmark_def_ann_mas$ms$adducts,
+          clusters_list = benchmark_def_ann_mas$ms$clusters,
+          solvents_list = benchmark_def_ann_mas$ms$solvents,
+          neutral_losses_list = benchmark_def_ann_mas$ms$neutral_losses,
           ms_mode = pol,
           tolerance_ppm = benchmark_def_ann_mas$ms$tolerances$mass$ppm$ms1,
+          tolerance_dalton = benchmark_def_ann_mas$ms$tolerances$mass$dalton$ms1,
           tolerance_rt = benchmark_def_ann_mas$ms$tolerances$rt$adducts
         ),
         list(
@@ -421,19 +434,30 @@
     targets::tar_target_raw(
       name = sprintf("benchmark_ann_pre_%s_%s", s[[1L]], pol),
       command = substitute(
-        do.call(
-          what = weight_annotations,
-          args = c(
-            benchmark_wei_par,
-            files_sym,
-            annotations = ann_sym,
-            ms1_only = FALSE,
-            weight_spectral = 0.333,
-            weight_chemical = w_che,
-            weight_biological = w_bio,
-            output = out_path
+        {
+          res <- do.call(
+            what = weight_annotations,
+            args = c(
+              benchmark_wei_par,
+              files_sym,
+              annotations = ann_sym,
+              ms1_only = FALSE,
+              weight_spectral = 0.333,
+              weight_chemical = w_che,
+              weight_biological = w_bio,
+              output = out_path
+            )
           )
-        ),
+          dir.create(dirname(out_path), recursive = TRUE, showWarnings = FALSE)
+          ok <- file.copy(from = res[["full"]], to = out_path, overwrite = TRUE)
+          if (!isTRUE(ok)) {
+            stop(
+              sprintf("Failed to copy benchmark output to %s", out_path),
+              call. = FALSE
+            )
+          }
+          out_path
+        },
         list(
           files_sym = files_sym,
           ann_sym = as.symbol(sprintf(
@@ -443,10 +467,15 @@
           )),
           w_che = s[[3L]],
           w_bio = s[[4L]],
-          out_path = sprintf("benchmark_lotus_%s_%s.tsv.gz", s[[5L]], pol)
+          out_path = sprintf(
+            "data/interim/benchmark/benchmark_lotus_%s_%s.tsv.gz",
+            s[[5L]],
+            pol
+          )
         )
       ),
-      format = "file"
+      format = "file",
+      garbage_collection = TRUE
     )
   })
 }
