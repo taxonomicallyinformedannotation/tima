@@ -29,12 +29,12 @@ hooks = [
 
 [[repos]]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.11.4"
+rev = "v1.12.0"
 hooks = [{ id = "tombi-format" }, { id = "tombi-lint" }]
 
 [[repos]]
 repo = "https://github.com/jolars/panache-pre-commit"
-rev = "v3.20.0"
+rev = "v3.20.1"
 hooks = [{ id = "panache-format" }, { id = "panache-lint" }]
 
 [[repos]]
