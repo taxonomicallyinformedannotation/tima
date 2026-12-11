@@ -19,29 +19,31 @@
   contact = NULL,
   xrefs_index = NULL,
   sme_table,
-  existing_metadata = NULL
+  existing_metadata = NULL,
+  has_sml = TRUE,
+  has_smf = TRUE
 )
 }
 \description{
-Returns a complete, ontology-aligned metadata table. Key design decisions:
+Returns a complete, ontology-aligned metadata table conforming to
+mzTab-M 2.1.0-M. Key design decisions:
 }
 \details{
 \itemize{
 \item All \code{id_confidence_measure[n]} entries use the \code{TIMA} user-CV namespace
 (\code{TIMA:001}–\code{TIMA:004}).  No PSI-MS accession exists for composite
 metabolomics scores.
-\item \code{ms_level} values in the SME section use \code{MS:1000579} / \code{MS:1000580}.
-\item \code{ms_run[1]-scan_polarity} is populated with \code{MS:1000130} (positive) or
+\item \code{ms_level} values in the SME section use \verb{[MS, MS:1000511, ms level, 1]}
+or \code{2}.
+\item \code{ms_run[1]-scan_polarity[1]} is populated with \code{MS:1000130} (positive) or
 \code{MS:1000129} (negative) when \code{polarity} is known.
 \item When \code{xrefs_index} contains data, additional \code{database[n]} blocks are
 emitted (n >= 2) for every unique xref prefix found in the annotation set.
-\item The TIMA repository URL is registered as \code{software[1]-setting[1]} for
+\item The TIMA repository URL is registered as \code{software[n]-setting[1]} for
 machine-readable software provenance.
-\item \code{colunit-small_molecule_feature} declares seconds (UO:0000010).
-\item \code{colunit-small_molecule} declares daltons (UO:0000221) for the neutral
+\item \code{colunit-small_molecule_feature} declares seconds (\code{UO:0000010}).
+\item \code{colunit-small_molecule} declares daltons (\code{UO:0000221}) for the neutral
 mass column.
-\item \code{colunit-small_molecule_evidence} documents each \code{id_confidence_measure}
-column with its TIMA CV Param.
 }
 }
 \keyword{internal}

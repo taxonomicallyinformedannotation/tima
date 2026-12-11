@@ -43,23 +43,113 @@
 #' Merge TIMA-derived tables into a base mzTab
 #' @keywords internal
 .mztab_merge_tables <- function(base, sml_new, smf_new, sme_new) {
-  smf_base <- tidytable::as_tidytable(base$smf)
-  sme_base <- tidytable::as_tidytable(base$sme)
-  sml_base <- tidytable::as_tidytable(base$sml)
+  smf_base <- as.data.frame(
+    base$smf,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  sme_base <- as.data.frame(
+    base$sme,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  sml_base <- as.data.frame(
+    base$sml,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  smf_new <- as.data.frame(
+    smf_new,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  sme_new <- as.data.frame(
+    sme_new,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  sml_new <- as.data.frame(
+    sml_new,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
 
-  # Ensure canonical columns exist in base tables before merging.
+  # Harmonize legacy column names from base files.
+  if ("SML_ID_REFS" %in% colnames(smf_base)) {
+    smf_base <- smf_base[,
+      setdiff(colnames(smf_base), "SML_ID_REFS"),
+      drop = FALSE
+    ]
+  }
+  if ("SME_ID_REFS" %in% colnames(sml_base)) {
+    sml_base <- sml_base[,
+      setdiff(colnames(sml_base), "SME_ID_REFS"),
+      drop = FALSE
+    ]
+  }
+  if (
+    "best_id_evidence_value" %in%
+      colnames(sml_base) &&
+      !"best_id_confidence_value" %in% colnames(sml_base)
+  ) {
+    colnames(sml_base)[colnames(sml_base) == "best_id_evidence_value"] <-
+      "best_id_confidence_value"
+  }
+
+  # Drop placeholder single-assay abundance column from new tables when base
+  # already carries quantitative columns (otherwise MZT-T025/missing assay).
+  if (any(grepl("^abundance_assay\\[", colnames(smf_base)))) {
+    smf_new <- smf_new[,
+      setdiff(colnames(smf_new), "abundance_assay[1]"),
+      drop = FALSE
+    ]
+  }
+  if (any(grepl("^abundance_", colnames(sml_base)))) {
+    drop_abund <- intersect(
+      c(
+        "abundance_assay[1]",
+        "abundance_study_variable[1]",
+        "abundance_variation_study_variable[1]"
+      ),
+      setdiff(colnames(sml_new), colnames(sml_base))
+    )
+    if (length(drop_abund) > 0L) {
+      sml_new <- sml_new[, setdiff(colnames(sml_new), drop_abund), drop = FALSE]
+    }
+  }
+
+  # Ensure canonical 2.1 columns exist in base tables before merging.
   smf_base <- .mztab_ensure_cols(
     smf_base,
     c(
       "SMF_ID",
-      "SML_ID_REFS",
       "SME_ID_REFS",
       "SME_ID_REF_ambiguity_code",
+      "adduct_ion",
+      "isotopomer",
       "exp_mass_to_charge",
       "charge",
-      "retention_time_in_seconds"
+      "retention_time_in_seconds",
+      "retention_time_in_seconds_start",
+      "retention_time_in_seconds_end"
     )
   )
+  sme_icm_cols <- grep(
+    "^id_confidence_measure\\[\\d+\\]$",
+    unique(c(colnames(sme_base), colnames(sme_new))),
+    value = TRUE,
+    perl = TRUE
+  )
+  if (length(sme_icm_cols) == 0L) {
+    sme_icm_cols <- "id_confidence_measure[1]"
+  } else {
+    icm_idx <- as.integer(sub(
+      "^id_confidence_measure\\[(\\d+)\\]$",
+      "\\1",
+      sme_icm_cols
+    ))
+    sme_icm_cols <- sme_icm_cols[order(icm_idx)]
+  }
   sme_base <- .mztab_ensure_cols(
     sme_base,
     c(
@@ -79,11 +169,8 @@
       "spectra_ref",
       "identification_method",
       "ms_level",
-      "rank",
-      "id_confidence_measure[1]",
-      "id_confidence_measure[2]",
-      "id_confidence_measure[3]",
-      "id_confidence_measure[4]"
+      sme_icm_cols,
+      "rank"
     )
   )
   sml_base <- .mztab_ensure_cols(
@@ -91,7 +178,6 @@
     c(
       "SML_ID",
       "SMF_ID_REFS",
-      "SME_ID_REFS",
       "database_identifier",
       "chemical_formula",
       "smiles",
@@ -102,13 +188,48 @@
       "adduct_ions",
       "reliability",
       "best_id_confidence_measure",
-      "best_id_evidence_value"
+      "best_id_confidence_value"
     )
   )
 
-  smf_new <- .mztab_ensure_cols(smf_new, colnames(smf_base))
-  sme_new <- .mztab_ensure_cols(sme_new, colnames(sme_base))
-  sml_new <- .mztab_ensure_cols(sml_new, colnames(sml_base))
+  smf_all_cols <- .mztab_order_merged_cols(unique(c(
+    colnames(smf_base),
+    colnames(smf_new)
+  )))
+  sme_all_cols <- .mztab_order_merged_cols(
+    unique(c(colnames(sme_base), colnames(sme_new))),
+    canon_override = c(
+      "SME_ID",
+      "evidence_input_id",
+      "database_identifier",
+      "chemical_formula",
+      "smiles",
+      "inchi",
+      "chemical_name",
+      "uri",
+      "derivatized_form",
+      "adduct_ion",
+      "exp_mass_to_charge",
+      "charge",
+      "theoretical_mass_to_charge",
+      "spectra_ref",
+      "identification_method",
+      "ms_level",
+      sme_icm_cols,
+      "rank"
+    )
+  )
+  sml_all_cols <- .mztab_order_merged_cols(unique(c(
+    colnames(sml_base),
+    colnames(sml_new)
+  )))
+
+  smf_base <- .mztab_ensure_cols(smf_base, smf_all_cols)
+  smf_new <- .mztab_ensure_cols(smf_new, smf_all_cols)
+  sme_base <- .mztab_ensure_cols(sme_base, sme_all_cols)
+  sme_new <- .mztab_ensure_cols(sme_new, sme_all_cols)
+  sml_base <- .mztab_ensure_cols(sml_base, sml_all_cols)
+  sml_new <- .mztab_ensure_cols(sml_new, sml_all_cols)
 
   map_smf <- .mztab_merge_smf_rows(smf_base, smf_new)
   smf_all <- map_smf$smf
@@ -121,14 +242,60 @@
   map_sml <- .mztab_merge_sml_rows(sml_base, sml_new, smf_id_map, sme_id_map)
   sml_all <- map_sml$sml
 
-  # Back-fill SMF -> SML references from final SML table.
-  smf_all <- .mztab_refresh_smf_sml_refs(smf_all, sml_all)
-
   list(
     sml = sml_all,
     smf = smf_all,
     sme = sme_all
   )
+}
+
+#' Order merged section columns so abundance_* precedes opt_* and feature_id is last
+#' @keywords internal
+.mztab_order_merged_cols <- function(all_cols, canon_override = NULL) {
+  sort_indexed <- function(cols, pfx) {
+    if (length(cols) <= 1L) {
+      return(cols)
+    }
+    nums <- suppressWarnings(as.integer(sub(
+      paste0("^", pfx, "\\[(\\d+)\\]$"),
+      "\\1",
+      cols,
+      perl = TRUE
+    )))
+    cols[order(nums, cols)]
+  }
+  a_assay <- sort_indexed(
+    grep("^abundance_assay\\[\\d+\\]$", all_cols, value = TRUE, perl = TRUE),
+    "abundance_assay"
+  )
+  a_sv <- sort_indexed(
+    grep(
+      "^abundance_study_variable\\[\\d+\\]$",
+      all_cols,
+      value = TRUE,
+      perl = TRUE
+    ),
+    "abundance_study_variable"
+  )
+  a_var <- sort_indexed(
+    grep(
+      "^abundance_variation_study_variable\\[\\d+\\]$",
+      all_cols,
+      value = TRUE,
+      perl = TRUE
+    ),
+    "abundance_variation_study_variable"
+  )
+  abund_cols <- c(a_assay, a_sv, a_var)
+  opt_cols <- grep("^opt_", all_cols, value = TRUE, perl = TRUE)
+  internal_cols <- intersect("feature_id", all_cols)
+  core_pool <- setdiff(all_cols, c(abund_cols, opt_cols, internal_cols))
+  core_cols <- if (!is.null(canon_override)) {
+    c(intersect(canon_override, core_pool), setdiff(core_pool, canon_override))
+  } else {
+    core_pool
+  }
+  c(core_cols, abund_cols, opt_cols, internal_cols)
 }
 
 #' Ensure columns exist and are character
@@ -138,8 +305,6 @@
   if (nrow(tbl) == 0L && ncol(tbl) == 0L) {
     tbl <- data.frame(stringsAsFactors = FALSE, check.names = FALSE)
   }
-  # Add missing columns in one step via cbind — avoids per-column
-  # data.frame copy growth (each tbl[[col]] <- … copies the entire frame)
   missing_cols <- setdiff(cols, colnames(tbl))
   if (length(missing_cols) > 0L) {
     new_cols <- rep(list(character(nrow(tbl))), length(missing_cols))
@@ -149,8 +314,10 @@
       as.data.frame(new_cols, stringsAsFactors = FALSE, check.names = FALSE)
     )
   }
-  # Keep optional/unknown columns to avoid information loss in merge mode.
-  ordered_cols <- c(cols, setdiff(colnames(tbl), cols))
+  ordered_cols <- .mztab_order_merged_cols(
+    unique(c(cols, colnames(tbl))),
+    canon_override = cols
+  )
   tbl <- tbl[, ordered_cols, drop = FALSE]
   tbl[] <- lapply(tbl, .mztab_norm_scalar)
   rm(cols, ordered_cols)
@@ -225,8 +392,7 @@
   base_df,
   new_df,
   id_col,
-  key_fn,
-  set_sml_null = FALSE
+  key_fn
 ) {
   base_keys <- if (nrow(base_df) > 0L) key_fn(base_df) else character(0)
   id_map <- stats::setNames(character(0), character(0))
@@ -248,9 +414,6 @@
   if (new_rows_count > 0L) {
     new_rows <- new_df[new_row_indices, , drop = FALSE]
     new_rows[[id_col]] <- as.character(next_id + seq_len(new_rows_count) - 1L)
-    if (set_sml_null) {
-      new_rows$SML_ID_REFS <- "null"
-    }
 
     new_map <- stats::setNames(
       as.list(new_rows[[id_col]]),
@@ -266,14 +429,93 @@
 #' Merge SMF rows and return id map from new IDs to final IDs
 #' @keywords internal
 .mztab_merge_smf_rows <- function(smf_base, smf_new) {
-  res <- .mztab_merge_rows(
-    base_df = smf_base,
-    new_df = smf_new,
-    id_col = "SMF_ID",
-    key_fn = .mztab_smf_key,
-    set_sml_null = TRUE
+  base_df <- as.data.frame(
+    smf_base,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
   )
-  list(smf = res$rows, id_map = res$id_map)
+  new_df <- as.data.frame(
+    smf_new,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  base_keys <- if (nrow(base_df) > 0L) .mztab_smf_key(base_df) else character(0)
+  new_keys <- .mztab_smf_key(new_df)
+  match_idx <- match(new_keys, base_keys)
+
+  # Match by feature_id == base SMF_ID when derived from base_mztab (with m/z check).
+  if (nrow(base_df) > 0L && "feature_id" %in% colnames(new_df)) {
+    unmatched <- which(is.na(match_idx))
+    if (length(unmatched) > 0L) {
+      fid_m <- fastmatch::fmatch(
+        as.character(new_df$feature_id[unmatched]),
+        as.character(base_df$SMF_ID)
+      )
+      mz_new <- .parse_numeric_vector(new_df$exp_mass_to_charge[unmatched])
+      mz_base <- .parse_numeric_vector(base_df$exp_mass_to_charge)
+      ok <- !is.na(fid_m) &
+        (is.na(mz_new) |
+          is.na(mz_base[fid_m]) |
+          abs(mz_new - mz_base[fid_m]) < 0.05)
+      if (any(ok)) {
+        match_idx[unmatched[ok]] <- fid_m[ok]
+      }
+    }
+  }
+
+  id_map <- stats::setNames(character(0), character(0))
+  next_id <- .mztab_next_numeric_id(base_df$SMF_ID)
+
+  dup_idx <- which(!is.na(match_idx))
+  new_row_indices <- which(is.na(match_idx))
+
+  if (length(dup_idx) > 0L) {
+    old_ids <- as.character(new_df$SMF_ID[dup_idx])
+    mapped_ids <- as.character(base_df$SMF_ID[match_idx[dup_idx]])
+    id_map <- stats::setNames(as.list(mapped_ids), old_ids)
+
+    # Carry feature_id and non-null opt_* enrichment onto matched base rows.
+    b_rows <- match_idx[dup_idx]
+    if (
+      "feature_id" %in% colnames(base_df) && "feature_id" %in% colnames(new_df)
+    ) {
+      base_df$feature_id[b_rows] <- new_df$feature_id[dup_idx]
+    }
+    opt_cols <- grep(
+      "^opt_",
+      intersect(colnames(base_df), colnames(new_df)),
+      value = TRUE
+    )
+    for (oc in opt_cols) {
+      cur_v <- as.character(base_df[[oc]][b_rows])
+      new_v <- as.character(new_df[[oc]][dup_idx])
+      fill <- (is.na(cur_v) | !nzchar(cur_v) | cur_v == "null") &
+        !is.na(new_v) &
+        nzchar(new_v) &
+        new_v != "null"
+      if (any(fill)) {
+        base_df[[oc]][b_rows[fill]] <- new_v[fill]
+      }
+    }
+  }
+
+  if (length(new_row_indices) > 0L) {
+    new_rows <- new_df[new_row_indices, , drop = FALSE]
+    new_rows$SMF_ID <- as.character(next_id + seq_len(nrow(new_rows)) - 1L)
+    new_map <- stats::setNames(
+      as.list(new_rows$SMF_ID),
+      new_df$SMF_ID[new_row_indices]
+    )
+    id_map <- c(as.list(id_map), new_map)
+    base_df <- tidytable::bind_rows(
+      tidytable::as_tidytable(base_df),
+      tidytable::as_tidytable(new_rows)
+    )
+  } else {
+    base_df <- tidytable::as_tidytable(base_df)
+  }
+
+  list(smf = base_df, id_map = id_map)
 }
 
 #' Merge SME rows and return id map from new IDs to final IDs
@@ -292,163 +534,108 @@
   list(sme = res$rows, id_map = res$id_map)
 }
 
-#' Merge SML rows and enrich references for duplicates
+#' Merge SML rows and enrich empty base rows or union existing duplicates
 #' @keywords internal
 .mztab_merge_sml_rows <- function(sml_base, sml_new, smf_id_map, sme_id_map) {
-  sml_all <- sml_base
-  sml_new <- sml_new |>
-    tidytable::mutate(
-      SMF_ID_REFS = .mztab_remap_ref_ids(SMF_ID_REFS, smf_id_map),
-      SME_ID_REFS = .mztab_remap_ref_ids(SME_ID_REFS, sme_id_map)
-    )
+  sml_df <- as.data.frame(
+    sml_base,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  new_df <- as.data.frame(
+    sml_new,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  new_df$SMF_ID_REFS <- .mztab_remap_ref_ids(new_df$SMF_ID_REFS, smf_id_map)
 
-  base_keys <- if (nrow(sml_all) > 0L) .mztab_sml_key(sml_all) else character(0)
-  next_id <- .mztab_next_numeric_id(sml_all$SML_ID)
-
-  # Pre-compute all keys for new rows
-  new_keys <- .mztab_sml_key(sml_new)
-  match_idx <- match(new_keys, base_keys)
-
-  # Separate new entries from duplicates
-  new_row_indices <- which(is.na(match_idx))
-  new_rows_count <- length(new_row_indices)
-
-  if (new_rows_count > 0L) {
-    new_rows <- sml_new[new_row_indices, , drop = FALSE]
-    new_rows$SML_ID <- as.character(next_id + seq_len(new_rows_count) - 1L)
-    sml_all <- tidytable::bind_rows(sml_all, new_rows)
-  }
-
-  # Process duplicates: merge references. Multiple new rows may map to the same
-  # base row (same compound seen across several features); in that case the
-  # references must be folded sequentially into the running union. We cannot use
-  # a single mapply() over a duplicated `base_idx`, because R assignment with
-  # duplicated indices keeps only the last write and would silently drop all
-  # but the final new reference list (see .mztab_union_ref_ids).
-  dup_idx <- which(!is.na(match_idx))
-  if (length(dup_idx) > 0L) {
-    base_idx <- match_idx[dup_idx]
-    ref_cols <- c("SMF_ID_REFS", "SME_ID_REFS", "adduct_ions")
-
-    # Work on a plain data.frame copy so duplicate-index assignment follows
-    # ordinary R semantics; convert back to tidytable afterwards.
-    sml_df <- as.data.frame(
-      sml_all,
-      stringsAsFactors = FALSE,
-      check.names = FALSE
-    )
-    new_vals <- as.data.frame(
-      sml_new,
-      stringsAsFactors = FALSE,
-      check.names = FALSE
-    )
-
-    u_bidx <- unique(base_idx)
-    b_f <- factor(base_idx, levels = u_bidx)
-    sml_df[u_bidx, ref_cols] <- lapply(
-      ref_cols,
-      function(col) {
-        grouped <- split(new_vals[[col]][dup_idx], b_f)
-        unlist(
-          Map(
-            function(cur, vals) Reduce(.mztab_union_ref_ids, vals, init = cur),
-            sml_df[[col]][u_bidx],
-            unname(grouped)
+  # 1. Enrich unannotated base SML rows (database_identifier == "null") matching by SMF_ID_REFS.
+  enriched_new <- rep(FALSE, nrow(new_df))
+  if (nrow(sml_df) > 0L && nrow(new_df) > 0L) {
+    base_unann <- is.na(sml_df$database_identifier) |
+      !nzchar(sml_df$database_identifier) |
+      sml_df$database_identifier == "null"
+    if (any(base_unann)) {
+      unann_idx <- which(base_unann)
+      unann_smf <- as.character(sml_df$SMF_ID_REFS[unann_idx])
+      m_unann <- fastmatch::fmatch(as.character(new_df$SMF_ID_REFS), unann_smf)
+      hit_n <- which(!is.na(m_unann))
+      if (length(hit_n) > 0L) {
+        ann_cols <- intersect(
+          c(
+            "database_identifier",
+            "chemical_formula",
+            "smiles",
+            "inchi",
+            "chemical_name",
+            "uri",
+            "theoretical_neutral_mass",
+            "adduct_ions",
+            "reliability",
+            "best_id_confidence_measure",
+            "best_id_confidence_value"
           ),
-          use.names = FALSE
+          intersect(colnames(sml_df), colnames(new_df))
         )
+        b_targets <- unann_idx[m_unann[hit_n]]
+        keep_first <- !duplicated(b_targets)
+        b_targets <- b_targets[keep_first]
+        n_sources <- hit_n[keep_first]
+        sml_df[b_targets, ann_cols] <- new_df[n_sources, ann_cols, drop = FALSE]
+        enriched_new[hit_n[keep_first]] <- TRUE
       }
-    )
-
-    sml_all <- tidytable::as_tidytable(sml_df)
+    }
   }
 
-  list(sml = sml_all)
-}
+  # 2. Match remaining new rows against already-annotated base rows via compound key.
+  rem_idx <- which(!enriched_new)
+  if (length(rem_idx) > 0L) {
+    rem_df <- new_df[rem_idx, , drop = FALSE]
+    base_keys <- if (nrow(sml_df) > 0L) .mztab_sml_key(sml_df) else character(0)
+    new_keys <- .mztab_sml_key(rem_df)
+    match_idx <- match(new_keys, base_keys)
 
-#' Refresh SMF SML_ID_REFS from SML definitions
-#' @keywords internal
-.mztab_refresh_smf_sml_refs <- function(smf, sml) {
-  if (nrow(smf) == 0L || nrow(sml) == 0L) {
-    return(smf)
-  }
-
-  smf_target_ids <- as.character(smf$SMF_ID)
-  u_smf_ids <- unique(smf_target_ids)
-  n_u <- length(u_smf_ids)
-  lookup_refs <- rep("null", n_u)
-
-  raw_refs <- as.character(sml$SMF_ID_REFS)
-  valid_rows <- which(!is.na(raw_refs) & nzchar(raw_refs) & raw_refs != "null")
-  if (length(valid_rows) > 0L) {
-    rv <- raw_refs[valid_rows]
-    sml_ids_sub <- as.character(sml$SML_ID[valid_rows])
-    has_pipe <- grepl("|", rv, fixed = TRUE)
-
-    if (!any(has_pipe)) {
-      smf_ids <- rv
-      row_sml_ids <- sml_ids_sub
-    } else {
-      split_list <- as.list(rv)
-      pipe_pos <- which(has_pipe)
-      split_list[pipe_pos] <- lapply(
-        strsplit(rv[pipe_pos], "|", fixed = TRUE),
-        function(v) unique(v[nzchar(v) & v != "null"])
+    add_idx <- which(is.na(match_idx))
+    if (length(add_idx) > 0L) {
+      next_id <- .mztab_next_numeric_id(sml_df$SML_ID)
+      add_rows <- rem_df[add_idx, , drop = FALSE]
+      add_rows$SML_ID <- as.character(next_id + seq_len(nrow(add_rows)) - 1L)
+      sml_df <- as.data.frame(
+        tidytable::bind_rows(
+          tidytable::as_tidytable(sml_df),
+          tidytable::as_tidytable(add_rows)
+        ),
+        stringsAsFactors = FALSE,
+        check.names = FALSE
       )
-      row_counts <- lengths(split_list)
-      smf_ids <- unlist(split_list, use.names = FALSE)
-      row_sml_ids <- rep.int(sml_ids_sub, row_counts)
     }
 
-    m_idx <- fastmatch::fmatch(smf_ids, u_smf_ids)
-    valid_mask <- !is.na(m_idx)
-    if (any(valid_mask)) {
-      v_m <- m_idx[valid_mask]
-      v_sml <- row_sml_ids[valid_mask]
-      counts <- tabulate(v_m, nbins = n_u)
-
-      single_u <- which(counts == 1L)
-      if (length(single_u) > 0L) {
-        s_pos <- fastmatch::fmatch(single_u, v_m)
-        lookup_refs[single_u] <- v_sml[s_pos]
-      }
-
-      if (any(counts > 1L)) {
-        multi_mask <- counts[v_m] > 1L
-        mm_u <- v_m[multi_mask]
-        mm_sml <- v_sml[multi_mask]
-        u_mm <- unique(mm_u)
-        ord_mm <- order(fastmatch::fmatch(mm_u, u_mm), method = "radix")
-        mm_u <- mm_u[ord_mm]
-        mm_sml <- mm_sml[ord_mm]
-        if (anyDuplicated(mm_sml) > 0L) {
-          u_s <- unique(mm_sml)
-          s_id <- fastmatch::fmatch(mm_sml, u_s)
-          n_u_s <- length(u_s)
-          s_key <- as.double(mm_u - 1L) * n_u_s + s_id
-          keep_s <- !duplicated(s_key)
-          mm_u <- mm_u[keep_s]
-          mm_sml <- mm_sml[keep_s]
+    dup_idx <- which(!is.na(match_idx))
+    if (length(dup_idx) > 0L) {
+      base_idx <- match_idx[dup_idx]
+      ref_cols <- intersect(c("SMF_ID_REFS", "adduct_ions"), colnames(sml_df))
+      u_bidx <- unique(base_idx)
+      b_f <- factor(base_idx, levels = u_bidx)
+      sml_df[u_bidx, ref_cols] <- lapply(
+        ref_cols,
+        function(col) {
+          grouped <- split(rem_df[[col]][dup_idx], b_f)
+          unlist(
+            Map(
+              function(cur, vals) {
+                Reduce(.mztab_union_ref_ids, vals, init = cur)
+              },
+              sml_df[[col]][u_bidx],
+              unname(grouped)
+            ),
+            use.names = FALSE
+          )
         }
-        n_mm_all <- tabulate(mm_u, nbins = n_u)
-        n_m <- length(mm_sml)
-        new_fm <- if (n_m > 1L) c(TRUE, mm_u[-1L] != mm_u[-n_m]) else TRUE
-        idx1_m <- which(new_fm)
-        u_fid_m <- mm_u[idx1_m]
-        grp_len_m <- n_mm_all[u_fid_m]
-        lookup_refs <- .mztab_paste_grouped_runs(
-          lookup_refs = lookup_refs,
-          u_fid = u_fid_m,
-          idx1 = idx1_m,
-          grp_len = grp_len_m,
-          vals = mm_sml
-        )
-      }
+      )
     }
   }
 
-  smf$SML_ID_REFS <- lookup_refs[fastmatch::fmatch(smf_target_ids, u_smf_ids)]
-  smf
+  list(sml = tidytable::as_tidytable(sml_df))
 }
 
 #' Refresh SMF SME_ID_REFS and ambiguity code from SME definitions
@@ -469,19 +656,49 @@
   smf_df$SME_ID_REFS <- rep.int("null", nrow(smf_df))
   smf_df$SME_ID_REF_ambiguity_code <- rep.int("null", nrow(smf_df))
 
-  smf_feature_ids <- as.character(smf_df$feature_id)
-  smf_feature_ids[
-    is.na(smf_feature_ids) |
-      !nzchar(smf_feature_ids) |
-      smf_feature_ids == "null"
-  ] <- NA_character_
+  smf_feature_ids <- if ("feature_id" %in% colnames(smf_df)) {
+    v <- as.character(smf_df$feature_id)
+    v[is.na(v) | !nzchar(v) | v == "null"] <- NA_character_
+    v
+  } else {
+    rep.int(NA_character_, nrow(smf_df))
+  }
+  if (anyNA(smf_feature_ids) && "SMF_ID" %in% colnames(smf_df)) {
+    na_s <- is.na(smf_feature_ids)
+    smf_ids_raw <- as.character(smf_df$SMF_ID[na_s])
+    valid_s <- !is.na(smf_ids_raw) & nzchar(smf_ids_raw) & smf_ids_raw != "null"
+    if (any(valid_s)) {
+      smf_feature_ids[which(na_s)[valid_s]] <- paste0(
+        "__smf_",
+        smf_ids_raw[valid_s]
+      )
+    }
+  }
 
-  sme_feature_ids <- as.character(sme_df$feature_id)
-  sme_feature_ids[
-    is.na(sme_feature_ids) |
-      !nzchar(sme_feature_ids) |
-      sme_feature_ids == "null"
-  ] <- NA_character_
+  sme_feature_ids <- if ("feature_id" %in% colnames(sme_df)) {
+    v <- as.character(sme_df$feature_id)
+    v[is.na(v) | !nzchar(v) | v == "null"] <- NA_character_
+    v
+  } else {
+    rep.int(NA_character_, nrow(sme_df))
+  }
+  # Fallback to evidence_input_id == SMF_ID when feature_id is absent.
+  if (
+    anyNA(sme_feature_ids) &&
+      "evidence_input_id" %in% colnames(sme_df) &&
+      "SMF_ID" %in% colnames(smf_df)
+  ) {
+    ev_in <- as.character(sme_df$evidence_input_id)
+    ev_in[is.na(ev_in) | !nzchar(ev_in) | ev_in == "null"] <- NA_character_
+    smf_ids_chr <- as.character(smf_df$SMF_ID)
+    fill_ev <- is.na(sme_feature_ids) & !is.na(ev_in) & (ev_in %in% smf_ids_chr)
+    if (any(fill_ev)) {
+      m_fid <- fastmatch::fmatch(ev_in[fill_ev], smf_ids_chr)
+      fill_vals <- smf_feature_ids[m_fid]
+      ok_f <- !is.na(fill_vals)
+      sme_feature_ids[which(fill_ev)[ok_f]] <- fill_vals[ok_f]
+    }
+  }
 
   valid_sme_idx <- which(!is.na(sme_feature_ids))
   if (length(valid_sme_idx) == 0L) {

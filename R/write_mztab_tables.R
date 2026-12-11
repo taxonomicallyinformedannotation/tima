@@ -5,14 +5,22 @@
 #' @include write_mztab_format_utils.R
 #' @keywords internal
 .mztab_expand_summarized <- function(results) {
-  # Heuristic: if any candidate/rank/score column contains "|", the table was
-  # written with summarize = TRUE. Expand to long form.
-  multi_cols <- grep(
+  # Heuristic: if any candidate/rank/score column contains "|" (excluding
+  # multi-DOI/taxonomy/tag metadata columns whose pipes are free-text lists),
+  # the table was written with summarize = TRUE. Expand to long form.
+  cand_cols_all <- grep(
     "^candidate|^rank|^score",
     colnames(results),
     perl = TRUE,
     value = TRUE
   )
+  multi_cols <- cand_cols_all[
+    !grepl(
+      "(_reference$|_occurrence_|_tax_|_tag$|_note$)",
+      cand_cols_all,
+      perl = TRUE
+    )
+  ]
   if (length(multi_cols) == 0L || nrow(results) == 0L) {
     return(results)
   }
@@ -136,12 +144,16 @@
   if (length(feature_ids) == 0L) {
     return(data.frame(
       SMF_ID = character(0),
-      SML_ID_REFS = character(0),
       SME_ID_REFS = character(0),
       SME_ID_REF_ambiguity_code = character(0),
+      adduct_ion = character(0),
+      isotopomer = character(0),
       exp_mass_to_charge = character(0),
       charge = character(0),
       retention_time_in_seconds = character(0),
+      retention_time_in_seconds_start = character(0),
+      retention_time_in_seconds_end = character(0),
+      "abundance_assay[1]" = character(0),
       feature_id = character(0),
       stringsAsFactors = FALSE,
       check.names = FALSE
@@ -164,22 +176,29 @@
     canonical_feat_cols
   )
 
+  exp_mz <- if ("feature_mz" %in% colnames(first_rows)) {
+    .mztab_format_decimal(first_rows$feature_mz)
+  } else {
+    rep("null", length(feature_ids))
+  }
+  rt_sec <- if ("feature_rt" %in% colnames(first_rows)) {
+    .mztab_format_decimal(.parse_numeric_vector(first_rows$feature_rt) * 60)
+  } else {
+    rep("null", length(feature_ids))
+  }
+
   smf_canonical <- data.frame(
     SMF_ID = as.character(seq_along(feature_ids)),
-    SML_ID_REFS = NA_character_,
-    SME_ID_REFS = NA_character_,
-    SME_ID_REF_ambiguity_code = "null",
-    exp_mass_to_charge = if ("feature_mz" %in% colnames(first_rows)) {
-      as.character(first_rows$feature_mz)
-    } else {
-      rep("null", length(feature_ids))
-    },
-    charge = "null",
-    retention_time_in_seconds = if ("feature_rt" %in% colnames(first_rows)) {
-      as.character(.parse_numeric_vector(first_rows$feature_rt) * 60)
-    } else {
-      rep("null", length(feature_ids))
-    },
+    SME_ID_REFS = rep("null", length(feature_ids)),
+    SME_ID_REF_ambiguity_code = rep("null", length(feature_ids)),
+    adduct_ion = rep("null", length(feature_ids)),
+    isotopomer = rep("null", length(feature_ids)),
+    exp_mass_to_charge = exp_mz,
+    charge = rep("null", length(feature_ids)),
+    retention_time_in_seconds = rt_sec,
+    retention_time_in_seconds_start = rep("null", length(feature_ids)),
+    retention_time_in_seconds_end = rep("null", length(feature_ids)),
+    "abundance_assay[1]" = rep("null", length(feature_ids)),
     feature_id = feature_ids,
     stringsAsFactors = FALSE,
     check.names = FALSE
@@ -259,11 +278,11 @@
     spectra_ref = character(0),
     identification_method = character(0),
     ms_level = character(0),
-    rank = character(0),
     "id_confidence_measure[1]" = character(0),
     "id_confidence_measure[2]" = character(0),
     "id_confidence_measure[3]" = character(0),
     "id_confidence_measure[4]" = character(0),
+    rank = character(0),
     feature_id = character(0)
   )
 }
@@ -353,13 +372,13 @@
       adducts = ad_v[first_p]
     )
     u_theo[!is.finite(u_theo)] <- NA_real_
-    u_theo_chr <- as.character(round(u_theo, 6))
-    u_theo_chr[is.na(u_theo_chr) | !nzchar(u_theo_chr)] <- "null"
+    u_theo_chr <- .mztab_format_decimal(u_theo, digits = 6L)
     theo_mz[valid_idx] <- u_theo_chr[fastmatch::fmatch(pair_key, u_keys)]
   }
 
   lib_col <- .mztab_safe_scalar(ann[["candidate_library"]])
-  charge_from_adduct <- .mztab_charge_from_adduct(adduct_raw)
+  adduct_norm <- .mztab_normalize_adduct(adduct_raw)
+  charge_from_adduct <- .mztab_charge_from_adduct(adduct_norm)
   # MS1-level evidence only comes from TIMA's mass-based annotation source
   # (candidate_library == "TIMA MS1"); external spectral libraries are MS2.
   # Match the canonical label case-insensitively rather than a loose "ms1"
@@ -367,13 +386,14 @@
   u_lib <- unique(lib_col)
   u_ms_level <- ifelse(
     grepl("tima ms1", u_lib, ignore.case = TRUE),
-    "[MS, MS:1000579, MS1 spectrum, ]",
-    "[MS, MS:1000580, MS2 spectrum, ]"
+    "[MS, MS:1000511, ms level, 1]",
+    "[MS, MS:1000511, ms level, 2]"
   )
   ms_level_val <- u_ms_level[fastmatch::fmatch(lib_col, u_lib)]
 
+  feature_ids <- .mztab_safe_scalar(ann[["feature_id"]])
   raw_spectra_ref <- .mztab_safe_scalar(ann[["candidate_spectrum_id"]])
-  spectra_ref_formatted <- rep.int("null", n_ann_rows)
+  spectra_ref_formatted <- paste0("ms_run[1]:", feature_ids)
   valid_sref <- which(raw_spectra_ref != "null" & !is.na(raw_spectra_ref))
   if (length(valid_sref) > 0L) {
     spectra_ref_formatted[valid_sref] <- paste0(
@@ -393,49 +413,66 @@
       fallback = inchikey_col
     )
     uri_from_xrefs <- xref_resolved$uri
-    database_identifier_col <- xref_resolved$database_identifier
+    database_identifier_col <- .mztab_prefix_db_id(
+      xref_resolved$database_identifier,
+      default_prefix = "IK"
+    )
     uri_col <- ifelse(
       uri_col == "null" | is.na(uri_col),
       uri_from_xrefs,
       uri_col
     )
   } else {
-    database_identifier_col <- inchikey_col
+    database_identifier_col <- .mztab_prefix_db_id(
+      inchikey_col,
+      default_prefix = "IK"
+    )
   }
 
-  feature_ids <- .mztab_safe_scalar(ann[["feature_id"]])
   smf_fids <- as.character(smf_table$feature_id)
   smf_ids <- as.character(smf_table$SMF_ID)
   m_smf <- fastmatch::fmatch(feature_ids, smf_fids)
   evidence_input_id <- smf_ids[m_smf]
   evidence_input_id[is.na(evidence_input_id)] <- "null"
 
+  rank_parsed <- .parse_integer_vector(.mztab_safe_scalar(ann[["rank_final"]]))
+  rank_parsed[is.na(rank_parsed) | rank_parsed < 1L] <- 1L
+  rank_col <- as.character(rank_parsed)
+
   sme <- list(
     SME_ID = seq_len(n_ann_rows),
     evidence_input_id = evidence_input_id,
     database_identifier = database_identifier_col,
-    chemical_formula = .mztab_safe_scalar(ann[[
-      "candidate_structure_molecular_formula"
-    ]]),
+    chemical_formula = .mztab_sanitize_formula(
+      .mztab_safe_scalar(ann[["candidate_structure_molecular_formula"]])
+    ),
     smiles = .mztab_safe_scalar(ann[["candidate_structure_smiles_no_stereo"]]),
     inchi = .mztab_safe_scalar(ann[["candidate_structure_inchi"]]),
     chemical_name = .mztab_safe_scalar(ann[["candidate_structure_name"]]),
     uri = uri_col,
     derivatized_form = rep.int("null", n_ann_rows),
-    adduct_ion = adduct_raw,
-    exp_mass_to_charge = .mztab_safe_scalar(ann[["feature_mz"]]),
+    adduct_ion = adduct_norm,
+    exp_mass_to_charge = .mztab_format_decimal(
+      .mztab_safe_scalar(ann[["feature_mz"]])
+    ),
     charge = charge_from_adduct,
     theoretical_mass_to_charge = theo_mz,
     spectra_ref = spectra_ref_formatted,
     identification_method = .mztab_library_to_identification_method(lib_col),
     ms_level = ms_level_val,
-    rank = .mztab_safe_scalar(ann[["rank_final"]]),
-    "id_confidence_measure[1]" = .mztab_safe_scalar(ann[["score_final"]]),
-    "id_confidence_measure[2]" = .mztab_safe_scalar(ann[["score_biological"]]),
-    "id_confidence_measure[3]" = .mztab_safe_scalar(ann[["score_chemical"]]),
-    "id_confidence_measure[4]" = .mztab_safe_scalar(ann[[
-      "candidate_score_similarity"
-    ]]),
+    "id_confidence_measure[1]" = .mztab_format_decimal(
+      .mztab_safe_scalar(ann[["score_final"]])
+    ),
+    "id_confidence_measure[2]" = .mztab_format_decimal(
+      .mztab_safe_scalar(ann[["score_biological"]])
+    ),
+    "id_confidence_measure[3]" = .mztab_format_decimal(
+      .mztab_safe_scalar(ann[["score_chemical"]])
+    ),
+    "id_confidence_measure[4]" = .mztab_format_decimal(
+      .mztab_safe_scalar(ann[["candidate_score_similarity"]])
+    ),
+    rank = rank_col,
     feature_id = feature_ids
   )
   sme <- as.data.frame(sme, stringsAsFactors = FALSE, check.names = FALSE)
@@ -502,22 +539,24 @@
   xrefs_index = NULL
 ) {
   if (nrow(sme_table) == 0L) {
-    # No annotations; return skeleton SML (one unannotated row per feature)
+    n_sk <- nrow(smf_table)
     return(tidytable::tidytable(
-      SML_ID = as.character(seq_len(nrow(smf_table))),
+      SML_ID = as.character(seq_len(n_sk)),
       SMF_ID_REFS = as.character(smf_table$SMF_ID),
-      SME_ID_REFS = "null",
-      database_identifier = "null",
-      chemical_formula = "null",
-      smiles = "null",
-      inchi = "null",
-      chemical_name = "null",
-      uri = "null",
-      theoretical_neutral_mass = "null",
-      adduct_ions = "null",
-      reliability = "null",
-      best_id_confidence_measure = "id_confidence_measure[1]",
-      best_id_evidence_value = "null"
+      database_identifier = rep.int("null", n_sk),
+      chemical_formula = rep.int("null", n_sk),
+      smiles = rep.int("null", n_sk),
+      inchi = rep.int("null", n_sk),
+      chemical_name = rep.int("null", n_sk),
+      uri = rep.int("null", n_sk),
+      theoretical_neutral_mass = rep.int("null", n_sk),
+      adduct_ions = rep.int("null", n_sk),
+      reliability = rep.int("null", n_sk),
+      best_id_confidence_measure = rep.int("null", n_sk),
+      best_id_confidence_value = rep.int("null", n_sk),
+      "abundance_assay[1]" = rep.int("null", n_sk),
+      "abundance_study_variable[1]" = rep.int("null", n_sk),
+      "abundance_variation_study_variable[1]" = rep.int("null", n_sk)
     ))
   }
 
@@ -543,7 +582,6 @@
     return(tidytable::tidytable(
       SML_ID = character(0),
       SMF_ID_REFS = character(0),
-      SME_ID_REFS = character(0),
       database_identifier = character(0),
       chemical_formula = character(0),
       smiles = character(0),
@@ -554,7 +592,10 @@
       adduct_ions = character(0),
       reliability = character(0),
       best_id_confidence_measure = character(0),
-      best_id_evidence_value = character(0)
+      best_id_confidence_value = character(0),
+      "abundance_assay[1]" = character(0),
+      "abundance_study_variable[1]" = character(0),
+      "abundance_variation_study_variable[1]" = character(0)
     ))
   }
 
@@ -583,10 +624,82 @@
   in_vec <- .mztab_norm_scalar(sme_src$inchi)
   cn_vec <- .mztab_norm_scalar(sme_src$chemical_name)
   ur_vec <- .mztab_norm_scalar(sme_src$uri)
-  ad_vec <- .mztab_norm_scalar(sme_src$adduct_ion)
-  sme_id_vec <- .mztab_norm_scalar(sme_src$SME_ID)
+  ad_vec <- .mztab_normalize_adduct(sme_src$adduct_ion)
   method_vec <- .mztab_norm_scalar(sme_src$identification_method)
   score_raw <- .parse_numeric_vector(sme_src[["id_confidence_measure[1]"]])
+
+  # Build per-SME neutral mass vector aligned with sme_src rows for pipe collapsing.
+  sme_em_vec <- rep.int("null", nrow(sme_src))
+  if (
+    "candidate_structure_exact_mass" %in%
+      colnames(results_src) &&
+      "feature_id" %in% colnames(results_src)
+  ) {
+    res_em_fmt <- .mztab_format_decimal(
+      results_src$candidate_structure_exact_mass
+    )
+    res_ik <- if (
+      "candidate_structure_inchikey_connectivity_layer" %in%
+        colnames(results_src)
+    ) {
+      .mztab_norm_scalar(
+        results_src$candidate_structure_inchikey_connectivity_layer
+      )
+    } else {
+      rep.int("null", nrow(results_src))
+    }
+    key_res <- paste(
+      as.character(results_src$feature_id),
+      sub("^IK:", "", res_ik),
+      sep = "\r"
+    )
+    key_sme <- paste(sme_fids_chr, sub("^IK:", "", db_vec), sep = "\r")
+    m_em <- fastmatch::fmatch(key_sme, key_res)
+    hit_em <- which(!is.na(m_em) & res_em_fmt[m_em] != "null")
+    if (length(hit_em) > 0L) {
+      sme_em_vec[hit_em] <- res_em_fmt[m_em[hit_em]]
+    }
+    miss_em <- which(sme_em_vec == "null")
+    if (
+      length(miss_em) > 0L &&
+        all(
+          c(
+            "candidate_structure_name",
+            "candidate_structure_molecular_formula"
+          ) %in%
+            colnames(results_src)
+        )
+    ) {
+      key_res2 <- paste(
+        as.character(results_src$feature_id),
+        .mztab_norm_scalar(results_src$candidate_structure_name),
+        .mztab_norm_scalar(results_src$candidate_structure_molecular_formula),
+        sep = "\r"
+      )
+      key_sme2 <- paste(
+        sme_fids_chr[miss_em],
+        cn_vec[miss_em],
+        cf_vec[miss_em],
+        sep = "\r"
+      )
+      m_em2 <- fastmatch::fmatch(key_sme2, key_res2)
+      ok2 <- which(!is.na(m_em2) & res_em_fmt[m_em2] != "null")
+      if (length(ok2) > 0L) {
+        sme_em_vec[miss_em[ok2]] <- res_em_fmt[m_em2[ok2]]
+      }
+    }
+    miss_em <- which(sme_em_vec == "null")
+    if (
+      length(miss_em) > 0L &&
+        any(theoretical_neutral_mass[fid_idx[miss_em]] != "null")
+    ) {
+      sme_em_vec[miss_em] <- theoretical_neutral_mass[fid_idx[miss_em]]
+    }
+  } else {
+    sme_em_vec <- theoretical_neutral_mass[fid_idx]
+  }
+
+  best_icm_param <- "[TIMA, TIMA:001, TIMA combined annotation score, ]"
 
   if (all(counts == 1L)) {
     ord <- match(seq_len(n_fids), fid_idx)
@@ -595,22 +708,24 @@
       methods = method_vec[ord],
       n_fids = n_fids
     )
-    sme_ids <- sme_id_vec[ord]
+    icm_col <- ifelse(sr$score_val == "null", "null", best_icm_param)
     return(data.frame(
       SML_ID = as.character(seq_len(n_fids)),
       SMF_ID_REFS = smf_id_refs,
-      SME_ID_REFS = ifelse(sme_ids != "null", sme_ids, "null"),
       database_identifier = db_vec[ord],
       chemical_formula = cf_vec[ord],
       smiles = sm_vec[ord],
       inchi = in_vec[ord],
       chemical_name = cn_vec[ord],
       uri = ur_vec[ord],
-      theoretical_neutral_mass = theoretical_neutral_mass,
+      theoretical_neutral_mass = sme_em_vec[ord],
       adduct_ions = ad_vec[ord],
       reliability = sr$reliability,
-      best_id_confidence_measure = rep.int("id_confidence_measure[1]", n_fids),
-      best_id_evidence_value = sr$score_val,
+      best_id_confidence_measure = icm_col,
+      best_id_confidence_value = sr$score_val,
+      "abundance_assay[1]" = rep.int("null", n_fids),
+      "abundance_study_variable[1]" = rep.int("null", n_fids),
+      "abundance_variation_study_variable[1]" = rep.int("null", n_fids),
       stringsAsFactors = FALSE,
       check.names = FALSE
     ))
@@ -622,7 +737,7 @@
     counts = counts,
     n_fids = n_fids,
     smf_id_refs = smf_id_refs,
-    theoretical_neutral_mass = theoretical_neutral_mass,
+    sme_em_vec = sme_em_vec,
     db_vec = db_vec,
     cf_vec = cf_vec,
     sm_vec = sm_vec,
@@ -630,9 +745,9 @@
     cn_vec = cn_vec,
     ur_vec = ur_vec,
     ad_vec = ad_vec,
-    sme_id_vec = sme_id_vec,
     method_vec = method_vec,
-    score_raw = score_raw
+    score_raw = score_raw,
+    best_icm_param = best_icm_param
   )
 }
 
@@ -669,10 +784,12 @@
   )
   fin <- is.finite(em)
   if (any(fin)) {
-    u_em <- unique(em[fin])
-    u_em_chr <- as.character(round(u_em, 6))
-    theoretical_neutral_mass[res_fid_idx[first_res[fin]]] <-
-      u_em_chr[fastmatch::fmatch(em[fin], u_em)]
+    theoretical_neutral_mass[res_fid_idx[first_res[
+      fin
+    ]]] <- .mztab_format_decimal(
+      em[fin],
+      digits = 6L
+    )
   }
   theoretical_neutral_mass
 }
@@ -681,15 +798,7 @@
 .mztab_sml_score_and_reliability <- function(score_raw, methods, n_fids) {
   best_score <- score_raw
   best_score[!is.finite(best_score)] <- NA_real_
-  score_val <- rep.int("null", n_fids)
-  valid_bs <- which(!is.na(best_score))
-  if (length(valid_bs) > 0L) {
-    u_bs <- unique(best_score[valid_bs])
-    u_bs_chr <- as.character(round(u_bs, 6))
-    score_val[valid_bs] <- u_bs_chr[
-      fastmatch::fmatch(best_score[valid_bs], u_bs)
-    ]
-  }
+  score_val <- .mztab_format_decimal(best_score, digits = 6L)
   list(
     score_val = score_val,
     reliability = as.character(.mztab_score_to_reliability(best_score, methods))
@@ -703,7 +812,7 @@
   counts,
   n_fids,
   smf_id_refs,
-  theoretical_neutral_mass,
+  sme_em_vec,
   db_vec,
   cf_vec,
   sm_vec,
@@ -711,9 +820,9 @@
   cn_vec,
   ur_vec,
   ad_vec,
-  sme_id_vec,
   method_vec,
-  score_raw
+  score_raw,
+  best_icm_param
 ) {
   rank_num <- .parse_numeric_vector(sme_src$rank)
   rank_num[is.na(rank_num)] <- Inf
@@ -758,12 +867,8 @@
   out_in <- in_vec[best_idx]
   out_cn <- cn_vec[best_idx]
   out_ur <- ur_vec[best_idx]
+  out_em <- sme_em_vec[best_idx]
   out_ad <- ad_vec[best_idx]
-  out_sme_refs <- ifelse(
-    sme_id_vec[best_idx] != "null",
-    sme_id_vec[best_idx],
-    "null"
-  )
 
   if (any(dedup_counts > 1L)) {
     multi_mask <- dedup_counts[fid_ord] > 1L
@@ -807,60 +912,41 @@
     out_in[u_m_fid] <- collapse_vec(in_vec[m_ord])
     out_cn[u_m_fid] <- collapse_vec(cn_vec[m_ord])
     out_ur[u_m_fid] <- collapse_vec(ur_vec[m_ord])
-    out_ad[u_m_fid] <- collapse_vec(ad_vec[m_ord])
+    out_em[u_m_fid] <- collapse_vec(sme_em_vec[m_ord])
 
-    m_sme_ids <- sme_id_vec[m_ord]
-    if (!any(m_sme_ids == "null") && !anyDuplicated(m_sme_ids)) {
-      out_sme_refs[u_m_fid] <- collapse_vec(m_sme_ids)
-    } else {
-      out_sme_refs[u_m_fid] <- "null"
-      ok_s <- which(m_sme_ids != "null")
-      if (length(ok_s) > 0L) {
-        s_fid <- m_fid[ok_s]
-        s_val <- m_sme_ids[ok_s]
-        u_sv <- unique(s_val)
-        s_key <- as.double(s_fid - 1L) *
-          length(u_sv) +
-          fastmatch::fmatch(s_val, u_sv)
-        keep_s <- !duplicated(s_key)
-        s_fid <- s_fid[keep_s]
-        s_val <- s_val[keep_s]
-        n_s <- length(s_fid)
-        new_sf <- if (n_s > 1L) c(TRUE, s_fid[-1L] != s_fid[-n_s]) else TRUE
-        r_s <- seq_len(n_s) - cummax(ifelse(new_sf, seq_len(n_s), 0L)) + 1L
-        max_rs <- max(r_s)
-        idx1_s <- which(r_s == 1L)
-        u_sf <- s_fid[idx1_s]
-        acc_s <- Reduce(
-          function(cur_s, k) {
-            idx_k <- which(r_s == k)
-            pos_k <- fastmatch::fmatch(s_fid[idx_k], u_sf)
-            cur_s[pos_k] <- paste(cur_s[pos_k], s_val[idx_k], sep = "|")
-            cur_s
-          },
-          seq_len(max_rs)[-1L],
-          init = s_val[idx1_s]
-        )
-        out_sme_refs[u_sf] <- acc_s
-      }
-    }
+    # Adduct ions: deduplicate unique non-null adducts per feature.
+    ad_m <- ad_vec[m_ord]
+    ad_collapsed <- vapply(
+      seq_along(u_m_fid),
+      function(k) {
+        pos <- idx1[k]:(idx1[k] + grp_len[k] - 1L)
+        vals <- unique(ad_m[pos])
+        vals <- vals[vals != "null" & !is.na(vals) & nzchar(vals)]
+        if (length(vals) == 0L) "null" else paste(vals, collapse = "|")
+      },
+      character(1L)
+    )
+    out_ad[u_m_fid] <- ad_collapsed
   }
 
+  icm_col <- ifelse(sr$score_val == "null", "null", best_icm_param)
   data.frame(
     SML_ID = as.character(seq_len(n_fids)),
     SMF_ID_REFS = smf_id_refs,
-    SME_ID_REFS = out_sme_refs,
     database_identifier = out_db,
     chemical_formula = out_cf,
     smiles = out_sm,
     inchi = out_in,
     chemical_name = out_cn,
     uri = out_ur,
-    theoretical_neutral_mass = theoretical_neutral_mass,
+    theoretical_neutral_mass = out_em,
     adduct_ions = out_ad,
     reliability = sr$reliability,
-    best_id_confidence_measure = rep.int("id_confidence_measure[1]", n_fids),
-    best_id_evidence_value = sr$score_val,
+    best_id_confidence_measure = icm_col,
+    best_id_confidence_value = sr$score_val,
+    "abundance_assay[1]" = rep.int("null", n_fids),
+    "abundance_study_variable[1]" = rep.int("null", n_fids),
+    "abundance_variation_study_variable[1]" = rep.int("null", n_fids),
     stringsAsFactors = FALSE,
     check.names = FALSE
   )

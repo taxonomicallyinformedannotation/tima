@@ -6,7 +6,8 @@
 #' @details Annotation source priority:
 #' \enumerate{
 #'   \item SME (evidence) rows — highest specificity; mapped back to SML IDs
-#'     via the `SME_ID_REFS` column when an SML section is present.
+#'     via `evidence_input_id` and `SML$SMF_ID_REFS` (or legacy
+#'     `SML$SME_ID_REFS`) when an SML section is present.
 #'   \item SML (small molecule summary) rows — used when no SME section exists.
 #'   \item SMF (feature) rows — fallback for feature-only files.
 #' }
@@ -155,6 +156,46 @@ prepare_annotations_mztab <- function(
         c("", "null", "NA"),
         nomatch = 0L
       ) >
+        0L
+      if (any(bad_fb)) {
+        fallback[bad_fb] <- NA_character_
+      }
+      mapped[na_m] <- fallback
+    }
+  } else if (
+    identical(id_col, "evidence_input_id") &&
+      nrow(tabs$sml) > 0L &&
+      "SMF_ID_REFS" %in% names(tabs$sml)
+  ) {
+    smf_refs <- as.character(tabs$sml$SMF_ID_REFS)
+    s_ids <- as.character(tabs$sml$SML_ID)
+    has_pipe <- !is.na(smf_refs) & grepl("|", smf_refs, fixed = TRUE)
+    if (!any(has_pipe)) {
+      refs_flat <- smf_refs
+      sml_flat <- s_ids
+    } else {
+      refs_split <- strsplit(smf_refs, "|", fixed = TRUE)
+      refs_flat <- unlist(refs_split, use.names = FALSE)
+      sml_flat <- rep.int(s_ids, lengths(refs_split))
+    }
+    keep <- !is.na(refs_flat) & nzchar(refs_flat) & refs_flat != "null"
+    refs_flat <- refs_flat[keep]
+    sml_flat <- sml_flat[keep]
+    if (length(refs_flat) > 0L) {
+      first_ref <- !duplicated(refs_flat)
+      smf_keys <- refs_flat[first_ref]
+      sml_vals <- sml_flat[first_ref]
+      mapped <- sml_vals[fastmatch::fmatch(
+        as.character(src$evidence_input_id),
+        smf_keys
+      )]
+    } else {
+      mapped <- rep.int(NA_character_, nrow(src))
+    }
+    if (anyNA(mapped)) {
+      na_m <- is.na(mapped)
+      fallback <- as.character(src[[id_col]][na_m])
+      bad_fb <- fastmatch::fmatch(fallback, c("", "null", "NA"), nomatch = 0L) >
         0L
       if (any(bad_fb)) {
         fallback[bad_fb] <- NA_character_

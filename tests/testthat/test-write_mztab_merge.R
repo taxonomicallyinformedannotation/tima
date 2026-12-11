@@ -422,14 +422,19 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
 
   smf <- tidytable::tidytable(
     SMF_ID = c("1", "2", "3"),
-    SML_ID_REFS = rep("null", 3L)
+    feature_id = c("F1", "F2", "F3"),
+    SME_ID_REFS = rep("null", 3L),
+    SME_ID_REF_ambiguity_code = rep("null", 3L)
   )
-  sml <- tidytable::tidytable(
-    SML_ID = c("10", "11", "11", "12"),
-    SMF_ID_REFS = c("1|2", "1", "1", "3")
+  sme <- tidytable::tidytable(
+    SME_ID = c("10", "11", "12"),
+    feature_id = c("F1", "F1", "F3"),
+    database_identifier = c("IK:A", "IK:B", "IK:C"),
+    identification_method = c("m1", "m1", "m1")
   )
-  smf_out <- .mztab_refresh_smf_sml_refs(smf, sml)
-  expect_identical(smf_out$SML_ID_REFS, c("10|11", "10", "12"))
+  smf_out <- .mztab_refresh_smf_sme_refs(smf, sme)
+  expect_identical(smf_out$SME_ID_REFS, c("10|11", "null", "12"))
+  expect_identical(smf_out$SME_ID_REF_ambiguity_code, c("1", "null", "null"))
 
   # Edge cases in write_mztab, write_mztab_metadata, and mztab_schema_utils
   td_edge <- withr::local_tempdir()
@@ -475,7 +480,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
           stringsAsFactors = FALSE
         )
       ),
-      sme_table = tidytable::tidytable(),
+      sme_table = tidytable::tidytable(SME_ID = "1"),
       existing_metadata = tidytable::tidytable(other = "x")
     )
   )
@@ -554,13 +559,6 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   expect_true(length(cat_empty_cv$cv_registry) >= 1L)
 
   # write_mztab_merge edge cases
-  expect_equal(
-    nrow(.mztab_refresh_smf_sml_refs(
-      tidytable::tidytable(),
-      tidytable::tidytable(SML_ID = "1")
-    )),
-    0L
-  )
   expect_equal(
     nrow(.mztab_refresh_smf_sme_refs(
       tidytable::tidytable(),
@@ -763,7 +761,8 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
       `id_confidence_measure[1]` = c("0.9", "0.8", "0.7", "0.5")
     )
   )
-  expect_equal(sml_dup_sme$SME_ID_REFS, "1|2")
+  expect_false("SME_ID_REFS" %in% names(sml_dup_sme))
+  expect_equal(sml_dup_sme$database_identifier, "D1|D2|D3")
 
   # Remaining micro-helpers and schema/merge/comment edge cases
   expect_identical(.mztab_opt_colname("!!!"), "opt_global_extra")
@@ -848,4 +847,78 @@ test_that(".mztab_refresh_smf_sme_refs handles multi-SME features with all-null 
   out <- .mztab_refresh_smf_sme_refs(smf, sme)
   expect_identical(out$SME_ID_REFS, "10|11")
   expect_identical(out$SME_ID_REF_ambiguity_code, "1")
+})
+
+test_that("write_mztab enriches unannotated base_mztab in place preserving abundances", {
+  tmpdir <- withr::local_tempdir()
+  base <- file.path(tmpdir, "base_masster.mztab")
+  in_path <- file.path(tmpdir, "tima_ann.tsv")
+  out <- file.path(tmpdir, "merged_enriched.mztab")
+
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.1.0-M",
+      "MTD\tmzTab-profile\tM+S+F",
+      "MTD\tmzTab-ID\tbase_test",
+      "MTD\ttitle\tBase",
+      "MTD\tdescription\tBase desc",
+      "MTD\tcv[1]-label\tMS",
+      "MTD\tcv[1]-full_name\tPSI-MS controlled vocabulary",
+      "MTD\tcv[1]-version\t4.1.199",
+      "MTD\tcv[1]-uri\thttps://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo",
+      "MTD\tsoftware[1]\t[, , MASSter, 0.16.11]",
+      "MTD\tquantification_method\t[MS, MS:1001834, LC-MS label-free quantitation analysis, ]",
+      "MTD\tsmall_molecule-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
+      "MTD\tsmall_molecule_feature-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
+      "MTD\tsample[1]\tS1",
+      "MTD\tms_run[1]-location\tfile:///S1.mzML",
+      "MTD\tassay[1]\tAssay_1",
+      "MTD\tassay[1]-sample_ref\tsample[1]",
+      "MTD\tassay[1]-ms_run_ref\tms_run[1]",
+      "MTD\tstudy_variable_group[1]\t[, , Group, ]",
+      "MTD\tstudy_variable_group[1]-study_variable_refs\tstudy_variable[1]",
+      "MTD\tstudy_variable[1]\tControl",
+      "MTD\tstudy_variable[1]-assay_refs\tassay[1]",
+      "MTD\tstudy_variable[1]-description\tControl",
+      "",
+      "SMH\tSML_ID\tSMF_ID_REFS\tdatabase_identifier\tchemical_formula\tsmiles\tinchi\tchemical_name\turi\ttheoretical_neutral_mass\tadduct_ions\treliability\tbest_id_confidence_measure\tbest_id_confidence_value\tabundance_assay[1]\tabundance_study_variable[1]\tabundance_variation_study_variable[1]",
+      "SML\t1\t1\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\t12345.6\t12345.6\t0",
+      "",
+      "SFH\tSMF_ID\tSME_ID_REFS\tSME_ID_REF_ambiguity_code\tadduct_ion\tisotopomer\texp_mass_to_charge\tcharge\tretention_time_in_seconds\tretention_time_in_seconds_start\tretention_time_in_seconds_end\tabundance_assay[1]",
+      "SMF\t1\tnull\tnull\tnull\tnull\t180.0634\tnull\t600\tnull\tnull\t12345.6"
+    ),
+    base
+  )
+
+  ann <- data.frame(
+    feature_id = "1",
+    feature_mz = "180.0634",
+    feature_rt = "10",
+    candidate_structure_name = "Glucose",
+    candidate_structure_inchikey_connectivity_layer = "WQZGKKKJIJFFOK",
+    candidate_structure_molecular_formula = "C6H12O6",
+    candidate_structure_smiles_no_stereo = "OCC1OC(O)C(O)C(O)C1O",
+    candidate_structure_exact_mass = "180.063388",
+    candidate_adduct = "[M-H]-",
+    candidate_library = "TIMA MS1",
+    score_final = "0.75",
+    score_biological = "0.8",
+    score_chemical = "0.5",
+    rank_final = "1",
+    stringsAsFactors = FALSE
+  )
+  write.table(ann, in_path, sep = "\t", row.names = FALSE, quote = FALSE)
+
+  write_mztab(input = in_path, output = out, base_mztab = base)
+  lines <- readLines(out, warn = FALSE)
+
+  expect_match(lines[[1L]], "^MTD\tmzTab-version\t2\\.1\\.0-M$")
+  expect_match(lines[[2L]], "^MTD\tmzTab-profile\tM\\+S\\+F\\+E$")
+  expect_true(any(grepl("^MTD\tsoftware\\[2\\]\t\\[, , TIMA,", lines)))
+  expect_length(grep("^SML\t", lines), 1L)
+  expect_length(grep("^SMF\t", lines), 1L)
+  expect_length(grep("^SME\t", lines), 1L)
+  expect_true(grepl("12345\\.6", grep("^SML\t", lines, value = TRUE)))
+  expect_true(grepl("IK:WQZGKKKJIJFFOK", grep("^SML\t", lines, value = TRUE)))
+  expect_true(grepl("^SMF\t1\t1\t", grep("^SMF\t", lines, value = TRUE)))
 })

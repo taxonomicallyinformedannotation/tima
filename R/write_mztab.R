@@ -53,9 +53,8 @@
 #'
 #' ## Ontology alignment
 #'
-#' * `ms_level` uses PSI-MS accessions `MS:1000579` (MS1) and
-#'   `MS:1000580` (MS2).
-#' * `scan_polarity` uses `MS:1000130` (positive) and `MS:1000129`
+#' * `ms_level` uses PSI-MS accession `MS:1000511` (`ms level` 1 or 2).
+#' * `scan_polarity[1]` uses `MS:1000130` (positive) and `MS:1000129`
 #'   (negative) when `polarity` is supplied.
 #' * `retention_time_in_seconds` is declared in
 #'   `colunit-small_molecule_feature` with UO accession `UO:0000010`.
@@ -66,9 +65,7 @@
 #' * `quantification_method` is set to
 #'   `[MS, MS:1001834, LC-MS label-free quantitation analysis, ]` for
 #'   untargeted metabolomics (per PSI-MS ontology).
-#' * `assay[1]-quantification_reagent` is set to
-#'   `[MS, MS:1002038, unlabeled sample, ]` (no labelling used by TIMA).
-#' * `sample[1]` defaults to a metabolite mixture Param; can be overridden
+#' * `sample[1]` defaults to `"TIMA_sample_1"`; description can be overridden
 #'   via the `sample_name` parameter.
 #' * `publication` emits a formatted citation when `publication` is supplied.
 #' * The software entry includes the TIMA repository URL as a
@@ -360,7 +357,9 @@ write_mztab <- function(
       NULL
     } else {
       base$metadata
-    }
+    },
+    has_sml = nrow(sml_table) > 0L,
+    has_smf = nrow(smf_table) > 0L
   )
 
   if (.mztab_is_json_path(output)) {
@@ -380,10 +379,15 @@ write_mztab <- function(
     ambiguity_comments <- .mztab_build_ambiguity_comments(results)
     edge_comments <- .mztab_build_edges_comments(edges_file)
 
+    .mztab_write_metadata(con = con, meta = metadata_table)
+    .mztab_write_section(con, "SMH", "SML", sml_table)
+    .mztab_write_section(con, "SFH", "SMF", smf_table)
+    .mztab_write_section(con, "SEH", "SME", sme_table)
+
+    # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
+    # remains on line 1 as required by mzTab-M 2.1.
     if (length(passthrough_lines) > 0L) {
       writeLines(passthrough_lines, con)
-      # passthrough_lines are guaranteed non-blank (filtered at parse time),
-      # so a blank separator is always needed after them.
       writeLines("", con)
     }
 
@@ -412,11 +416,6 @@ write_mztab <- function(
       writeLines(edge_comments, con)
       writeLines("", con)
     }
-
-    .mztab_write_metadata(con = con, meta = metadata_table)
-    .mztab_write_section(con, "SMH", "SML", sml_table)
-    .mztab_write_section(con, "SFH", "SMF", smf_table)
-    .mztab_write_section(con, "SEH", "SME", sme_table)
   }
 
   log_complete(

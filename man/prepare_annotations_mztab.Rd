@@ -47,7 +47,8 @@ standardizes them for TIMA weighting and filtering steps.
 Annotation source priority:
 \enumerate{
 \item SME (evidence) rows — highest specificity; mapped back to SML IDs
-via the \code{SME_ID_REFS} column when an SML section is present.
+via \code{evidence_input_id} and \code{SML$SMF_ID_REFS} (or legacy
+\code{SML$SME_ID_REFS}) when an SML section is present.
 \item SML (small molecule summary) rows — used when no SME section exists.
 \item SMF (feature) rows — fallback for feature-only files.
 }

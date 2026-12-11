@@ -49,8 +49,11 @@ test_that(".mztab_build_metadata_table respects existing metadata entries", {
     sme_table = sme,
     existing_metadata = existing
   )
-  expect_equal(meta$value[meta$key == "mzTab-version"][1], "custom")
-  expect_equal(meta$value[meta$key == "title"][1], "Existing Title")
+  expect_identical(
+    meta$value[meta$key == "mzTab-version"][1],
+    MZTAB_TERM_FALLBACKS$metadata$mzTab_version
+  )
+  expect_identical(meta$value[meta$key == "title"][1], "Existing Title")
 })
 
 test_that(".mztab_build_metadata_table uses shared mzTab term defaults", {

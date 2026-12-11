@@ -44,15 +44,15 @@ MZTAB_REQUIRED_FALLBACK <- list(
 MZTAB_METADATA_REQUIRED_FALLBACK <- c("mzTab-version")
 
 #' @keywords internal
-MZTAB_METADATA_RECOMMENDED_FALLBACK <- c("mzTab-mode", "mzTab-type")
+MZTAB_METADATA_RECOMMENDED_FALLBACK <- c("mzTab-profile")
 
 #' @keywords internal
 MZTAB_CV_REGISTRY_FALLBACK <- list(
   list(
     label = "MS",
     full_name = "PSI-MS controlled vocabulary",
-    version = "4.1.11",
-    uri = "https://purl.obolibrary.org/obo/ms.obo"
+    version = "4.1.199",
+    uri = "https://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo"
   ),
   list(
     label = "UO",
@@ -63,7 +63,7 @@ MZTAB_CV_REGISTRY_FALLBACK <- list(
   list(
     label = "STATO",
     full_name = "The Statistical Methods Ontology",
-    version = "unknown",
+    version = "1.4",
     uri = "https://purl.obolibrary.org/obo/stato.obo"
   )
 )
@@ -72,8 +72,7 @@ MZTAB_CV_REGISTRY_FALLBACK <- list(
 MZTAB_TERM_FALLBACKS <- list(
   metadata = list(
     mzTab_version = "2.1.0-M",
-    mzTab_mode = "Summary",
-    mzTab_type = "Identification"
+    mzTab_profile = "M+S+F+E"
   ),
   params = list(
     polarity = list(
@@ -82,11 +81,12 @@ MZTAB_TERM_FALLBACKS <- list(
     ),
     quantification = list(
       label_free = "[MS, MS:1001834, LC-MS label-free quantitation analysis, ]",
-      peak_area = "[MS, MS:1001113, peak area, ]"
+      peak_area = "[MS, MS:1001844, MS1 feature area, ]"
     ),
-    sample = "[, , metabolomics sample, ]",
-    assay_quantification_reagent = "[MS, MS:1002038, unlabeled sample, ]",
+    sample = "TIMA_sample_1",
+    assay = "Assay_1",
     study_variable_group = "[, , annotation_group, ]",
+    study_variable = "TIMA_annotation",
     default_database = "[, , LOTUS natural-product database, ]"
   )
 )
@@ -271,8 +271,7 @@ MZTAB_TERM_FALLBACKS <- list(
     metadata = MZTAB_TERM_FALLBACKS$metadata,
     metadata_defaults = list(
       `mzTab-version` = MZTAB_TERM_FALLBACKS$metadata$mzTab_version,
-      `mzTab-mode` = MZTAB_TERM_FALLBACKS$metadata$mzTab_mode,
-      `mzTab-type` = MZTAB_TERM_FALLBACKS$metadata$mzTab_type
+      `mzTab-profile` = MZTAB_TERM_FALLBACKS$metadata$mzTab_profile
     ),
     metadata_entries = list(),
     cv_registry = .mztab_default_cv_registry(software_version),

@@ -1,12 +1,10 @@
 metadata:
   mzTab_version: "2.1.0-M"
-  mzTab_mode: "Summary"
-  mzTab_type: "Identification"
+  mzTab_profile: "M+S+F+E"
 
 metadata_defaults:
   "mzTab-version": "2.1.0-M"
-  "mzTab-mode": "Summary"
-  "mzTab-type": "Identification"
+  "mzTab-profile": "M+S+F+E"
   "uri[1]": "https://github.com/taxonomicallyinformedannotation/tima"
   "software[1]": "[, , TIMA, {{software_version}}]"
   "software[1]-setting[1]": "https://github.com/taxonomicallyinformedannotation/tima"
@@ -15,17 +13,16 @@ metadata_defaults:
   "study_variable_group[1]-type": "[STATO, STATO:0000252, categorical variable, ]"
   "study_variable_group[1]-datatype": "xsd:string"
   "study_variable[1]-description": "TIMA annotation study variable"
-  "database[1]-prefix": "null"
+  "database[1]-prefix": "IK"
   "database[1]-version": "Unknown"
   "database[1]-uri": "https://lotus.naturalproducts.net"
   "id_confidence_measure[1]": "[TIMA, TIMA:001, TIMA combined annotation score, ]"
   "id_confidence_measure[2]": "[TIMA, TIMA:002, TIMA biological (taxonomic context) score, ]"
   "id_confidence_measure[3]": "[TIMA, TIMA:003, TIMA chemical (structural consistency) score, ]"
   "id_confidence_measure[4]": "[TIMA, TIMA:004, TIMA spectral similarity score, ]"
-  "small_molecule-identification_reliability": "[MS, MS:1000932, identification reliability, ]"
+  "small_molecule-identification_reliability": "[MS, MS:1002896, compound identification confidence level, ]"
   "colunit-small_molecule": "theoretical_neutral_mass=[UO, UO:0000221, dalton, ]"
   "colunit-small_molecule_feature": "retention_time_in_seconds=[UO, UO:0000010, second, ]"
-  "colunit-small_molecule_evidence": "id_confidence_measure[1]=[TIMA, TIMA:001, TIMA combined annotation score, ]"
 
 params:
   polarity:
@@ -33,30 +30,27 @@ params:
     negative: "[MS, MS:1000129, negative scan, ]"
   quantification:
     label_free: "[MS, MS:1001834, LC-MS label-free quantitation analysis, ]"
-    peak_area: "[MS, MS:1001113, peak area, ]"
-  sample: "[, , metabolomics sample, ]"
-  assay_quantification_reagent: "[MS, MS:1002038, unlabeled sample, ]"
+    peak_area: "[MS, MS:1001844, MS1 feature area, ]"
+  sample: "TIMA_sample_1"
+  assay: "Assay_1"
   study_variable_group: "[, , annotation_group, ]"
+  study_variable: "TIMA_annotation"
   default_database: "[, , LOTUS natural-product database, ]"
 
 cv_registry:
   - label: MS
     full_name: PSI-MS controlled vocabulary
-    version: "4.1.11"
-    uri: https://purl.obolibrary.org/obo/ms.obo
+    version: "4.1.199"
+    uri: https://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo
   - label: UO
     full_name: Units of Measurement Ontology
     version: unknown
     uri: https://purl.obolibrary.org/obo/uo.obo
   - label: STATO
     full_name: The Statistical Methods Ontology
-    version: unknown
+    version: "1.4"
     uri: https://purl.obolibrary.org/obo/stato.obo
   - label: TIMA
     full_name: Taxonomically Informed Metabolite Annotation user vocabulary
     version: "{{software_version}}"
     uri: https://github.com/taxonomicallyinformedannotation/tima
-  - label: EDAM
-    full_name: EMBRACE Data and Methods
-    version: "1.25"
-    uri: https://edamontology.org/EDAM.owl

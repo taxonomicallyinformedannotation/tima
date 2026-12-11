@@ -91,8 +91,8 @@ test_that(".mztab_build_smf preserves feature-level metadata and defaults", {
   expect_equal(smf$feature_id, c("F1", "F2"))
   expect_equal(smf$opt_global_component_id, c("C1", "C2"))
   expect_equal(smf$SMF_ID, c("1", "2"))
-  expect_equal(smf$SML_ID_REFS, c(NA_character_, NA_character_))
-  expect_equal(smf$exp_mass_to_charge, c("100.0", "200.0"))
+  expect_false("SML_ID_REFS" %in% names(smf))
+  expect_equal(smf$exp_mass_to_charge, c("100", "200"))
 })
 
 test_that(".mztab_build_sme handles empty and populated annotation tables", {
@@ -150,7 +150,7 @@ test_that(".mztab_build_sme handles empty and populated annotation tables", {
   expect_equal(sme$evidence_input_id, c("1", "1"))
   expect_equal(sme$rank, c("1", "2"))
   expect_equal(sme$chemical_name, c("CmpdA", "CmpdB"))
-  expect_equal(sme$adduct_ion, c("[M+H]+", "[M+Na]+"))
+  expect_equal(sme$adduct_ion, c("[M+H]1+", "[M+Na]1+"))
   expect_false("id_confidence_measure[4]" %in% names(sme))
 })
 
@@ -212,10 +212,10 @@ test_that(".mztab_build_sml emits one row per feature and aligns ambiguity value
 
   expect_equal(nrow(sml), 1L)
   expect_equal(sml$SMF_ID_REFS, "1")
-  expect_equal(sml$SME_ID_REFS, "1|2")
+  expect_false("SME_ID_REFS" %in% names(sml))
   expect_equal(sml$chemical_name, "CmpdA|CmpdB")
-  expect_equal(sml$adduct_ions, "[M+H]+|[M+Na]+")
-  expect_equal(sml$best_id_evidence_value, "0.9")
+  expect_equal(sml$adduct_ions, "[M+H]1+|[M+Na]1+")
+  expect_equal(sml$best_id_confidence_value, "0.9")
 })
 
 test_that(".mztab_build_sml returns a skeleton row for empty SME data", {
@@ -235,7 +235,7 @@ test_that(".mztab_build_sml returns a skeleton row for empty SME data", {
 
   expect_equal(nrow(sml), 1L)
   expect_equal(sml$SMF_ID_REFS, "1")
-  expect_equal(sml$SME_ID_REFS, "null")
+  expect_false("SME_ID_REFS" %in% names(sml))
   expect_equal(sml$database_identifier, "null")
 })
 
@@ -248,4 +248,26 @@ test_that(".mztab_compute_theoretical_neutral_mass returns 'null' when no featur
     .mztab_compute_theoretical_neutral_mass(res_src, c("F1", "F2")),
     c("null", "null")
   )
+})
+
+test_that(".mztab_expand_summarized skips multi-DOI occurrence metadata and sanitizes formulas", {
+  df <- data.frame(
+    feature_id = "F1",
+    feature_mz = "521.1396",
+    candidate_structure_name = "Anthocyanin",
+    candidate_structure_molecular_formula = "C24H25O13+",
+    candidate_structure_organism_occurrence_reference = "10.1021/a | 10.1021/b ",
+    rank_final = "1",
+    score_final = "0.7",
+    stringsAsFactors = FALSE
+  )
+  exp_df <- mztab_expand_summarized(df)
+  expect_equal(nrow(exp_df), 1L)
+  sme <- mztab_build_sme(
+    exp_df,
+    data.frame(SMF_ID = "1", feature_id = "F1", stringsAsFactors = FALSE)
+  )
+  expect_identical(sme$chemical_formula, "C24H25O13")
+  expect_identical(.mztab_sanitize_formula("bad formula!"), "null")
+  expect_identical(.mztab_escape("  trimmed\tval  "), "trimmed val")
 })
