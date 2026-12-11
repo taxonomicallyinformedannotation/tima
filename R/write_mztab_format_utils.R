@@ -9,6 +9,92 @@
   x
 }
 
+#' Format numeric vector as plain xs:decimal strings (no scientific notation, no Inf)
+#' @noRd
+.mztab_format_decimal <- function(x, digits = 6L) {
+  n <- length(x)
+  if (n == 0L) {
+    return(character(0))
+  }
+  num <- if (is.numeric(x)) as.double(x) else .parse_numeric_vector(x)
+  out <- rep.int("null", n)
+  fin <- which(is.finite(num))
+  if (length(fin) == 0L) {
+    return(out)
+  }
+  vals <- round(num[fin], digits)
+  vals[vals == 0] <- 0
+  u <- unique(vals)
+  u_str <- formatC(u, format = "f", digits = digits)
+  if (digits > 0L) {
+    u_str <- sub("0+$", "", u_str, perl = TRUE)
+    u_str <- sub("\\.$", "", u_str, perl = TRUE)
+  }
+  u_str[u_str == "-0"] <- "0"
+  out[fin] <- u_str[fastmatch::fmatch(vals, u)]
+  out
+}
+
+#' Normalize adduct notation to mzTab-M pattern `^\\[\\d*M([+-][\\w\\d]+)*\\]\\d*[+-]$`
+#' @noRd
+.mztab_normalize_adduct <- function(adduct) {
+  x <- .mztab_norm_scalar(adduct)
+  n <- length(x)
+  if (n == 0L) {
+    return(character(0))
+  }
+  u <- unique(x)
+  u_out <- vapply(
+    u,
+    function(a) {
+      if (
+        is.na(a) || !nzchar(a) || a %in% c("null", "NA", "NULL", "[?]-", "[?]+")
+      ) {
+        return("null")
+      }
+      a <- trimws(a)
+      m <- regexec("^(\\[[^\\]]+\\])([0-9]*)([+-])$", a, perl = TRUE)
+      reg <- regmatches(a, m)[[1L]]
+      if (length(reg) < 4L) {
+        return("null")
+      }
+      body <- reg[[2L]]
+      mag <- if (nzchar(reg[[3L]])) reg[[3L]] else "1"
+      sgn <- reg[[4L]]
+      cand <- paste0(body, mag, sgn)
+      if (
+        !grepl("^\\[\\d*M([+-][A-Za-z0-9_]+)*\\]\\d*[+-]$", cand, perl = TRUE)
+      ) {
+        return("null")
+      }
+      cand
+    },
+    FUN.VALUE = character(1L),
+    USE.NAMES = FALSE
+  )
+  u_out[fastmatch::fmatch(x, u)]
+}
+
+#' Ensure database_identifier carries a prefix (defaulting bare InChIKeys to `IK:`)
+#' @noRd
+.mztab_prefix_db_id <- function(x, default_prefix = "IK") {
+  x <- .mztab_norm_scalar(x)
+  n <- length(x)
+  if (n == 0L) {
+    return(character(0))
+  }
+  valid <- x != "null" & !is.na(x) & nzchar(x)
+  if (!any(valid)) {
+    return(x)
+  }
+  has_prefix <- grepl("^[A-Za-z0-9._-]+:", x[valid], perl = TRUE)
+  if (!all(has_prefix)) {
+    need <- which(valid)[!has_prefix]
+    x[need] <- paste0(default_prefix, ":", x[need])
+  }
+  x
+}
+
 #' Shared length-bucket pipe-concatenation helper for contiguous sorted runs
 #' @noRd
 .mztab_paste_grouped_runs <- function(lookup_refs, u_fid, idx1, grp_len, vals) {
@@ -80,7 +166,38 @@
   if (length(bad) > 0L) {
     x[bad] <- gsub("[\t\r\n]+", " ", x[bad], perl = TRUE)
   }
+  non_na <- which(!is.na(x))
+  if (length(non_na) > 0L) {
+    x[non_na] <- trimws(x[non_na])
+  }
   x
+}
+
+#' Sanitize chemical formula to Hill notation (no trailing charge signs)
+#' @noRd
+.mztab_sanitize_formula <- function(formula) {
+  x <- .mztab_norm_scalar(formula)
+  if (length(x) == 0L) {
+    return(character(0))
+  }
+  u <- unique(x)
+  u_out <- vapply(
+    u,
+    function(f) {
+      if (is.na(f) || !nzchar(f) || f %in% c("null", "NA", "NULL")) {
+        return("null")
+      }
+      f <- trimws(f)
+      f <- sub("[+-]+$", "", f, perl = TRUE)
+      if (!grepl("^([A-Z][a-z]?[0-9]*)+$", f, perl = TRUE)) {
+        return("null")
+      }
+      f
+    },
+    FUN.VALUE = character(1L),
+    USE.NAMES = FALSE
+  )
+  u_out[fastmatch::fmatch(x, u)]
 }
 
 #' Derive charge values from adduct notation

@@ -87,8 +87,8 @@ test_that("write_mztab produces valid MTD section", {
   mtd <- grep("^MTD\t", lines, value = TRUE)
 
   expect_true(any(grepl("mzTab-version\t2\\.1\\.0-M", mtd)))
-  expect_true(any(grepl("mzTab-mode\tSummary", mtd)))
-  expect_true(any(grepl("mzTab-type\tIdentification", mtd)))
+  expect_true(any(grepl("mzTab-profile\tM\\+S\\+F\\+E", mtd)))
+  expect_false(any(grepl("^MTD\\t(mzTab-mode|mzTab-type)\\t", mtd)))
   # id_confidence_measure uses TIMA user-namespace Param syntax
   expect_true(any(grepl(
     "id_confidence_measure\\[1\\].*\\[TIMA, TIMA:001",
@@ -120,10 +120,7 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
     "quantification_method\\t\\[MS, MS:1001834, LC-MS label-free quantitation analysis, \\]",
     mtd
   )))
-  expect_true(any(grepl(
-    "assay\\[1\\]-quantification_reagent\\t\\[MS, MS:1002038, unlabeled sample, \\]",
-    mtd
-  )))
+  expect_false(any(grepl("assay\\[1\\]-quantification_reagent", mtd)))
   expect_true(any(grepl(
     "sample\\[1\\]-description\\tTIMA metabolomics sample",
     mtd
@@ -137,11 +134,11 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
     mtd
   )))
   expect_true(any(grepl(
-    "study_variable\\[1\\]-group_ref\\tstudy_variable_group\\[1\\]",
+    "study_variable_group\\[1\\]-study_variable_refs\\tstudy_variable\\[1\\]",
     mtd
   )))
   expect_true(any(grepl(
-    "small_molecule-identification_reliability\\t\\[MS, MS:1000932, identification reliability, \\]",
+    "small_molecule-identification_reliability\\t\\[MS, MS:1002896, compound identification confidence level, \\]",
     mtd
   )))
   expect_true(any(grepl("^MTD\\tcv\\[1\\]-label\\tMS$", mtd)))
@@ -149,11 +146,11 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
   expect_true(any(grepl("^MTD\\tcv\\[3\\]-label\\tSTATO$", mtd)))
   expect_true(any(grepl("^MTD\\tcv\\[4\\]-label\\tTIMA$", mtd)))
   expect_true(any(grepl(
-    "small_molecule_feature-quantification_unit\\t\\[MS, MS:1001113, peak area, \\]",
+    "small_molecule_feature-quantification_unit\\t\\[MS, MS:1001844, MS1 feature area, \\]",
     mtd
   )))
   expect_true(any(grepl(
-    "small_molecule-quantification_unit\\t\\[MS, MS:1001113, peak area, \\]",
+    "small_molecule-quantification_unit\\t\\[MS, MS:1001844, MS1 feature area, \\]",
     mtd
   )))
   expect_true(any(grepl("^MTD\\tmzTab-ID\\tmetadata_defaults$", mtd)))
@@ -702,10 +699,10 @@ test_that("write_mztab encodes aligned multi-candidate SML identifier fields", {
   smiles_val <- sml_vals[[which(smh_cols == "smiles")]]
   adduct_val <- sml_vals[[which(smh_cols == "adduct_ions")]]
 
-  expect_identical(db_val, "AAAAAAAAAAAAAA|BBBBBBBBBBBBBB")
+  expect_identical(db_val, "IK:AAAAAAAAAAAAAA|IK:BBBBBBBBBBBBBB")
   expect_identical(formula_val, "C10H12O2|C11H14O2")
   expect_identical(smiles_val, "CC1|CC2")
-  expect_identical(adduct_val, "[M+H]+|[M+Na]+")
+  expect_identical(adduct_val, "[M+H]1+|[M+Na]1+")
 
   n_db <- length(strsplit(db_val, "|", fixed = TRUE)[[1L]])
   n_formula <- length(strsplit(formula_val, "|", fixed = TRUE)[[1L]])
@@ -932,7 +929,7 @@ test_that("write_mztab emits colunit-small_molecule for neutral mass (UO:0000221
   expect_true(any(grepl("UO:0000221", mtd)), info = "Dalton colunit missing")
 })
 
-test_that("write_mztab emits colunit-small_molecule_evidence for id_confidence_measure[1]", {
+test_that("write_mztab emits id_confidence_measure[1] in MTD instead of invalid colunit", {
   tmpdir <- .make_mztab_test_dir()
   results <- .make_tima_results(tmpdir, n_features = 1L, n_candidates = 1L)
   out <- file.path(tmpdir, "colunit_ev.mztab")
@@ -941,7 +938,7 @@ test_that("write_mztab emits colunit-small_molecule_evidence for id_confidence_m
   lines <- readLines(out, warn = FALSE)
   mtd <- grep("^MTD\t", lines, value = TRUE)
 
-  expect_true(any(grepl("colunit-small_molecule_evidence", mtd)))
+  expect_false(any(grepl("colunit-small_molecule_evidence", mtd)))
   expect_true(any(grepl("id_confidence_measure\\[1\\]", mtd)))
 })
 
@@ -1482,15 +1479,19 @@ test_that("mztab helpers deduplicate SML tuples, compute ambiguity codes, and pr
   )
   res_df <- tidytable::tidytable(
     feature_id = c("F1", "F1"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
     score_final = c("0.6", "0.9"),
     candidate_structure_exact_mass = c("180.063388", "194.079038")
   )
 
   sml <- .mztab_build_sml(res_df, smf, sme)
   expect_identical(sml$database_identifier[[1L]], "IK2|IK1")
-  expect_identical(sml$SME_ID_REFS[[1L]], "11|10")
-  expect_identical(sml$theoretical_neutral_mass[[1L]], "194.079038")
-  expect_identical(sml$best_id_evidence_value[[1L]], "0.9")
+  expect_false("SME_ID_REFS" %in% names(sml))
+  expect_identical(
+    sml$theoretical_neutral_mass[[1L]],
+    "194.079038|180.063388"
+  )
+  expect_identical(sml$best_id_confidence_value[[1L]], "0.9")
 
   smf_ref <- .mztab_refresh_smf_sme_refs(smf, sme)
   expect_identical(smf_ref$SME_ID_REFS, c("10|11", "20|21", "30|31", "40"))

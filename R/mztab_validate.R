@@ -252,16 +252,19 @@ NULL
     }
   }
 
-  aligned_cols <- c(
+  base_aligned_cols <- c(
     "database_identifier",
     "chemical_formula",
     "smiles",
     "inchi",
     "chemical_name",
-    "uri",
-    "adduct_ions"
+    "uri"
   )
-  if (nrow(sml) > 0L && all(aligned_cols %in% names(sml))) {
+  aligned_cols <- c(
+    base_aligned_cols,
+    intersect("theoretical_neutral_mass", names(sml))
+  )
+  if (nrow(sml) > 0L && all(base_aligned_cols %in% names(sml))) {
     n_sml_rows <- nrow(sml)
     count_pipe_parts <- function(v) {
       v_chr <- if (is.character(v)) v else as.character(v)

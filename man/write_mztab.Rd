@@ -149,9 +149,8 @@ namespace (no PSI-MS accession exists for these composite scores):
 
 \subsection{Ontology alignment}{
 \itemize{
-\item \code{ms_level} uses PSI-MS accessions \code{MS:1000579} (MS1) and
-\code{MS:1000580} (MS2).
-\item \code{scan_polarity} uses \code{MS:1000130} (positive) and \code{MS:1000129}
+\item \code{ms_level} uses PSI-MS accession \code{MS:1000511} (\verb{ms level} 1 or 2).
+\item \code{scan_polarity[1]} uses \code{MS:1000130} (positive) and \code{MS:1000129}
 (negative) when \code{polarity} is supplied.
 \item \code{retention_time_in_seconds} is declared in
 \code{colunit-small_molecule_feature} with UO accession \code{UO:0000010}.
@@ -162,9 +161,7 @@ PSI-MS CV Param when provided.
 \item \code{quantification_method} is set to
 \verb{[MS, MS:1001834, LC-MS label-free quantitation analysis, ]} for
 untargeted metabolomics (per PSI-MS ontology).
-\item \code{assay[1]-quantification_reagent} is set to
-\verb{[MS, MS:1002038, unlabeled sample, ]} (no labelling used by TIMA).
-\item \code{sample[1]} defaults to a metabolite mixture Param; can be overridden
+\item \code{sample[1]} defaults to \code{"TIMA_sample_1"}; description can be overridden
 via the \code{sample_name} parameter.
 \item \code{publication} emits a formatted citation when \code{publication} is supplied.
 \item The software entry includes the TIMA repository URL as a

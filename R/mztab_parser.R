@@ -203,10 +203,10 @@ NULL
   }
 
   header_line <- gsub(
-    "best_id_confidence_measurebest_id_evidence_value",
-    "best_id_confidence_measure\tbest_id_evidence_value",
+    "best_id_confidence_measurebest_id_(confidence|evidence)_value",
+    "best_id_confidence_measure\tbest_id_\\1_value",
     header_lines[[1L]],
-    fixed = TRUE
+    perl = TRUE
   )
   col_names <- .mztab_split_tsv(header_line)
   if (length(col_names) < 2L) {
@@ -399,6 +399,7 @@ NULL
 
   # Harmonize common JSON snake_case aliases to mzTab plain-text key names.
   keys <- gsub("^mz_tab_version$", "mzTab-version", keys)
+  keys <- gsub("^mz_tab_profile$", "mzTab-profile", keys)
   keys <- gsub("^mz_tab_mode$", "mzTab-mode", keys)
   keys <- gsub("^mz_tab_type$", "mzTab-type", keys)
 
