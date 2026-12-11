@@ -835,10 +835,10 @@ Ontology alignment
 </h4>
 <ul>
 <li>
-<p><code>ms_level</code> uses PSI-MS accessions <code>MS:1000579</code> (MS1) and <code>MS:1000580</code> (MS2).</p>
+<p><code>ms_level</code> uses PSI-MS accession <code>MS:1000511</code> (<code style="white-space: pre;">ms level</code> 1 or 2).</p>
 </li>
 <li>
-<p><code>scan_polarity</code> uses <code>MS:1000130</code> (positive) and <code>MS:1000129</code> (negative) when <code>polarity</code> is supplied.</p>
+<p><code>scan_polarity[1]</code> uses <code>MS:1000130</code> (positive) and <code>MS:1000129</code> (negative) when <code>polarity</code> is supplied.</p>
 </li>
 <li>
 <p><code>retention_time_in_seconds</code> is declared in <code>colunit-small_molecule_feature</code> with UO accession <code>UO:0000010</code>.</p>
@@ -856,10 +856,7 @@ Ontology alignment
 <p><code>quantification_method</code> is set to <code style="white-space: pre;">[MS, MS:1001834, LC-MS label-free quantitation analysis, ]</code> for untargeted metabolomics (per PSI-MS ontology).</p>
 </li>
 <li>
-<p><code>assay[1]-quantification_reagent</code> is set to <code style="white-space: pre;">[MS, MS:1002038, unlabeled sample, ]</code> (no labelling used by TIMA).</p>
-</li>
-<li>
-<p><code>sample[1]</code> defaults to a metabolite mixture Param; can be overridden via the <code>sample_name</code> parameter.</p>
+<p><code>sample[1]</code> defaults to <code>“TIMA_sample_1”</code>; description can be overridden via the <code>sample_name</code> parameter.</p>
 </li>
 <li>
 <p><code>publication</code> emits a formatted citation when <code>publication</code> is supplied.</p>

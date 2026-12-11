@@ -696,7 +696,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Annotation source priority:</p>
 <ol>
 <li>
-<p>SME (evidence) rows — highest specificity; mapped back to SML IDs via the <code>SME_ID_REFS</code> column when an SML section is present.</p>
+<p>SME (evidence) rows — highest specificity; mapped back to SML IDs via <code>evidence_input_id</code> and <code>SML$SMF_ID_REFS</code> (or legacy <code>SML$SME_ID_REFS</code>) when an SML section is present.</p>
 </li>
 <li>
 <p>SML (small molecule summary) rows — used when no SME section exists.</p>
