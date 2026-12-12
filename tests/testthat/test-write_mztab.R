@@ -1621,3 +1621,115 @@ test_that("write_mztab preserves UTF-8 and latin1 text without truncation under 
   expect_true(grepl("\u03b2-L-fucopyranose", lat_lines[[1L]], useBytes = TRUE))
   expect_true(grepl("\u03b2-", lat_lines[[2L]], useBytes = TRUE))
 })
+
+test_that("write_mztab formats spectra_ref to match declared id_format", {
+  td <- withr::local_tempdir()
+  in_tsv <- file.path(td, "sref_fmt.tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = c("1000", "2000", "3000"),
+      feature_mz = c(200.1, 201.1, 202.1),
+      feature_rt = c(1.0, 2.0, 3.0),
+      candidate_structure_name = c("A", "B", "C"),
+      candidate_structure_inchikey_connectivity_layer = c(
+        "AAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBB",
+        "CCCCCCCCCCCCCC"
+      ),
+      candidate_structure_molecular_formula = c(
+        "C8H10O2",
+        "C8H10O2",
+        "C8H10O2"
+      ),
+      candidate_adduct = c("[M-H]1-", "[M-H]1-", "[M-H]1-"),
+      candidate_spectrum_id = c("null", "scan=42", "ms_run[2]:scan=5"),
+      score_final = c(0.9, 0.8, 0.7),
+      rank_final = c(1L, 1L, 1L)
+    ),
+    in_tsv,
+    sep = "\t"
+  )
+
+  extract_refs <- function(path) {
+    lines <- readLines(path, warn = FALSE)
+    seh <- strsplit(
+      grep("^SEH\t", lines, value = TRUE)[[1L]],
+      "\t",
+      fixed = TRUE
+    )[[1L]]
+    ref_i <- which(seh == "spectra_ref")
+    vapply(
+      strsplit(grep("^SME\t", lines, value = TRUE), "\t", fixed = TRUE),
+      `[[`,
+      character(1L),
+      ref_i
+    )
+  }
+
+  out_scan <- file.path(td, "scan.mztab")
+  write_mztab(input = in_tsv, output = out_scan)
+  expect_identical(
+    extract_refs(out_scan),
+    c("ms_run[1]:scan=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
+  )
+
+  out_idx <- file.path(td, "idx.mztab")
+  write_mztab(
+    input = in_tsv,
+    output = out_idx,
+    ms_run_id_format = "[MS, MS:1000774, multiple peak list nativeID format, ]"
+  )
+  expect_identical(
+    extract_refs(out_idx),
+    c("ms_run[1]:index=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
+  )
+
+  out_none <- file.path(td, "none.mztab")
+  write_mztab(
+    input = in_tsv,
+    output = out_none,
+    ms_run_id_format = "[MS, MS:1000824, no nativeID format, ]"
+  )
+  expect_identical(
+    extract_refs(out_none),
+    c("ms_run[1]", "ms_run[1]", "ms_run[1]")
+  )
+
+  base_path <- file.path(td, "base.mztab")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.1.0-M",
+      "MTD\tmzTab-profile\tM+S+F",
+      "MTD\tmzTab-ID\tBASE",
+      "MTD\tcv[1]-label\tMS",
+      "MTD\tcv[1]-full_name\tPSI-MS controlled vocabulary",
+      "MTD\tcv[1]-version\t4.1.199",
+      "MTD\tcv[1]-uri\thttps://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo",
+      "MTD\tquantification_method\t[MS, MS:1001834, LC-MS label-free quantitation analysis, ]",
+      "MTD\tsmall_molecule-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
+      "MTD\tsmall_molecule_feature-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
+      "MTD\tsample[1]\tS1",
+      "MTD\tms_run[1]-location\thttps://example.org/a.cdf",
+      "MTD\tms_run[1]-format\t[MS, MS:1002441, Andi-MS format, ]",
+      "MTD\tms_run[1]-id_format\t[MS, MS:1000776, scan number only nativeID format, ]",
+      "MTD\tassay[1]\tAssay_1",
+      "MTD\tassay[1]-sample_ref\tsample[1]",
+      "MTD\tassay[1]-ms_run_ref\tms_run[1]",
+      "MTD\tstudy_variable_group[1]\t[, , grp, ]",
+      "MTD\tstudy_variable[1]\tsv1",
+      "",
+      "SMH\tSML_ID\tSMF_ID_REFS\tdatabase_identifier\tchemical_formula\tsmiles\tinchi\tchemical_name\turi\ttheoretical_neutral_mass\tadduct_ions\treliability\tbest_id_confidence_measure\tbest_id_confidence_value",
+      "SML\t1\t1\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull",
+      "",
+      "SFH\tSMF_ID\tSME_ID_REFS\tSME_ID_REF_ambiguity_code\tadduct_ion\tisotopomer\texp_mass_to_charge\tcharge\tretention_time_in_seconds\tretention_time_in_seconds_start\tretention_time_in_seconds_end\tfeature_id",
+      "SMF\t1\tnull\tnull\tnull\tnull\t200.1\t-1\t60\tnull\tnull\t1000"
+    ),
+    base_path
+  )
+  out_base <- file.path(td, "merged_sref.mztab")
+  write_mztab(input = in_tsv, output = out_base, base_mztab = base_path)
+  expect_identical(
+    extract_refs(out_base),
+    c("ms_run[1]:scan=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
+  )
+})

@@ -60,7 +60,9 @@
 #' * `retention_time_in_seconds` is declared in
 #'   `colunit-small_molecule_feature` with UO accession `UO:0000010`.
 #' * `theoretical_neutral_mass` is declared with `UO:0000221` (dalton).
-#' * `spectra_ref` is formatted as `ms_run[1]:{spectrum_native_id}`.
+#' * `spectra_ref` is formatted as `ms_run[1]:{spectrum_native_id}`,
+#'   prefixing numeric IDs with the key matching `ms_run_id_format` (defaulting
+#'   to `scan={id}`).
 #' * `instrument[1]` is populated from the `instrument` parameter using a
 #'   PSI-MS CV Param when provided.
 #' * `quantification_method` is set to
@@ -313,16 +315,35 @@ write_mztab <- function(
   # row per candidate so mzTab-M has one SME per evidence item.
   results <- .mztab_expand_summarized(results)
 
-  smf_table <- .mztab_build_smf(results)
-  sme_table <- .mztab_build_sme(results, smf_table, xrefs_index)
-  sml_table <- .mztab_build_sml(results, smf_table, sme_table, xrefs_index)
-
   base <- NULL
   passthrough_lines <- character(0)
+  effective_id_format <- ms_run_id_format
   if (!is.null(base_mztab)) {
     base <- .mztab_read_base(base_mztab)
     passthrough_lines <- base$passthrough
+    if (
+      (is.null(effective_id_format) ||
+        identical(effective_id_format, "null") ||
+        !nzchar(effective_id_format)) &&
+        !is.null(base$metadata)
+    ) {
+      idx_fmt <- which(base$metadata$key == "ms_run[1]-id_format")
+      if (length(idx_fmt) > 0L) {
+        effective_id_format <- base$metadata$value[[idx_fmt[[1L]]]]
+      }
+    }
+  }
 
+  smf_table <- .mztab_build_smf(results)
+  sme_table <- .mztab_build_sme(
+    results,
+    smf_table,
+    xrefs_index,
+    ms_run_id_format = effective_id_format
+  )
+  sml_table <- .mztab_build_sml(results, smf_table, sme_table, xrefs_index)
+
+  if (!is.null(base)) {
     merged <- .mztab_merge_tables(
       base = base,
       sml_new = sml_table,
