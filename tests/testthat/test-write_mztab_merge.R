@@ -513,8 +513,8 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   )
   expect_identical(.mztab_render_templates(42L, list()), 42L)
   expect_identical(
-    .mztab_default_cv_registry("")[[4L]]$version,
-    "unknown"
+    vapply(.mztab_default_cv_registry(""), function(e) e$label, character(1)),
+    c("MS", "UO", "STATO")
   )
   testthat::with_mocked_bindings(
     .get_mztab_terms_path = function() "",
@@ -544,11 +544,10 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     .get_mztab_terms_path = function() tf_no_tima_cv,
     .mztab_read_term_catalog("")
   )
-  expect_true(any(vapply(
-    cat_no_tima$cv_registry,
-    function(e) identical(e$label, "TIMA"),
-    logical(1)
-  )))
+  expect_identical(
+    vapply(cat_no_tima$cv_registry, function(e) e$label, character(1)),
+    "MS"
+  )
 
   tf_empty_cv <- withr::local_tempfile(fileext = ".yml")
   yaml::write_yaml(list(metadata = list(title = "T")), tf_empty_cv)

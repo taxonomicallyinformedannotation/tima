@@ -3,9 +3,9 @@
 #' Returns a complete, ontology-aligned metadata table conforming to
 #' mzTab-M 2.1.0-M. Key design decisions:
 #'
-#' * All `id_confidence_measure[n]` entries use the `TIMA` user-CV namespace
-#'   (`TIMA:001`–`TIMA:004`).  No PSI-MS accession exists for composite
-#'   metabolomics scores.
+#' * All `id_confidence_measure[n]` entries use mzTab-M user parameters
+#'   (`[, , TIMA ... score, ]`) rather than an unpublished `TIMA` CV, because no
+#'   PSI-MS accession or OBO/OWL ontology exists for composite TIMA scores.
 #' * `ms_level` values in the SME section use `[MS, MS:1000511, ms level, 1]`
 #'   or `2`.
 #' * `ms_run[1]-scan_polarity[1]` is populated with `MS:1000130` (positive) or
@@ -249,10 +249,7 @@
   cv_registry <- Filter(
     function(entry) {
       lbl <- entry$label
-      if (identical(lbl, "EDAM")) {
-        return(FALSE)
-      }
-      if (identical(lbl, "TIMA") && !isTRUE(has_sme)) {
+      if (identical(lbl, "EDAM") || identical(lbl, "TIMA")) {
         return(FALSE)
       }
       if (identical(lbl, "UO") && !needs_uo) {

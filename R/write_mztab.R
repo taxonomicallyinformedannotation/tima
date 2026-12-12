@@ -42,14 +42,15 @@
 #'
 #' Four TIMA-specific evidence measures are exported as
 #' `id_confidence_measure[1..4]` in the MTD section and as additional
-#' columns in the SME section.  All use the `TIMA` user-controlled CV
-#' namespace (no PSI-MS accession exists for these composite scores):
+#' columns in the SME section.  All use mzTab-M user parameters (`[, , name, ]`)
+#' because no PSI-MS accession or external OBO/OWL CV exists for these
+#' composite scores:
 #'
-#' * `[1]` – `score_final` (combined TIMA score; `TIMA:001`)
-#' * `[2]` – `score_biological` (taxonomic score; `TIMA:002`)
-#' * `[3]` – `score_chemical` (chemical consistency; `TIMA:003`)
-#' * `[4]` – `candidate_score_similarity` (spectral similarity;
-#'   `TIMA:004`; omitted when no spectral evidence is present)
+#' * `[1]` – `score_final` (`TIMA combined annotation score`)
+#' * `[2]` – `score_biological` (`TIMA biological (taxonomic context) score`)
+#' * `[3]` – `score_chemical` (`TIMA chemical (structural consistency) score`)
+#' * `[4]` – `candidate_score_similarity` (`TIMA spectral similarity score`;
+#'   omitted when no spectral evidence is present)
 #'
 #' ## Ontology alignment
 #'

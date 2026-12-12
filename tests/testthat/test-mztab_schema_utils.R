@@ -113,13 +113,13 @@ test_that("mzTab schema catalog exposes shared defaults and ontology terms", {
     catalog$terms$params$polarity$positive,
     MZTAB_TERM_FALLBACKS$params$polarity$positive
   )
-  expect_true(any(vapply(
+  labels <- vapply(
     catalog$terms$cv_registry,
-    function(entry) {
-      identical(entry$label, "TIMA")
-    },
-    logical(1)
-  )))
+    function(entry) entry$label %||% "",
+    character(1)
+  )
+  expect_true(all(c("MS", "UO", "STATO") %in% labels))
+  expect_false("TIMA" %in% labels)
 })
 
 
