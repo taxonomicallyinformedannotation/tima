@@ -156,7 +156,9 @@ omitted when no spectral evidence is present)
 \item \code{retention_time_in_seconds} is declared in
 \code{colunit-small_molecule_feature} with UO accession \code{UO:0000010}.
 \item \code{theoretical_neutral_mass} is declared with \code{UO:0000221} (dalton).
-\item \code{spectra_ref} is formatted as \code{ms_run[1]:{spectrum_native_id}}.
+\item \code{spectra_ref} is formatted as \code{ms_run[1]:{spectrum_native_id}},
+prefixing numeric IDs with the key matching \code{ms_run_id_format} (defaulting
+to \code{scan={id}}).
 \item \code{instrument[1]} is populated from the \code{instrument} parameter using a
 PSI-MS CV Param when provided.
 \item \code{quantification_method} is set to

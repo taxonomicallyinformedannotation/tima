@@ -289,7 +289,12 @@
 
 #' Build SME (Small Molecule Evidence) table – one row per evidence
 #' @keywords internal
-.mztab_build_sme <- function(results, smf_table, xrefs_index = NULL) {
+.mztab_build_sme <- function(
+  results,
+  smf_table,
+  xrefs_index = NULL,
+  ms_run_id_format = NULL
+) {
   ann <- as.data.frame(results, stringsAsFactors = FALSE, check.names = FALSE)
   n_rows <- nrow(ann)
   if (n_rows == 0L) {
@@ -393,14 +398,11 @@
 
   feature_ids <- .mztab_safe_scalar(ann[["feature_id"]])
   raw_spectra_ref <- .mztab_safe_scalar(ann[["candidate_spectrum_id"]])
-  spectra_ref_formatted <- paste0("ms_run[1]:", feature_ids)
-  valid_sref <- which(raw_spectra_ref != "null" & !is.na(raw_spectra_ref))
-  if (length(valid_sref) > 0L) {
-    spectra_ref_formatted[valid_sref] <- paste0(
-      "ms_run[1]:",
-      raw_spectra_ref[valid_sref]
-    )
-  }
+  spectra_ref_formatted <- .mztab_format_spectra_ref(
+    raw_spectra_ref = raw_spectra_ref,
+    feature_ids = feature_ids,
+    ms_run_id_format = ms_run_id_format
+  )
 
   inchikey_col <- .mztab_safe_scalar(ann[[
     "candidate_structure_inchikey_connectivity_layer"
@@ -950,4 +952,59 @@
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
+}
+
+#' Format SME spectra_ref values against the declared ms_run id_format
+#' @keywords internal
+.mztab_format_spectra_ref <- function(
+  raw_spectra_ref,
+  feature_ids,
+  ms_run_id_format = NULL
+) {
+  id_fmt <- as.character(ms_run_id_format %||% "")[1L]
+  if (grepl("MS:1000824", id_fmt, fixed = TRUE)) {
+    return(rep.int("ms_run[1]", length(feature_ids)))
+  }
+
+  key_prefix <- if (grepl("MS:1000774", id_fmt, fixed = TRUE)) {
+    "index="
+  } else if (grepl("MS:1000777", id_fmt, fixed = TRUE)) {
+    "spectrum="
+  } else if (grepl("MS:1001508", id_fmt, fixed = TRUE)) {
+    "scanId="
+  } else {
+    "scan="
+  }
+  strict_int <- grepl(
+    "MS:1000774|MS:1000777|MS:1001508|MS:1000776|MS:1000771|MS:1000772|MS:1002898",
+    id_fmt,
+    perl = TRUE
+  )
+
+  vals <- ifelse(
+    raw_spectra_ref != "null" &
+      !is.na(raw_spectra_ref) &
+      nzchar(raw_spectra_ref),
+    raw_spectra_ref,
+    feature_ids
+  )
+  out <- paste0("ms_run[1]:", vals)
+
+  has_run <- grepl("^ms_run\\[\\d+\\]", vals, perl = TRUE)
+  has_eq <- !has_run & grepl("=", vals, fixed = TRUE)
+  is_int <- !has_run & !has_eq & grepl("^[0-9]+$", vals, perl = TRUE)
+  other <- !has_run & !has_eq & !is_int
+
+  if (any(has_run)) {
+    out[has_run] <- vals[has_run]
+  }
+  if (any(is_int)) {
+    out[is_int] <- paste0("ms_run[1]:", key_prefix, vals[is_int])
+  }
+  if (strict_int && any(other)) {
+    digits_only <- gsub("[^0-9]", "", vals[other], perl = TRUE)
+    digits_only[!nzchar(digits_only)] <- "1"
+    out[other] <- paste0("ms_run[1]:", key_prefix, digits_only)
+  }
+  out
 }
