@@ -173,7 +173,7 @@ MZTAB_TERM_FALLBACKS <- list(
   }
 
   terms <- tryCatch(
-    yaml::read_yaml(terms_path),
+    .mztab_read_yaml(terms_path),
     error = function(e) {
       log_warn(
         "Failed to parse mzTab term catalog '%s': %s; using defaults",
@@ -291,7 +291,19 @@ MZTAB_TERM_FALLBACKS <- list(
 
 #' @keywords internal
 .mztab_read_yaml <- function(path) {
-  yaml::read_yaml(path)
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  yaml::read_yaml(text = paste(lines, collapse = "\n"))
+}
+
+#' Write UTF-8 lines without native-locale re-encoding
+#' @keywords internal
+.mztab_write_lines <- function(lines, con) {
+  x <- as.character(lines)
+  is_latin1 <- Encoding(x) == "latin1"
+  if (any(is_latin1)) {
+    x[is_latin1] <- enc2utf8(x[is_latin1])
+  }
+  writeLines(x, con, sep = "\n", useBytes = TRUE)
 }
 
 #' @keywords internal

@@ -17,7 +17,7 @@
 .write_proxy_mgf <- function(features, file, id_col, mz_col) {
   create_dir(file)
 
-  con <- file(file, open = "wt", encoding = "UTF-8")
+  con <- file(file, open = "wb")
   on.exit(close(con), add = TRUE)
 
   valid_idx <- which(
@@ -45,7 +45,7 @@
   lines[line_pos + 6L] <- "END IONS"
   lines[line_pos + 7L] <- ""
 
-  writeLines(lines, con)
+  .mztab_write_lines(lines, con)
 
   invisible(file)
 }
