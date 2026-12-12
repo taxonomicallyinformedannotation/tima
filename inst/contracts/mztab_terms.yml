@@ -16,10 +16,10 @@ metadata_defaults:
   "database[1]-prefix": "IK"
   "database[1]-version": "Unknown"
   "database[1]-uri": "https://lotus.naturalproducts.net"
-  "id_confidence_measure[1]": "[TIMA, TIMA:001, TIMA combined annotation score, ]"
-  "id_confidence_measure[2]": "[TIMA, TIMA:002, TIMA biological (taxonomic context) score, ]"
-  "id_confidence_measure[3]": "[TIMA, TIMA:003, TIMA chemical (structural consistency) score, ]"
-  "id_confidence_measure[4]": "[TIMA, TIMA:004, TIMA spectral similarity score, ]"
+  "id_confidence_measure[1]": "[, , TIMA combined annotation score, ]"
+  "id_confidence_measure[2]": "[, , TIMA biological (taxonomic context) score, ]"
+  "id_confidence_measure[3]": "[, , TIMA chemical (structural consistency) score, ]"
+  "id_confidence_measure[4]": "[, , TIMA spectral similarity score, ]"
   "small_molecule-identification_reliability": "[MS, MS:1002896, compound identification confidence level, ]"
   "colunit-small_molecule": "theoretical_neutral_mass=[UO, UO:0000221, dalton, ]"
   "colunit-small_molecule_feature": "retention_time_in_seconds=[UO, UO:0000010, second, ]"
@@ -50,7 +50,3 @@ cv_registry:
     full_name: The Statistical Methods Ontology
     version: "1.4"
     uri: https://purl.obolibrary.org/obo/stato.obo
-  - label: TIMA
-    full_name: Taxonomically Informed Metabolite Annotation user vocabulary
-    version: "{{software_version}}"
-    uri: https://github.com/taxonomicallyinformedannotation/tima

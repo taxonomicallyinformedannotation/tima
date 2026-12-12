@@ -699,7 +699,7 @@
     sme_em_vec <- theoretical_neutral_mass[fid_idx]
   }
 
-  best_icm_param <- "[TIMA, TIMA:001, TIMA combined annotation score, ]"
+  best_icm_param <- "[, , TIMA combined annotation score, ]"
 
   if (all(counts == 1L)) {
     ord <- match(seq_len(n_fids), fid_idx)

@@ -136,14 +136,15 @@ Reliability levels follow the Metabolomics Standards Initiative (MSI) scale:
 
 Four TIMA-specific evidence measures are exported as
 \verb{id_confidence_measure[1..4]} in the MTD section and as additional
-columns in the SME section.  All use the \code{TIMA} user-controlled CV
-namespace (no PSI-MS accession exists for these composite scores):
+columns in the SME section.  All use mzTab-M user parameters (\verb{[, , name, ]})
+because no PSI-MS accession or external OBO/OWL CV exists for these
+composite scores:
 \itemize{
-\item \verb{[1]} – \code{score_final} (combined TIMA score; \code{TIMA:001})
-\item \verb{[2]} – \code{score_biological} (taxonomic score; \code{TIMA:002})
-\item \verb{[3]} – \code{score_chemical} (chemical consistency; \code{TIMA:003})
-\item \verb{[4]} – \code{candidate_score_similarity} (spectral similarity;
-\code{TIMA:004}; omitted when no spectral evidence is present)
+\item \verb{[1]} – \code{score_final} (\verb{TIMA combined annotation score})
+\item \verb{[2]} – \code{score_biological} (\verb{TIMA biological (taxonomic context) score})
+\item \verb{[3]} – \code{score_chemical} (\verb{TIMA chemical (structural consistency) score})
+\item \verb{[4]} – \code{candidate_score_similarity} (\verb{TIMA spectral similarity score};
+omitted when no spectral evidence is present)
 }
 }
 

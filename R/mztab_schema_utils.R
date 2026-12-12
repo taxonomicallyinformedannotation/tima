@@ -216,25 +216,7 @@ MZTAB_TERM_FALLBACKS <- list(
   catalog$cv_registry <- if (
     !is.null(rendered$cv_registry) && length(rendered$cv_registry) > 0L
   ) {
-    registry <- rendered$cv_registry
-    has_tima <- any(vapply(
-      registry,
-      function(entry) {
-        !is.null(entry$label) && identical(entry$label, "TIMA")
-      },
-      logical(1)
-    ))
-
-    if (!has_tima) {
-      registry[[length(registry) + 1L]] <- list(
-        label = "TIMA",
-        full_name = "Taxonomically Informed Metabolite Annotation user vocabulary",
-        version = values$software_version,
-        uri = "https://github.com/taxonomicallyinformedannotation/tima"
-      )
-    }
-
-    registry
+    rendered$cv_registry
   } else {
     catalog$cv_registry
   }
@@ -247,22 +229,7 @@ MZTAB_TERM_FALLBACKS <- list(
 
 #' @keywords internal
 .mztab_default_cv_registry <- function(software_version = NULL) {
-  version <- if (
-    is.null(software_version) || !nzchar(as.character(software_version))
-  ) {
-    "unknown"
-  } else {
-    as.character(software_version)
-  }
-
-  registry <- MZTAB_CV_REGISTRY_FALLBACK
-  registry[[length(registry) + 1L]] <- list(
-    label = "TIMA",
-    full_name = "Taxonomically Informed Metabolite Annotation user vocabulary",
-    version = version,
-    uri = "https://github.com/taxonomicallyinformedannotation/tima"
-  )
-  registry
+  MZTAB_CV_REGISTRY_FALLBACK
 }
 
 #' @keywords internal

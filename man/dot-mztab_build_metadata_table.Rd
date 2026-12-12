@@ -30,9 +30,9 @@ mzTab-M 2.1.0-M. Key design decisions:
 }
 \details{
 \itemize{
-\item All \code{id_confidence_measure[n]} entries use the \code{TIMA} user-CV namespace
-(\code{TIMA:001}–\code{TIMA:004}).  No PSI-MS accession exists for composite
-metabolomics scores.
+\item All \code{id_confidence_measure[n]} entries use mzTab-M user parameters
+(\verb{[, , TIMA ... score, ]}) rather than an unpublished \code{TIMA} CV, because no
+PSI-MS accession or OBO/OWL ontology exists for composite TIMA scores.
 \item \code{ms_level} values in the SME section use \verb{[MS, MS:1000511, ms level, 1]}
 or \code{2}.
 \item \code{ms_run[1]-scan_polarity[1]} is populated with \code{MS:1000130} (positive) or

@@ -89,17 +89,17 @@ test_that("write_mztab produces valid MTD section", {
   expect_true(any(grepl("mzTab-version\t2\\.1\\.0-M", mtd)))
   expect_true(any(grepl("mzTab-profile\tM\\+S\\+F\\+E", mtd)))
   expect_false(any(grepl("^MTD\\t(mzTab-mode|mzTab-type)\\t", mtd)))
-  # id_confidence_measure uses TIMA user-namespace Param syntax
+  # id_confidence_measure uses mzTab-M user parameters
   expect_true(any(grepl(
-    "id_confidence_measure\\[1\\].*\\[TIMA, TIMA:001",
+    "id_confidence_measure\\[1\\].*\\[, , TIMA combined annotation score, \\]",
     mtd
   )))
   expect_true(any(grepl(
-    "id_confidence_measure\\[2\\].*\\[TIMA, TIMA:002",
+    "id_confidence_measure\\[2\\].*\\[, , TIMA biological \\(taxonomic context\\) score, \\]",
     mtd
   )))
   expect_true(any(grepl(
-    "id_confidence_measure\\[3\\].*\\[TIMA, TIMA:003",
+    "id_confidence_measure\\[3\\].*\\[, , TIMA chemical \\(structural consistency\\) score, \\]",
     mtd
   )))
   # database URI should be the LOTUS URL
@@ -144,7 +144,7 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
   expect_true(any(grepl("^MTD\\tcv\\[1\\]-label\\tMS$", mtd)))
   expect_true(any(grepl("^MTD\\tcv\\[2\\]-label\\tUO$", mtd)))
   expect_true(any(grepl("^MTD\\tcv\\[3\\]-label\\tSTATO$", mtd)))
-  expect_true(any(grepl("^MTD\\tcv\\[4\\]-label\\tTIMA$", mtd)))
+  expect_false(any(grepl("^MTD\\tcv\\[\\d+\\]-label\\tTIMA$", mtd)))
   expect_true(any(grepl(
     "small_molecule_feature-quantification_unit\\t\\[MS, MS:1001844, MS1 feature area, \\]",
     mtd
@@ -790,7 +790,7 @@ test_that(".mztab_library_to_identification_method returns proper Param syntax",
 
 # ── New ontology/CV-alignment tests ──────────────────────────────────────────
 
-test_that("write_mztab uses TIMA:004 (not PSM-specific MS:1001143) for spectral similarity", {
+test_that("write_mztab uses TIMA spectral similarity user param (not PSM-specific MS:1001143)", {
   tmpdir <- withr::local_tempdir()
   in_path <- file.path(tmpdir, "with_sim.tsv")
   out <- file.path(tmpdir, "with_sim.mztab")
@@ -815,15 +815,22 @@ test_that("write_mztab uses TIMA:004 (not PSM-specific MS:1001143) for spectral 
   lines <- readLines(out, warn = FALSE)
   mtd <- grep("^MTD\t", lines, value = TRUE)
 
-  # id_confidence_measure[4] must be in the TIMA user namespace, NOT PSI-MS PSM
+  # id_confidence_measure[4] must be a user parameter, NOT PSI-MS PSM or TIMA:004
   measure4_lines <- grep("id_confidence_measure\\[4\\]", mtd, value = TRUE)
   expect_gt(length(measure4_lines), 0L)
   expect_true(
-    all(grepl("TIMA:004", measure4_lines)),
-    info = paste("Expected TIMA:004, got:", measure4_lines)
+    all(grepl(
+      "[, , TIMA spectral similarity score, ]",
+      measure4_lines,
+      fixed = TRUE
+    )),
+    info = paste(
+      "Expected TIMA spectral similarity user param, got:",
+      measure4_lines
+    )
   )
-  # Must NOT reference the PSMs-specific accession MS:1001143
-  expect_false(any(grepl("MS:1001143", measure4_lines)))
+  # Must NOT reference the PSMs-specific accession MS:1001143 or TIMA:004
+  expect_false(any(grepl("MS:1001143|TIMA:004", measure4_lines)))
 })
 
 test_that("write_mztab spectra_ref is formatted as 'ms_run[1]:{id}'", {
