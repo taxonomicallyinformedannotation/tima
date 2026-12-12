@@ -815,19 +815,19 @@ mzTab-M reliability mapping
 <h4 class="anchored">
 id_confidence_measure columns
 </h4>
-<p>Four TIMA-specific evidence measures are exported as <code style="white-space: pre;">id_confidence_measure[1..4]</code> in the MTD section and as additional columns in the SME section. All use the <code>TIMA</code> user-controlled CV namespace (no PSI-MS accession exists for these composite scores):</p>
+<p>Four TIMA-specific evidence measures are exported as <code style="white-space: pre;">id_confidence_measure[1..4]</code> in the MTD section and as additional columns in the SME section. All use mzTab-M user parameters (<code style="white-space: pre;">[, , name, ]</code>) because no PSI-MS accession or external OBO/OWL CV exists for these composite scores:</p>
 <ul>
 <li>
-<p><code style="white-space: pre;">[1]</code> – <code>score_final</code> (combined TIMA score; <code>TIMA:001</code>)</p>
+<p><code style="white-space: pre;">[1]</code> – <code>score_final</code> (<code style="white-space: pre;">TIMA combined annotation score</code>)</p>
 </li>
 <li>
-<p><code style="white-space: pre;">[2]</code> – <code>score_biological</code> (taxonomic score; <code>TIMA:002</code>)</p>
+<p><code style="white-space: pre;">[2]</code> – <code>score_biological</code> (<code style="white-space: pre;">TIMA biological (taxonomic context) score</code>)</p>
 </li>
 <li>
-<p><code style="white-space: pre;">[3]</code> – <code>score_chemical</code> (chemical consistency; <code>TIMA:003</code>)</p>
+<p><code style="white-space: pre;">[3]</code> – <code>score_chemical</code> (<code style="white-space: pre;">TIMA chemical (structural consistency) score</code>)</p>
 </li>
 <li>
-<p><code style="white-space: pre;">[4]</code> – <code>candidate_score_similarity</code> (spectral similarity; <code>TIMA:004</code>; omitted when no spectral evidence is present)</p>
+<p><code style="white-space: pre;">[4]</code> – <code>candidate_score_similarity</code> (<code style="white-space: pre;">TIMA spectral similarity score</code>; omitted when no spectral evidence is present)</p>
 </li>
 </ul>
 <h4 class="anchored">
@@ -847,7 +847,7 @@ Ontology alignment
 <p><code>theoretical_neutral_mass</code> is declared with <code>UO:0000221</code> (dalton).</p>
 </li>
 <li>
-<p><code>spectra_ref</code> is formatted as <code>ms_run[1]:{spectrum_native_id}</code>.</p>
+<p><code>spectra_ref</code> is formatted as <code>ms_run[1]:{spectrum_native_id}</code>, prefixing numeric IDs with the key matching <code>ms_run_id_format</code> (defaulting to <code>scan={id}</code>).</p>
 </li>
 <li>
 <p><code>instrument[1]</code> is populated from the <code>instrument</code> parameter using a PSI-MS CV Param when provided.</p>
