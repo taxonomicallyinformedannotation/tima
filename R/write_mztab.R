@@ -374,7 +374,7 @@ write_mztab <- function(
     )
   } else {
     create_dir(output)
-    con <- file(output, open = "wt", encoding = "UTF-8")
+    con <- file(output, open = "wb")
     on.exit(close(con), add = TRUE)
     export_comments <- .mztab_build_export_comments(results)
     ambiguity_comments <- .mztab_build_ambiguity_comments(results)
@@ -388,8 +388,8 @@ write_mztab <- function(
     # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
     # remains on line 1 as required by mzTab-M 2.1.
     if (length(passthrough_lines) > 0L) {
-      writeLines(passthrough_lines, con)
-      writeLines("", con)
+      .mztab_write_lines(passthrough_lines, con)
+      .mztab_write_lines("", con)
     }
 
     if (
@@ -397,16 +397,16 @@ write_mztab <- function(
         length(export_comments) > 0L &&
         !all(export_comments %in% passthrough_lines)
     ) {
-      writeLines(export_comments, con)
-      writeLines("", con)
+      .mztab_write_lines(export_comments, con)
+      .mztab_write_lines("", con)
     }
 
     if (
       length(ambiguity_comments) > 0L &&
         !any(grepl("^COM\tTIMA ambiguity\t", passthrough_lines))
     ) {
-      writeLines(ambiguity_comments, con)
-      writeLines("", con)
+      .mztab_write_lines(ambiguity_comments, con)
+      .mztab_write_lines("", con)
     }
 
     if (
@@ -414,8 +414,8 @@ write_mztab <- function(
         length(edge_comments) > 0L &&
         !all(edge_comments %in% passthrough_lines)
     ) {
-      writeLines(edge_comments, con)
-      writeLines("", con)
+      .mztab_write_lines(edge_comments, con)
+      .mztab_write_lines("", con)
     }
   }
 

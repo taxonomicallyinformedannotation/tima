@@ -1538,3 +1538,86 @@ test_that("write_mztab handles get_params failure when base_mztab is NULL", {
     }
   )
 })
+
+test_that("write_mztab preserves UTF-8 and latin1 text without truncation under C locale", {
+  withr::local_locale(c(LC_CTYPE = "C"))
+  rm(list = ls(envir = .mztab_schema_cache), envir = .mztab_schema_cache)
+  rm(
+    list = ls(envir = .mztab_schema_catalog_cache),
+    envir = .mztab_schema_catalog_cache
+  )
+
+  td <- withr::local_tempdir()
+  in_tsv <- file.path(td, "ann.tsv")
+  out_mztab <- file.path(td, "utf8_c_locale.mztab")
+  lat_out <- file.path(td, "latin1_c_locale.txt")
+  name_utf8 <- "6-Deoxy-alpha-L-talopyranose $ \u03b2-L-fucopyranose"
+  Encoding(name_utf8) <- "UTF-8"
+  class_unk <- "Apocarotenoids (\u03b2-)"
+  Encoding(class_unk) <- "unknown"
+  note_lat1 <- "caf\xe9"
+  Encoding(note_lat1) <- "latin1"
+
+  results_tbl <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    feature_mz = c(164.0685, 208.1463),
+    feature_rt = c(1.2, 2.4),
+    candidate_structure_name = c(name_utf8, "beta-Ionone"),
+    candidate_structure_tax_npc_03cla = c(
+      class_unk,
+      "Apocarotenoids (\u03b5-)"
+    ),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "SHZGCJCMOBCMKK",
+      "HFRZSVYKDDZRQY"
+    ),
+    candidate_structure_molecular_formula = c("C6H12O5", "C13H20O"),
+    candidate_adduct = c("[M-H]1-", "[M-H]1-"),
+    score_final = c(0.9, 0.8),
+    rank_final = c(1L, 1L)
+  )
+  tidytable::fwrite(results_tbl, in_tsv, sep = "\t")
+
+  expect_no_warning({
+    catalog <- .mztab_schema_catalog()
+    expect_true("required_columns" %in% names(catalog))
+    write_mztab(
+      input = in_tsv,
+      output = out_mztab,
+      title = "Apocarotenoids (\u03b2-) \u03b5-test"
+    )
+    lat_con <- file(lat_out, open = "wb")
+    tryCatch(
+      .mztab_write_lines(c(name_utf8, class_unk, note_lat1), lat_con),
+      finally = close(lat_con)
+    )
+  })
+
+  lines <- readLines(out_mztab, warn = FALSE, encoding = "UTF-8")
+  sml_lines <- grep("^SML\t", lines, value = TRUE)
+  sme_lines <- grep("^SME\t", lines, value = TRUE)
+  smh_line <- grep("^SMH\t", lines, value = TRUE)
+  seh_line <- grep("^SEH\t", lines, value = TRUE)
+
+  expect_length(sml_lines, 2L)
+  expect_length(sme_lines, 2L)
+  n_sml_cols <- length(strsplit(smh_line, "\t", fixed = TRUE)[[1L]])
+  n_sme_cols <- length(strsplit(seh_line, "\t", fixed = TRUE)[[1L]])
+  expect_true(all(
+    lengths(strsplit(sml_lines, "\t", fixed = TRUE)) == n_sml_cols
+  ))
+  expect_true(all(
+    lengths(strsplit(sme_lines, "\t", fixed = TRUE)) == n_sme_cols
+  ))
+  expect_true(any(grepl("\u03b2-L-fucopyranose", sml_lines, useBytes = TRUE)))
+  expect_true(any(grepl("\u03b5-", sme_lines, useBytes = TRUE)))
+  lat_raw <- readBin(lat_out, "raw", file.info(lat_out)$size)
+  expect_identical(
+    tail(lat_raw, 6L),
+    as.raw(c(0x63L, 0x61L, 0x66L, 0xc3L, 0xa9L, 0x0aL))
+  )
+  lat_lines <- readLines(lat_out, warn = FALSE, encoding = "UTF-8")
+  expect_length(lat_lines, 3L)
+  expect_true(grepl("\u03b2-L-fucopyranose", lat_lines[[1L]], useBytes = TRUE))
+  expect_true(grepl("\u03b2-", lat_lines[[2L]], useBytes = TRUE))
+})

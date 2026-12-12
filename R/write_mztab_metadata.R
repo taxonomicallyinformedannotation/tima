@@ -667,9 +667,9 @@
 
   lines <- paste("MTD", meta$key, meta$value, sep = "\t")
   if (length(lines) > 0L) {
-    writeLines(lines, con)
+    .mztab_write_lines(lines, con)
   }
-  writeLines("", con)
+  .mztab_write_lines("", con)
 }
 
 #' Write a single mzTab-M section (header + data rows)
@@ -685,12 +685,12 @@
 
   # ── Header line ──
   header_vals <- c(header_prefix, write_cols)
-  writeLines(paste(header_vals, collapse = "\t"), con)
+  .mztab_write_lines(paste(header_vals, collapse = "\t"), con)
 
   # ── Data rows ──
   if (length(write_cols) == 0L) {
-    writeLines(rep.int(row_prefix, n_rows), con)
-    writeLines("", con)
+    .mztab_write_lines(rep.int(row_prefix, n_rows), con)
+    .mztab_write_lines("", con)
     return(invisible(NULL))
   }
 
@@ -710,8 +710,8 @@
 
   # Vectorized paste prepends row_prefix in a single pass
   rows <- do.call(paste, c(list(row_prefix), row_data, list(sep = "\t")))
-  writeLines(rows, con)
-  writeLines("", con)
+  .mztab_write_lines(rows, con)
+  .mztab_write_lines("", con)
   invisible(NULL)
 }
 
