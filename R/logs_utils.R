@@ -166,6 +166,7 @@ setup_logger <- function(filename = "tima.log", threshold = 600) {
     is.null(filename) ||
       !is.character(filename) ||
       length(filename) != 1L ||
+      is.na(filename) ||
       nchar(filename) == 0L
   ) {
     cli::cli_abort(

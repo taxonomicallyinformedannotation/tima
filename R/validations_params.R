@@ -503,6 +503,14 @@ validate_character <- function(
     )
   }
 
+  if (is.na(value)) {
+    tima_abort(
+      problem = paste0(param_name, " cannot be NA"),
+      fix = "Provide a non-NA character string",
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
+
   if (!allow_empty && nchar(value) == 0L) {
     tima_abort(
       problem = paste0(param_name, " cannot be an empty string"),

@@ -12,7 +12,11 @@
 #' @keywords internal
 validate_zenodo_inputs <- function(doi, pattern, path, timeout_s) {
   if (
-    missing(doi) || !is.character(doi) || length(doi) != 1L || nchar(doi) == 0L
+    missing(doi) ||
+      !is.character(doi) ||
+      length(doi) != 1L ||
+      is.na(doi) ||
+      nchar(doi) == 0L
   ) {
     cli::cli_abort(
       "doi must be a single non-empty character string",
@@ -25,6 +29,7 @@ validate_zenodo_inputs <- function(doi, pattern, path, timeout_s) {
     missing(pattern) ||
       !is.character(pattern) ||
       length(pattern) != 1L ||
+      is.na(pattern) ||
       nchar(pattern) == 0L
   ) {
     cli::cli_abort(
@@ -38,6 +43,7 @@ validate_zenodo_inputs <- function(doi, pattern, path, timeout_s) {
     missing(path) ||
       !is.character(path) ||
       length(path) != 1L ||
+      is.na(path) ||
       nchar(path) == 0L
   ) {
     cli::cli_abort(
