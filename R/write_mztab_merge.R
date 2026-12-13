@@ -150,29 +150,27 @@
     ))
     sme_icm_cols <- sme_icm_cols[order(icm_idx)]
   }
-  sme_base <- .mztab_ensure_cols(
-    sme_base,
-    c(
-      "SME_ID",
-      "evidence_input_id",
-      "database_identifier",
-      "chemical_formula",
-      "smiles",
-      "inchi",
-      "chemical_name",
-      "uri",
-      "derivatized_form",
-      "adduct_ion",
-      "exp_mass_to_charge",
-      "charge",
-      "theoretical_mass_to_charge",
-      "spectra_ref",
-      "identification_method",
-      "ms_level",
-      sme_icm_cols,
-      "rank"
-    )
+  sme_canon_cols <- c(
+    "SME_ID",
+    "evidence_input_id",
+    "database_identifier",
+    "chemical_formula",
+    "smiles",
+    "inchi",
+    "chemical_name",
+    "uri",
+    "derivatized_form",
+    "adduct_ion",
+    "exp_mass_to_charge",
+    "charge",
+    "theoretical_mass_to_charge",
+    "spectra_ref",
+    "identification_method",
+    "ms_level",
+    sme_icm_cols,
+    "rank"
   )
+  sme_base <- .mztab_ensure_cols(sme_base, sme_canon_cols)
   sml_base <- .mztab_ensure_cols(
     sml_base,
     c(
@@ -198,26 +196,7 @@
   )))
   sme_all_cols <- .mztab_order_merged_cols(
     unique(c(colnames(sme_base), colnames(sme_new))),
-    canon_override = c(
-      "SME_ID",
-      "evidence_input_id",
-      "database_identifier",
-      "chemical_formula",
-      "smiles",
-      "inchi",
-      "chemical_name",
-      "uri",
-      "derivatized_form",
-      "adduct_ion",
-      "exp_mass_to_charge",
-      "charge",
-      "theoretical_mass_to_charge",
-      "spectra_ref",
-      "identification_method",
-      "ms_level",
-      sme_icm_cols,
-      "rank"
-    )
+    canon_override = sme_canon_cols
   )
   sml_all_cols <- .mztab_order_merged_cols(unique(c(
     colnames(sml_base),

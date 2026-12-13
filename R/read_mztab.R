@@ -1,6 +1,6 @@
 #' @title Read mzTab-M and export TIMA-compatible files
 #'
-#' @description Parses mzTab-M plain-text files (v2.0.0–M) and exports
+#' @description Parses mzTab-M plain-text files (v2.0.0–M / v2.1.0–M) and exports
 #'   TIMA-ready feature, optional spectra (MGF), and optional metadata tables.
 #'
 #' @details Two spectrum export modes are supported:
@@ -209,6 +209,26 @@ read_mztab <- function(
 }
 
 #' @keywords internal
+.mztab_parse_abundance <- function(x) {
+  if (length(x) == 0L) {
+    return(numeric(0))
+  }
+  if (is.numeric(x) || is.logical(x)) {
+    return(as.double(x))
+  }
+  withCallingHandlers(
+    as.double(x),
+    warning = function(w) {
+      if (
+        grepl("NAs introduced by coercion", conditionMessage(w), fixed = TRUE)
+      ) {
+        invokeRestart("muffleWarning")
+      }
+    }
+  )
+}
+
+#' @keywords internal
 .mztab_to_features <- function(
   tabs,
   name_features,
@@ -360,7 +380,7 @@ read_mztab <- function(
   abundance_cols <- grep("^abundance_assay\\[", names(src), value = TRUE)
   if (length(abundance_cols) > 0L) {
     src_abundance <- src[, ..abundance_cols]
-    out[abundance_cols] <- lapply(src_abundance, as.numeric)
+    out[abundance_cols] <- lapply(src_abundance, .mztab_parse_abundance)
 
     # Rename abundance_assay[N] columns to sample names when available
     assay_map <- .mztab_assay_sample_map(tabs$metadata)

@@ -130,22 +130,17 @@ build_parsed_legacy_adduct_table <- function(adducts) {
       adduct_mass = numeric()
     ))
   }
-  # Combine via C-level rbindlist (via tidytable::bind_rows) —
-  # avoids per-row data.frame + repeated rbind copies
-  do.call(
-    tidytable::bind_rows,
-    lapply(rows, function(r) {
-      data.frame(
-        adduct = r$adduct,
-        n_mer = as.integer(r$n_mer),
-        n_iso = as.integer(r$n_iso),
-        z = as.integer(r$z),
-        adduct_mass = as.numeric(r$adduct_mass),
-        stringsAsFactors = FALSE
-      )
-    })
+  tidytable::tidytable(
+    adduct = vapply(rows, function(r) as.character(r$adduct), character(1L)),
+    n_mer = vapply(rows, function(r) as.integer(r$n_mer), integer(1L)),
+    n_iso = vapply(rows, function(r) as.integer(r$n_iso), integer(1L)),
+    z = vapply(rows, function(r) as.integer(r$z), integer(1L)),
+    adduct_mass = vapply(
+      rows,
+      function(r) as.numeric(r$adduct_mass),
+      numeric(1L)
+    )
   ) |>
-    tidytable::as_tidytable() |>
     tidytable::distinct(adduct, .keep_all = TRUE)
 }
 
@@ -211,30 +206,11 @@ select_single_charge_monomer_adducts <- function(adducts, ms_mode) {
 #' Parse legacy adduct rows and keep valid single-charge monomers
 #' @keywords internal
 build_single_legacy_adduct_mass_table <- function(adducts) {
-  adducts <- unique(harmonize_adduct_vector(adducts))
-  if (length(adducts) == 0L) {
+  parsed <- build_parsed_legacy_adduct_table(adducts)
+  if (nrow(parsed) == 0L) {
     return(tidytable::tidytable(adduct = character(), adduct_mass = numeric()))
   }
-  rows <- lapply(adducts, .parse_single_legacy_adduct_row)
-  rows <- rows[!vapply(rows, is.null, logical(1L))]
-  if (length(rows) == 0L) {
-    return(tidytable::tidytable(adduct = character(), adduct_mass = numeric()))
-  }
-  # Combine via C-level rbindlist (via tidytable::bind_rows) —
-  # avoids per-row data.frame + repeated rbind copies
-  tab <- do.call(
-    tidytable::bind_rows,
-    lapply(rows, function(r) {
-      data.frame(
-        adduct = r$adduct,
-        adduct_mass = as.numeric(r$adduct_mass),
-        n_mer = as.integer(r$n_mer),
-        z = as.integer(r$z),
-        stringsAsFactors = FALSE
-      )
-    })
-  )
-  tab |>
+  parsed |>
     tidytable::filter(n_mer == 1L, abs(z) == 1L) |>
     tidytable::select(adduct, adduct_mass) |>
     tidytable::distinct()
