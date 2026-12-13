@@ -307,4 +307,8 @@ test_that("assert_scalar_numeric enforces type and range", {
     "Invalid value"
   )
   expect_error(validate_tolerance_ppm("not_numeric"), "Invalid tolerance_ppm")
+  expect_error(
+    .assert_single_char(NA_character_, "path"),
+    class = "tima_validation_error"
+  )
 })

@@ -584,3 +584,18 @@ test_that("get_gnps_tables constructs exact URLs and paths for fbmn and classica
   )
   expect_true(file.exists(res_empty[["annotations"]]))
 })
+
+test_that("validate_gnps_job_id rejects NA and non-scalar inputs cleanly", {
+  expect_error(
+    validate_gnps_job_id(NA_character_, "example"),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    validate_gnps_job_id(123, "example"),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    validate_gnps_job_id(c("a", "b"), "example"),
+    class = "tima_validation_error"
+  )
+})

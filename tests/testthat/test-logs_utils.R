@@ -669,6 +669,11 @@ test_that("log_operation returns tima_log_context class", {
     setup_logger(filename = tf_log, threshold = list(bad = 1)),
     "threshold must be numeric or character"
   )
+  expect_error(
+    setup_logger(filename = NA_character_),
+    "log filename must be",
+    class = "tima_validation_error"
+  )
 
   # is_logging_initialized and ensure_logging_initialized when appenders empty
   lgr::lgr$set_appenders(list())

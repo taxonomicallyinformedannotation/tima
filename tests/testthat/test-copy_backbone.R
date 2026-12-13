@@ -20,6 +20,18 @@ test_that("copy_backbone validates cache_dir must be non-empty", {
     class = "tima_validation_error",
     info = "Empty cache_dir should error"
   )
+  expect_error(
+    copy_backbone(cache_dir = NA_character_),
+    "cache directory path must be",
+    class = "tima_validation_error",
+    info = "NA cache_dir should error"
+  )
+  expect_error(
+    copy_backbone(cache_dir = withr::local_tempdir(), package = NA_character_),
+    "package name must be",
+    class = "tima_validation_error",
+    info = "NA package should error"
+  )
 })
 
 test_that("copy_backbone validates cache_dir must be character type", {

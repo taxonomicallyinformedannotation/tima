@@ -199,6 +199,17 @@ test_that("validate_character errors on empty string by default", {
   expect_error(validate_character("", param_name = "x"), class = "tima_error")
 })
 
+test_that("validate_character errors on NA_character_", {
+  expect_error(
+    validate_character(NA_character_, param_name = "x"),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    validate_character(NA_character_, param_name = "x", allow_empty = TRUE),
+    class = "tima_validation_error"
+  )
+})
+
 test_that("validate_character allows empty string when allow_empty = TRUE", {
   expect_invisible(validate_character("", param_name = "x", allow_empty = TRUE))
 })

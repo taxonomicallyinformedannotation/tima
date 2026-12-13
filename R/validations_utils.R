@@ -540,7 +540,7 @@ validate_tolerance_ppm <- function(
 #' Assert single character string parameter
 #' @noRd
 .assert_single_char <- function(x, param_name) {
-  if (missing(x) || !is.character(x) || length(x) != 1L) {
+  if (missing(x) || !is.character(x) || length(x) != 1L || is.na(x)) {
     cli::cli_abort(
       paste(param_name, "must be a single character string"),
       class = c("tima_validation_error", "tima_error"),

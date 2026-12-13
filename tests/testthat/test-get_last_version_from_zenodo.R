@@ -31,6 +31,36 @@ test_that("test-get_last_version_from_zenodo validates doi parameter", {
     ),
     "doi must be a single non-empty character string"
   )
+
+  expect_error(
+    get_last_version_from_zenodo(
+      doi = NA_character_,
+      pattern = "file.txt",
+      path = "output.txt"
+    ),
+    "doi must be a single non-empty character string",
+    class = "tima_validation_error"
+  )
+
+  expect_error(
+    get_last_version_from_zenodo(
+      doi = "10.5281/zenodo.123",
+      pattern = NA_character_,
+      path = "output.txt"
+    ),
+    "pattern must be a single non-empty character string",
+    class = "tima_validation_error"
+  )
+
+  expect_error(
+    get_last_version_from_zenodo(
+      doi = "10.5281/zenodo.123",
+      pattern = "file.txt",
+      path = NA_character_
+    ),
+    "path must be a single non-empty character string",
+    class = "tima_validation_error"
+  )
 })
 
 test_that("test-get_last_version_from_zenodo validates pattern parameter", {

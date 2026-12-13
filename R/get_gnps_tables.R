@@ -121,11 +121,23 @@ create_fake_gnps_files <- function(
 #'
 #' @keywords internal
 validate_gnps_job_id <- function(gnps_job_id, gnps_job_example) {
-  if (!identical(gnps_job_id, gnps_job_example) && nchar(gnps_job_id) != 32L) {
+  if (
+    !is.character(gnps_job_id) ||
+      length(gnps_job_id) != 1L ||
+      is.na(gnps_job_id) ||
+      (!identical(gnps_job_id, gnps_job_example) && nchar(gnps_job_id) != 32L)
+  ) {
+    received <- if (is.null(gnps_job_id)) {
+      "NULL"
+    } else if (length(gnps_job_id) == 0L) {
+      "<empty>"
+    } else {
+      paste(as.character(gnps_job_id), collapse = ", ")
+    }
     cli::cli_abort(
       c(
         "invalid GNPS job ID",
-        "x" = gnps_job_id,
+        "x" = received,
         "i" = "job IDs must be 32 characters unless using bundled example ID"
       ),
       class = c("tima_validation_error", "tima_error"),

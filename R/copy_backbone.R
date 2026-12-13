@@ -55,6 +55,7 @@ copy_backbone <- function(
     is.null(cache_dir) ||
       !is.character(cache_dir) ||
       length(cache_dir) != 1L ||
+      is.na(cache_dir) ||
       nchar(cache_dir) == 0L
   ) {
     cli::cli_abort(
@@ -68,6 +69,7 @@ copy_backbone <- function(
     is.null(package) ||
       !is.character(package) ||
       length(package) != 1L ||
+      is.na(package) ||
       nchar(package) == 0L
   ) {
     cli::cli_abort(
