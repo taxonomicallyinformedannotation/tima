@@ -233,16 +233,15 @@ gnps_reference_score <- function(x, y, x_pre, y_pre, tol, ppm) {
       }
       ds <- if (d >= 1L) scaled_x[i] * scaled_y[d] else 0
       ss <- if (s >= 1L) scaled_x[i] * scaled_y[s] else 0
-      if (ds >= ss) {
-        total <- total + ds
+      use_direct <- (d >= 1L) && (s < 1L || ds >= ss)
+      best_s <- if (use_direct) ds else ss
+      best_j <- if (use_direct) d else s
+      if (best_s > 0) {
+        total <- total + best_s
         matched_xsum <- matched_xsum + x_int[i]
-        matched_ysum <- matched_ysum + y_int[d]
-      } else {
-        total <- total + ss
-        matched_xsum <- matched_xsum + x_int[i]
-        matched_ysum <- matched_ysum + y_int[s]
+        matched_ysum <- matched_ysum + y_int[best_j]
+        matched <- matched + 1L
       }
-      matched <- matched + 1L
     }
   } else {
     # Step 3b: build the dirty cluster, then solve it exactly.
@@ -285,16 +284,15 @@ gnps_reference_score <- function(x, y, x_pre, y_pre, tol, ppm) {
       }
       ds <- if (d >= 1L) scaled_x[i] * scaled_y[d] else 0
       ss <- if (s >= 1L) scaled_x[i] * scaled_y[s] else 0
-      if (ds >= ss) {
-        total <- total + ds
+      use_direct <- (d >= 1L) && (s < 1L || ds >= ss)
+      best_s <- if (use_direct) ds else ss
+      best_j <- if (use_direct) d else s
+      if (best_s > 0) {
+        total <- total + best_s
         matched_xsum <- matched_xsum + x_int[i]
-        matched_ysum <- matched_ysum + y_int[d]
-      } else {
-        total <- total + ss
-        matched_xsum <- matched_xsum + x_int[i]
-        matched_ysum <- matched_ysum + y_int[s]
+        matched_ysum <- matched_ysum + y_int[best_j]
+        matched <- matched + 1L
       }
-      matched <- matched + 1L
     }
 
     dirty_x <- which(x_dirty)

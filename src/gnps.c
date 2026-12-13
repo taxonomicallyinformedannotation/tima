@@ -73,10 +73,10 @@
  * thread-safe and must only ever be called from R's main thread. None of
  * the functions meant to run inside a parallel region here (score_matched,
  * gnps_chain_dp_core_api, gnps_chain_dp_batch_core_api, and the allocation
- * helpers they use) touch the R API - allocation failures in that path
- * just print to stderr and abort() the process rather than longjmp'ing
- * through R's error handling from a foreign thread. The SEXP-facing
- * wrappers (C_gnps_chain_dp and friends) are unchanged and remain
+ * helpers they use) call R's error() inside an active parallel region -
+ * GNPS_SAFE_R_ERROR() restricts R's error() to the main thread outside
+ * parallel regions, and worker failures return NULL/0 and propagate -1.
+ * The SEXP-facing wrappers (C_gnps_chain_dp and friends) remain
  * main-thread-only, as they always were.
  *
  * gnps_chain_dp_batch_core_api() below is the actual hook for parallelism:
@@ -190,18 +190,13 @@
  * safe under OpenMP (no error() from a worker thread). */
 
 /**
- * @brief Report an allocation failure and terminate the process.
+ * @brief Guard for calling R's `error()` only when safe.
  *
- * Deliberately does NOT call R's `error()`. This path may run on any
- * OpenMP/pthread worker thread, and R's C API (including its longjmp-based
- * error handling) is only safe to call from R's main thread - calling
- * `error()` from a worker thread would corrupt R's internal state rather
- * than cleanly reporting the problem. An allocation failure is already a
- * fatal, essentially unrecoverable condition, so printing to stderr and
- * aborting is the safer choice here regardless of which thread hit it.
- *
- * @param msg Short description of what failed.
- * @param n   Size in bytes that was requested (for diagnostics only).
+ * R's C API (including its longjmp-based `error()`) is only safe from R's
+ * main thread outside any OpenMP parallel region. Evaluates to non-zero
+ * only when compiled with the R API and not currently inside an OpenMP
+ * parallel region; allocation helpers return NULL/0 when false so callers
+ * propagate `-1` cleanly.
  */
 #if GNPS_HAS_R_API && defined(_OPENMP)
 #  define GNPS_SAFE_R_ERROR() (!omp_in_parallel())
@@ -366,6 +361,77 @@ static inline int gnps_is_missing(double v) {
 #endif
 }
 
+/**
+ * @brief Solve maximum-weight assignment on an N x N score matrix via
+ *        1-indexed shortest-augmenting-path Hungarian algorithm.
+ *
+ * @param smat   Row-major N x N matrix of non-negative scores.
+ * @param N      Matrix dimension.
+ * @param hbuf   Caller-provided workspace of at least
+ *               3 * (N + 1) * sizeof(double) + 3 * (N + 1) * sizeof(int) bytes.
+ * @param[out] out_p Receives pointer to the 1-indexed matching vector `p`
+ *                   inside `hbuf` (`p[j]` is the 1-based row matched to col j).
+ */
+static void solve_hungarian_max_square(const double *smat, int N,
+                                       char *hbuf, int **out_p) {
+    if (N <= 0) {
+        *out_p = NULL;
+        return;
+    }
+    size_t N1 = (size_t) (N + 1);
+    double *u = (double *) hbuf;
+    double *v = u + N1;
+    double *minv = v + N1;
+    int *p = (int *) (minv + N1);
+    int *way = p + N1;
+    int *used = way + N1;
+
+    memset(u, 0, N1 * sizeof(double));
+    memset(v, 0, N1 * sizeof(double));
+    memset(p, 0, N1 * sizeof(int));
+
+    for (int i = 1; i <= N; i++) {
+        p[0] = i;
+        int j0 = 0;
+        for (int j = 0; j <= N; j++) {
+            minv[j] = DBL_MAX;
+            used[j] = 0;
+        }
+        do {
+            used[j0] = 1;
+            int i0 = p[j0], j1 = 0;
+            double delta = DBL_MAX;
+            for (int j = 1; j <= N; j++) {
+                if (used[j]) continue;
+                double cur = -smat[(size_t) (i0 - 1) * (size_t) N + (size_t) (j - 1)]
+                             - u[i0] - v[j];
+                if (cur < minv[j]) {
+                    minv[j] = cur;
+                    way[j] = j0;
+                }
+                if (minv[j] < delta) {
+                    delta = minv[j];
+                    j1 = j;
+                }
+            }
+            for (int j = 0; j <= N; j++) {
+                if (used[j]) {
+                    u[p[j]] += delta;
+                    v[j] -= delta;
+                } else { minv[j] -= delta; }
+            }
+            j0 = j1;
+        } while (p[j0] != 0);
+        do {
+            int j1 = way[j0];
+            p[j0] = p[j1];
+            j0 = j1;
+        } while (j0);
+    }
+
+    *out_p = p;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
  * score_matched - the actual matching + scoring work. Same result as the
  * original for every input; see the file header for what changed and why.
@@ -390,6 +456,8 @@ static inline int gnps_is_missing(double v) {
  * @param do_shift      Whether to run the shifted-matching pass at all.
  * @param tol           Absolute matching tolerance, in Da.
  * @param ppm_val       Relative matching tolerance, in ppm.
+ * @param pre_x_tol     Optional precomputed per-peak query tolerances (length nx), or NULL.
+ * @param pre_scaled_x  Optional precomputed scaled query intensities (length nx), or NULL.
  * @param[out] out_matched      Number of matched peak pairs.
  * @param[out] out_matched_xsum Sum of matched query intensities.
  * @param[out] out_matched_ysum Sum of matched library intensities.
@@ -401,6 +469,7 @@ static double score_matched(
     double inv_sx, double inv_sy,
     double pdiff, int do_shift,
     double tol, double ppm_val,
+    const double *pre_x_tol, const double *pre_scaled_x,
     int *out_matched,
     double *out_matched_xsum, double *out_matched_ysum) {
 
@@ -418,11 +487,15 @@ static double score_matched(
     memset(bd_arr, 0xFF, (size_t) ny * sizeof(int));
 
     /* per-peak tolerance, computed once instead of on every window check */
-    if (!scratch_ensure((void **) &sc->x_tol, &sc->x_tol_cap, (size_t) nx * sizeof(double)))
-        return -1.0;
-    double *x_tol = sc->x_tol;
-    for (int i = 0; i < nx; i++)
-        x_tol[i] = tol + ppm_val * x_mz[i] * 1e-6 + eps_tol;
+    const double *x_tol = pre_x_tol;
+    if (!x_tol) {
+        if (!scratch_ensure((void **) &sc->x_tol, &sc->x_tol_cap, (size_t) nx * sizeof(double)))
+            return -1.0;
+        double *x_tol_mut = sc->x_tol;
+        for (int i = 0; i < nx; i++)
+            x_tol_mut[i] = tol + ppm_val * x_mz[i] * 1e-6 + eps_tol;
+        x_tol = x_tol_mut;
+    }
 
     /* Step 1: direct matching, y-centric closest-match, sliding window */
     {
@@ -499,13 +572,17 @@ static double score_matched(
     /* scaled intensities: sqrt(x)*inv_sx and sqrt(y)*inv_sy computed once
      * each instead of per candidate pair - scoring a pair is now just one
      * multiply, no sqrt in the loop at all */
-    if (!scratch_ensure((void **) &sc->scaled_x, &sc->scaled_x_cap, (size_t) nx * sizeof(double)))
-        return -1.0;
+    const double *scaled_x = pre_scaled_x;
+    if (!scaled_x) {
+        if (!scratch_ensure((void **) &sc->scaled_x, &sc->scaled_x_cap, (size_t) nx * sizeof(double)))
+            return -1.0;
+        double *scaled_x_mut = sc->scaled_x;
+        for (int i = 0; i < nx; i++) scaled_x_mut[i] = sqrt(x_int[i]) * inv_sx;
+        scaled_x = scaled_x_mut;
+    }
     if (!scratch_ensure((void **) &sc->scaled_y, &sc->scaled_y_cap, (size_t) ny * sizeof(double)))
         return -1.0;
-    double *scaled_x = sc->scaled_x;
     double *scaled_y = sc->scaled_y;
-    for (int i = 0; i < nx; i++) scaled_x[i] = sqrt(x_int[i]) * inv_sx;
     for (int j = 0; j < ny; j++) scaled_y[j] = sqrt(y_int[j]) * inv_sy;
 
     double total = 0.0;
@@ -529,16 +606,15 @@ static double score_matched(
             if (dm < 0 && sm < 0) continue;
             double ds = (dm >= 0) ? scaled_x[i] * scaled_y[dm] : 0.0;
             double ss = (sm >= 0) ? scaled_x[i] * scaled_y[sm] : 0.0;
-            if (ds >= ss) {
-                total += ds;
+            int use_direct = (dm >= 0) && (sm < 0 || ds >= ss);
+            double best_s = use_direct ? ds : ss;
+            int best_j = use_direct ? dm : sm;
+            if (best_s > 0.0) {
+                total += best_s;
                 matched_xsum += x_int[i];
-                matched_ysum += y_int[dm];
-            } else {
-                total += ss;
-                matched_xsum += x_int[i];
-                matched_ysum += y_int[sm];
+                matched_ysum += y_int[best_j];
+                matched++;
             }
-            matched++;
         }
     } else {
         /* now that we know we need it, build the dirty bitset by redoing
@@ -566,16 +642,15 @@ static double score_matched(
             if (dm < 0 && sm < 0) continue;
             double ds = (dm >= 0) ? scaled_x[i] * scaled_y[dm] : 0.0;
             double ss = (sm >= 0) ? scaled_x[i] * scaled_y[sm] : 0.0;
-            if (ds >= ss) {
-                total += ds;
+            int use_direct = (dm >= 0) && (sm < 0 || ds >= ss);
+            double best_s = use_direct ? ds : ss;
+            int best_j = use_direct ? dm : sm;
+            if (best_s > 0.0) {
+                total += best_s;
                 matched_xsum += x_int[i];
-                matched_ysum += y_int[dm];
-            } else {
-                total += ss;
-                matched_xsum += x_int[i];
-                matched_ysum += y_int[sm];
+                matched_ysum += y_int[best_j];
+                matched++;
             }
-            matched++;
         }
 
         /* Hungarian on the dirty cluster only - all workspace reused */
@@ -640,61 +715,11 @@ static double score_matched(
          * workspace reused across calls the same way as everything
          * else above */
         size_t N1 = (size_t) (N + 1);
-        size_t hneed = N1 * 2 * sizeof(double) + N1 * 2 * sizeof(int) +
-                       N1 * sizeof(double) + N1 * sizeof(int);
+        size_t hneed = N1 * 3 * sizeof(double) + N1 * 3 * sizeof(int);
         if (!scratch_ensure((void **) &sc->hbuf, &sc->hbuf_cap, hneed))
             return -1.0;
-        char *hbuf = sc->hbuf;
-
-        double *hu = (double *) hbuf;
-        double *hv = hu + N1;
-        int *hp = (int *) (hv + N1);
-        int *hway = hp + (int) N1;
-        double *hmin = (double *) (hway + (int) N1);
-        int *hused = (int *) (hmin + N1);
-
-        memset(hu, 0, N1 * sizeof(double));
-        memset(hv, 0, N1 * sizeof(double));
-        memset(hp, 0, N1 * sizeof(int));
-
-        for (int i = 1; i <= N; i++) {
-            hp[0] = i;
-            int j0 = 0;
-            for (int j = 0; j <= N; j++) {
-                hmin[j] = DBL_MAX;
-                hused[j] = 0;
-            }
-            do {
-                hused[j0] = 1;
-                int i0 = hp[j0], j1 = 0;
-                double delta = DBL_MAX;
-                for (int j = 1; j <= N; j++) {
-                    if (hused[j]) continue;
-                    double cur = -smat[(size_t) (i0 - 1) * (size_t) N + (size_t) (j - 1)]
-                                 - hu[i0] - hv[j];
-                    if (cur < hmin[j]) {
-                        hmin[j] = cur;
-                        hway[j] = j0;
-                    }
-                    if (hmin[j] < delta) {
-                        delta = hmin[j];
-                        j1 = j;
-                    }
-                }
-                for (int j = 0; j <= N; j++) {
-                    if (hused[j]) {
-                        hu[hp[j]] += delta;
-                        hv[j] -= delta;
-                    } else { hmin[j] -= delta; }
-                }
-                j0 = j1;
-            } while (hp[j0] != 0);
-            do {
-                int j1 = hway[j0];
-                hp[j0] = hp[j1];
-                j0 = j1;
-            } while (j0);
-        }
+        int *hp = NULL;
+        solve_hungarian_max_square(smat, N, sc->hbuf, &hp);
 
         for (int j = 1; j <= N; j++) {
             double sc_val = smat[(size_t) (hp[j] - 1) * (size_t) N + (size_t) (j - 1)];
@@ -711,6 +736,63 @@ static double score_matched(
     *out_matched_xsum = matched_xsum;
     *out_matched_ysum = matched_ysum;
     return total;
+}
+
+static int gnps_chain_dp_pair_prepared(
+    const double *x_mz, const double *x_int, int nx,
+    const double *y_mz, const double *y_int, int ny,
+    double x_pre, double y_pre,
+    double tol, double ppm_val,
+    double xsum, double inv_sx,
+    const double *pre_x_tol, const double *pre_scaled_x,
+    GnpsCoreResult *out) {
+    if (!y_mz || !y_int || ny < 0) return -1;
+
+    out->score = 0.0;
+    out->matches = 0;
+    out->score_forward = 0.0;
+    out->score_reverse = 0.0;
+
+    if (nx == 0 || ny == 0 || xsum == 0.0) return 0;
+
+    double ysum = 0.0;
+    for (int i = 0; i < ny; i++) ysum += y_int[i];
+    if (ysum == 0.0) return 0;
+
+    double inv_sy = 1.0 / sqrt(ysum);
+
+    int do_shift = (isfinite(x_pre) && isfinite(y_pre));
+    double pdiff = 0.0;
+    if (do_shift) {
+        pdiff = y_pre - x_pre;
+        double mp = (x_pre > y_pre) ? x_pre : y_pre;
+        if (fabs(pdiff) <= tol + ppm_val * fabs(mp) * 1e-6) do_shift = 0;
+    }
+
+    int matched = 0;
+    double matched_xsum = 0.0, matched_ysum = 0.0;
+    double score = score_matched(x_mz, x_int, nx, y_mz, y_int, ny,
+                                 inv_sx, inv_sy, pdiff, do_shift,
+                                 tol, ppm_val, pre_x_tol, pre_scaled_x,
+                                 &matched, &matched_xsum, &matched_ysum);
+    if (score < 0.0) return -1;
+
+    double score_fwd = 0.0;
+    double score_rev = 0.0;
+    if (matched_ysum > 0.0) {
+        score_fwd = score * sqrt(ysum) / sqrt(matched_ysum);
+        if (score_fwd > 1.0) score_fwd = 1.0;
+    }
+    if (matched_xsum > 0.0) {
+        score_rev = score * sqrt(xsum) / sqrt(matched_xsum);
+        if (score_rev > 1.0) score_rev = 1.0;
+    }
+
+    out->score = score;
+    out->matches = matched;
+    out->score_forward = score_fwd;
+    out->score_reverse = score_rev;
+    return 0;
 }
 
 /**
@@ -730,9 +812,9 @@ static double score_matched(
  * @param tol          Absolute matching tolerance, in Da.
  * @param ppm_val      Relative matching tolerance, in ppm.
  * @param[out] out     Result: score, matches, score_forward, score_reverse.
- * @return 0 on success, -1 on invalid arguments (null pointer or negative
- *         length). Never fails due to allocation - allocation failures
- *         report through R's error() when safe, else abort.
+ * @return 0 on success, -1 on invalid arguments (null pointer, negative
+ *         length, or allocation failure). When GNPS_SAFE_R_ERROR() is true
+ *         on the main R thread, allocation failures raise via R's error().
  */
 int gnps_chain_dp_core_api(
     const double *x_mz, const double *x_int, int nx,
@@ -750,45 +832,15 @@ int gnps_chain_dp_core_api(
 
     if (nx == 0 || ny == 0) return 0;
 
-    double xsum = 0.0, ysum = 0.0;
+    double xsum = 0.0;
     for (int i = 0; i < nx; i++) xsum += x_int[i];
-    for (int i = 0; i < ny; i++) ysum += y_int[i];
-    if (xsum == 0.0 || ysum == 0.0) return 0;
+    if (xsum == 0.0) return 0;
 
-    double inv_sx = 1.0 / sqrt(xsum), inv_sy = 1.0 / sqrt(ysum);
-
-    int do_shift = (isfinite(x_pre) && isfinite(y_pre));
-    double pdiff = 0.0;
-    if (do_shift) {
-        pdiff = y_pre - x_pre;
-        double mp = (x_pre > y_pre) ? x_pre : y_pre;
-        if (fabs(pdiff) <= tol + ppm_val * fabs(mp) * 1e-6) do_shift = 0;
-    }
-
-    int matched = 0;
-    double matched_xsum = 0.0, matched_ysum = 0.0;
-    double score = score_matched(x_mz, x_int, nx, y_mz, y_int, ny,
-                                 inv_sx, inv_sy, pdiff, do_shift,
-                                 tol, ppm_val, &matched,
-                                 &matched_xsum, &matched_ysum);
-    if (score < 0.0) return -1;
-
-    double score_fwd = 0.0;
-    double score_rev = 0.0;
-    if (matched_ysum > 0.0) {
-        score_fwd = score * sqrt(ysum) / sqrt(matched_ysum);
-        if (score_fwd > 1.0) score_fwd = 1.0;
-    }
-    if (matched_xsum > 0.0) {
-        score_rev = score * sqrt(xsum) / sqrt(matched_xsum);
-        if (score_rev > 1.0) score_rev = 1.0;
-    }
-
-    out->score = score;
-    out->matches = matched;
-    out->score_forward = score_fwd;
-    out->score_reverse = score_rev;
-    return 0;
+    double inv_sx = 1.0 / sqrt(xsum);
+    return gnps_chain_dp_pair_prepared(
+        x_mz, x_int, nx, y_mz, y_int, ny,
+        x_pre, y_pre, tol, ppm_val,
+        xsum, inv_sx, NULL, NULL, out);
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -839,20 +891,68 @@ int gnps_chain_dp_batch_core_api(
     const double *y_pre_arr, int n_lib,
     double tol, double ppm_val,
     GnpsCoreResult *out) {
-    if (!x_mz || !x_int || !y_mz_arr || !y_int_arr || !ny_arr || !y_pre_arr || !out || n_lib < 0) return -1;
+    if (!x_mz || !x_int || !y_mz_arr || !y_int_arr || !ny_arr || !y_pre_arr ||
+        !out || nx < 0 || n_lib < 0) return -1;
+    if (!isfinite(tol) || !isfinite(ppm_val) || tol < 0.0 || ppm_val < 0.0) return -1;
+
+    if (n_lib == 0) return 0;
+    if (n_lib == 1) {
+        return gnps_chain_dp_core_api(
+            x_mz, x_int, nx,
+            y_mz_arr[0], y_int_arr[0], ny_arr[0],
+            x_pre, y_pre_arr[0], tol, ppm_val,
+            &out[0]);
+    }
+
+    double xsum = 0.0;
+    for (int i = 0; i < nx; i++) xsum += x_int[i];
+    if (nx == 0 || xsum == 0.0) {
+        int failures = 0;
+        for (int k = 0; k < n_lib; k++) {
+            if (!y_mz_arr[k] || !y_int_arr[k] || ny_arr[k] < 0) {
+                failures++;
+                continue;
+            }
+            out[k].score = 0.0;
+            out[k].matches = 0;
+            out[k].score_forward = 0.0;
+            out[k].score_reverse = 0.0;
+        }
+        return failures ? -1 : 0;
+    }
+
+    double inv_sx = 1.0 / sqrt(xsum);
+    const double eps_tol = sqrt(DBL_EPSILON);
+    double stack_x_tol[512];
+    double stack_scaled_x[512];
+    double *heap_buf = NULL;
+    double *pre_x_tol = stack_x_tol;
+    double *pre_scaled_x = stack_scaled_x;
+    if (nx > 512) {
+        heap_buf = (double *) xmalloc((size_t) nx * 2u * sizeof(double));
+        if (!heap_buf) return -1;
+        pre_x_tol = heap_buf;
+        pre_scaled_x = heap_buf + nx;
+    }
+    for (int i = 0; i < nx; i++) {
+        pre_x_tol[i] = tol + ppm_val * x_mz[i] * 1e-6 + eps_tol;
+        pre_scaled_x[i] = sqrt(x_int[i]) * inv_sx;
+    }
 
     int failures = 0;
     #ifdef _OPENMP
     #pragma omp parallel for schedule(dynamic) reduction(+:failures) if(n_lib > 1)
     #endif
     for (int k = 0; k < n_lib; k++) {
-        int rc = gnps_chain_dp_core_api(
+        int rc = gnps_chain_dp_pair_prepared(
             x_mz, x_int, nx,
             y_mz_arr[k], y_int_arr[k], ny_arr[k],
             x_pre, y_pre_arr[k], tol, ppm_val,
+            xsum, inv_sx, pre_x_tol, pre_scaled_x,
             &out[k]);
         if (rc != 0) failures++;
     }
+    free(heap_buf);
     return failures ? -1 : 0;
 }
 
@@ -1035,65 +1135,15 @@ int gnps_aligned_core_api(
     free(keep_yin);
 
     size_t N1 = (size_t) (N + 1);
-    size_t buf_sz = N1 * 2 * sizeof(double)
-                    + N1 * 2 * sizeof(int)
-                    + N1 * sizeof(double)
-                    + N1 * sizeof(int);
+    size_t buf_sz = N1 * 3 * sizeof(double) + N1 * 3 * sizeof(int);
     char *hbuf = (char *) xmalloc(buf_sz);
     if (!hbuf) {
         free(sm);
         return -1;
     }
 
-    double *u = (double *) hbuf;
-    double *v = u + N1;
-    int *p = (int *) (v + N1);
-    int *way = p + (int) N1;
-    double *minv = (double *) (way + (int) N1);
-    int *used = (int *) (minv + N1);
-
-    memset(u, 0, N1 * sizeof(double));
-    memset(v, 0, N1 * sizeof(double));
-    memset(p, 0, N1 * sizeof(int));
-
-    for (int i = 1; i <= N; i++) {
-        p[0] = i;
-        int j0 = 0;
-        for (int j = 0; j <= N; j++) {
-            minv[j] = DBL_MAX;
-            used[j] = 0;
-        }
-        do {
-            used[j0] = 1;
-            int i0 = p[j0], j1 = 0;
-            double delta = DBL_MAX;
-            for (int j = 1; j <= N; j++) {
-                if (used[j]) continue;
-                double cur = -sm[(size_t) (i0 - 1) * (size_t) N + (size_t) (j - 1)]
-                             - u[i0] - v[j];
-                if (cur < minv[j]) {
-                    minv[j] = cur;
-                    way[j] = j0;
-                }
-                if (minv[j] < delta) {
-                    delta = minv[j];
-                    j1 = j;
-                }
-            }
-            for (int j = 0; j <= N; j++) {
-                if (used[j]) {
-                    u[p[j]] += delta;
-                    v[j] -= delta;
-                } else { minv[j] -= delta; }
-            }
-            j0 = j1;
-        } while (p[j0] != 0);
-        do {
-            int j1 = way[j0];
-            p[j0] = p[j1];
-            j0 = j1;
-        } while (j0);
-    }
+    int *p = NULL;
+    solve_hungarian_max_square(sm, N, hbuf, &p);
 
     double total = 0.0;
     int matched = 0;
@@ -1442,6 +1492,9 @@ SEXP C_gnps_chain_dp_batch(SEXP x, SEXP xPrecursorMz,
     double x_pre = asReal(xPrecursorMz);
     double tol = asReal(tolerance), ppm_val = asReal(ppm);
 
+    if (!isfinite(tol) || !isfinite(ppm_val) || tol < 0.0 || ppm_val < 0.0)
+        error("gnps_chain_dp_batch_core_api failed");
+
     int n_lib = LENGTH(y_list);
     if (LENGTH(yPrecursorMz) != n_lib)
         error("yPrecursorMz must have one entry per y_list element");
@@ -1479,10 +1532,12 @@ SEXP C_gnps_chain_dp_batch(SEXP x, SEXP xPrecursorMz,
     SEXP out = PROTECT(allocMatrix(REALSXP, n_lib, 4));
     double *o = REAL(out);
     for (int k = 0; k < n_lib; k++) {
-        o[k] = results[k].score;
-        o[k + n_lib] = (double) results[k].matches;
-        o[k + 2 * n_lib] = results[k].score_forward;
-        o[k + 3 * n_lib] = results[k].score_reverse;
+        size_t sk = (size_t) k;
+        size_t sn = (size_t) n_lib;
+        o[sk] = results[k].score;
+        o[sk + sn] = (double) results[k].matches;
+        o[sk + 2 * sn] = results[k].score_forward;
+        o[sk + 3 * sn] = results[k].score_reverse;
     }
     UNPROTECT(1);
     return out;
