@@ -717,3 +717,142 @@ test_that("C wrappers handle integer coercions, Hungarian edges, and MGF peak ed
     "number of rows"
   )
 })
+
+test_that("gnps_chain_dp_batch_wrapper matches single-pair results and validates params", {
+  q <- cbind(mz = c(100.0, 150.0, 200.0), intensity = c(100.0, 60.0, 40.0))
+  libs <- list(
+    # Direct match
+    cbind(mz = c(100.002, 150.001, 250.0), intensity = c(90.0, 55.0, 30.0)),
+    # Shifted match (precursor diff = 20)
+    cbind(mz = c(120.001, 170.002), intensity = c(80.0, 50.0)),
+    # Conflict cluster triggering Hungarian (direct + shifted on same library peak)
+    cbind(mz = c(100.0, 120.0, 150.0), intensity = c(50.0, 80.0, 40.0)),
+    # Empty library spectrum
+    matrix(numeric(0), ncol = 2L)
+  )
+  lib_pre <- c(300.0, 320.0, 320.0, 300.0)
+
+  batch_res <- gnps_chain_dp_batch_wrapper(
+    x = q,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_identical(dim(batch_res), c(4L, 4L))
+
+  for (k in seq_along(libs)) {
+    single_res <- gnps_chain_dp_wrapper(
+      x = q,
+      y = libs[[k]],
+      xPrecursorMz = 300.0,
+      yPrecursorMz = lib_pre[[k]],
+      tolerance = 0.01,
+      ppm = 10,
+      matchedPeaksCount = TRUE
+    )
+    expect_equal(batch_res[k, ], single_res, tolerance = 1e-15)
+  }
+
+  # Empty query and zero-intensity query return all zeros across batch
+  q_empty <- matrix(numeric(0), ncol = 2L)
+  res_empty <- gnps_chain_dp_batch_wrapper(
+    x = q_empty,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_identical(res_empty, matrix(0, nrow = 4L, ncol = 4L))
+
+  q_zero <- cbind(mz = c(100.0, 200.0), intensity = c(0.0, 0.0))
+  res_zero <- gnps_chain_dp_batch_wrapper(
+    x = q_zero,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_identical(res_zero, matrix(0, nrow = 4L, ncol = 4L))
+
+  # Rejects invalid tolerance/ppm even when y_list is empty
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      x = q,
+      xPrecursorMz = 300.0,
+      y_list = list(),
+      yPrecursorMz = numeric(0),
+      tolerance = -0.01,
+      ppm = 10
+    )
+  )
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      x = q,
+      xPrecursorMz = 300.0,
+      y_list = list(),
+      yPrecursorMz = numeric(0),
+      tolerance = 0.01,
+      ppm = NaN
+    )
+  )
+
+  # Heap fallback branch (nx > 512) and n_lib == 1 fast path match single-pair
+  q_big <- cbind(mz = 100.0 + seq_len(600L), intensity = seq_len(600L) * 1.0)
+  lib_big <- cbind(
+    mz = 100.0 + seq_len(300L) * 2.0 + 0.002,
+    intensity = seq_len(300L) * 1.5
+  )
+  res_big <- gnps_chain_dp_batch_wrapper(
+    x = q_big,
+    xPrecursorMz = 800.0,
+    y_list = list(lib_big, q_big),
+    yPrecursorMz = c(800.0, 800.0),
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_equal(
+    res_big[1L, ],
+    gnps_chain_dp_wrapper(
+      q_big,
+      lib_big,
+      800.0,
+      800.0,
+      0.01,
+      10,
+      matchedPeaksCount = TRUE
+    ),
+    tolerance = 1e-15
+  )
+  expect_equal(res_big[2L, 1L], 1.0, tolerance = 1e-12)
+
+  res_one <- gnps_chain_dp_batch_wrapper(
+    x = q_big,
+    xPrecursorMz = 800.0,
+    y_list = list(lib_big),
+    yPrecursorMz = 800.0,
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_equal(res_one[1L, ], res_big[1L, ], tolerance = 1e-15)
+})
+
+test_that("gnps_chain_dp_wrapper handles shifted-only underflowed pairs without OOB reads", {
+  sp_x <- cbind(mz = c(100.0, 200.0), intensity = c(1e-250, 1e200))
+  sp_y <- cbind(mz = c(110.0, 200.0), intensity = c(1e-250, 1e200))
+  res <- gnps_chain_dp_wrapper(
+    x = sp_x,
+    y = sp_y,
+    xPrecursorMz = 300.0,
+    yPrecursorMz = 310.0,
+    tolerance = 0.01,
+    ppm = 10,
+    matchedPeaksCount = TRUE
+  )
+  expect_true(all(is.finite(res)))
+  expect_equal(res[[1L]], 1.0, tolerance = 1e-12)
+  expect_equal(res[[2L]], 1.0, tolerance = 1e-12)
+})
