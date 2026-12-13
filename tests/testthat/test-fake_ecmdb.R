@@ -89,8 +89,10 @@ test_that("fake_ecmdb calls fallback zip when system zip command fails", {
 })
 
 test_that("fake_ecmdb errors when temporary archive cannot be moved", {
-  withr::local_dir(tempdir())
-  temp_file <- withr::local_tempfile(fileext = ".json.zip")
+  work_dir <- withr::local_tempdir()
+  withr::local_dir(work_dir)
+  temp_file <- file.path(work_dir, "test_ecmdb.json.zip")
+  expected_tmp <- sub(".zip", "", basename(temp_file), fixed = TRUE)
 
   expect_error(
     with_mocked_bindings(
@@ -102,4 +104,5 @@ test_that("fake_ecmdb errors when temporary archive cannot be moved", {
     ),
     class = "tima_runtime_error"
   )
+  expect_false(file.exists(expected_tmp))
 })
