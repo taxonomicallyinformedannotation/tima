@@ -11,8 +11,8 @@
   # Use findInterval for fast binary search on the pre-sorted vector
   lower_bounds <- query_mz - tolerances
   upper_bounds <- query_mz + tolerances
-  low_idx <- findInterval(lower_bounds, lib_mz_sorted)
-  high_idx <- findInterval(upper_bounds, lib_mz_sorted, rightmost.closed = TRUE)
+  low_idx <- findInterval(lower_bounds, lib_mz_sorted, left.open = TRUE)
+  high_idx <- findInterval(upper_bounds, lib_mz_sorted, left.open = FALSE)
 
   sum(high_idx > low_idx)
 }
@@ -143,7 +143,11 @@ calculate_entropy_and_similarity <- function(
 
   use_gnps <- (method == "gnps")
   use_gnps_batch <- use_gnps && compute_forward_reverse
-  lib_mz_sorted_list <- if (!use_gnps_batch) vector("list", n_lib) else NULL
+  lib_mz_sorted_list <- if (!use_gnps_batch) {
+    new.env(hash = TRUE, parent = emptyenv())
+  } else {
+    NULL
+  }
 
   windows <- .compute_precursor_windows(
     approx = approx,
@@ -516,10 +520,12 @@ calculate_entropy_and_similarity <- function(
         dalton = dalton,
         ppm = ppm
       ))
-      lib_mz_sorted <- lib_mz_sorted_list[[lib_idx]]
+      lib_key <- as.character(lib_idx)
+      lib_mz_sorted <- lib_mz_sorted_list[[lib_key]]
       if (is.null(lib_mz_sorted)) {
         mz_col <- lib_spectrum[, 1L]
         lib_mz_sorted <- if (is.unsorted(mz_col)) sort(mz_col) else mz_col
+        lib_mz_sorted_list[[lib_key]] <- lib_mz_sorted
       }
       mc_val <- .count_matched_peaks(q_mz, lib_mz_sorted, dalton, ppm)
 

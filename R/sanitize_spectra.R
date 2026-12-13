@@ -211,8 +211,9 @@ sanitize_spectra <- function(
         return(0)
       }
       intensities <- peak_matrix[, 2L]
-      if (anyNA(intensities)) {
-        intensities <- intensities[!is.nan(intensities) & !is.na(intensities)]
+      fin <- is.finite(intensities)
+      if (!all(fin)) {
+        intensities <- intensities[fin]
         if (length(intensities) == 0L) {
           return(0)
         }
@@ -230,12 +231,14 @@ sanitize_spectra <- function(
 }
 
 .strip_nan_peak_rows <- function(peak_matrix) {
-  if (is.null(peak_matrix) || nrow(peak_matrix) == 0L || !anyNA(peak_matrix)) {
+  if (is.null(peak_matrix) || nrow(peak_matrix) == 0L) {
     return(peak_matrix)
   }
-  has_nan <- is.nan(peak_matrix[, 1]) | is.nan(peak_matrix[, 2])
-  if (any(has_nan)) {
-    return(peak_matrix[!has_nan, , drop = FALSE])
+  mz <- peak_matrix[, 1L]
+  int <- peak_matrix[, 2L]
+  bad <- is.nan(mz) | is.nan(int) | is.infinite(mz) | is.infinite(int)
+  if (any(bad)) {
+    return(peak_matrix[!bad, , drop = FALSE])
   }
   peak_matrix
 }

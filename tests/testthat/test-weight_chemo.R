@@ -546,3 +546,48 @@ test_that("weight_chemo matches $-delimited multi-token predictions without subs
     0.4
   )
 })
+
+test_that("weight_chemo sparse key path matches dense LUT when n_uc * n_uf > 1e6", {
+  n_rows <- 1001L
+  f_vals <- paste0("C_", seq_len(n_rows))
+  c_vals <- paste0("C_", seq_len(n_rows))
+  c_vals[n_rows] <- "C_MISMATCH"
+  annot_big <- tidytable::tidytable(
+    feature_id = paste0("F", seq_len(n_rows)),
+    candidate_structure_inchikey_connectivity_layer = paste0(
+      "IK",
+      seq_len(n_rows)
+    ),
+    score_biological = rep(0.5, n_rows),
+    candidate_score_pseudo_initial = rep(0.5, n_rows),
+    feature_pred_tax_cla_01kin_val = f_vals,
+    feature_pred_tax_cla_02sup_val = rep(NA_character_, n_rows),
+    feature_pred_tax_cla_03cla_val = rep(NA_character_, n_rows),
+    feature_pred_tax_cla_04dirpar_val = rep(NA_character_, n_rows),
+    feature_pred_tax_npc_01pat_val = rep(NA_character_, n_rows),
+    feature_pred_tax_npc_02sup_val = rep(NA_character_, n_rows),
+    feature_pred_tax_npc_03cla_val = rep(NA_character_, n_rows),
+    candidate_structure_tax_cla_01kin = c_vals,
+    candidate_structure_tax_cla_02sup = rep(NA_character_, n_rows),
+    candidate_structure_tax_cla_03cla = rep(NA_character_, n_rows),
+    candidate_structure_tax_cla_04dirpar = rep(NA_character_, n_rows),
+    candidate_structure_tax_npc_01pat = rep(NA_character_, n_rows),
+    candidate_structure_tax_npc_02sup = rep(NA_character_, n_rows),
+    candidate_structure_tax_npc_03cla = rep(NA_character_, n_rows),
+    feature_pred_tax_cla_01kin_score = rep(NA_real_, n_rows),
+    feature_pred_tax_cla_02sup_score = rep(NA_real_, n_rows),
+    feature_pred_tax_cla_03cla_score = rep(NA_real_, n_rows),
+    feature_pred_tax_cla_04dirpar_score = rep(NA_real_, n_rows),
+    feature_pred_tax_npc_01pat_score = rep(NA_real_, n_rows),
+    feature_pred_tax_npc_02sup_score = rep(NA_real_, n_rows),
+    feature_pred_tax_npc_03cla_score = rep(NA_real_, n_rows)
+  )
+  res_big <- call_weight_chemo(
+    annot_big,
+    weight_spectral = 0,
+    weight_biological = 0,
+    weight_chemical = 1
+  )
+  expect_equal(res_big$score_chemical[1L], 0.1)
+  expect_equal(res_big$score_chemical[n_rows], 0)
+})

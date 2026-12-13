@@ -461,3 +461,17 @@ test_that("sanitize_spectra drops zero-intensity peaks for any cutoff", {
     expect_true(all(Spectra::intensity(out)[[1L]] > 0))
   }
 })
+
+test_that(".compute_dynamic_thresholds and .strip_nan_peak_rows guard Inf/-Inf peaks", {
+  pm_inf <- cbind(mz = c(100, Inf, 200, 300), intensity = c(10, 20, -Inf, 40))
+  stripped <- .strip_nan_peak_rows(pm_inf)
+  expect_identical(nrow(stripped), 2L)
+  expect_true(all(is.finite(stripped)))
+
+  th_inf <- .compute_dynamic_thresholds(list(
+    pm_inf,
+    cbind(mz = 100, intensity = Inf)
+  ))
+  expect_true(all(is.finite(th_inf)))
+  expect_identical(th_inf[[2L]], 0)
+})

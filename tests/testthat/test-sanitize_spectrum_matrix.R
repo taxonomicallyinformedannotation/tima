@@ -184,3 +184,17 @@ test_that("sanitize_spectrum_matrix and is_spectrum_sanitized apply ppm toleranc
   expect_equal(nrow(merged), 1L)
   expect_equal(merged[1L, "intensity"] |> unname(), 40)
 })
+
+test_that("integer-storage spectra fail is_spectrum_sanitized and become double after sanitization", {
+  sp_int <- matrix(c(100L, 200L, 10L, 20L), ncol = 2L)
+  expect_false(is_spectrum_sanitized(sp_int))
+  out <- sanitize_spectrum_matrix(sp_int)
+  expect_type(out, "double")
+  expect_true(is_spectrum_sanitized(out))
+
+  sp0_int <- matrix(integer(0L), nrow = 0L, ncol = 2L)
+  expect_false(is_spectrum_sanitized(sp0_int))
+  out0 <- sanitize_spectrum_matrix(sp0_int)
+  expect_type(out0, "double")
+  expect_true(is_spectrum_sanitized(out0))
+})

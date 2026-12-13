@@ -25,7 +25,7 @@ is_spectrum_sanitized <- function(spectrum, tolerance = 0.01, ppm = 10) {
       if (is.null(spectrum)) {
         return(TRUE)
       }
-      if (!is.matrix(spectrum) || !is.numeric(spectrum)) {
+      if (!is.matrix(spectrum) || !is.double(spectrum)) {
         return(FALSE)
       }
       if (ncol(spectrum) < 2L) {
@@ -90,8 +90,18 @@ is_spectrum_sanitized <- function(spectrum, tolerance = 0.01, ppm = 10) {
 #'
 #' @keywords internal
 sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
-  if (!is.matrix(spectrum) || nrow(spectrum) == 0L) {
+  if (!is.matrix(spectrum)) {
     return(spectrum)
+  }
+  if (nrow(spectrum) == 0L) {
+    if (is.double(spectrum)) {
+      return(spectrum)
+    }
+    return(matrix(
+      numeric(0L),
+      ncol = 2L,
+      dimnames = list(NULL, c("mz", "intensity"))
+    ))
   }
   if (!is.numeric(spectrum) || ncol(spectrum) < 2L) {
     return(matrix(
@@ -101,8 +111,8 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
     ))
   }
 
-  mz <- spectrum[, 1L]
-  int <- spectrum[, 2L]
+  mz <- as.double(spectrum[, 1L])
+  int <- as.double(spectrum[, 2L])
 
   # 1. Remove NaN/NA rows and non-positive intensities
   valid <- is.finite(mz) & is.finite(int) & (int > 0)
