@@ -47,7 +47,7 @@ Named list with paths: \verb{$features} (always set), \verb{$spectra} and
 export step is skipped).
 }
 \description{
-Parses mzTab-M plain-text files (v2.0.0–M) and exports
+Parses mzTab-M plain-text files (v2.0.0–M / v2.1.0–M) and exports
 TIMA-ready feature, optional spectra (MGF), and optional metadata tables.
 }
 \details{

@@ -898,3 +898,28 @@ test_that(".extract_mgf_format_peaks returns empty output on missing, empty, or 
   expect_identical(res_nonfin$peak_vals, character(0))
   expect_identical(res_nonfin$peak_ids, integer(0))
 })
+
+test_that(".mztab_to_features coerces non-numeric abundance placeholders without warning", {
+  tabs <- list(
+    metadata = tidytable::tidytable(key = character(0), value = character(0)),
+    sml = tidytable::tidytable(
+      SML_ID = c("1", "2"),
+      exp_mass_to_charge = c("150.1", "250.2"),
+      retention_time_in_minutes = c("1.0", "2.0"),
+      adduct_ions = c("[M+H]+", "[M+H]+"),
+      `abundance_assay[1]` = c("1234.5", "not_a_number")
+    ),
+    smf = tidytable::tidytable()
+  )
+  expect_warning(
+    feat <- .mztab_to_features(
+      tabs = tabs,
+      name_features = "feature_id",
+      name_rt = "rt",
+      name_mz = "mz",
+      name_adduct = "adduct"
+    ),
+    NA
+  )
+  expect_identical(feat[["abundance_assay[1]"]], c(1234.5, NA_real_))
+})

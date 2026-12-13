@@ -234,27 +234,6 @@
     )
   }
 
-  rm(
-    list = intersect(
-      c(
-        "first_rows",
-        "feature_id_vals",
-        "valid_feature",
-        "feature_ids",
-        "first_idx",
-        "canonical_feat_cols",
-        "feature_level_passthrough",
-        "extra_feat_cols",
-        "col",
-        "val",
-        "base_name",
-        "out_name",
-        "idx"
-      ),
-      ls()
-    )
-  )
-
   smf_canonical
 }
 
@@ -707,8 +686,7 @@
     ord <- match(seq_len(n_fids), fid_idx)
     sr <- .mztab_sml_score_and_reliability(
       score_raw = score_raw[ord],
-      methods = method_vec[ord],
-      n_fids = n_fids
+      methods = method_vec[ord]
     )
     icm_col <- ifelse(sr$score_val == "null", "null", best_icm_param)
     return(data.frame(
@@ -797,7 +775,7 @@
 }
 
 #' @noRd
-.mztab_sml_score_and_reliability <- function(score_raw, methods, n_fids) {
+.mztab_sml_score_and_reliability <- function(score_raw, methods) {
   best_score <- score_raw
   best_score[!is.finite(best_score)] <- NA_real_
   score_val <- .mztab_format_decimal(best_score, digits = 6L)
@@ -859,8 +837,7 @@
   best_idx <- ord[!duplicated(fid_ord)]
   sr <- .mztab_sml_score_and_reliability(
     score_raw = score_raw[best_idx],
-    methods = method_vec[best_idx],
-    n_fids = n_fids
+    methods = method_vec[best_idx]
   )
 
   out_db <- db_vec[best_idx]
