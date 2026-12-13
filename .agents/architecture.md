@@ -19,10 +19,11 @@
 
 ## C Extension and Spectral Preconditions
 
-- Registration: `src/init.c` exposes four `.Call()` symbols (`C_join_gnps`,
-  `C_gnps`, `C_gnps_chain_dp`, `C_gnps_chain_dp_batch`) declared in `src/tima.h`
-  with `R_NO_REMAP`, `R_useDynamicSymbols(dll, FALSE)`, and
-  `R_forceSymbols(dll, TRUE)`.
+- Registration: `src/init.c` exposes six `.Call()` symbols (`C_join_gnps`,
+  `C_gnps`, `C_gnps_chain_dp`, `C_gnps_chain_dp_batch`, `C_hungarian_max_weight`
+  from `src/hungarian.c`, and `C_parse_mgf_peaks` from `src/mgf_peaks.c`)
+  declared in `src/tima.h` with `R_NO_REMAP`, `R_useDynamicSymbols(dll, FALSE)`,
+  and `R_forceSymbols(dll, TRUE)`.
 - R boundary: all `.Call()` wrappers belong in `R/c_wrappers.R`.
 - Chain-DP precondition (`src/gnps.c`): matching assumes each spectrum has at
   most one direct and one shifted match per peak, so inputs must have finite
