@@ -13,7 +13,7 @@
   Because `inst/tests/testthat/` is installed into the package library for
   `shinytest2`, `test_package("tima")` resolves
   `system.file("tests", "testthat", package = "tima")` to `inst/tests/testthat/`
-  and skips all 158 files in `tests/testthat/`.
+  and skips all 163 files in `tests/testthat/`.
 - Trailing CLI argument collision: `Rscript --vanilla -e '...' file.R` passes
   `file.R` into `commandArgs(trailingOnly = TRUE)`, which `get_params()` reads
   via `docopt`. Keep filenames inside the `-e` expression.
@@ -51,8 +51,22 @@
   and non-character inputs) and collapses platform binary strings such as
   `mac.binary.*` and `win.binary` to `"binary"` before delegating to
   `.install_packages()`.
+- `nchar(NA_character_) == 0L` evaluates to `NA` and triggers
+  `missing value where TRUE/FALSE needed` inside `if (...)` conditions; always
+  check `is.na(x)` before `nchar(x)` or delegate to `validate_character()` /
+  `.assert_single_char()`.
+- `dir.create(..., showWarnings = FALSE)` returns `FALSE` on failure without
+  raising an error; always inspect its return value alongside `dir.exists()`.
 - `inst/python/process_smiles.py`: imports `chembl_structure_pipeline`, which is
   not guaranteed to be installed in system Python outside the configured
   `reticulate`/Conda environment. Static lint passes via
   `ruff check inst/python`, while live execution requires a Python environment
   containing `chembl_structure_pipeline`.
+- C-level `C_gnps*` kernels read `REAL()` pointers, so spectrum matrices must be
+  double storage (`is.double()`), not `integer`. `is_spectrum_sanitized()`
+  enforces `is.double()`, and `sanitize_spectrum_matrix()` coerces numeric
+  inputs to `double` (and `create_edges()` inspects `>= 1`-peak matrices).
+- `.count_matched_peaks()` must call
+  `findInterval(lower_bounds, ..., left.open = TRUE)` and
+  `findInterval(upper_bounds, ..., left.open = FALSE)` so library peaks falling
+  exactly on `query_mz - tol` are counted inside `[lower, upper]`.
