@@ -27,6 +27,7 @@
   label
 ) {
   writeLines(content, fake_export)
+  on.exit(unlink(fake_export), add = TRUE)
 
   zip_result <- zip_cmd(export = export, fake_export = fake_export)
 
@@ -49,8 +50,6 @@
       )
     }
   }
-
-  unlink(fake_export)
 
   log_debug("Created fake %s file at: %s", label, export)
   export

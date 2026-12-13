@@ -348,3 +348,19 @@ test_that(".get_sirius_zip_names caches and returns identical archive member lis
   expect_identical(names1, names2)
   expect_true(any(grepl("structure\\.tsv$", names1)))
 })
+
+test_that(".read_sirius_tabular closes connection when readLines fails", {
+  tf <- withr::local_tempfile(fileext = ".tsv")
+  writeLines("a\tb\n1\t2", tf)
+  con <- file(tf, open = "r")
+
+  expect_error(
+    with_mocked_bindings(
+      readLines = function(...) stop("simulated read error"),
+      .package = "base",
+      .read_sirius_tabular(con)
+    ),
+    "simulated read error"
+  )
+  expect_false(isTRUE(tryCatch(isOpen(con), error = function(...) FALSE)))
+})

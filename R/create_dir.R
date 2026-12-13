@@ -80,9 +80,14 @@ ensure_directory_exists <- function(dir_path) {
 
   created <- tryCatch(
     {
-      dir.create(dir_path, recursive = TRUE, showWarnings = FALSE)
-      log_debug("Created directory: %s", dir_path)
-      TRUE
+      ok <- dir.create(dir_path, recursive = TRUE, showWarnings = FALSE)
+      if (isTRUE(ok) || dir.exists(dir_path)) {
+        log_debug("Created directory: %s", dir_path)
+        TRUE
+      } else {
+        log_error("Failed to create directory: %s", dir_path)
+        FALSE
+      }
     },
     error = function(e) {
       log_error("Failed to create directory: %s", dir_path)

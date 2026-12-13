@@ -322,8 +322,10 @@ prepare_annotations_sirius <-
     data.table::setnames(dt, make.names(names(dt), unique = TRUE))
     return(tidytable::as_tidytable(dt))
   }
+  if (inherits(con, "connection")) {
+    on.exit(try(close(con), silent = TRUE), add = TRUE)
+  }
   lines <- readLines(con, warn = FALSE)
-  try(close(con), silent = TRUE)
   non_empty <- lines[nzchar(lines)]
   if (length(non_empty) == 0L) {
     stop("first five rows are empty", call. = FALSE)

@@ -65,6 +65,13 @@ test_that("extract_directory_path, ensure_directory_exists, verify_directory_wri
   expect_s3_class(err, "tima_runtime_error")
   expect_match(conditionMessage(err), "could not create directory")
 
+  blocking_file <- file.path(tmp_dir, "regular_file")
+  writeLines("x", blocking_file)
+  expect_error(
+    ensure_directory_exists(file.path(blocking_file, "child")),
+    class = "tima_runtime_error"
+  )
+
   # 3. verify_directory_writable returns FALSE for missing dir and when writeLines fails
   expect_false(verify_directory_writable(file.path(tmp_dir, "missing_dir")))
   expect_true(verify_directory_writable(existing))
