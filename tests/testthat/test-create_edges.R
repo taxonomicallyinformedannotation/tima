@@ -577,3 +577,22 @@ test_that("create_edges handles scalar calculate_similarity return values", {
   expect_identical(out$score[[1L]], 0.85)
   expect_identical(out$matched_peaks[[1L]], 0L)
 })
+
+test_that("create_edges sanitizes 1-peak integer-storage spectra before C scoring", {
+  sp_int <- matrix(c(150L, 100L), ncol = 2L)
+  colnames(sp_int) <- c("mz", "intensity")
+  out <- create_edges(
+    frags = list(sp_int, sp_int),
+    nspecs = 2L,
+    precs = c(200, 200),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L,
+    assume_sanitized = FALSE
+  )
+  expect_identical(nrow(out), 1L)
+  expect_equal(out$score[[1L]], 1.0, tolerance = 1e-12)
+  expect_identical(out$matched_peaks[[1L]], 1L)
+})

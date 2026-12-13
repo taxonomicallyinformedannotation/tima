@@ -131,7 +131,7 @@ create_edges <- function(
       frags,
       function(sp) {
         is.matrix(sp) &&
-          nrow(sp) >= 2L &&
+          nrow(sp) >= 1L &&
           !is_spectrum_sanitized(
             sp,
             tolerance = ms2_tolerance,

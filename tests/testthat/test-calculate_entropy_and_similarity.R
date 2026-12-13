@@ -669,3 +669,44 @@ test_that(".score_query_gnps_batch falls back to pairwise scoring when batch C c
   expect_identical(res$lib_pos, 1L)
   expect_equal(res$candidate_score_similarity[[1L]], 1.0, tolerance = 1e-12)
 })
+
+test_that(".count_matched_peaks includes exact lower and upper tolerance boundaries", {
+  lib_mz <- c(99.99, 100.01, 200.0)
+  expect_identical(
+    .count_matched_peaks(
+      query_mz = c(100.0, 200.0),
+      lib_mz_sorted = lib_mz,
+      dalton = 0.01,
+      ppm = 0
+    ),
+    2L
+  )
+  # Exact single-peak lower boundary: 100.0 - 0.01 = 99.99
+  expect_identical(
+    .count_matched_peaks(
+      query_mz = 100.0,
+      lib_mz_sorted = 99.99,
+      dalton = 0.01,
+      ppm = 0
+    ),
+    1L
+  )
+  # Multiple queries hitting same library spectra exercise cached sorted m/z env
+  out_pair <- calculate_entropy_and_similarity(
+    lib_ids = c(10L, 20L),
+    lib_precursors = c(61.0, 61.0),
+    lib_spectra = list(
+      cbind(mz = c(60, 45), intensity = c(0.7, 0.3)),
+      sp_ethane
+    ),
+    query_ids = c(1L, 2L),
+    query_precursors = c(61.0, 61.0),
+    query_spectra = list(sp_acetic, sp_acetic),
+    method = "cosine",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = FALSE
+  )
+  expect_true(all(out_pair$candidate_count_similarity_peaks_matched == 2L))
+})

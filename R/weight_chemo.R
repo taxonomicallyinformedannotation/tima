@@ -216,9 +216,15 @@ weight_chemo <- function(
           if (length(valid_idx) > 0L) {
             c_sub_id <- c_id[valid_idx]
             f_sub_id <- f_id[valid_idx]
-            match_lut <- logical(n_uc * n_uf)
-            match_lut[(tok_c_id - 1L) * n_uf + tok_f_id] <- TRUE
-            hit <- match_lut[(c_sub_id - 1L) * n_uf + f_sub_id]
+            if (as.double(n_uc) * as.double(n_uf) <= 1e6) {
+              match_lut <- logical(n_uc * n_uf)
+              match_lut[(tok_c_id - 1L) * n_uf + tok_f_id] <- TRUE
+              hit <- match_lut[(c_sub_id - 1L) * n_uf + f_sub_id]
+            } else {
+              tok_keys <- (as.double(tok_c_id) - 1) * n_uf + tok_f_id
+              query_keys <- (as.double(c_sub_id) - 1) * n_uf + f_sub_id
+              hit <- !is.na(fastmatch::fmatch(query_keys, tok_keys))
+            }
             if (any(hit)) {
               w_val <- as.numeric(lvl$weight)
               hit_idx <- valid_idx[hit]
