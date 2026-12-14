@@ -921,3 +921,165 @@ test_that("write_mztab enriches unannotated base_mztab in place preserving abund
   expect_true(grepl("IK:WQZGKKKJIJFFOK", grep("^SML\t", lines, value = TRUE)))
   expect_true(grepl("^SMF\t1\t1\t", grep("^SMF\t", lines, value = TRUE)))
 })
+
+test_that("mztab merge helpers handle legacy SML columns, placeholder abundances, missing ICM, col ordering, SMF enrichment, SME fallback, and pipe remap", {
+  merge_tables <- get(".mztab_merge_tables", envir = asNamespace("tima"))
+  order_cols <- get(".mztab_order_merged_cols", envir = asNamespace("tima"))
+  merge_smf <- get(".mztab_merge_smf_rows", envir = asNamespace("tima"))
+  refresh_refs <- get(
+    ".mztab_refresh_smf_sme_refs",
+    envir = asNamespace("tima")
+  )
+  remap_refs <- get(".mztab_remap_ref_ids", envir = asNamespace("tima"))
+
+  base <- list(
+    sml = data.frame(
+      SML_ID = "1",
+      SMF_ID_REFS = "1",
+      database_identifier = "IK:AAA",
+      chemical_formula = "CH4",
+      smiles = "C",
+      inchi = "null",
+      chemical_name = "Methane",
+      uri = "null",
+      theoretical_neutral_mass = "16.0313",
+      adduct_ions = "[M+H]1+",
+      reliability = "3",
+      best_id_confidence_measure = "[MS, MS:1001153, search engine score, ]",
+      best_id_evidence_value = "0.5",
+      `abundance_assay[2]` = "100",
+      stringsAsFactors = FALSE,
+      check.names = FALSE
+    ),
+    smf = data.frame(
+      SMF_ID = "1",
+      SME_ID_REFS = "1",
+      SME_ID_REF_ambiguity_code = "null",
+      adduct_ion = "[M+H]1+",
+      isotopomer = "null",
+      exp_mass_to_charge = "17.0386",
+      charge = "1",
+      retention_time_in_seconds = "60",
+      retention_time_in_seconds_start = "null",
+      retention_time_in_seconds_end = "null",
+      stringsAsFactors = FALSE,
+      check.names = FALSE
+    ),
+    sme = data.frame(
+      SME_ID = "1",
+      evidence_input_id = "1",
+      database_identifier = "IK:AAA",
+      chemical_formula = "CH4",
+      smiles = "C",
+      inchi = "null",
+      chemical_name = "Methane",
+      uri = "null",
+      derivatized_form = "null",
+      adduct_ion = "[M+H]1+",
+      exp_mass_to_charge = "17.0386",
+      charge = "1",
+      theoretical_mass_to_charge = "17.0386",
+      spectra_ref = "ms_run[1]:scan=1",
+      identification_method = "[, , TIMA, ]",
+      rank = "1",
+      stringsAsFactors = FALSE,
+      check.names = FALSE
+    )
+  )
+  sml_new <- data.frame(
+    SML_ID = "1",
+    SMF_ID_REFS = "1",
+    database_identifier = "IK:BBB",
+    chemical_formula = "C2H6",
+    smiles = "CC",
+    inchi = "null",
+    chemical_name = "Ethane",
+    uri = "null",
+    theoretical_neutral_mass = "30.047",
+    adduct_ions = "[M+H]1+",
+    reliability = "3",
+    best_id_confidence_measure = "[MS, MS:1001153, search engine score, ]",
+    best_id_confidence_value = "0.8",
+    `abundance_assay[1]` = "null",
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  smf_new <- base$smf
+  smf_new$exp_mass_to_charge <- "31.054"
+  smf_new$retention_time_in_seconds <- "120"
+  sme_new <- base$sme
+  sme_new$database_identifier <- "IK:BBB"
+
+  merged <- merge_tables(base, sml_new, smf_new, sme_new)
+  expect_true("best_id_confidence_value" %in% colnames(merged$sml))
+  expect_false("abundance_assay[1]" %in% colnames(merged$sml))
+  expect_true("id_confidence_measure[1]" %in% colnames(merged$sme))
+
+  ordered <- order_cols(c(
+    "SML_ID",
+    "abundance_assay[10]",
+    "abundance_assay[2]",
+    "abundance_study_variable[10]",
+    "abundance_study_variable[2]",
+    "opt_global_x"
+  ))
+  expect_identical(
+    ordered,
+    c(
+      "SML_ID",
+      "abundance_assay[2]",
+      "abundance_assay[10]",
+      "abundance_study_variable[2]",
+      "abundance_study_variable[10]",
+      "opt_global_x"
+    )
+  )
+
+  smf_b <- data.frame(
+    SMF_ID = "F1",
+    exp_mass_to_charge = "100.0",
+    retention_time_in_seconds = "10",
+    adduct_ion = "[M+H]1+",
+    opt_global_note = "null",
+    stringsAsFactors = FALSE
+  )
+  smf_n <- data.frame(
+    SMF_ID = "9",
+    feature_id = "F1",
+    exp_mass_to_charge = "100.01",
+    retention_time_in_seconds = "25",
+    adduct_ion = "[M+H]1+",
+    opt_global_note = "filled",
+    stringsAsFactors = FALSE
+  )
+  smf_m <- merge_smf(smf_b, smf_n)
+  expect_identical(nrow(smf_m$smf), 1L)
+  expect_identical(smf_m$smf$opt_global_note, "filled")
+
+  ref_no_match <- refresh_refs(
+    smf = data.frame(SMF_ID = "1", stringsAsFactors = FALSE),
+    sme = data.frame(
+      SME_ID = "10",
+      evidence_input_id = "999",
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(ref_no_match$SME_ID_REFS, "null")
+
+  ref_dup_sme <- refresh_refs(
+    smf = data.frame(SMF_ID = "1", stringsAsFactors = FALSE),
+    sme = data.frame(
+      SME_ID = c("10", "10"),
+      evidence_input_id = c("1", "1"),
+      database_identifier = c("IK:A", "IK:A"),
+      identification_method = c("M1", "M1"),
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(ref_dup_sme$SME_ID_REFS, "10")
+
+  expect_identical(
+    remap_refs(c("1|2", "2|99"), list("1" = "10", "2" = "20")),
+    c("10|20", "20|99")
+  )
+})

@@ -180,3 +180,10 @@ test_that("transform_score_sirius_csi validates K and scale as scalars", {
     class = "tima_validation_error"
   )
 })
+
+test_that("transform_score_sirius_csi accepts integer vectors", {
+  out_int <- transform_score_sirius_csi(c(-10L, 0L, 10L))
+  out_dbl <- transform_score_sirius_csi(c(-10, 0, 10))
+  expect_type(out_int, "double")
+  expect_equal(out_int, out_dbl)
+})

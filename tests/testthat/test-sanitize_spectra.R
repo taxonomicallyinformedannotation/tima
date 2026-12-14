@@ -475,3 +475,22 @@ test_that(".compute_dynamic_thresholds and .strip_nan_peak_rows guard Inf/-Inf p
   expect_true(all(is.finite(th_inf)))
   expect_identical(th_inf[[2L]], 0)
 })
+
+test_that(".remove_low_noise_and_normalize and .filter_spectra_min_fragments handle NULL peak matrices", {
+  noise_res <- .remove_low_noise_and_normalize(list(
+    NULL,
+    matrix(c(100, 10), ncol = 2)
+  ))
+  expect_identical(noise_res$n_affected, 0L)
+  expect_null(noise_res$peaks[[1L]])
+
+  sp <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L),
+    precursorMz = c(500, 500),
+    mz = I(list(c(100, 200), c(150, 250))),
+    intensity = I(list(c(10, 20), c(30, 40)))
+  ))
+  sp@backend@peaksData[1L] <- list(NULL)
+  filtered <- .filter_spectra_min_fragments(sp, min_fragments = 1L)
+  expect_identical(length(filtered), 1L)
+})

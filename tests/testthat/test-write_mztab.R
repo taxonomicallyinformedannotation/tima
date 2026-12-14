@@ -1733,3 +1733,29 @@ test_that("write_mztab formats spectra_ref to match declared id_format", {
     c("ms_run[1]:scan=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
   )
 })
+
+test_that("write_mztab expands pos/neg polarity abbreviations and treats character(0) optional params as NULL", {
+  td <- withr::local_tempdir()
+  results <- .make_tima_results(td, n_features = 1L, n_candidates = 1L)
+  out_pos <- file.path(td, "pos.mztab")
+  out_neg <- file.path(td, "neg.mztab")
+
+  write_mztab(
+    input = results,
+    output = out_pos,
+    instrument = character(0),
+    polarity = "pos"
+  )
+  write_mztab(
+    input = results,
+    output = out_neg,
+    instrument = character(0),
+    polarity = "neg"
+  )
+
+  lines_pos <- readLines(out_pos, warn = FALSE)
+  lines_neg <- readLines(out_neg, warn = FALSE)
+  expect_true(any(grepl("positive scan", lines_pos, fixed = TRUE)))
+  expect_true(any(grepl("negative scan", lines_neg, fixed = TRUE)))
+  expect_false(any(grepl("^MTD\tinstrument", lines_pos)))
+})

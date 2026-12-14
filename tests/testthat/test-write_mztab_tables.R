@@ -271,3 +271,81 @@ test_that(".mztab_expand_summarized skips multi-DOI occurrence metadata and sani
   expect_identical(.mztab_sanitize_formula("bad formula!"), "null")
   expect_identical(.mztab_escape("  trimmed\tval  "), "trimmed val")
 })
+
+test_that(".mztab_expand_summarized handles non-character/factor candidate cols and format utils handle empty/invalid inputs", {
+  df <- data.frame(
+    feature_id = "F1",
+    candidate_structure_name = as.Date("2026-01-01"),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(nrow(mztab_expand_summarized(df)), 1L)
+
+  expect_identical(.mztab_format_decimal(numeric(0)), character(0))
+  expect_identical(.mztab_normalize_adduct(character(0)), character(0))
+  expect_identical(
+    .mztab_normalize_adduct(c("no_brackets", "[INVALID]+")),
+    c("null", "null")
+  )
+  expect_identical(.mztab_prefix_db_id(character(0)), character(0))
+  expect_identical(.mztab_sanitize_formula(character(0)), character(0))
+})
+
+test_that(".mztab_build_sml falls back to name+formula exact mass lookup and .mztab_format_spectra_ref formats MS:1000777, MS:1001508, and strict_int", {
+  smf <- data.frame(
+    SMF_ID = "1",
+    feature_id = "F1",
+    stringsAsFactors = FALSE
+  )
+  sme <- data.frame(
+    SME_ID = "1",
+    feature_id = "F1",
+    database_identifier = "CUSTOM:999",
+    chemical_formula = "C6H12O6",
+    smiles = "OCC1OC(O)C(O)C(O)C1O",
+    inchi = "InChI=1S/C6H12O6/c7-1-2-3(8)4(9)5(10)6(11)12-2/h2-11H,1H2",
+    chemical_name = "Glucose",
+    uri = "https://example.org/glucose",
+    adduct_ion = "[M+H]+",
+    identification_method = "[, , TIMA, ]",
+    `id_confidence_measure[1]` = "0.9",
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  results <- data.frame(
+    feature_id = "F1",
+    candidate_structure_exact_mass = "180.0634",
+    candidate_structure_inchikey_connectivity_layer = "WQZGKKKJIJFFOK",
+    candidate_structure_name = "Glucose",
+    candidate_structure_molecular_formula = "C6H12O6",
+    score_final = "0.9",
+    stringsAsFactors = FALSE
+  )
+  sml <- mztab_build_sml(results = results, smf_table = smf, sme_table = sme)
+  expect_identical(sml$theoretical_neutral_mass, "180.0634")
+
+  fmt_ref <- get(".mztab_format_spectra_ref", envir = ns)
+  expect_identical(
+    fmt_ref(
+      c("10", "spec_42", "no_digits"),
+      c("1", "2", "3"),
+      ms_run_id_format = "[MS, MS:1000777, spectrum identifier nativeID format, ]"
+    ),
+    c("ms_run[1]:spectrum=10", "ms_run[1]:spectrum=42", "ms_run[1]:spectrum=1")
+  )
+  expect_identical(
+    fmt_ref(
+      "7",
+      "1",
+      ms_run_id_format = "[MS, MS:1001508, Agilent MassHunter nativeID format, ]"
+    ),
+    "ms_run[1]:scanId=7"
+  )
+  expect_identical(
+    fmt_ref(
+      c("spec_42", "no_digits"),
+      c("1", "2"),
+      ms_run_id_format = "[MS, MS:1000774, multiple peak list nativeID format, ]"
+    ),
+    c("ms_run[1]:index=42", "ms_run[1]:index=1")
+  )
+})

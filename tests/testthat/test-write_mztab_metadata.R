@@ -122,3 +122,131 @@ test_that(".mztab_write_section no-op on empty table", {
   withr::defer(close(con))
   expect_invisible(write_section(con, "SMH", "SML", tbl))
 })
+
+test_that(".mztab_meta_* helpers cover null-set, remove, empty/non-numeric next_index, profiles, and fallback branches", {
+  meta_set <- get(".mztab_meta_set", envir = asNamespace("tima"))
+  meta_add <- get(".mztab_meta_add", envir = asNamespace("tima"))
+  meta_remove <- get(".mztab_meta_remove", envir = asNamespace("tima"))
+  meta_next <- get(".mztab_meta_next_index", envir = asNamespace("tima"))
+  add_header <- get(
+    ".mztab_meta_add_header_and_cv",
+    envir = asNamespace("tima")
+  )
+  catalog <- get(".mztab_schema_catalog", envir = asNamespace("tima"))("1.0.0")
+
+  m0 <- meta_add(list(), "k1", "v1")
+  expect_identical(meta_set(m0, "k1", NULL)$env[["k1"]], "v1")
+  m_rem <- meta_remove(m0, "k1")
+  expect_identical(length(m_rem$order), 0L)
+
+  expect_identical(meta_next(list(order = list()), "^cv\\[(\\d+)\\]"), 1L)
+  m_bad <- meta_add(list(), "cv[abc]", "x")
+  expect_identical(meta_next(m_bad, "^cv\\[(.+)\\]$"), 1L)
+
+  cat_edam <- catalog
+  cat_edam$terms$cv_registry <- c(
+    list(list(
+      label = "EDAM",
+      full_name = "EDAM",
+      version = "1",
+      uri = "https://edamontology.org"
+    )),
+    catalog$terms$cv_registry
+  )
+  m_mfe <- add_header(
+    meta = list(),
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    publication = NULL,
+    catalog = cat_edam,
+    has_sml = FALSE,
+    has_smf = TRUE,
+    has_sme = TRUE
+  )
+  expect_identical(m_mfe$env[["mzTab-profile"]], "M+F+E")
+  m_mf <- add_header(
+    meta = list(),
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    publication = NULL,
+    catalog = catalog,
+    has_sml = FALSE,
+    has_smf = TRUE,
+    has_sme = FALSE
+  )
+  expect_identical(m_mf$env[["mzTab-profile"]], "M+F")
+  m_ms <- add_header(
+    meta = list(),
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    publication = NULL,
+    catalog = catalog,
+    has_sml = TRUE,
+    has_smf = FALSE,
+    has_sme = FALSE
+  )
+  expect_identical(m_ms$env[["mzTab-profile"]], "M+S")
+
+  # Unknown polarity, study_variable[1]-assay_refs fallback, and existing db prefix skip
+  existing_sv_dash <- tidytable::tidytable(
+    key = c("study_variable[1]-assay_refs", "database[1]-prefix"),
+    value = c("assay[1]", "CHEBI")
+  )
+  meta_sv_dash <- build_meta(
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    software_version = "1.0.0",
+    ms_run_location = "file://x",
+    polarity = "unknown_pol",
+    xrefs_index = list(
+      IK1 = data.frame(prefix = "chebi", id = "1", stringsAsFactors = FALSE)
+    ),
+    sme_table = tidytable::tidytable(`id_confidence_measure[1]` = "0.9"),
+    existing_metadata = existing_sv_dash
+  )
+  expect_identical(
+    meta_sv_dash$value[
+      meta_sv_dash$key == "study_variable_group[1]-study_variable_refs"
+    ][1L],
+    "study_variable[1]"
+  )
+
+  # study_variable[1]extra triggers fallback "study_variable[1]"
+  existing_sv_other <- tidytable::tidytable(
+    key = "study_variable[1]extra",
+    value = "x"
+  )
+  meta_sv_other <- build_meta(
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    software_version = "1.0.0",
+    ms_run_location = "file://x",
+    sme_table = tidytable::tidytable(`id_confidence_measure[1]` = "0.9"),
+    existing_metadata = existing_sv_other
+  )
+  expect_identical(
+    meta_sv_other$value[
+      meta_sv_other$key == "study_variable_group[1]-study_variable_refs"
+    ][1L],
+    "study_variable[1]"
+  )
+
+  # .mztab_write_section coerces factor/logical columns via as.character()
+  tbl_fac <- tidytable::tidytable(
+    tag = factor(c("A", "B")),
+    flag = c(TRUE, FALSE)
+  )
+  out_fac <- withr::local_tempfile(fileext = ".mztab")
+  local({
+    con <- file(out_fac, open = "wt")
+    on.exit(close(con))
+    write_section(con, "SMH", "SML", tbl_fac)
+  })
+  txt_fac <- readLines(out_fac, warn = FALSE)
+  expect_true(any(grepl("^SML\tA\tTRUE$", txt_fac)))
+})

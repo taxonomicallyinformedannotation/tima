@@ -598,4 +598,14 @@ test_that("validate_gnps_job_id rejects NA and non-scalar inputs cleanly", {
     validate_gnps_job_id(c("a", "b"), "example"),
     class = "tima_validation_error"
   )
+  expect_error(
+    validate_gnps_job_id(NULL, "example"),
+    "NULL",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    validate_gnps_job_id(character(0), "example"),
+    "<empty>",
+    class = "tima_validation_error"
+  )
 })
