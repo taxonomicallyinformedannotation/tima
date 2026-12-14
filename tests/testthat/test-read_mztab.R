@@ -923,3 +923,36 @@ test_that(".mztab_to_features coerces non-numeric abundance placeholders without
   )
   expect_identical(feat[["abundance_assay[1]"]], c(1234.5, NA_real_))
 })
+
+test_that(".mztab_parse_abundance handles empty, numeric, and logical inputs", {
+  expect_identical(.mztab_parse_abundance(numeric(0)), numeric(0))
+  expect_identical(.mztab_parse_abundance(c(1L, 2L)), c(1, 2))
+  expect_identical(.mztab_parse_abundance(c(TRUE, FALSE)), c(1, 0))
+})
+
+test_that(".mztab_to_features falls back to SMF when SML is empty and .parse_mztab_cv_name handles factors", {
+  tabs <- list(
+    metadata = tidytable::tidytable(key = character(0), value = character(0)),
+    sml = tidytable::tidytable(),
+    smf = tidytable::tidytable(
+      SMF_ID = c("1", "2"),
+      exp_mass_to_charge = c("150.1", "250.2"),
+      retention_time_in_seconds = c("60", "120"),
+      adduct_ion = c("[M+H]+", "[M+Na]+")
+    )
+  )
+  feat <- .mztab_to_features(
+    tabs = tabs,
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz",
+    name_adduct = "adduct"
+  )
+  expect_identical(feat$feature_id, c("1", "2"))
+  expect_equal(feat$mz, c(150.1, 250.2))
+  expect_equal(feat$rt, c(1, 2))
+  expect_identical(
+    .parse_mztab_cv_name(factor(c("[MS, MS:1000001, test, ]"))),
+    "test"
+  )
+})

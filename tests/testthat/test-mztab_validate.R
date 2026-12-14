@@ -405,3 +405,31 @@ test_that("mztab reference integrity validates single-ref SMF ambiguity code and
     )
   )
 })
+
+test_that(".mztab_missing_ref_ids handles all-null vectors and reference integrity accepts non-character aligned columns", {
+  miss <- get(".mztab_missing_ref_ids", envir = asNamespace("tima"))
+  expect_identical(
+    miss(c("null", "", NA_character_), c("1", "2")),
+    character(0)
+  )
+
+  fn <- get(".mztab_validate_reference_integrity", envir = asNamespace("tima"))
+  expect_no_error(
+    fn(
+      list(
+        sml = tidytable::tidytable(
+          database_identifier = "A",
+          chemical_formula = "CH4",
+          smiles = "C",
+          inchi = "null",
+          chemical_name = "Methane",
+          uri = "u1",
+          theoretical_neutral_mass = 16.0313
+        ),
+        smf = tidytable::tidytable(),
+        sme = tidytable::tidytable()
+      ),
+      strict = TRUE
+    )
+  )
+})

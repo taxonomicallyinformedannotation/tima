@@ -209,3 +209,86 @@ test_that(".mztab_inchikey_connectivity keeps only InChIKey identifiers", {
     c("RYYVLZVUVIJVGH", "RYYVLZVUVIJVGH", NA, NA)
   )
 })
+
+test_that("prepare_annotations_mztab handles non-piped SMF_ID_REFS and null-only SMF_ID_REFS fallbacks", {
+  tmp_dir <- withr::local_tempdir()
+  fx <- .create_mztab_lookup_fixtures(tmp_dir)
+  dummy_in <- file.path(tmp_dir, "dummy2.mztab")
+  writeLines("MTD\tmzTab-version\t2.0.0-M", dummy_in)
+
+  local_mocked_bindings(
+    read_mztab_tables = function(input) {
+      list(
+        mtd = tidytable::tidytable(),
+        sml = tidytable::tidytable(
+          SML_ID = c("10", "20"),
+          SMF_ID_REFS = c("1", "2")
+        ),
+        smf = tidytable::tidytable(),
+        sme = tidytable::tidytable(
+          SME_ID = c("1", "2"),
+          evidence_input_id = c("1", "2"),
+          identification_method = rep("[, , TIMA, ]", 2L),
+          `id_confidence_measure[4]` = c("0.9", "0.8"),
+          chemical_name = rep("Caffeine", 2L),
+          smiles = rep("CN1C=NC2=C1C(=O)N(C(=O)N2C)C", 2L),
+          database_identifier = rep("RYYVLZVUVIJVGH", 2L),
+          chemical_formula = rep("C8H10N4O2", 2L),
+          theoretical_neutral_mass = rep("194.0804", 2L),
+          adduct_ion = rep("[M+H]+", 2L),
+          rank = c("1", "1")
+        )
+      )
+    },
+    validate_mztab_tables = function(tabs, strict = FALSE) invisible(TRUE)
+  )
+  out_nopipe <- file.path(tmp_dir, "out_nopipe.tsv")
+  prepare_annotations_mztab(
+    input = dummy_in,
+    output = out_nopipe,
+    str_stereo = fx$stereo,
+    str_met = fx$met,
+    str_tax_cla = fx$cla,
+    str_tax_npc = fx$npc
+  )
+  tbl_nopipe <- tidytable::fread(out_nopipe)
+  expect_identical(as.character(tbl_nopipe$feature_id), c("10", "20"))
+
+  local_mocked_bindings(
+    read_mztab_tables = function(input) {
+      list(
+        mtd = tidytable::tidytable(),
+        sml = tidytable::tidytable(
+          SML_ID = "10",
+          SMF_ID_REFS = "null"
+        ),
+        smf = tidytable::tidytable(),
+        sme = tidytable::tidytable(
+          SME_ID = c("1", "2"),
+          evidence_input_id = c("E1", "null"),
+          identification_method = rep("[, , TIMA, ]", 2L),
+          `id_confidence_measure[4]` = c("0.9", "0.8"),
+          chemical_name = rep("Caffeine", 2L),
+          smiles = rep("CN1C=NC2=C1C(=O)N(C(=O)N2C)C", 2L),
+          database_identifier = rep("RYYVLZVUVIJVGH", 2L),
+          chemical_formula = rep("C8H10N4O2", 2L),
+          theoretical_neutral_mass = rep("194.0804", 2L),
+          adduct_ion = rep("[M+H]+", 2L),
+          rank = c("1", "1")
+        )
+      )
+    },
+    validate_mztab_tables = function(tabs, strict = FALSE) invisible(TRUE)
+  )
+  out_null <- file.path(tmp_dir, "out_null.tsv")
+  prepare_annotations_mztab(
+    input = dummy_in,
+    output = out_null,
+    str_stereo = fx$stereo,
+    str_met = fx$met,
+    str_tax_cla = fx$cla,
+    str_tax_npc = fx$npc
+  )
+  tbl_null <- tidytable::fread(out_null)
+  expect_true("E1" %in% as.character(tbl_null$feature_id))
+})

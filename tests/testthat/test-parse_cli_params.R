@@ -136,3 +136,8 @@ test_that("docopt options round-trip through parse_cli_params", {
     "foo.tsv"
   )
 })
+
+test_that(".modify_nested replaces non-list intermediate values with a nested list", {
+  res <- .modify_nested(list(a = 1L), c("a", "b"), 2L)
+  expect_identical(res, list(a = list(b = 2L)))
+})
