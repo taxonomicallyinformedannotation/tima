@@ -365,8 +365,9 @@ static inline int gnps_is_missing(double v) {
  * @brief Solve maximum-weight assignment on an N x N score matrix via
  *        1-indexed shortest-augmenting-path Hungarian algorithm.
  *
+ * @pre N >= 1
  * @param smat   Row-major N x N matrix of non-negative scores.
- * @param N      Matrix dimension.
+ * @param N      Matrix dimension (>= 1).
  * @param hbuf   Caller-provided workspace of at least
  *               3 * (N + 1) * sizeof(double) + 3 * (N + 1) * sizeof(int) bytes.
  * @param[out] out_p Receives pointer to the 1-indexed matching vector `p`
@@ -374,10 +375,6 @@ static inline int gnps_is_missing(double v) {
  */
 static void solve_hungarian_max_square(const double *smat, int N,
                                        char *hbuf, int **out_p) {
-    if (N <= 0) {
-        *out_p = NULL;
-        return;
-    }
     size_t N1 = (size_t) (N + 1);
     double *u = (double *) hbuf;
     double *v = u + N1;

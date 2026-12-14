@@ -854,7 +854,7 @@
     m_ord <- ord[multi_mask]
     m_fid <- fid_ord[multi_mask]
     n_m <- length(m_ord)
-    idx1 <- which(if (n_m > 1L) c(TRUE, m_fid[-1L] != m_fid[-n_m]) else TRUE)
+    idx1 <- which(c(TRUE, m_fid[-1L] != m_fid[-n_m]))
     u_m_fid <- m_fid[idx1]
     grp_len <- dedup_counts[u_m_fid]
     u_lens <- sort(unique(grp_len))
