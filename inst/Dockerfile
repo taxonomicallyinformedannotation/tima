@@ -1,5 +1,5 @@
 # Use the Bioconductor base image
-FROM bioconductor/bioconductor_docker:RELEASE_3_23-R-4.6.0
+FROM bioconductor/bioconductor_docker:RELEASE_3_24-R-4.6.2
 
 # Add a non-root user and set up the R library and working directories
 RUN useradd -m tima-user && \
@@ -31,7 +31,9 @@ WORKDIR /home/tima-user/app
 # the post-install setup (Python env and ~/.tima workspace with _targets.R).
 # install_tima() is not used here because it would reinstall tima from
 # r-universe instead of keeping the current commit.
-RUN Rscript -e "pak::cache_clean(); options(timeout = 600); pak::pkg_install('.', ask = FALSE)" && \
+# BH is pinned to 1.90.0-1 because BiocParallel (built from source here) fails
+# to compile against the Boost.Interprocess headers shipped in BH 1.93.0-1.
+RUN Rscript -e "pak::cache_clean(); options(timeout = 600); pak::pkg_install(c('BH@1.90.0-1', '.'), ask = FALSE)" && \
     Rscript -e "tima:::setup_virtualenv(); tima:::copy_backbone()"
 
 # Expose the necessary ports for Shiny

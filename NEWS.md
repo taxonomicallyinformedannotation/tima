@@ -179,6 +179,11 @@
   memory ~9x on large feature tables
 - Keyed `complement_metadata_structures()` reference cache on both file path and
   modification time
+- Raised minimum CRAN dependency versions (`data.table`, `igraph`, `reticulate`,
+  `targets`, and several suggested packages); Bioconductor minimums stay at the
+  3.22 release so R oldrel keeps working
+- Docker image now builds on Bioconductor 3.24 (R 4.6.2) and pins `BH` 1.90.0-1,
+  because `BiocParallel` fails to compile from source against `BH` 1.93.0-1
 
 # tima 2.13.0
 

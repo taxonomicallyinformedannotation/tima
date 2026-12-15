@@ -57,17 +57,33 @@ jobs:
         run: true
 
       - name: Install
-        run: >
-          install.packages(
-          "tima",
-          repos = c(
-          "https://taxonomicallyinformedannotation.r-universe.dev",
-          "https://cran.r-universe.dev",
-          "https://bioc.r-universe.dev"
-          )
-          )
-
-          tima::install_tima()
+        run: |
+          universes <- c("taxonomicallyinformedannotation", "cran", "bioc")
+          repos <- sprintf("https://%s.r-universe.dev", universes)
+          # Prefer r-universe Linux binaries over source builds (r-universe
+          # serves source only to Linux by default). Source repos stay as a
+          # fallback for packages without a binary.
+          if (Sys.info()[["sysname"]] == "Linux") {
+            os_release <- readLines("/etc/os-release")
+            codename <- sub(
+              "^VERSION_CODENAME=",
+              "",
+              grep("^VERSION_CODENAME=", os_release, value = TRUE)
+            )
+            r_minor <- strsplit(R.version$minor, ".", fixed = TRUE)[[1L]][[1L]]
+            r_version <- paste(R.version$major, r_minor, sep = ".")
+            binaries <- sprintf(
+              "https://%s.r-universe.dev/bin/linux/%s-%s/%s",
+              universes,
+              codename,
+              R.version$arch,
+              r_version
+            )
+            repos <- c(binaries, repos)
+          }
+          print(repos)
+          install.packages("tima", repos = repos)
+          tima::install_tima(repos = repos)
         shell: Rscript {0}
 
       - name: Get example files
