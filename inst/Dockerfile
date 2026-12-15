@@ -33,7 +33,7 @@ WORKDIR /home/tima-user/app
 # r-universe instead of keeping the current commit.
 # BH is pinned to 1.90.0-1 because BiocParallel (built from source here) fails
 # to compile against the Boost.Interprocess headers shipped in BH 1.93.0-1.
-RUN Rscript -e "pak::cache_clean(); options(timeout = 600); pak::pkg_install(c('BH@1.90.0-1', '.'), ask = FALSE)" && \
+RUN Rscript -e "pak::cache_clean(); options(timeout = 600); install.packages('https://cran.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz', repos = NULL, type = 'source'); pak::pkg_install('.', upgrade = FALSE, ask = FALSE)" && \
     Rscript -e "tima:::setup_virtualenv(); tima:::copy_backbone()"
 
 # Expose the necessary ports for Shiny
