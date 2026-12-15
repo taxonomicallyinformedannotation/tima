@@ -520,6 +520,10 @@ calculate_entropy_and_similarity <- function(
         dalton = dalton,
         ppm = ppm
       ))
+      if (is.na(sc_val) || sc_val < threshold) {
+        return(c(sc_val, 0, NA_real_, NA_real_))
+      }
+
       lib_key <- as.character(lib_idx)
       lib_mz_sorted <- lib_mz_sorted_list[[lib_key]]
       if (is.null(lib_mz_sorted)) {
@@ -529,7 +533,7 @@ calculate_entropy_and_similarity <- function(
       }
       mc_val <- .count_matched_peaks(q_mz, lib_mz_sorted, dalton, ppm)
 
-      if (!is.na(sc_val) && sc_val >= threshold && compute_forward_reverse) {
+      if (compute_forward_reverse) {
         fwd_rev_q_prec <- if (method == "cosine") {
           NA_real_
         } else {
