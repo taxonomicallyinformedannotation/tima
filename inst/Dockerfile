@@ -11,6 +11,10 @@ RUN useradd -m tima-user && \
 # Set the R library path to the new directory
 ENV R_LIBS_USER=/home/tima-user/R/site-library
 
+# Make pak resolve the Bioconductor release of the base image rather than the
+# release its own R-to-Bioconductor mapping guesses
+ENV R_BIOC_VERSION=${BIOCONDUCTOR_VERSION}
+
 # Switch to the non-root user
 USER tima-user
 WORKDIR /home/tima-user
@@ -31,9 +35,7 @@ WORKDIR /home/tima-user/app
 # the post-install setup (Python env and ~/.tima workspace with _targets.R).
 # install_tima() is not used here because it would reinstall tima from
 # r-universe instead of keeping the current commit.
-# BH is pinned to 1.90.0-1 because BiocParallel (built from source here) fails
-# to compile against the Boost.Interprocess headers shipped in BH 1.93.0-1.
-RUN Rscript -e "pak::cache_clean(); options(timeout = 600); install.packages('https://cran.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz', repos = NULL, type = 'source'); pak::pkg_install('.', upgrade = FALSE, ask = FALSE)" && \
+RUN Rscript -e "pak::cache_clean(); options(timeout = 600); pak::pkg_install('.', ask = FALSE)" && \
     Rscript -e "tima:::setup_virtualenv(); tima:::copy_backbone()"
 
 # Expose the necessary ports for Shiny

@@ -182,8 +182,8 @@
 - Raised minimum CRAN dependency versions (`data.table`, `igraph`, `reticulate`,
   `targets`, and several suggested packages); Bioconductor minimums stay at the
   3.22 release so R oldrel keeps working
-- Docker image now builds on Bioconductor 3.24 (R 4.6.2) and pins `BH` 1.90.0-1,
-  because `BiocParallel` fails to compile from source against `BH` 1.93.0-1
+- Docker image now builds on Bioconductor 3.24 (R 4.6.2) and installs that
+  release's packages instead of the previous one
 
 # tima 2.13.0
 
