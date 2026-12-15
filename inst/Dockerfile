@@ -1,5 +1,5 @@
 # Use the Bioconductor base image
-FROM bioconductor/bioconductor_docker:RELEASE_3_23-R-4.6.0
+FROM bioconductor/bioconductor_docker:RELEASE_3_24-R-4.6.2
 
 # Add a non-root user and set up the R library and working directories
 RUN useradd -m tima-user && \
@@ -10,6 +10,10 @@ RUN useradd -m tima-user && \
 
 # Set the R library path to the new directory
 ENV R_LIBS_USER=/home/tima-user/R/site-library
+
+# Make pak resolve the Bioconductor release of the base image rather than the
+# release its own R-to-Bioconductor mapping guesses
+ENV R_BIOC_VERSION=${BIOCONDUCTOR_VERSION}
 
 # Switch to the non-root user
 USER tima-user

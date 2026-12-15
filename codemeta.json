@@ -47,7 +47,7 @@
       "@type": "SoftwareApplication",
       "identifier": "altdoc",
       "name": "altdoc",
-      "version": ">= 0.7.2",
+      "version": ">= 0.7.3",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -72,7 +72,7 @@
       "@type": "SoftwareApplication",
       "identifier": "grateful",
       "name": "grateful",
-      "version": ">= 0.3.0",
+      "version": ">= 0.3.1",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -85,7 +85,7 @@
       "@type": "SoftwareApplication",
       "identifier": "knitr",
       "name": "knitr",
-      "version": ">= 1.51",
+      "version": ">= 1.52",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -124,7 +124,7 @@
       "@type": "SoftwareApplication",
       "identifier": "pkgload",
       "name": "pkgload",
-      "version": ">= 1.5.2",
+      "version": ">= 1.5.3",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -150,7 +150,7 @@
       "@type": "SoftwareApplication",
       "identifier": "shiny",
       "name": "shiny",
-      "version": ">= 1.13.0",
+      "version": ">= 1.16.0",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -189,7 +189,7 @@
       "@type": "SoftwareApplication",
       "identifier": "shinytest2",
       "name": "shinytest2",
-      "version": ">= 0.5.1",
+      "version": ">= 0.6.0",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -253,7 +253,7 @@
       "@type": "SoftwareApplication",
       "identifier": "withr",
       "name": "withr",
-      "version": ">= 3.0.2",
+      "version": ">= 3.0.3",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -326,7 +326,7 @@
       "@type": "SoftwareApplication",
       "identifier": "igraph",
       "name": "igraph",
-      "version": ">= 2.3.3",
+      "version": ">= 2.3.4",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -396,7 +396,7 @@
       "@type": "SoftwareApplication",
       "identifier": "reticulate",
       "name": "reticulate",
-      "version": ">= 1.46.0",
+      "version": ">= 1.48.0",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -440,7 +440,7 @@
       "@type": "SoftwareApplication",
       "identifier": "targets",
       "name": "targets",
-      "version": ">= 1.12.0",
+      "version": ">= 1.12.1",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
