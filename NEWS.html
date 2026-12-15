@@ -714,6 +714,8 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li>Eliminated cartesian join explosions and intermediate table copies in <code>clean_chemo()</code>, <code>summarize_results()</code>, and <code>annotate_masses()</code>, reducing peak memory ~9x on large feature tables</li>
 <li>Keyed <code>complement_metadata_structures()</code> reference cache on both file path and modification time</li>
+<li>Raised minimum CRAN dependency versions (<code>data.table</code>, <code>igraph</code>, <code>reticulate</code>, <code>targets</code>, and several suggested packages); Bioconductor minimums stay at the 3.22 release so R oldrel keeps working</li>
+<li>Docker image now builds on Bioconductor 3.24 (R 4.6.2) and installs that release’s packages instead of the previous one</li>
 </ul>
 </section>
 </section>
