@@ -2,7 +2,7 @@
 # CITATION.cff file created with {cffr} R package
 # See also: https://docs.ropensci.org/cffr/
 # ------------------------------------------------
-
+ 
 cff-version: 1.2.0
 message: 'To cite package "tima" in publications use:'
 type: software
@@ -189,7 +189,7 @@ references:
     orcid: https://orcid.org/0000-0002-0172-3812
   year: '2026'
   doi: 10.32614/CRAN.package.data.table
-  version: '>= 1.15.0'
+  version: '>= 1.18.6.1'
 - type: software
   title: 'docopt: Command-Line Interface Specification Language'
   notes: Imports
@@ -270,7 +270,7 @@ references:
     orcid: https://orcid.org/0000-0002-2815-0399
   year: '2026'
   doi: 10.32614/CRAN.package.igraph
-  version: '>= 2.3.3'
+  version: '>= 2.3.4'
 - type: software
   title: 'jsonlite: A Simple and Robust JSON Parser and Generator for R'
   notes: Imports
@@ -358,7 +358,7 @@ references:
     orcid: https://orcid.org/0000-0001-5243-233X
   year: '2026'
   doi: 10.32614/CRAN.package.reticulate
-  version: '>= 1.46.0'
+  version: '>= 1.48.0'
 - type: software
   title: 'rotl: Interface to the ''Open Tree of Life'' API'
   notes: Imports
@@ -414,7 +414,7 @@ references:
     orcid: https://orcid.org/0000-0003-1878-3253
   year: '2026'
   doi: 10.32614/CRAN.package.targets
-  version: '>= 1.12.0'
+  version: '>= 1.12.1'
 - type: software
   title: 'tidyselect: Select from a Set of Strings'
   notes: Imports
@@ -471,7 +471,7 @@ references:
     orcid: https://orcid.org/0000-0003-2042-7063
   year: '2026'
   doi: 10.32614/CRAN.package.altdoc
-  version: '>= 0.7.2'
+  version: '>= 0.7.3'
 - type: software
   title: 'codetools: Code Analysis Tools for R'
   notes: Suggests
@@ -499,7 +499,7 @@ references:
     orcid: https://orcid.org/0000-0002-4220-5210
   year: '2026'
   doi: 10.32614/CRAN.package.grateful
-  version: '>= 0.3.0'
+  version: '>= 0.3.1'
 - type: software
   title: 'knitr: A General-Purpose Package for Dynamic Report Generation in R'
   notes: Suggests
@@ -512,7 +512,7 @@ references:
     orcid: https://orcid.org/0000-0003-0645-5666
   year: '2026'
   doi: 10.32614/CRAN.package.knitr
-  version: '>= 1.51'
+  version: '>= 1.52'
 - type: software
   title: 'MsBackendMgf: Mass Spectrometry Data Backend for Mascot Generic Format (mgf)
     Files'
@@ -568,7 +568,7 @@ references:
     email: lionel@posit.co
   year: '2026'
   doi: 10.32614/CRAN.package.pkgload
-  version: '>= 1.5.2'
+  version: '>= 1.5.3'
 - type: software
   title: 'quarto: R Interface to ''Quarto'' Markdown Publishing System'
   notes: Suggests
@@ -628,7 +628,7 @@ references:
     given-names: Barbara
   year: '2026'
   doi: 10.32614/CRAN.package.shiny
-  version: '>= 1.13.0'
+  version: '>= 1.16.0'
 - type: software
   title: 'shinyhelper: Easily Add Markdown Help Files to ''shiny'' App Elements'
   notes: Suggests
@@ -666,7 +666,7 @@ references:
     orcid: https://orcid.org/0000-0001-9986-114X
   year: '2026'
   doi: 10.32614/CRAN.package.shinytest2
-  version: '>= 0.5.1'
+  version: '>= 0.6.0'
 - type: software
   title: 'shinyvalidate: Input Validation for Shiny Apps'
   notes: Suggests
@@ -751,4 +751,5 @@ references:
     given-names: Winston
   year: '2026'
   doi: 10.32614/CRAN.package.withr
-  version: '>= 3.0.2'
+  version: '>= 3.0.3'
+
