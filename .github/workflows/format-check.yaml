@@ -40,3 +40,21 @@ jobs:
           /tmp/tima-py-ci/bin/pip install --quiet ruff pytest
           /tmp/tima-py-ci/bin/ruff check inst/python tests/python
           /tmp/tima-py-ci/bin/pytest tests/python
+
+  lint-r:
+    name: lint-r
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          use-public-rspm: true
+
+      - name: Install lintr and cyclocomp
+        run: Rscript --vanilla -e 'install.packages(c("lintr", "cyclocomp"))'
+
+      - name: Lint R with lintr
+        run: Rscript --vanilla -e 'stopifnot(length(lintr::lint_dir("R")) == 0L)'

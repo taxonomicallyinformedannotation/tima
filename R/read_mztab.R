@@ -182,7 +182,7 @@ read_mztab <- function(
   assay_keys <- grep(assay_key_pat, names(kv), value = TRUE)
   assay_names <- stats::setNames(kv[assay_keys], assay_keys)
 
-  # assay[N]-sample_ref -> sample[M]
+  # Map assay[N]-sample_ref to sample[M]
   assay_ref_keys <- grep(
     "^assay\\[([0-9]+)\\]-sample_ref$",
     names(kv),

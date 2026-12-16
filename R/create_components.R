@@ -75,7 +75,7 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   # Combine spectral similarity with matched-fragment evidence: the similarity
   # score provides the main signal, while the matched-peak fraction acts as a
   # secondary evidence term that strongly penalizes low-count links.
-  # composite_weight = (similarity * matched_fraction)^2
+  # Composite weight: (similarity * matched_fraction)^2
   edge_weights <- edge_weights * matched_factor
   edge_weights <- pmin(1, pmax(1e-6, edge_weights))
   edge_weights <- edge_weights^2
