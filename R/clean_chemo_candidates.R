@@ -178,13 +178,14 @@
   cum_cnt <- cumsum(as.double(cnt_v))
   chunk_cap <- 200000
   matched <- logical(nrow(row_df))
+  cum_cnt0 <- c(0, cum_cnt)
   start_pos <- 1L
   while (start_pos <= n_v) {
-    base_cum <- if (start_pos == 1L) 0 else cum_cnt[start_pos - 1L]
-    end_pos <- findInterval(base_cum + chunk_cap, cum_cnt)
-    if (end_pos < start_pos) {
-      end_pos <- start_pos
-    }
+    # Always advance by at least one row even if it alone exceeds chunk_cap
+    end_pos <- max(
+      start_pos,
+      findInterval(cum_cnt0[[start_pos]] + chunk_cap, cum_cnt)
+    )
     sub_idx <- start_pos:end_pos
     c_cnt <- cnt_v[sub_idx]
     rr_idx <- rep.int(r_v[sub_idx], c_cnt)

@@ -1,6 +1,7 @@
 #include "tima.h"
 
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 
 /**
@@ -321,10 +322,8 @@ SEXP C_sparse_bipartite_max_weight(
         int steals = 0;
         const int max_steals = nL;
         for (int q = 0; q < n_free; ++q) {
+            /* Queued rows are unmatched with positive dual: only row i changes below */
             const int i = free_queue[q];
-            if (match_l[i] != -1 || u[i] <= 0.0) {
-                continue;
-            }
             const double ui = u[i];
             double s1 = ui;
             double s2 = ui;
@@ -332,10 +331,7 @@ SEXP C_sparse_bipartite_max_weight(
             int e1 = -1;
             for (int e = row_ptr[i]; e < row_ptr[i + 1]; ++e) {
                 const int j = adj_col[e];
-                double sl = ui + v[j] - adj_w[e];
-                if (sl < 0.0) {
-                    sl = 0.0;
-                }
+                const double sl = fmax(ui + v[j] - adj_w[e], 0.0);
                 if (sl < s1) {
                     s2 = s1;
                     s1 = sl;
@@ -350,20 +346,15 @@ SEXP C_sparse_bipartite_max_weight(
                 continue;
             }
             if (s1 > 0.0) {
+                /* s1 < ui here, so the reduced dual stays strictly positive */
                 u[i] = ui - s1;
-                if (u[i] < 0.0) {
-                    u[i] = 0.0;
-                }
             }
             if (match_r[j1] == -1) {
                 match_l[i] = j1;
                 match_edge_l[i] = e1;
                 match_r[j1] = i;
             } else if (s2 > s1 && steals < max_steals) {
-                double gap = s2 - s1;
-                if (gap > u[i]) {
-                    gap = u[i];
-                }
+                const double gap = fmin(s2 - s1, u[i]);
                 if (gap > 0.0) {
                     const int prev_i = match_r[j1];
                     u[i] -= gap;
@@ -417,10 +408,7 @@ SEXP C_sparse_bipartite_max_weight(
         const double ur = u[root];
         for (int e = row_ptr[root]; e < row_ptr[root + 1]; ++e) {
             const int j = adj_col[e];
-            double cand = ur + v[j] - adj_w[e];
-            if (cand < 0.0) {
-                cand = 0.0;
-            }
+            const double cand = fmax(ur + v[j] - adj_w[e], 0.0);
             if (cand < dist_r[j] && cand < best_dummy_delta) {
                 if (heap_pos[j] == -1) {
                     touched_r[n_tr++] = j;
@@ -507,10 +495,7 @@ SEXP C_sparse_bipartite_max_weight(
                 if (settled_r[j2]) {
                     continue;
                 }
-                double sl = ui2 + v[j2] - adj_w[e];
-                if (sl < 0.0) {
-                    sl = 0.0;
-                }
+                const double sl = fmax(ui2 + v[j2] - adj_w[e], 0.0);
                 const double cand = d + sl;
                 if (cand < dist_r[j2] && cand < best_dummy_delta) {
                     if (heap_pos[j2] == -1) {

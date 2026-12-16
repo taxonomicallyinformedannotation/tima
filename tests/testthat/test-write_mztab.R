@@ -1781,3 +1781,58 @@ test_that(".mztab_write_edges_comments streams identical lines to .mztab_build_e
   actual <- readLines(out_file, warn = FALSE)
   expect_identical(actual[seq_along(expected)], expected)
 })
+
+test_that(".mztab_write_edges_comments covers empty, passthrough, large, and escaped inputs", {
+  td <- withr::local_tempdir()
+  stream <- function(path, ...) {
+    out_file <- tempfile(tmpdir = td)
+    con <- file(out_file, open = "wb")
+    .mztab_write_edges_comments(con, path, ...)
+    close(con)
+    readLines(out_file, warn = FALSE)
+  }
+
+  empty_path <- file.path(td, "empty.tsv")
+  writeLines("feature_source\tfeature_target", empty_path)
+  empty_line <- "COM\tTIMA edges\tedges_file present but empty"
+  expect_identical(stream(empty_path), c(empty_line, ""))
+  expect_length(stream(empty_path, passthrough_lines = empty_line), 0L)
+
+  esc_path <- file.path(td, "escaped.tsv")
+  data.table::fwrite(
+    data.table::data.table(
+      feature_source = c("F1", "F2"),
+      feature_target = c("F2", "F1"),
+      label = c("a\\b", "plain")
+    ),
+    esc_path,
+    sep = "\t"
+  )
+  expected <- .mztab_build_edges_comments(esc_path)
+  escaped <- stream(esc_path)
+  expect_identical(escaped[seq_along(expected)], expected)
+  expect_true(any(grepl("a\\\\\\\\b", escaped)))
+
+  # Header already passed through: only missing rows are re-emitted
+  expect_identical(
+    stream(esc_path, passthrough_lines = expected[[1L]]),
+    c(expected, "")
+  )
+  expect_length(stream(esc_path, passthrough_lines = expected), 0L)
+
+  big_path <- file.path(td, "big.tsv")
+  data.table::fwrite(
+    data.table::data.table(
+      feature_source = sprintf("F%d", seq_len(501L)),
+      feature_target = sprintf("G%d", seq_len(501L))
+    ),
+    big_path,
+    sep = "\t"
+  )
+  big <- stream(big_path, chunk_size = 200L)
+  expect_identical(
+    big[[1L]],
+    "COM\tTIMA edges\trows=501; cols=feature_source|feature_target"
+  )
+  expect_identical(sum(startsWith(big, "COM\tTIMA edge\t{")), 501L)
+})

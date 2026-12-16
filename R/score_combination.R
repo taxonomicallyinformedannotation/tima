@@ -363,23 +363,17 @@ expand_combined_scores_for_filtering <- function(
     tidyselect::all_of(chemo_cols_to_add)
   )
   # Merge score_final from combined_scores into the single lookup table
-  score_final_col <- if ("score_final" %in% names(combined_scores)) {
-    tidytable::select(
-      combined_scores,
-      feature_id,
-      candidate_structure_inchikey_connectivity_layer,
-      score_final
-    )
-  } else {
-    NULL
-  }
-  if (!is.null(score_final_col)) {
+  if ("score_final" %in% names(combined_scores)) {
     chemo_lookup <- chemo_lookup |>
       tidytable::left_join(
-        y = score_final_col,
+        y = tidytable::select(
+          combined_scores,
+          feature_id,
+          candidate_structure_inchikey_connectivity_layer,
+          score_final
+        ),
         by = c("feature_id", "candidate_structure_inchikey_connectivity_layer")
       )
-    rm(score_final_col)
   }
 
   # Semi-join to filter to only relevant rows, then single left_join
