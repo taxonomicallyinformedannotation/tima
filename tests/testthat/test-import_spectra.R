@@ -26,19 +26,14 @@ test_that("import_spectra handles MGF files correctly", {
 })
 
 test_that("import_spectra handles MSP files with failures", {
+  skip_if_not_installed("MsBackendMsp")
   # This tests spectrum 1 failure case
-  msp_file <- dir(
-    system.file("extdata", package = "MsBackendMsp"),
-    full.names = TRUE,
-    pattern = "msp$"
-  )[8L]
+  msp_file <- system.file("extdata", "spectrum.msp", package = "MsBackendMsp")
+  expect_true(nzchar(msp_file))
+  expect_true(file.exists(msp_file))
 
-  if (file.exists(msp_file)) {
-    result <- import_spectra(file = msp_file)
-    expect_s4_class(result, "Spectra")
-  } else {
-    skip("MSP test file not found")
-  }
+  result <- import_spectra(file = msp_file)
+  expect_s4_class(result, "Spectra")
 })
 
 test_that("import_spectra validates file and polarity inputs", {

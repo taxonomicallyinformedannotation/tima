@@ -348,60 +348,94 @@ test_that("get_last_version_from_zenodo handles network errors gracefully", {
   )
 })
 
+make_zenodo_response <- function(json_text) {
+  httr2::response(
+    headers = list(`Content-Type` = "application/json"),
+    body = charToRaw(json_text)
+  )
+}
+
 test_that("get_last_version_from_zenodo handles file size comparison", {
-  skip_if_no_network("https://zenodo.org")
-  skip_on_cran()
-  skip("Requires actual Zenodo download")
-
-  # This would test actual download from a real Zenodo record
-  # Skipped to avoid network calls in regular testing
   path <- temp_test_path("lotus_test.csv.gz")
-
-  result <- get_last_version_from_zenodo(
-    doi = "10.5281/zenodo.5794106",
-    pattern = "lotus.csv.gz",
-    path = path
+  payload <- "demo\n"
+  payload_size <- nchar(payload, type = "bytes")
+  response_obj <- make_zenodo_response(
+    sprintf(
+      '{"recid":"5794106","files":[{"key":"lotus.csv.gz","size":%d,"links":{"download":"https://example/lotus.csv.gz"}}]}',
+      payload_size
+    )
   )
 
-  expect_equal(result, path)
-  expect_true(file.exists(path))
+  state <- new.env(parent = emptyenv())
+  state$downloads <- 0L
 
-  # Second call should skip download
-  result2 <- get_last_version_from_zenodo(
-    doi = "10.5281/zenodo.5794106",
-    pattern = "lotus.csv.gz",
-    path = path
+  testthat::with_mocked_bindings(
+    fetch_zenodo_record = function(record, doi, timeout_s) {
+      response_obj
+    },
+    get_file = function(url, export) {
+      state$downloads <- state$downloads + 1L
+      writeBin(charToRaw(payload), con = export)
+      invisible(export)
+    },
+    {
+      result <- get_last_version_from_zenodo(
+        doi = "10.5281/zenodo.5794106",
+        pattern = "lotus.csv.gz",
+        path = path
+      )
+
+      expect_identical(result, path)
+      expect_true(file.exists(path))
+      expect_identical(state$downloads, 1L)
+
+      # Second call should skip download when local file size matches remote
+      result2 <- get_last_version_from_zenodo(
+        doi = "10.5281/zenodo.5794106",
+        pattern = "lotus.csv.gz",
+        path = path
+      )
+
+      expect_identical(result2, path)
+      expect_identical(state$downloads, 1L)
+    },
+    .package = "tima"
   )
-
-  expect_equal(result2, path)
 })
 
 # Edge Cases ----
 
 test_that("get_last_version_from_zenodo accepts various valid DOI formats", {
-  skip_if_no_network("https://zenodo.org")
-  skip_on_cran()
-  skip("Requires actual Zenodo download")
+  state <- new.env(parent = emptyenv())
+  state$records <- character(0)
 
-  # Standard Zenodo DOI - should not error during validation
-  # (will error at network layer which we catch differently)
-  expect_error(
-    get_last_version_from_zenodo(
-      doi = "10.5281/zenodo.1234567",
-      pattern = "test",
-      path = temp_test_path("out")
-    ),
-    "Failed to retrieve|not found" # Network error, not validation error
-  )
+  testthat::with_mocked_bindings(
+    fetch_zenodo_record = function(record, doi, timeout_s) {
+      state$records <- c(state$records, record)
+      stop("Failed to retrieve mocked record")
+    },
+    {
+      expect_error(
+        get_last_version_from_zenodo(
+          doi = "10.5281/zenodo.1234567",
+          pattern = "test",
+          path = temp_test_path("out")
+        ),
+        "Failed to retrieve"
+      )
 
-  # Long record ID
-  expect_error(
-    get_last_version_from_zenodo(
-      doi = "10.5281/zenodo.123456789",
-      pattern = "test",
-      path = temp_test_path("out")
-    ),
-    "Failed to retrieve|not found" # Network error, not validation error
+      expect_error(
+        get_last_version_from_zenodo(
+          doi = "10.5281/zenodo.123456789",
+          pattern = "test",
+          path = temp_test_path("out")
+        ),
+        "Failed to retrieve"
+      )
+
+      expect_identical(state$records, c("1234567", "123456789"))
+    },
+    .package = "tima"
   )
 })
 
@@ -420,21 +454,31 @@ test_that("get_last_version_from_zenodo maintains backward compatibility", {
 })
 
 test_that("get_last_version_from_zenodo returns path invisibly", {
-  skip_if_no_network("https://zenodo.org")
-  skip_on_cran()
-  skip("Requires actual Zenodo download")
-
   path <- temp_test_path("test_return.txt")
-
-  # Test that function returns path (invisibly or not)
-  result <- get_last_version_from_zenodo(
-    doi = "10.5281/zenodo.5794106",
-    pattern = "lotus",
-    path = path
+  response_obj <- make_zenodo_response(
+    '{"recid":"5794106","files":[{"key":"lotus.csv.gz","size":10,"links":{"download":"https://example/lotus.csv.gz"}}]}'
   )
 
-  expect_type(result, "character")
-  expect_equal(result, path)
+  testthat::with_mocked_bindings(
+    fetch_zenodo_record = function(record, doi, timeout_s) {
+      response_obj
+    },
+    is_download_needed = function(path, zenodo_size) {
+      FALSE
+    },
+    {
+      res <- withVisible(get_last_version_from_zenodo(
+        doi = "10.5281/zenodo.5794106",
+        pattern = "lotus",
+        path = path
+      ))
+
+      expect_false(res$visible)
+      expect_type(res$value, "character")
+      expect_identical(res$value, path)
+    },
+    .package = "tima"
+  )
 })
 
 # Error Message Quality Tests ----
@@ -529,13 +573,6 @@ test_that("get_last_version_from_zenodo success", {
 
 tima_ns_fn <- function(name) {
   get(name, envir = asNamespace("tima"), inherits = FALSE)
-}
-
-make_zenodo_response <- function(json_text) {
-  httr2::response(
-    headers = list(`Content-Type` = "application/json"),
-    body = charToRaw(json_text)
-  )
 }
 
 test_that("validate_zenodo_inputs enforces timeout and accepts valid values", {
