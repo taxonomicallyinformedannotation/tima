@@ -416,7 +416,7 @@ enforce_loss_formula_compatibility <- function(annotations) {
     fastmatch::fmatch(formulas_check, u_fm)
   }
 
-  pair_code <- (req_id - 1L) * n_fm + fm_id
+  pair_code <- as.double(req_id - 1L) * n_fm + fm_id
   u_pair_idx <- which(!duplicated(pair_code))
   u_pair_codes <- pair_code[u_pair_idx]
   u_keep <- vapply(
@@ -522,11 +522,11 @@ enforce_annotation_edge_adduct_agreement <- function(
         n_sk <- max(1L, length(u_sk))
         ef_id <- fastmatch::fmatch(e_f, supp_feats)
         ek_id <- fastmatch::fmatch(e_k, u_sk)
-        e_pair_int <- unique((ef_id - 1L) * n_sk + ek_id)
+        e_pair_int <- unique(as.double(ef_id - 1L) * n_sk + ek_id)
 
         rf_id <- fastmatch::fmatch(annotations$feature_id[idx_ef], supp_feats)
         rk_id <- fastmatch::fmatch(row_sk_ef, u_sk)
-        r_pair_int <- (rf_id - 1L) * n_sk + rk_id
+        r_pair_int <- as.double(rf_id - 1L) * n_sk + rk_id
         edge_supported_vec[idx_ef] <- !is.na(rk_id) &
           !is.na(fastmatch::fmatch(r_pair_int, e_pair_int))
         # Recompute feature_has_edge_support strictly from rows that matched edge_supported

@@ -388,7 +388,9 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
     n_extra_join <- sum(counts_by_dup[sub_d] - 1L)
 
     u_rt_vals <- unique(sub_rt)
-    pair_key <- (sub_d - 1L) * length(u_rt_vals) + match(sub_rt, u_rt_vals)
+    pair_key <- as.double(sub_d - 1L) *
+      length(u_rt_vals) +
+      match(sub_rt, u_rt_vals)
     u_pos <- which(!duplicated(pair_key))
     u_grp <- fastmatch::fmatch(pair_key, pair_key[u_pos])
 
@@ -445,8 +447,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
     if (anyDuplicated(comp_key) > 0L) {
       n_before_out <- nrow(out)
       ord <- order(abs(err_rt), na.last = TRUE, method = "radix")
-      out <- out[ord, ]
-      out <- out[!duplicated(comp_key[ord]), ]
+      out <- out[ord[!duplicated(comp_key[ord])], ]
       n_pre_dup <- n_before_out - nrow(out)
     }
   }
@@ -598,7 +599,7 @@ enforce_ms1_adduct_semantics <- function(
 ) {
   sf_int <- f_int[strong_idx]
   sa_int <- m_add[strong_idx]
-  fa_int <- (sf_int - 1L) * n_add_map + tidytable::coalesce(sa_int, 0L)
+  fa_int <- as.double(sf_int - 1L) * n_add_map + tidytable::coalesce(sa_int, 0L)
   u_fa_pos <- which(!duplicated(fa_int))
   u_sf_int <- sf_int[u_fa_pos]
   if (!anyDuplicated(u_sf_int)) {
@@ -662,7 +663,7 @@ enforce_ms1_adduct_semantics <- function(
   )
   m_delta_rescued <- logical(n_total)
   if (length(idx_m) > 0L && "mz" %in% names(out)) {
-    fa_m_key <- (f_int[idx_m] - 1L) * n_add_map + m_add[idx_m]
+    fa_m_key <- as.double(f_int[idx_m] - 1L) * n_add_map + m_add[idx_m]
     u_fa_m_idx <- which(!duplicated(fa_m_key))
     fa_m_grp <- fastmatch::fmatch(fa_m_key, fa_m_key[u_fa_m_idx])
     u_idx_m <- idx_m[u_fa_m_idx]

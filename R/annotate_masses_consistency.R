@@ -172,8 +172,8 @@ compute_feature_adduct_support <- function(df_add, covariance_edges = NULL) {
   }
   a_id <- if (anyNA(u_a)) match(a_vec, u_a) else fastmatch::fmatch(a_vec, u_a)
 
-  fa_id <- (f_id - 1L) * n_a + a_id
-  fan_key <- as.double(fa_id - 1L) * n_f + nb_id
+  fa_id <- as.double(f_id - 1L) * n_a + a_id
+  fan_key <- (fa_id - 1) * n_f + nb_id
   keep_fan <- !duplicated(fan_key)
 
   fa_u <- fa_id[keep_fan]
@@ -286,8 +286,8 @@ apply_adduct_consistency_filter <- function(
 
   # Support per (feature, adduct)
   nb_a <- c(a1, a2)
-  fa_all <- (nb_f - 1L) * n_a + nb_a
-  fan_k <- as.double(fa_all - 1L) * n_f + nb_n
+  fa_all <- as.double(nb_f - 1L) * n_a + nb_a
+  fan_k <- (fa_all - 1) * n_f + nb_n
   not_dup_fan <- !duplicated(fan_k)
   fa_u <- fa_all[not_dup_fan]
   u_fa <- unique(fa_u)
@@ -295,9 +295,13 @@ apply_adduct_consistency_filter <- function(
     fastmatch::fmatch(fa_u, u_fa),
     nbins = length(u_fa)
   )
-  src_support <- fa_supp_lut[fastmatch::fmatch((f1 - 1L) * n_a + a1, u_fa)]
+  src_support <- fa_supp_lut[
+    fastmatch::fmatch(as.double(f1 - 1L) * n_a + a1, u_fa)
+  ]
   src_support[is.na(src_support)] <- 0L
-  dest_support <- fa_supp_lut[fastmatch::fmatch((f2 - 1L) * n_a + a2, u_fa)]
+  dest_support <- fa_supp_lut[
+    fastmatch::fmatch(as.double(f2 - 1L) * n_a + a2, u_fa)
+  ]
   dest_support[is.na(dest_support)] <- 0L
 
   need_check <- pair_hypotheses > 1L |
@@ -346,14 +350,14 @@ enforce_graph_adduct_consistency <- function(df_add) {
 
   sf_id <- fastmatch::fmatch(as.character(support$feature_id), u_f)
   sa_id <- fastmatch::fmatch(as.character(support$adduct), u_add)
-  s_key <- (sf_id - 1L) * n_a + sa_id
+  s_key <- as.double(sf_id - 1L) * n_a + sa_id
   src_support <- support$adduct_support[fastmatch::fmatch(
-    (f1_id - 1L) * n_a + a1_id,
+    as.double(f1_id - 1L) * n_a + a1_id,
     s_key
   )]
   src_support[is.na(src_support)] <- 0L
   dest_support <- support$adduct_support[fastmatch::fmatch(
-    (f2_id - 1L) * n_a + a2_id,
+    as.double(f2_id - 1L) * n_a + a2_id,
     s_key
   )]
   dest_support[is.na(dest_support)] <- 0L
@@ -388,7 +392,7 @@ enforce_graph_adduct_consistency <- function(df_add) {
   nd_f <- c(f1_id, f2_id)
   nd_s <- c(s1_id, s2_id)
   nd_sc <- c(edge_score, edge_score)
-  fs_key <- (nd_f - 1L) * n_s + nd_s
+  fs_key <- as.double(nd_f - 1L) * n_s + nd_s
   u_fs_pos <- which(!duplicated(fs_key))
   u_fs_keys <- fs_key[u_fs_pos]
   fs_grp <- fastmatch::fmatch(fs_key, u_fs_keys)
@@ -529,8 +533,8 @@ enforce_graph_adduct_consistency <- function(df_add) {
   pair_key <- as.double(f1_id - 1L) * n_f + f2_id
   u_pairs <- unique(pair_key)
   pair_id <- fastmatch::fmatch(pair_key, u_pairs)
-  aa_id <- (a1_id - 1L) * n_a + a2_id
-  n_aa <- n_a * n_a
+  aa_id <- as.double(a1_id - 1L) * n_a + a2_id
+  n_aa <- as.double(n_a) * n_a
   edge_key <- as.double(pair_id - 1L) * n_aa + aa_id
   keep_u_edge <- !duplicated(edge_key)
 

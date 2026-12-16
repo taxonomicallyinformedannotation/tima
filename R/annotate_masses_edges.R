@@ -1142,9 +1142,12 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     adduct_support = hyp_sub$adduct_support
   )
   hyp_by_feature <- split(hyp_sub, hyp_sub$feature_id)
+  hyp_f_names <- names(hyp_by_feature)
   n_ambig <- nrow(ambiguous_pairs)
   amb_src <- ambiguous_pairs$feature_id
   amb_dest <- ambiguous_pairs$feature_id_dest
+  src_pos <- fastmatch::fmatch(amb_src, hyp_f_names)
+  dest_pos <- fastmatch::fmatch(amb_dest, hyp_f_names)
   amb_mod <- ambiguous_pairs$.modifier_key
   empty_hyp <- hyp_sub[0L, ]
 
@@ -1152,9 +1155,11 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     vapply(
       seq_len(n_ambig),
       function(i) {
+        sp <- src_pos[[i]]
+        dp <- dest_pos[[i]]
         score_modifier_relation_from_hypotheses(
-          src_hypotheses = hyp_by_feature[[amb_src[[i]]]] %||% empty_hyp,
-          dest_hypotheses = hyp_by_feature[[amb_dest[[i]]]] %||% empty_hyp,
+          src_hypotheses = if (is.na(sp)) empty_hyp else hyp_by_feature[[sp]],
+          dest_hypotheses = if (is.na(dp)) empty_hyp else hyp_by_feature[[dp]],
           modifier = amb_mod[[i]],
           relation = rel
         )
