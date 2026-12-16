@@ -53,8 +53,11 @@ jobs:
         with:
           use-public-rspm: true
 
-      - name: Install lintr and cyclocomp
-        run: Rscript --vanilla -e 'install.packages(c("lintr", "cyclocomp"))'
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          packages: any::lintr, any::cyclocomp
+          install-pandoc: false
+          install-quarto: false
 
       - name: Lint R with lintr
         run: Rscript --vanilla -e 'stopifnot(length(lintr::lint_dir("R")) == 0L)'
