@@ -658,7 +658,7 @@ clean_bio <- function(
     n_tax <- length(u_tax)
     tax_v <- fastmatch::fmatch(vals_v, u_tax)
 
-    pair_key <- (fid_v - 1L) * n_tax + tax_v
+    pair_key <- as.double(fid_v - 1L) * n_tax + tax_v
     first_pair <- !duplicated(pair_key)
 
     u_fid_pair <- fid_v[first_pair]
@@ -679,21 +679,19 @@ clean_bio <- function(
     starts_k <- tgt_starts[u_fid_pair[has_e]]
     tax_k <- u_tax_pair[has_e]
 
-    seq_idx <- sequence(deg_k, from = starts_k)
-    j_src <- e_src_s[seq_idx]
-    j_tax <- rep.int(tax_k, deg_k)
-    j_w <- if (has_sim_w) e_w_s[seq_idx] else NULL
-
-    j_key <- (j_src - 1L) * n_tax + j_tax
-    u_j_key <- sort(unique(j_key), method = "radix")
-    j_id <- fastmatch::fmatch(j_key, u_j_key)
-    c_cnt <- if (has_sim_w) {
-      as.double(rowsum(j_w, j_id, reorder = TRUE)[, 1L])
-    } else {
-      tabulate(j_id, nbins = length(u_j_key))
-    }
-    c_src <- (u_j_key - 1L) %/% n_tax + 1L
-    c_tax <- (u_j_key - 1L) %% n_tax + 1L
+    acc <- .clean_bio_accumulate_edges(
+      deg_k = deg_k,
+      starts_k = starts_k,
+      tax_k = tax_k,
+      e_src_s = e_src_s,
+      e_w_s = e_w_s,
+      has_sim_w = has_sim_w,
+      n_tax = n_tax
+    )
+    u_j_key <- acc$u_j_key
+    c_cnt <- acc$c_cnt
+    c_src <- as.integer(floor((u_j_key - 1) / n_tax)) + 1L
+    c_tax <- as.integer((u_j_key - 1) %% n_tax) + 1L
     c_pair_key <- u_j_key
 
     cons_vec <- c_cnt / n_targets_by_fid[c_src]
@@ -727,4 +725,68 @@ clean_bio <- function(
     )
     out
   })
+}
+
+#' @noRd
+.clean_bio_accumulate_edges <- function(
+  deg_k,
+  starts_k,
+  tax_k,
+  e_src_s,
+  e_w_s,
+  has_sim_w,
+  n_tax,
+  chunk_cap = 2000000
+) {
+  total_exp <- sum(as.double(deg_k))
+  if (total_exp <= chunk_cap) {
+    seq_idx <- sequence(deg_k, from = starts_k)
+    j_src <- e_src_s[seq_idx]
+    j_tax <- rep.int(tax_k, deg_k)
+    j_key <- as.double(j_src - 1L) * n_tax + j_tax
+    u_j_key <- sort(unique(j_key), method = "radix")
+    j_id <- fastmatch::fmatch(j_key, u_j_key)
+    c_cnt <- if (has_sim_w) {
+      as.double(rowsum(e_w_s[seq_idx], j_id, reorder = TRUE)[, 1L])
+    } else {
+      as.double(tabulate(j_id, nbins = length(u_j_key)))
+    }
+    return(list(u_j_key = u_j_key, c_cnt = c_cnt))
+  }
+
+  cum_d <- cumsum(as.double(deg_k))
+  n_k <- length(deg_k)
+  chunk_keys <- list()
+  chunk_vals <- list()
+  pos <- 1L
+  while (pos <= n_k) {
+    base_d <- if (pos == 1L) 0 else cum_d[pos - 1L]
+    end_pos <- findInterval(base_d + chunk_cap, cum_d)
+    if (end_pos < pos) {
+      end_pos <- pos
+    }
+    sub <- pos:end_pos
+    c_deg <- deg_k[sub]
+    seq_idx <- sequence(c_deg, from = starts_k[sub])
+    j_src <- e_src_s[seq_idx]
+    j_tax <- rep.int(tax_k[sub], c_deg)
+    j_key <- as.double(j_src - 1L) * n_tax + j_tax
+    u_ck <- sort(unique(j_key), method = "radix")
+    c_id <- fastmatch::fmatch(j_key, u_ck)
+    c_val <- if (has_sim_w) {
+      as.double(rowsum(e_w_s[seq_idx], c_id, reorder = TRUE)[, 1L])
+    } else {
+      as.double(tabulate(c_id, nbins = length(u_ck)))
+    }
+    chunk_keys[[length(chunk_keys) + 1L]] <- u_ck
+    chunk_vals[[length(chunk_vals) + 1L]] <- c_val
+    pos <- end_pos + 1L
+  }
+
+  all_keys <- unlist(chunk_keys, use.names = FALSE)
+  all_vals <- unlist(chunk_vals, use.names = FALSE)
+  u_j_key <- sort(unique(all_keys), method = "radix")
+  m_id <- fastmatch::fmatch(all_keys, u_j_key)
+  c_cnt <- as.double(rowsum(all_vals, m_id, reorder = TRUE)[, 1L])
+  list(u_j_key = u_j_key, c_cnt = c_cnt)
 }

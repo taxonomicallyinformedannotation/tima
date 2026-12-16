@@ -440,3 +440,25 @@ test_that("Biota candidates get no biological score without sample taxonomy", {
   out <- call_wb(ann, sop)
   expect_true(all(is.na(out$score_biological) | out$score_biological == 0))
 })
+
+test_that("weight_bio scores multiple sample organisms sharing candidate structures without Cartesian drift", {
+  ann <- tidytable::bind_rows(
+    create_test_annotation("F1", "IK_SHARED", sample_organism = "OrgA"),
+    create_test_annotation("F2", "IK_SHARED", sample_organism = "OrgB")
+  )
+  sop <- tidytable::bind_rows(
+    sop_for("IK_SHARED", organism = "OrgA", ottid = "1001"),
+    sop_for("IK_SHARED", organism = "OrgB", ottid = "1002")
+  )
+  out_multi <- call_wb(ann, sop)
+  out_single_a <- call_wb(ann[1L, ], sop)
+  out_single_b <- call_wb(ann[2L, ], sop)
+  expect_equal(
+    out_multi$score_biological[[1L]],
+    out_single_a$score_biological[[1L]]
+  )
+  expect_equal(
+    out_multi$score_biological[[2L]],
+    out_single_b$score_biological[[1L]]
+  )
+})

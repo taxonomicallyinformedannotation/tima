@@ -130,37 +130,75 @@
   as_key <- as.double(aik_id - 1L) * n_aso + aso_id
   keep_as <- !duplicated(as_key)
 
-  df1 <- tidytable::tidytable(
-    candidate_structure_inchikey_connectivity_layer = ann_ik[keep_as],
-    sample_organism_name = ann_so[keep_as]
-  ) |>
-    tidytable::left_join(
-      y = sop_ik_org,
-      by = "candidate_structure_inchikey_connectivity_layer"
-    )
+  ann_ik_u <- ann_ik[keep_as]
+  ann_so_u <- ann_so[keep_as]
+  valid_as <- which(!is.na(ann_ik_u) & !is.na(ann_so_u))
+  ann_ik_u <- ann_ik_u[valid_as]
+  ann_so_u <- ann_so_u[valid_as]
 
-  d1_so <- df1$sample_organism_name
-  d1_co <- df1$candidate_organism_name
-  valid_d1 <- which(!is.na(d1_so) & !is.na(d1_co))
-  if (length(valid_d1) > 0L) {
-    so_v <- d1_so[valid_d1]
-    co_v <- d1_co[valid_d1]
-    u_so_v <- unique(so_v)
-    u_co_v <- unique(co_v)
-    so_id <- fastmatch::fmatch(so_v, u_so_v)
-    co_id <- fastmatch::fmatch(co_v, u_co_v)
-    n_co <- max(1L, length(u_co_v))
-    sc_key <- as.double(so_id - 1L) * n_co + co_id
-    keep_sc <- valid_d1[!duplicated(sc_key)]
-    df2_keys <- tidytable::tidytable(
-      sample_organism_name = df1$sample_organism_name[keep_sc],
-      candidate_organism_name = df1$candidate_organism_name[keep_sc]
-    )
-  } else {
+  df1 <- list(
+    ann_ik_u = ann_ik_u,
+    ann_so_u = ann_so_u,
+    sop_ik_org = sop_ik_org
+  )
+
+  sop_ik_col <- sop_ik_org$candidate_structure_inchikey_connectivity_layer
+  sop_co_col <- sop_ik_org$candidate_organism_name
+  sop_valid <- which(!is.na(sop_ik_col) & !is.na(sop_co_col))
+  if (length(sop_valid) == 0L || length(ann_ik_u) == 0L) {
     df2_keys <- tidytable::tidytable(
       sample_organism_name = character(0L),
       candidate_organism_name = character(0L)
     )
+  } else {
+    u_iks_used <- unique(ann_ik_u)
+    sop_ik_id <- fastmatch::fmatch(sop_ik_col[sop_valid], u_iks_used)
+    in_used <- which(!is.na(sop_ik_id))
+    if (length(in_used) == 0L) {
+      df2_keys <- tidytable::tidytable(
+        sample_organism_name = character(0L),
+        candidate_organism_name = character(0L)
+      )
+    } else {
+      sv_idx <- sop_valid[in_used]
+      sv_ik_id <- sop_ik_id[in_used]
+      sv_co <- sop_co_col[sv_idx]
+      u_co <- unique(sv_co)
+      sv_co_id <- fastmatch::fmatch(sv_co, u_co)
+
+      ord_sv <- order(sv_ik_id, method = "radix")
+      sv_ik_s <- sv_ik_id[ord_sv]
+      sv_co_s <- sv_co_id[ord_sv]
+      n_u_ik <- length(u_iks_used)
+      ik_cnt <- tabulate(sv_ik_s, nbins = n_u_ik)
+      ik_end <- cumsum(ik_cnt)
+      ik_start <- ik_end - ik_cnt + 1L
+
+      ann_ik_id <- fastmatch::fmatch(ann_ik_u, u_iks_used)
+      u_so_v <- unique(ann_so_u)
+      so_id_v <- fastmatch::fmatch(ann_so_u, u_so_v)
+      iks_by_so <- split(ann_ik_id, so_id_v)
+
+      so_out <- vector("list", length(u_so_v))
+      co_out <- vector("list", length(u_so_v))
+      for (si in seq_along(u_so_v)) {
+        s_iks <- iks_by_so[[si]]
+        s_cnt <- ik_cnt[s_iks]
+        has_s <- s_cnt > 0L
+        if (any(has_s)) {
+          hits <- sequence(s_cnt[has_s], from = ik_start[s_iks[has_s]])
+          c_ids <- unique(sv_co_s[hits])
+          so_out[[si]] <- rep.int(u_so_v[[si]], length(c_ids))
+          co_out[[si]] <- u_co[c_ids]
+        }
+      }
+      df2_keys <- tidytable::tidytable(
+        sample_organism_name = unlist(so_out, use.names = FALSE) %||%
+          character(0L),
+        candidate_organism_name = unlist(co_out, use.names = FALSE) %||%
+          character(0L)
+      )
+    }
   }
 
   m_s <- fastmatch::fmatch(
@@ -490,62 +528,137 @@
   df1
 ) {
   n_ann <- nrow(annot_table_wei_bio)
-  if (nrow(annot_table_wei_bio_init) == 0L || nrow(df1) == 0L || n_ann == 0L) {
+  ann_ik_u <- df1$ann_ik_u
+  ann_so_u <- df1$ann_so_u
+  sop_ik_org <- df1$sop_ik_org
+  if (
+    nrow(annot_table_wei_bio_init) == 0L ||
+      length(ann_ik_u) == 0L ||
+      nrow(sop_ik_org) == 0L ||
+      n_ann == 0L
+  ) {
     return(list(
       score_biological = rep(NA_real_, n_ann),
       occ_closest = rep(NA_character_, n_ann)
     ))
   }
+
   ord_init <- order(
     -annot_table_wei_bio_init$score_biological,
     na.last = TRUE,
     method = "radix"
   )
-  annot_table_wei_bio_init <- annot_table_wei_bio_init[ord_init, ]
-  u_so_all <- unique(c(
-    df1$sample_organism_name,
-    annot_table_wei_bio_init$sample_organism_name
-  ))
+  init_s <- annot_table_wei_bio_init[ord_init, ]
+
+  u_so_all <- unique(c(ann_so_u, init_s$sample_organism_name))
   u_co_all <- unique(c(
-    df1$candidate_organism_name,
-    annot_table_wei_bio_init$candidate_organism_name
+    sop_ik_org$candidate_organism_name,
+    init_s$candidate_organism_name
   ))
-  so_i <- match(annot_table_wei_bio_init$sample_organism_name, u_so_all)
-  co_i <- match(annot_table_wei_bio_init$candidate_organism_name, u_co_all)
+  u_ik_all <- unique(ann_ik_u)
+
+  so_i <- fastmatch::fmatch(init_s$sample_organism_name, u_so_all)
+  co_i <- fastmatch::fmatch(init_s$candidate_organism_name, u_co_all)
   n_co_all <- max(1L, length(u_co_all))
   k_init <- as.double(so_i - 1L) * n_co_all + co_i
   keep_u_init <- !duplicated(k_init)
-  k_init_u <- k_init[keep_u_init]
-  sc_init_u <- annot_table_wei_bio_init$score_biological[keep_u_init]
-  occ_init_u <- annot_table_wei_bio_init$candidate_structure_organism_occurrence_closest[
-    keep_u_init
-  ]
+  so_iu <- so_i[keep_u_init]
+  co_iu <- co_i[keep_u_init]
+  sc_iu <- init_s$score_biological[keep_u_init]
+  occ_iu <- init_s$candidate_structure_organism_occurrence_closest[keep_u_init]
 
-  so_d1 <- match(df1$sample_organism_name, u_so_all)
-  co_d1 <- match(df1$candidate_organism_name, u_co_all)
-  k_d1 <- as.double(so_d1 - 1L) * n_co_all + co_d1
-  m_d1 <- fastmatch::fmatch(k_d1, k_init_u)
-  d1_sc <- sc_init_u[m_d1]
-  d1_occ <- occ_init_u[m_d1]
-
-  ord_d1 <- order(-d1_sc, na.last = TRUE, method = "radix")
-  ik_d1_ord <- df1$candidate_structure_inchikey_connectivity_layer[ord_d1]
-  so_d1_ord <- so_d1[ord_d1]
-  u_ik_d1 <- unique(ik_d1_ord)
-  ik_d1_id <- match(ik_d1_ord, u_ik_d1)
-  n_so_all <- max(1L, length(u_so_all))
-  k_ikso <- as.double(ik_d1_id - 1L) * n_so_all + so_d1_ord
-  keep_ikso <- !duplicated(k_ikso)
-  win_d1 <- ord_d1[keep_ikso]
-  k_ikso_u <- k_ikso[keep_ikso]
-  win_sc <- d1_sc[win_d1]
-  win_occ <- d1_occ[win_d1]
-
-  m_ik_ann <- match(
-    annot_table_wei_bio$candidate_structure_inchikey_connectivity_layer,
-    u_ik_d1
+  sop_ik_id <- fastmatch::fmatch(
+    sop_ik_org$candidate_structure_inchikey_connectivity_layer,
+    u_ik_all
   )
-  m_so_ann <- match(annot_table_wei_bio$sample_organism_name, u_so_all)
+  sop_co_id <- fastmatch::fmatch(sop_ik_org$candidate_organism_name, u_co_all)
+  sop_ok <- which(!is.na(sop_ik_id) & !is.na(sop_co_id))
+  if (length(sop_ok) == 0L) {
+    return(list(
+      score_biological = rep(NA_real_, n_ann),
+      occ_closest = rep(NA_character_, n_ann)
+    ))
+  }
+  sv_ik <- sop_ik_id[sop_ok]
+  sv_co <- sop_co_id[sop_ok]
+  ord_sv <- order(sv_ik, method = "radix")
+  sv_ik_s <- sv_ik[ord_sv]
+  sv_co_s <- sv_co[ord_sv]
+  n_ik_all <- length(u_ik_all)
+  ik_cnt <- tabulate(sv_ik_s, nbins = n_ik_all)
+  ik_end <- cumsum(ik_cnt)
+  ik_start <- ik_end - ik_cnt + 1L
+
+  ann_ik_id <- fastmatch::fmatch(ann_ik_u, u_ik_all)
+  ann_so_id <- fastmatch::fmatch(ann_so_u, u_so_all)
+  n_so_all <- max(1L, length(u_so_all))
+
+  init_by_so <- split(
+    seq_along(so_iu),
+    factor(so_iu, levels = seq_len(n_so_all))
+  )
+  iks_by_so <- split(ann_ik_id, factor(ann_so_id, levels = seq_len(n_so_all)))
+
+  win_keys <- list()
+  win_scs <- list()
+  win_occs <- list()
+  for (s_idx in seq_len(n_so_all)) {
+    s_iks <- iks_by_so[[s_idx]]
+    i_rows <- init_by_so[[s_idx]]
+    if (length(s_iks) == 0L || length(i_rows) == 0L) {
+      next
+    }
+    s_cnt <- ik_cnt[s_iks]
+    has_s <- s_cnt > 0L
+    if (!any(has_s)) {
+      next
+    }
+    co_sc <- rep.int(NA_real_, n_co_all)
+    co_occ <- rep.int(NA_character_, n_co_all)
+    co_sc[co_iu[i_rows]] <- sc_iu[i_rows]
+    co_occ[co_iu[i_rows]] <- occ_iu[i_rows]
+
+    hits <- sequence(s_cnt[has_s], from = ik_start[s_iks[has_s]])
+    h_sc <- co_sc[sv_co_s[hits]]
+    valid_h <- which(!is.na(h_sc))
+    if (length(valid_h) == 0L) {
+      next
+    }
+    h_use <- hits[valid_h]
+    sc_use <- h_sc[valid_h]
+    ord_h <- order(-sc_use, na.last = TRUE, method = "radix")
+    h_ord <- h_use[ord_h]
+    ik_ord <- sv_ik_s[h_ord]
+    keep_ik <- !duplicated(ik_ord)
+    w_hits <- h_ord[keep_ik]
+    w_iks <- ik_ord[keep_ik]
+
+    win_keys[[length(win_keys) + 1L]] <- as.double(w_iks - 1L) *
+      n_so_all +
+      s_idx
+    win_scs[[length(win_scs) + 1L]] <- sc_use[ord_h][keep_ik]
+    win_occs[[length(win_occs) + 1L]] <- co_occ[sv_co_s[w_hits]]
+  }
+
+  if (length(win_keys) == 0L) {
+    return(list(
+      score_biological = rep(NA_real_, n_ann),
+      occ_closest = rep(NA_character_, n_ann)
+    ))
+  }
+
+  k_ikso_u <- unlist(win_keys, use.names = FALSE)
+  win_sc <- unlist(win_scs, use.names = FALSE)
+  win_occ <- unlist(win_occs, use.names = FALSE)
+
+  m_ik_ann <- fastmatch::fmatch(
+    annot_table_wei_bio$candidate_structure_inchikey_connectivity_layer,
+    u_ik_all
+  )
+  m_so_ann <- fastmatch::fmatch(
+    annot_table_wei_bio$sample_organism_name,
+    u_so_all
+  )
   k_ann <- as.double(m_ik_ann - 1L) * n_so_all + m_so_ann
   m_bio <- fastmatch::fmatch(k_ann, k_ikso_u)
   list(score_biological = win_sc[m_bio], occ_closest = win_occ[m_bio])
