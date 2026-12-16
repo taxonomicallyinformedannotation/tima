@@ -378,7 +378,7 @@ generate_multi_hypotheses_from_node_masses <- function(
   bm_masses <- bm_masses[ord_bm]
 
   n_bm <- length(bm_fm_id)
-  cand_idx <- rep((bm_fm_id - 1L) * n_ma, each = n_ma) +
+  cand_idx <- rep(as.double(bm_fm_id - 1L) * n_ma, each = n_ma) +
     rep.int(seq_len(n_ma), n_bm)
   cand_m <- all_m[cand_idx]
   ref_m <- rep(bm_masses, each = n_ma)
@@ -397,8 +397,8 @@ generate_multi_hypotheses_from_node_masses <- function(
     return(empty_out)
   }
   hit_cand_idx <- sort(unique(cand_idx[pass]))
-  hit_fm <- (hit_cand_idx - 1L) %/% n_ma + 1L
-  hit_ma <- (hit_cand_idx - 1L) %% n_ma + 1L
+  hit_fm <- as.integer(floor((hit_cand_idx - 1) / n_ma)) + 1L
+  hit_ma <- as.integer((hit_cand_idx - 1) %% n_ma) + 1L
 
   tidytable::tidytable(
     feature_id = fm_fids[hit_fm],

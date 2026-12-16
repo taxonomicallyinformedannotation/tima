@@ -103,7 +103,8 @@ compute_intensity_covariance_edges <- function(
   pos_counts <- if (
     length(vec_lens) > 0L &&
       vec_lens[[1L]] > 0L &&
-      all(vec_lens == vec_lens[[1L]])
+      all(vec_lens == vec_lens[[1L]]) &&
+      as.double(length(intensity_vectors)) * vec_lens[[1L]] <= 1e7
   ) {
     mat_pos <- matrix(
       unlist(intensity_vectors, use.names = FALSE),
@@ -290,7 +291,10 @@ compute_intensity_covariance_edges <- function(
     ci_all <- fastmatch::fmatch(idx_i[pair_sub], u_feats)
     cj_all <- fastmatch::fmatch(idx_j[pair_sub], u_feats)
     n_sub_all <- length(pair_sub)
-    chunk_size <- 50000L
+    chunk_size <- max(
+      1000L,
+      min(50000L, as.integer(floor(4e6 / max(1L, s_len))))
+    )
     chunk_starts <- seq.int(1L, n_sub_all, by = chunk_size)
     chunk_res <- lapply(chunk_starts, function(cs) {
       rng <- cs:min(cs + chunk_size - 1L, n_sub_all)

@@ -80,7 +80,7 @@
   }
   non_empty_cols <- u_prefixes[keep_p]
 
-  cell_id <- (p_id_sub - 1L) * n_uf + ik_id_sub
+  cell_id <- as.double(p_id_sub - 1L) * n_uf + ik_id_sub
   keep_d <- !duplicated(paste(cell_id, f_id_sub, sep = "\r"))
   c_d <- cell_id[keep_d]
   v_d <- f_id_sub[keep_d]
