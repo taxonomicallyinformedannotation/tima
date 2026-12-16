@@ -30,10 +30,10 @@
 - `jarl`: forbids superassignment `<<-` (use `new.env(parent = emptyenv())` for
   mutable test or helper state) and flags outer negations such as `any(!x)` in
   favor of `!all(x)` or `all(...)`.
-- `.lintr`: delegates formatting, object naming, commented-code, and
-  `object_usage` rules (handled separately by `air`, `jarl`, and
-  `codetools::checkUsagePackage()`) while enforcing semantic lints on `R/` with
-  zero findings.
+- `.lintr`: delegates formatting, object naming, and `object_usage` rules
+  (handled separately by `air`, `jarl`, and `codetools::checkUsagePackage()`)
+  while enforcing `commented_code_linter`, `cyclocomp_linter` (ratchet at 70),
+  and semantic lints on `R/` with zero findings.
 
 ## Pre-Commit Hooks and Docs Parity
 

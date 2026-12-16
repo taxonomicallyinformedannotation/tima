@@ -454,7 +454,7 @@ calculate_neutral_mass_formula <- function(
 ) {
   # Physically-correct neutral mass inversion with signed electron correction:
   # m/z = (n_mer * M + mass_modifications + isotope_shift - z * m_e) / |z|
-  # z = charge_sign * n_charges
+  # Signed charge z is charge_sign * n_charges
   # => M = (|z| * m/z - isotope_shift - mass_modifications + z * m_e) / n_mer
 
   isotope_shift <- n_iso * ISOTOPE_MASS_SHIFT_DALTONS

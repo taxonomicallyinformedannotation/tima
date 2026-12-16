@@ -13,5 +13,5 @@ FILTER_REGEX_EXCLUDE: '(codemeta\.json)'
 MARKDOWN_FILTER_REGEX_EXCLUDE: '(LICENSE\.md|NEWS\.md)'
 MARKDOWN_MARKDOWN_LINK_CHECK_DISABLE_ERRORS: true
 PRE_COMMANDS:
-  - command: R --slave -e 'install.packages("lintr", repos = "https://cloud.r-project.org")'
+  - command: R --slave -e 'install.packages(c("lintr", "cyclocomp"), repos = "https://cloud.r-project.org")'
     cwd: "root"
