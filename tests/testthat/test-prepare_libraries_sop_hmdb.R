@@ -140,9 +140,7 @@ test_that("prepare_libraries_sop_hmdb attaches full human taxonomy by default", 
   out <- file.path(td, "hmdb.tsv")
   prepare_libraries_sop_hmdb(input = zip, output = out)
   df <- tidytable::fread(out)
-  if (nrow(df) == 0L) {
-    skip("No valid entries parsed")
-  }
+  expect_equal(nrow(df), 1L)
   expect_equal(df$organism_name[1], "Homo sapiens")
   expect_equal(as.character(df$organism_taxonomy_ottid[1]), "770315")
   expect_equal(df$organism_taxonomy_04class[1], "Mammalia")

@@ -817,21 +817,16 @@ test_that("clean_chemo final output keeps promoted child on anchor evidence and 
       candidate_structure_inchikey_connectivity_layer == "IK1"
     )
 
-  if (nrow(b_ik1) > 0) {
-    # If promotion happened, check the flag
-    expect_true(
-      b_ik1$cluster_consensus_promoted_from_anchor[[1]] %in% TRUE,
-      info = "B's IK1 should be marked as promoted"
-    )
-    expect_equal(
-      b_ik1$rank_final[[1]],
-      1L,
-      info = "B's promoted IK1 should be rank 1"
-    )
-  } else {
-    # If no IK1for B, then consensus didn't apply (acceptable for this fixture)
-    skip("Consensus promotion did not apply to fixture")
-  }
+  expect_gt(nrow(b_ik1), 0L)
+  expect_true(
+    b_ik1$cluster_consensus_promoted_from_anchor[[1]] %in% TRUE,
+    info = "B's IK1 should be marked as promoted"
+  )
+  expect_equal(
+    b_ik1$rank_final[[1]],
+    1L,
+    info = "B's promoted IK1 should be rank 1"
+  )
 })
 
 test_that("coerce_score_columns converts only existing score columns", {
