@@ -1759,3 +1759,25 @@ test_that("write_mztab expands pos/neg polarity abbreviations and treats charact
   expect_true(any(grepl("negative scan", lines_neg, fixed = TRUE)))
   expect_false(any(grepl("^MTD\tinstrument", lines_pos)))
 })
+
+test_that(".mztab_write_edges_comments streams identical lines to .mztab_build_edges_comments", {
+  td <- withr::local_tempdir()
+  edges_path <- file.path(td, "edges.tsv")
+  data.table::fwrite(
+    data.table::data.table(
+      feature_source = c("F1", "F2", "F3"),
+      feature_target = c("F2", "F3", "F1"),
+      score = c("0.8", NA_character_, "0.6")
+    ),
+    edges_path,
+    sep = "\t"
+  )
+
+  expected <- .mztab_build_edges_comments(edges_path)
+  out_file <- file.path(td, "streamed.txt")
+  con <- file(out_file, open = "wb")
+  .mztab_write_edges_comments(con, edges_path, chunk_size = 2L)
+  close(con)
+  actual <- readLines(out_file, warn = FALSE)
+  expect_identical(actual[seq_along(expected)], expected)
+})

@@ -384,6 +384,10 @@ write_mztab <- function(
     has_smf = nrow(smf_table) > 0L
   )
 
+  n_sml <- nrow(sml_table)
+  n_smf <- nrow(smf_table)
+  n_sme <- nrow(sme_table)
+
   if (.mztab_is_json_path(output)) {
     .mztab_write_json(
       file = output,
@@ -399,12 +403,16 @@ write_mztab <- function(
     on.exit(close(con), add = TRUE)
     export_comments <- .mztab_build_export_comments(results)
     ambiguity_comments <- .mztab_build_ambiguity_comments(results)
-    edge_comments <- .mztab_build_edges_comments(edges_file)
+    rm(results)
 
     .mztab_write_metadata(con = con, meta = metadata_table)
+    rm(metadata_table)
     .mztab_write_section(con, "SMH", "SML", sml_table)
+    rm(sml_table)
     .mztab_write_section(con, "SFH", "SMF", smf_table)
+    rm(smf_table)
     .mztab_write_section(con, "SEH", "SME", sme_table)
+    rm(sme_table)
 
     # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
     # remains on line 1 as required by mzTab-M 2.1.
@@ -430,21 +438,18 @@ write_mztab <- function(
       .mztab_write_lines("", con)
     }
 
-    if (
-      !is.null(edge_comments) &&
-        length(edge_comments) > 0L &&
-        !all(edge_comments %in% passthrough_lines)
-    ) {
-      .mztab_write_lines(edge_comments, con)
-      .mztab_write_lines("", con)
-    }
+    .mztab_write_edges_comments(
+      con = con,
+      edges_file = edges_file,
+      passthrough_lines = passthrough_lines
+    )
   }
 
   log_complete(
     ctx,
-    n_sml = nrow(sml_table),
-    n_smf = nrow(smf_table),
-    n_sme = nrow(sme_table)
+    n_sml = n_sml,
+    n_smf = n_smf,
+    n_sme = n_sme
   )
 
   invisible(output)
