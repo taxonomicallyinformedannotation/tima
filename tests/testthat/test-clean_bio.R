@@ -710,3 +710,63 @@ test_that(".filter_edges_for_consistency drops edges with non-positive similarit
     0.9
   )
 })
+
+test_that(".clean_bio_accumulate_edges matches single-pass and chunked accumulation", {
+  deg_k <- c(2L, 3L, 2L)
+  starts_k <- c(1L, 3L, 6L)
+  tax_k <- c(1L, 2L, 1L)
+  e_src_s <- c(1L, 2L, 1L, 3L, 2L, 3L, 2L)
+  e_w_s <- c(0.5, 0.8, 0.4, 0.6, 0.2, 0.9, 0.1)
+
+  res_single <- .clean_bio_accumulate_edges(
+    deg_k,
+    starts_k,
+    tax_k,
+    e_src_s,
+    e_w_s,
+    has_sim_w = TRUE,
+    n_tax = 3L,
+    chunk_cap = 100
+  )
+  res_chunked <- .clean_bio_accumulate_edges(
+    deg_k,
+    starts_k,
+    tax_k,
+    e_src_s,
+    e_w_s,
+    has_sim_w = TRUE,
+    n_tax = 3L,
+    chunk_cap = 3
+  )
+  expect_identical(
+    as.double(res_chunked$u_j_key),
+    as.double(res_single$u_j_key)
+  )
+  expect_equal(res_chunked$c_cnt, res_single$c_cnt)
+
+  res_unw_single <- .clean_bio_accumulate_edges(
+    deg_k,
+    starts_k,
+    tax_k,
+    e_src_s,
+    NULL,
+    has_sim_w = FALSE,
+    n_tax = 3L,
+    chunk_cap = 100
+  )
+  res_unw_chunk <- .clean_bio_accumulate_edges(
+    deg_k,
+    starts_k,
+    tax_k,
+    e_src_s,
+    NULL,
+    has_sim_w = FALSE,
+    n_tax = 3L,
+    chunk_cap = 3
+  )
+  expect_identical(
+    as.double(res_unw_chunk$u_j_key),
+    as.double(res_unw_single$u_j_key)
+  )
+  expect_equal(res_unw_chunk$c_cnt, res_unw_single$c_cnt)
+})
