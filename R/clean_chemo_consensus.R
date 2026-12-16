@@ -168,7 +168,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   u_mkey <- unique(cand_m_key[ord_r1])
   c_id <- fastmatch::fmatch(row_comp, u_comp)
   m_id <- fastmatch::fmatch(cand_m_key, u_mkey)
-  base_cm_key <- (c_id - 1L) * length(u_mkey) + m_id
+  base_cm_key <- as.double(c_id - 1L) * length(u_mkey) + m_id
 
   row_rt <- if ("rt" %in% names(df_out)) {
     .parse_numeric_vector(df_out$rt)
@@ -192,7 +192,9 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     )
   }
   n_rt_sub <- max(1L, max(rt_sub_id, na.rm = TRUE) + 1L)
-  cm_key <- as.double(base_cm_key - 1L) * n_rt_sub + (rt_sub_id + 1L)
+  u_bcm <- unique(base_cm_key[!is.na(base_cm_key)])
+  bcm_id <- fastmatch::fmatch(base_cm_key, u_bcm)
+  cm_key <- as.double(bcm_id - 1L) * n_rt_sub + (rt_sub_id + 1L)
 
   anchor_rows <- ord_r1[!duplicated(cm_key[ord_r1])]
   anchor_ik <- iks[anchor_rows]
@@ -346,7 +348,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   )
 
   if (is.unsorted(final_ord)) {
-    tidytable::as_tidytable(lapply(as.list(df_out), `[`, final_ord))
+    .reorder_tidytable_in_place(df_out, final_ord)
   } else {
     df_out
   }

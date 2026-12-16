@@ -210,16 +210,26 @@ clean_chemo <- function(
     max_per_score = max_per_score
   )
 
-  candidate_tables <- prepare_ranked_candidates(
+  model <- columns_model()
+  feature_consensus_table <- .build_feature_consensus_table(
     annot_table_wei_chemo = annot_table_wei_chemo,
+    model = model
+  )
+  clean_state <- new.env(parent = emptyenv())
+  clean_state$annot <- annot_table_wei_chemo
+  rm(annot_table_wei_chemo)
+
+  candidate_tables <- prepare_ranked_candidates(
     minimal_ms1_bio = minimal_ms1_bio,
     minimal_ms1_chemo = minimal_ms1_chemo,
     minimal_ms1_condition = minimal_ms1_condition,
     best_percentile = best_percentile,
     max_per_score = max_per_score,
     components_table = components_table,
-    enforce_cluster_consensus = enforce_cluster_consensus
+    enforce_cluster_consensus = enforce_cluster_consensus,
+    .input_env = clean_state
   )
+  rm(clean_state)
 
   df_ranked <- candidate_tables$df_ranked
   df_percentile <- candidate_tables$df_percentile
@@ -234,13 +244,6 @@ clean_chemo <- function(
     )
   }
   rm(candidate_tables)
-
-  model <- columns_model()
-  feature_consensus_table <- .build_feature_consensus_table(
-    annot_table_wei_chemo = annot_table_wei_chemo,
-    model = model
-  )
-  rm(annot_table_wei_chemo)
 
   # The filtered tier (and the mini tier built from it) is always restricted
   # to high-evidence candidates; `high_evidence` only governs the full tier
@@ -409,10 +412,7 @@ clean_chemo <- function(
     return(results)
   }
 
-  notes_key_df <- as.data.frame(as.list(annotation_notes_lookup)[
-    note_join_cols
-  ])
-  if (anyDuplicated(notes_key_df) == 0L) {
+  if (!.has_duplicate_key_rows(annotation_notes_lookup, note_join_cols)) {
     n_res <- nrow(results)
     cand_idx <- if ("feature_id" %in% note_join_cols) {
       u_nf <- unique(annotation_notes_lookup$feature_id)

@@ -423,7 +423,8 @@ weight_annotations <- function(
     nrow(structure_organism_pairs_table)
   )
 
-  annot_table_wei_bio <- weight_bio(
+  wa_state <- new.env(parent = emptyenv())
+  wa_state$annot_table_wei_bio <- weight_bio(
     annotation_table_taxed = annotation_table_taxed,
     structure_organism_pairs_table = structure_organism_pairs_table,
     weight_spectral = weight_spectral,
@@ -450,12 +451,13 @@ weight_annotations <- function(
   rm(annotation_table_taxed)
   log_debug(
     "Biological scoring complete: %d candidates",
-    nrow(annot_table_wei_bio)
+    nrow(wa_state$annot_table_wei_bio)
   )
+  wa_state$edges_table <- edges_table
+  rm(edges_table)
 
   results_list <- .weight_annotations_score_chemo_and_clean(
-    annot_table_wei_bio = annot_table_wei_bio,
-    edges_table = edges_table,
+    wa_state = wa_state,
     components_table = components_table,
     features_table = features_table,
     structure_organism_pairs_table = structure_organism_pairs_table,
@@ -502,8 +504,7 @@ weight_annotations <- function(
     xrefs_file = xrefs_file
   )
   rm(
-    annot_table_wei_bio,
-    edges_table,
+    wa_state,
     structure_organism_pairs_table,
     components_table,
     features_table
@@ -619,29 +620,20 @@ weight_annotations <- function(
   select_weight_annotations_working_columns(annotation_table_taxed)
 }
 
-.weight_annotations_score_chemo_and_clean <- function(
-  annot_table_wei_bio,
-  edges_table,
-  components_table,
-  features_table,
-  structure_organism_pairs_table,
+.weight_annotations_prepare_for_clean <- function(
+  wa_state,
   minimal_consistency,
   weight_spectral,
   weight_biological,
   weight_chemical,
   bio_scores,
-  chemo_scores,
-  candidates_final,
-  best_percentile,
-  minimal_ms1_bio,
-  minimal_ms1_chemo,
-  minimal_ms1_condition,
-  compounds_names,
-  high_evidence,
-  remove_ties,
-  summarize,
-  xrefs_file
+  chemo_scores
 ) {
+  annot_table_wei_bio <- wa_state$annot_table_wei_bio
+  edges_table <- wa_state$edges_table
+  wa_state$annot_table_wei_bio <- NULL
+  wa_state$edges_table <- NULL
+
   bio_dec_cols <- intersect(
     c(
       "score_biological",
@@ -776,7 +768,31 @@ weight_annotations <- function(
     "Expanded combined scores with metadata: %d rows",
     nrow(annot_table_for_clean)
   )
+  annot_table_for_clean
+}
 
+.weight_annotations_score_chemo_and_clean <- function(
+  wa_state,
+  components_table,
+  features_table,
+  structure_organism_pairs_table,
+  minimal_consistency,
+  weight_spectral,
+  weight_biological,
+  weight_chemical,
+  bio_scores,
+  chemo_scores,
+  candidates_final,
+  best_percentile,
+  minimal_ms1_bio,
+  minimal_ms1_chemo,
+  minimal_ms1_condition,
+  compounds_names,
+  high_evidence,
+  remove_ties,
+  summarize,
+  xrefs_file
+) {
   xrefs_table <- if (!is.null(xrefs_file) && file.exists(xrefs_file)) {
     safe_fread(
       file = xrefs_file,
@@ -789,7 +805,15 @@ weight_annotations <- function(
   }
 
   clean_chemo(
-    annot_table_wei_chemo = annot_table_for_clean,
+    annot_table_wei_chemo = .weight_annotations_prepare_for_clean(
+      wa_state = wa_state,
+      minimal_consistency = minimal_consistency,
+      weight_spectral = weight_spectral,
+      weight_biological = weight_biological,
+      weight_chemical = weight_chemical,
+      bio_scores = bio_scores,
+      chemo_scores = chemo_scores
+    ),
     components_table = components_table,
     features_table = features_table,
     structure_organism_pairs_table = structure_organism_pairs_table,

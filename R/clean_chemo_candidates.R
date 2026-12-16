@@ -143,41 +143,68 @@
     return(out)
   }
 
-  # Perform join on IK when multiple anchors share the same InChIKey
-  merged <- merge(
-    row_df,
-    anchor_df_filtered,
-    by.x = c("row_IK"),
-    by.y = c("anchor_IK"),
-    sort = FALSE
-  )
+  # Sorted binary-search window matching + chunked verification (no Cartesian merge)
+  u_shared_ik <- u_row_ik
+  r_ik_id <- fastmatch::fmatch(row_df$row_IK, u_shared_ik)
+  a_ik_id <- fastmatch::fmatch(anchor_df_filtered$anchor_IK, u_shared_ik)
 
-  # Refine by actual mass delta and exclude same-feature anchors
-  merged <- merged[
-    abs(merged$row_mass - merged$anchor_mass) <= tol &
-      merged$row_fid != merged$anchor_fid,
-    ,
-    drop = FALSE
-  ]
-  if (nrow(merged) == 0L) {
+  ord_a <- order(a_ik_id, anchor_df_filtered$anchor_mass, method = "radix")
+  a_ik_s <- a_ik_id[ord_a]
+  a_mass_s <- anchor_df_filtered$anchor_mass[ord_a]
+  a_fid_s <- anchor_df_filtered$anchor_fid[ord_a]
+  a_rt_s <- anchor_df_filtered$anchor_rt[ord_a]
+
+  min_m <- min(row_df$row_mass, a_mass_s)
+  max_m <- max(row_df$row_mass, a_mass_s)
+  a_span <- max(1, (max_m - min_m) + 2 * tol + 10)
+  pad <- tol + max(1e-6, 1e-12 * max(1, length(u_shared_ik) * a_span))
+
+  a_key <- as.double(a_ik_s - 1L) * a_span + (a_mass_s - min_m)
+  r_base <- as.double(r_ik_id - 1L) * a_span + (row_df$row_mass - min_m)
+  lo <- pmax.int(1L, findInterval(r_base - pad, a_key, left.open = TRUE) + 1L)
+  hi <- pmin.int(
+    length(a_key),
+    findInterval(r_base + pad, a_key, left.open = FALSE)
+  )
+  valid_rng <- which(lo <= hi)
+  if (length(valid_rng) == 0L) {
     return(rep(FALSE, nrow(df_tied)))
   }
 
-  # RT filtering when requested: keep anchors where anchor_rt is NA or within rt_tol
-  if (has_rt_feature_col) {
-    merged <- merged[
-      is.na(merged$anchor_rt) |
-        (!is.na(merged$row_rt) &
-          abs(merged$anchor_rt - merged$row_rt) <= rt_tol),
-      ,
-      drop = FALSE
-    ]
-    if (nrow(merged) == 0L) {
-      return(rep(FALSE, nrow(df_tied)))
+  r_v <- valid_rng
+  lo_v <- lo[r_v]
+  cnt_v <- hi[r_v] - lo_v + 1L
+  n_v <- length(r_v)
+  cum_cnt <- cumsum(as.double(cnt_v))
+  chunk_cap <- 200000
+  matched <- logical(nrow(row_df))
+  start_pos <- 1L
+  while (start_pos <= n_v) {
+    base_cum <- if (start_pos == 1L) 0 else cum_cnt[start_pos - 1L]
+    end_pos <- findInterval(base_cum + chunk_cap, cum_cnt)
+    if (end_pos < start_pos) {
+      end_pos <- start_pos
     }
+    sub_idx <- start_pos:end_pos
+    c_cnt <- cnt_v[sub_idx]
+    rr_idx <- rep.int(r_v[sub_idx], c_cnt)
+    aa_idx <- sequence(c_cnt, from = lo_v[sub_idx])
+    ok <- a_ik_s[aa_idx] == r_ik_id[rr_idx] &
+      abs(row_df$row_mass[rr_idx] - a_mass_s[aa_idx]) <= tol &
+      row_df$row_fid[rr_idx] != a_fid_s[aa_idx]
+    if (has_rt_feature_col) {
+      ok <- ok &
+        (is.na(a_rt_s[aa_idx]) |
+          (!is.na(row_df$row_rt[rr_idx]) &
+            abs(a_rt_s[aa_idx] - row_df$row_rt[rr_idx]) <= rt_tol))
+    }
+    if (any(ok)) {
+      matched[rr_idx[ok]] <- TRUE
+    }
+    start_pos <- end_pos + 1L
   }
 
-  matched_row_ids <- unique(merged$row_id)
+  matched_row_ids <- row_df$row_id[matched]
   out <- rep(FALSE, nrow(df_tied))
   out[matched_row_ids] <- TRUE
   out
@@ -544,18 +571,28 @@ sample_candidates_per_group <- function(
     note_p <- -as.integer(comb_note_present)
 
     ord_t <- order(f_id_c, r_id_c, note_p, na.last = TRUE, method = "radix")
-
-    na_u <- max(1L, length(grp$u_adds))
-    nr_u <- max(1L, length(u_r))
-    nk_u <- max(1L, length(u_k))
-    key <- (((as.numeric(f_id_c[ord_t] - 1L) *
-      na_u +
-      (a_id_c[ord_t] - 1L)) *
-      nr_u +
-      (r_id_c[ord_t] - 1L)) *
-      nk_u) +
-      k_id_c[ord_t]
-    keep_ord <- ord_t[!duplicated(key)]
+    f_t <- f_id_c[ord_t]
+    a_t <- a_id_c[ord_t]
+    r_t <- r_id_c[ord_t]
+    k_t <- k_id_c[ord_t]
+    ord_k <- order(f_t, a_t, r_t, k_t, na.last = TRUE, method = "radix")
+    m_t <- length(ord_k)
+    if (m_t <= 1L) {
+      keep_ord <- ord_t
+    } else {
+      f_s <- f_t[ord_k]
+      a_s <- a_t[ord_k]
+      r_s <- r_t[ord_k]
+      k_s <- k_t[ord_k]
+      is_first <- c(
+        TRUE,
+        f_s[-1L] != f_s[-m_t] |
+          a_s[-1L] != a_s[-m_t] |
+          r_s[-1L] != r_s[-m_t] |
+          k_s[-1L] != k_s[-m_t]
+      )
+      keep_ord <- ord_t[sort(ord_k[is_first])]
+    }
     final_idx <- comb_idx[keep_ord]
     final_note <- comb_note[keep_ord]
   } else {
@@ -609,7 +646,7 @@ sample_candidates_per_group <- function(
     notes_list <- lapply(as.list(df_result)[note_key_cols], `[`, has_note_idx)
     notes_list[["annotation_note"]] <- final_note[has_note_idx]
     notes_sub <- tidytable::distinct(tidytable::as_tidytable(notes_list))
-    if (anyDuplicated(as.data.frame(as.list(notes_sub)[note_key_cols])) == 0L) {
+    if (!.has_duplicate_key_rows(notes_sub, note_key_cols)) {
       annotation_notes_lookup <- notes_sub
     } else {
       annotation_notes_lookup <- notes_sub |>
@@ -760,21 +797,30 @@ select_clean_chemo_working_columns <- function(df) {
 #' @return Named list with ranked/percentile tables and candidate counts
 #' @keywords internal
 prepare_ranked_candidates <- function(
-  annot_table_wei_chemo,
+  annot_table_wei_chemo = NULL,
   minimal_ms1_bio,
   minimal_ms1_chemo,
   minimal_ms1_condition,
   best_percentile,
   max_per_score,
   components_table = NULL,
-  enforce_cluster_consensus = TRUE
+  enforce_cluster_consensus = TRUE,
+  .input_env = NULL
 ) {
+  src_tbl <- if (!is.null(.input_env)) {
+    tmp <- .input_env$annot
+    .input_env$annot <- NULL
+    tmp
+  } else {
+    annot_table_wei_chemo
+  }
   df_base <- filter_ms1_annotations(
-    annot_table_wei_chemo = annot_table_wei_chemo,
+    annot_table_wei_chemo = src_tbl,
     minimal_ms1_bio = minimal_ms1_bio,
     minimal_ms1_chemo = minimal_ms1_chemo,
     minimal_ms1_condition = minimal_ms1_condition
   )
+  rm(src_tbl, annot_table_wei_chemo)
 
   df_ranked <- rank_and_deduplicate(df_base)
   rm(df_base)

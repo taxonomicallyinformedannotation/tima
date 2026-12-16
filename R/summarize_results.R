@@ -345,10 +345,7 @@ summarize_results <- function(
   }
 
   note_add_cols <- setdiff(names(annotation_notes_lookup), names(df_joined))
-  notes_key_df <- as.data.frame(as.list(annotation_notes_lookup)[
-    note_join_cols
-  ])
-  if (anyDuplicated(notes_key_df) == 0L) {
+  if (!.has_duplicate_key_rows(annotation_notes_lookup, note_join_cols)) {
     m_note <- .fast_match_rows(
       df_joined,
       annotation_notes_lookup,
@@ -713,7 +710,7 @@ summarize_results <- function(
   pair_id_df <- (as.numeric(ik_id - 1L) * n_occ) + occ_id
   u_pair_ids <- unique(pair_id_df)
 
-  # Scan taxonomy columns against u_pair_ids without pivot_longer or table copy
+  # Scan taxonomy columns one at a time against u_pair_ids without unlisting all columns
   ik_sop <- ik_sop_all[sop_keep]
   doi_sop <- if ("reference_doi" %in% names(structure_organism_pairs_table)) {
     structure_organism_pairs_table$reference_doi[sop_keep]
@@ -721,24 +718,27 @@ summarize_results <- function(
     rep.int(NA_character_, length(sop_keep))
   }
 
-  n_sop <- length(sop_keep)
-  all_v <- unlist(
-    lapply(
-      taxonomy_cols,
-      function(tc) structure_organism_pairs_table[[tc]][sop_keep]
-    ),
-    use.names = FALSE
-  )
-  occ_m_all <- fastmatch::fmatch(all_v, u_occ)
-  keep_all <- which(!is.na(occ_m_all))
-  row_k <- (keep_all - 1L) %% n_sop + 1L
-  pid_all <- (as.numeric(ik_sop[row_k] - 1L) * n_occ) + occ_m_all[keep_all]
-  in_df <- which(!is.na(fastmatch::fmatch(pid_all, u_pair_ids)))
-  if (length(in_df) == 0L) {
+  n_tcols <- length(taxonomy_cols)
+  all_pids_list <- vector("list", n_tcols)
+  all_dois_list <- vector("list", n_tcols)
+  for (ti in seq_len(n_tcols)) {
+    col_vals <- structure_organism_pairs_table[[taxonomy_cols[[ti]]]][sop_keep]
+    occ_m <- fastmatch::fmatch(col_vals, u_occ)
+    keep_ti <- which(!is.na(occ_m))
+    if (length(keep_ti) > 0L) {
+      pid_ti <- (as.double(ik_sop[keep_ti] - 1L) * n_occ) + occ_m[keep_ti]
+      in_df_ti <- which(!is.na(fastmatch::fmatch(pid_ti, u_pair_ids)))
+      if (length(in_df_ti) > 0L) {
+        all_pids_list[[ti]] <- pid_ti[in_df_ti]
+        all_dois_list[[ti]] <- doi_sop[keep_ti[in_df_ti]]
+      }
+    }
+  }
+  all_pids <- unlist(all_pids_list, use.names = FALSE)
+  all_dois <- unlist(all_dois_list, use.names = FALSE)
+  if (length(all_pids) == 0L) {
     return(empty_lookup())
   }
-  all_pids <- pid_all[in_df]
-  all_dois <- doi_sop[row_k[in_df]]
 
   # Collapse reference_doi ONCE per unique (inchikey, occurrence) pair,
   # BEFORE expanding across feature_id.

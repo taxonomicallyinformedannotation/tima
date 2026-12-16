@@ -227,13 +227,6 @@ NULL
   match_col
 }
 
-#' Compute total weight of a bipartite matching vector
-#' @keywords internal
-.bipartite_matching_weight <- function(w_mat, match_vec) {
-  ok <- which(!is.na(match_vec))
-  sum(w_mat[cbind(ok, match_vec[ok])])
-}
-
 #' Compute globally optimal RT-cluster to InChIKey assignment for conflicting clusters
 #' @keywords internal
 .solve_optimal_rt_cluster_assignment <- function(
@@ -272,7 +265,9 @@ NULL
     return(NULL)
   }
 
-  active_fids <- sort(unique(r1_fids[r1_iks %in% conflict_iks]))
+  active_fids <- sort(unique(r1_fids[
+    fastmatch::fmatch(r1_iks, conflict_iks, nomatch = 0L) > 0L
+  ]))
   valid_rows <- which(valid_ik & !is.na(base_rt_cid) & col_rk <= 8L)
   closure <- .expand_cross_rt_conflict_closure(
     active_fids = active_fids,
@@ -301,9 +296,10 @@ NULL
   rt_cid <- af_new_cid[fastmatch::fmatch(fids, active_fids)]
 
   kept_keys <- closure$cid_ik_key[closure$u_cid_ik][closure$keep_u]
-  act_rows <- closure$v_rows_s[closure$cid_ik_key %in% kept_keys]
+  act_rows <- closure$v_rows_s[
+    !is.na(fastmatch::fmatch(closure$cid_ik_key, kept_keys))
+  ]
   act_iks <- sort(unique(iks[act_rows]))
-  m_all <- length(act_iks)
   ik_pos <- fastmatch::fmatch(iks[act_rows], act_iks)
   act_local_cid <- closure$af_local_cid[fastmatch::fmatch(
     fids[act_rows],
@@ -312,20 +308,6 @@ NULL
   comp_id <- max(closure$comp_cid)
 
   active_cids <- sort(unique(u_orig_cid))
-  k_all <- length(active_cids)
-  target_iks_by_cid <- stats::setNames(
-    vector("list", k_all),
-    as.character(active_cids)
-  )
-  optimal_cids_by_ik <- stats::setNames(
-    replicate(m_all, integer(0L), simplify = FALSE),
-    act_iks
-  )
-  holder_fids_by_ik <- stats::setNames(
-    replicate(m_all, character(0L), simplify = FALSE),
-    act_iks
-  )
-
   rows_by_comp <- split(
     seq_along(act_rows),
     factor(closure$comp_cid[act_local_cid], levels = seq_len(comp_id))
@@ -345,37 +327,23 @@ NULL
     )
   })
 
-  all_ci_global <- unlist(
-    lapply(comp_sols, `[[`, "sub_ci_global"),
-    use.names = FALSE
-  )
-  target_iks_by_cid[all_ci_global] <- unlist(
-    lapply(comp_sols, `[[`, "target_iks"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
-  all_ik_idx <- unlist(
-    lapply(comp_sols, `[[`, "ik_indices"),
-    use.names = FALSE
-  )
-  optimal_cids_by_ik[all_ik_idx] <- unlist(
-    lapply(comp_sols, `[[`, "opt_cids"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
-  holder_fids_by_ik[all_ik_idx] <- unlist(
-    lapply(comp_sols, `[[`, "holders"),
-    recursive = FALSE,
-    use.names = FALSE
-  )
-
   list(
     rt_cid = rt_cid,
     active_cids = active_cids,
     active_fids = active_fids,
-    target_iks_by_cid = target_iks_by_cid,
-    optimal_cids_by_ik = optimal_cids_by_ik,
-    holder_fids_by_ik = holder_fids_by_ik
+    act_iks = act_iks,
+    opt_cid_pos = unlist(
+      lapply(comp_sols, `[[`, "opt_cid_pos"),
+      use.names = FALSE
+    ),
+    opt_ik_id = unlist(
+      lapply(comp_sols, `[[`, "opt_ik_id"),
+      use.names = FALSE
+    ),
+    opt_holder_fid = unlist(
+      lapply(comp_sols, `[[`, "opt_holder_fid"),
+      use.names = FALSE
+    )
   )
 }
 
@@ -427,7 +395,13 @@ NULL
   iter <- 0L
   repeat {
     iter <- iter + 1L
-    af_v_rows <- valid_rows[v_fids %in% active_fids]
+    af_v_rows <- valid_rows[
+      if (anyNA(active_fids)) {
+        v_fids %in% active_fids
+      } else {
+        fastmatch::fmatch(v_fids, active_fids, nomatch = 0L) > 0L
+      }
+    ]
     n_af <- length(active_fids)
     af_pos_v <- fastmatch::fmatch(fids[af_v_rows], active_fids)
 
@@ -436,7 +410,9 @@ NULL
     n_r1_ik <- length(af_r1_iks)
     r1_af_pos <- fastmatch::fmatch(fids[af_r1_rows], active_fids)
     r1_ik_pos <- fastmatch::fmatch(iks[af_r1_rows], af_r1_iks)
-    u_r1_edge <- !duplicated((r1_af_pos - 1L) * n_r1_ik + r1_ik_pos)
+    u_r1_edge <- !duplicated(
+      as.double(r1_af_pos - 1L) * n_r1_ik + r1_ik_pos
+    )
     g_r1 <- igraph::make_graph(
       edges = rbind(r1_af_pos[u_r1_edge], n_af + r1_ik_pos[u_r1_edge]),
       n = n_af + n_r1_ik,
@@ -474,7 +450,9 @@ NULL
     v_rows_s <- af_v_rows[ord_v]
     v_cid_s <- v_local_cid[ord_v]
     v_ik_s <- iks[v_rows_s]
-    cid_ik_key <- paste(v_cid_s, v_ik_s, sep = "\r")
+    u_v_ik <- unique(v_ik_s)
+    v_ik_id <- fastmatch::fmatch(v_ik_s, u_v_ik)
+    cid_ik_key <- as.double(v_cid_s - 1L) * length(u_v_ik) + v_ik_id
     u_cid_ik <- !duplicated(cid_ik_key)
     u_cid <- v_cid_s[u_cid_ik]
     u_ik <- v_ik_s[u_cid_ik]
@@ -595,100 +573,28 @@ NULL
     method = "radix"
   )
   c_rows_s <- c_rows[ord_c]
-  cell_idx <- (sub_ik_pos[ord_c] - 1L) * k_sub + sub_cid_pos[ord_c]
+  e_row_all <- sub_cid_pos[ord_c]
+  e_col_all <- sub_ik_pos[ord_c]
+  cell_idx <- as.double(e_col_all - 1L) * k_sub + e_row_all
   best_keep <- !duplicated(cell_idx)
-  best_cells <- cell_idx[best_keep]
+  e_row <- e_row_all[best_keep]
+  e_col <- e_col_all[best_keep]
   best_rows <- c_rows_s[best_keep]
-  sub_w <- matrix(-Inf, nrow = k_sub, ncol = m_sub)
-  sub_best_row <- matrix(NA_integer_, nrow = k_sub, ncol = m_sub)
-  sub_w[best_cells] <- row_weights[best_rows]
-  sub_best_row[best_cells] <- best_rows
+  e_w <- row_weights[best_rows]
 
-  col_keys <- do.call(
-    paste,
-    c(lapply(seq_len(k_sub), function(i) sub_w[i, ]), list(sep = ";"))
+  opt_e <- sparse_bipartite_max_weight_wrapper(
+    k = k_sub,
+    m = m_sub,
+    row_idx = e_row,
+    col_idx = e_col,
+    weights = e_w,
+    tol = 1e-11
   )
-  u_keys <- unique(col_keys)
-  col_grp <- fastmatch::fmatch(col_keys, u_keys)
-  n_grp <- length(u_keys)
-  rep_cols <- unlist(
-    lapply(seq_len(n_grp), function(g) {
-      g_cols <- which(col_grp == g)
-      g_cols[seq_len(min(length(g_cols), k_sub))]
-    }),
-    use.names = FALSE
-  )
-  red_w <- sub_w[, rep_cols, drop = FALSE]
-  red_grp <- col_grp[rep_cols]
-  first_rep <- match(seq_len(n_grp), red_grp)
-
-  red_match <- .solve_bipartite_max_weight(red_w)
-  rc_red <- attr(red_match, "reduced_cost")
-  tight_dummy <- attr(red_match, "reduced_cost_dummy") <= 1e-9
-  tight_red <- is.finite(red_w) & (rc_red <= 1e-9)
-  repeat {
-    deg1_rows <- which(
-      rowSums(tight_red) == 1L & !tight_dummy & !is.na(red_match)
-    )
-    c_idx_d1 <- red_match[deg1_rows]
-    n_before <- sum(tight_red)
-    tight_red[, c_idx_d1] <- FALSE
-    tight_red[cbind(deg1_rows, c_idx_d1)] <- TRUE
-    if (sum(tight_red) == n_before) {
-      break
-    }
-  }
-  w_star <- .bipartite_matching_weight(red_w, red_match)
-  tol <- 1e-13 * max(1, abs(w_star))
-
-  opt_grp <- matrix(FALSE, nrow = k_sub, ncol = n_grp)
-  ok_m <- which(!is.na(red_match))
-  opt_grp[cbind(ok_m, red_grp[red_match[ok_m]])] <- TRUE
-  cand_pairs <- which(
-    !opt_grp & tight_red[, first_rep, drop = FALSE],
-    arr.ind = TRUE
-  )
-  if (nrow(cand_pairs) > 0L && nrow(cand_pairs) <= 32L) {
-    is_opt_pair <- vapply(
-      seq_len(nrow(cand_pairs)),
-      function(p_idx) {
-        ii <- cand_pairs[p_idx, 1L]
-        g <- cand_pairs[p_idx, 2L]
-        r_col <- first_rep[[g]]
-        w_rem <- if (ncol(red_w) == 1L) {
-          0
-        } else {
-          sub_w_rem <- red_w[-ii, -r_col, drop = FALSE]
-          rem_match <- .solve_bipartite_max_weight(sub_w_rem)
-          .bipartite_matching_weight(sub_w_rem, rem_match)
-        }
-        (w_star - (red_w[ii, r_col] + w_rem)) <= tol
-      },
-      logical(1L)
-    )
-    opt_grp[cand_pairs[is_opt_pair, , drop = FALSE]] <- TRUE
-  }
-  opt_edge <- opt_grp[, col_grp, drop = FALSE]
-  pos_jj <- which(colSums(opt_edge) > 0L)
 
   list(
-    sub_ci_global = sub_ci_global,
-    target_iks = lapply(
-      seq_len(k_sub),
-      function(ii) act_iks[sub_js[which(opt_edge[ii, ])]]
-    ),
-    ik_indices = sub_js[pos_jj],
-    opt_cids = lapply(pos_jj, function(jj) sub_cids[which(opt_edge[, jj])]),
-    holders = lapply(
-      pos_jj,
-      function(jj) {
-        opt_ii <- which(opt_edge[, jj])
-        stats::setNames(
-          fids[sub_best_row[cbind(opt_ii, jj)]],
-          as.character(sub_cids[opt_ii])
-        )
-      }
-    )
+    opt_cid_pos = sub_ci_global[e_row[opt_e]],
+    opt_ik_id = sub_js[e_col[opt_e]],
+    opt_holder_fid = fids[best_rows[opt_e]]
   )
 }
 
@@ -812,51 +718,67 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   rt_cid <- opt$rt_cid
   active_cids <- opt$active_cids
-  target_iks_by_cid <- opt$target_iks_by_cid
-  optimal_cids_by_ik <- opt$optimal_cids_by_ik
-  holder_fids_by_ik <- opt$holder_fids_by_ik
-  holder_ik_names <- names(holder_fids_by_ik)
-  assigned_iks <- names(optimal_cids_by_ik)[lengths(optimal_cids_by_ik) > 0L]
+  act_iks <- opt$act_iks
+  lkp <- .build_cross_rt_lookup(opt)
 
-  act_fids <- intersect(
-    unique(fids[!is.na(rt_cid) & rt_cid %in% active_cids]),
-    unique(fids[col_rk == 1L & valid_ik])
+  row_cid_pos <- fastmatch::fmatch(rt_cid, active_cids)
+  act_fids <- unique(
+    fids[col_rk == 1L & valid_ik & !is.na(row_cid_pos)]
   )
-  in_act_fid <- which(fids %in% act_fids)
-  rows_by_fid <- split(in_act_fid, fids[in_act_fid])
-  row_fid_names <- names(rows_by_fid)
-  act_fid_pos <- fastmatch::fmatch(act_fids, row_fid_names)
-  feat_updates <- lapply(seq_along(act_fids), function(f_idx) {
-    f_rows <- rows_by_fid[[act_fid_pos[[f_idx]]]]
-    cid <- rt_cid[f_rows[[1L]]]
-    cid_chr <- as.character(cid)
-    target_iks <- target_iks_by_cid[[fastmatch::fmatch(cid, active_cids)]]
+  in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
+  if (length(in_act_fid) == 0L) {
+    return(df_ranked)
+  }
 
-    r1_f <- f_rows[col_rk[f_rows] == 1L & valid_ik[f_rows]]
+  a_ik_id <- fastmatch::fmatch(iks[in_act_fid], act_iks)
+  a_cid_pos <- row_cid_pos[in_act_fid]
+  a_valid <- valid_ik[in_act_fid]
+  a_assigned <- !is.na(a_ik_id) & lkp$is_assigned_ik[a_ik_id]
+  a_key <- as.double(a_cid_pos - 1L) * lkp$m_all + a_ik_id
+  a_is_opt <- !is.na(a_key) & !is.na(fastmatch::fmatch(a_key, lkp$opt_edge_key))
+  a_taken <- a_valid & a_assigned & !a_is_opt
+  a_tied_r1 <- a_valid &
+    col_rk[in_act_fid] == 1L &
+    a_is_opt &
+    lkp$is_tied_ik[a_ik_id]
+
+  fid_pos_a <- fastmatch::fmatch(fids[in_act_fid], act_fids)
+  need_feat <- unique(fid_pos_a[a_taken | a_tied_r1])
+  if (length(need_feat) == 0L) {
+    return(df_ranked)
+  }
+
+  rows_by_fid <- split(seq_along(in_act_fid), fid_pos_a)
+  feat_updates <- lapply(need_feat, function(f_idx) {
+    loc <- rows_by_fid[[f_idx]]
+    f_rows <- in_act_fid[loc]
+    cid_pos <- a_cid_pos[loc[[1L]]]
+    target_ik_ids <- lkp$target_ik_ids_by_cid[[cid_pos]]
+
+    r1_loc <- loc[col_rk[f_rows] == 1L & a_valid[loc]]
+    r1_f <- in_act_fid[r1_loc]
     r1_f_ord <- r1_f[order(row_prio_rank[r1_f])]
     orig_iks <- unique(iks[r1_f_ord])
+    orig_ik_ids <- fastmatch::fmatch(orig_iks, act_iks)
 
-    displaced_iks <- orig_iks[
-      !(orig_iks %in% target_iks) & (orig_iks %in% assigned_iks)
-    ]
-    tied_iks <- orig_iks[
-      (orig_iks %in% target_iks) & lengths(optimal_cids_by_ik[orig_iks]) > 1L
-    ]
-    eff_target_iks <- if (length(displaced_iks) > 0L || length(tied_iks) > 0L) {
-      target_iks
-    } else {
-      orig_iks
-    }
+    in_tgt <- !is.na(orig_ik_ids) &
+      !is.na(match(orig_ik_ids, target_ik_ids))
+    disp_idx <- which(
+      !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
+    )
+    tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
 
-    # Determine which candidates on this feature belong exclusively to other RT clusters
+    taken_by_other <- a_taken[loc]
     f_iks <- iks[f_rows]
-    taken_by_other <- valid_ik[f_rows] &
-      (f_iks %in% assigned_iks) &
-      !(f_iks %in% target_iks)
-
-    is_target_row <- valid_ik[f_rows] &
-      (f_iks %in% eff_target_iks) &
-      !taken_by_other
+    is_target_row <- if (length(disp_idx) > 0L || length(tied_idx) > 0L) {
+      f_ik_id <- a_ik_id[loc]
+      a_valid[loc] &
+        !is.na(f_ik_id) &
+        !is.na(match(f_ik_id, target_ik_ids)) &
+        !taken_by_other
+    } else {
+      a_valid[loc] & !is.na(match(f_iks, orig_iks)) & !taken_by_other
+    }
 
     if (!any(is_target_row)) {
       return(NULL)
@@ -881,8 +803,7 @@ resolve_cross_rt_duplicate_candidates <- function(
     f_rows_s <- f_rows[ord_f]
     tier_s <- tier[ord_f]
     rk_key_part <- ifelse(tier_s == 0L, 1L, col_rk[f_rows_s])
-    old_key <- paste(tier_s, rk_key_part, sep = ":")
-    new_rk_f <- match(old_key, unique(old_key))
+    new_rk_f <- .compute_cross_rt_new_ranks(tier_s, rk_key_part)
 
     r1_new <- f_rows_s[new_rk_f == 1L]
     new_top_iks <- unique(iks[r1_new])
@@ -900,50 +821,41 @@ resolve_cross_rt_duplicate_candidates <- function(
       ))
     }
 
-    if (length(displaced_iks) > 0L) {
-      displaced_ik <- displaced_iks[[1L]]
-      holders <- holder_fids_by_ik[[fastmatch::fmatch(
-        displaced_ik,
-        holder_ik_names
-      )]]
-      other_holders <- holders[names(holders) != cid_chr]
-      holder_fid <- unname(other_holders[[1L]])
-      r1_promoted <- r1_new[!(iks[r1_new] %in% orig_iks)]
-      return(list(
-        f_rows_s = f_rows_s,
-        new_rk_f = new_rk_f,
-        reordered = TRUE,
-        f_rows = f_rows,
-        r1_promoted = r1_promoted,
-        note_str = paste0(
-          "Promoted to rank 1: cross-RT duplicate InChIKey ",
-          displaced_ik,
-          " assigned to feature ",
-          holder_fid
-        )
-      ))
+    r1_promoted <- r1_new[is.na(match(iks[r1_new], orig_iks))]
+    if (length(disp_idx) > 0L) {
+      k_idx <- disp_idx[[1L]]
+      holder_fid <- .pick_other_holder_fid(
+        lkp = lkp,
+        ik_id = orig_ik_ids[[k_idx]],
+        cid_pos = cid_pos
+      )
+      note_str <- paste0(
+        "Promoted to rank 1: cross-RT duplicate InChIKey ",
+        orig_iks[[k_idx]],
+        " assigned to feature ",
+        holder_fid
+      )
+    } else {
+      k_idx <- tied_idx[[1L]]
+      tied_fid <- .pick_other_holder_fid(
+        lkp = lkp,
+        ik_id = orig_ik_ids[[k_idx]],
+        cid_pos = cid_pos
+      )
+      note_str <- paste0(
+        "Promoted to rank 1: cross-RT duplicate InChIKey ",
+        orig_iks[[k_idx]],
+        " tied with feature ",
+        tied_fid
+      )
     }
-
-    tied_ik <- tied_iks[[1L]]
-    holders <- holder_fids_by_ik[[fastmatch::fmatch(
-      tied_ik,
-      holder_ik_names
-    )]]
-    other_holders <- holders[names(holders) != cid_chr]
-    tied_fid <- unname(other_holders[[1L]])
-    r1_promoted <- r1_new[!(iks[r1_new] %in% orig_iks)]
     list(
       f_rows_s = f_rows_s,
       new_rk_f = new_rk_f,
       reordered = TRUE,
       f_rows = f_rows,
       r1_promoted = r1_promoted,
-      note_str = paste0(
-        "Promoted to rank 1: cross-RT duplicate InChIKey ",
-        tied_ik,
-        " tied with feature ",
-        tied_fid
-      )
+      note_str = note_str
     )
   })
 
@@ -1024,10 +936,61 @@ resolve_cross_rt_duplicate_candidates <- function(
   )
 
   if (is.unsorted(final_ord)) {
-    tidytable::as_tidytable(lapply(as.list(df_out), `[`, final_ord))
+    .reorder_tidytable_in_place(df_out, final_ord)
   } else {
     df_out
   }
+}
+
+#' @noRd
+.build_cross_rt_lookup <- function(opt) {
+  k_all <- length(opt$active_cids)
+  m_all <- length(opt$act_iks)
+  opt_cid_pos <- opt$opt_cid_pos
+  opt_ik_id <- opt$opt_ik_id
+  opt_holder_fid <- opt$opt_holder_fid
+
+  if (length(opt_ik_id) > 1L) {
+    ord_opt <- order(opt_ik_id, opt_cid_pos, method = "radix")
+    opt_cid_pos <- opt_cid_pos[ord_opt]
+    opt_ik_id <- opt_ik_id[ord_opt]
+    opt_holder_fid <- opt_holder_fid[ord_opt]
+  }
+
+  ik_opt_cnt <- tabulate(opt_ik_id, nbins = m_all)
+  f_cid <- factor(opt_cid_pos, levels = seq_len(k_all))
+  f_ik <- factor(opt_ik_id, levels = seq_len(m_all))
+  list(
+    m_all = m_all,
+    is_assigned_ik = ik_opt_cnt > 0L,
+    is_tied_ik = ik_opt_cnt > 1L,
+    opt_edge_key = as.double(opt_cid_pos - 1L) * m_all + opt_ik_id,
+    target_ik_ids_by_cid = split(opt_ik_id, f_cid),
+    holders_by_ik = split(opt_holder_fid, f_ik),
+    holder_cids_by_ik = split(opt_cid_pos, f_ik)
+  )
+}
+
+#' @noRd
+.pick_other_holder_fid <- function(lkp, ik_id, cid_pos) {
+  hs <- lkp$holders_by_ik[[ik_id]]
+  hcs <- lkp$holder_cids_by_ik[[ik_id]]
+  hs[hcs != cid_pos][[1L]]
+}
+
+#' @noRd
+.compute_cross_rt_new_ranks <- function(tier_s, rk_key_part) {
+  m_f <- length(tier_s)
+  if (m_f == 0L) {
+    return(integer(0L))
+  }
+  if (m_f == 1L) {
+    return(1L)
+  }
+  rk_na <- is.na(rk_key_part)
+  rk_diff <- (rk_na[-1L] != rk_na[-m_f]) |
+    (!rk_na[-1L] & rk_key_part[-1L] != rk_key_part[-m_f])
+  cumsum(c(TRUE, tier_s[-1L] != tier_s[-m_f] | rk_diff))
 }
 
 #' Drop cross-RT duplicate rank-1 candidates from filtered-tier results
@@ -1106,9 +1069,9 @@ drop_cross_rt_duplicate_final_candidates <- function(
   }
 
   rt_cid <- opt$rt_cid
-  target_iks_by_cid <- opt$target_iks_by_cid
-  optimal_cids_by_ik <- opt$optimal_cids_by_ik
-  holder_fids_by_ik <- opt$holder_fids_by_ik
+  active_cids <- opt$active_cids
+  act_iks <- opt$act_iks
+  lkp <- .build_cross_rt_lookup(opt)
 
   col_note <- if ("annotation_note" %in% names(df_filtered)) {
     as.character(df_filtered$annotation_note)
@@ -1117,42 +1080,44 @@ drop_cross_rt_duplicate_final_candidates <- function(
   }
   added_note <- FALSE
 
-  assigned_iks <- names(optimal_cids_by_ik)[lengths(optimal_cids_by_ik) > 0L]
-  opt_pairs <- paste(
-    rep.int(names(target_iks_by_cid), lengths(target_iks_by_cid)),
-    unlist(target_iks_by_cid, use.names = FALSE),
-    sep = "\r"
-  )
-  row_pairs <- paste(rt_cid, iks, sep = "\r")
-  keep_row <- !(valid_ik &
-    !is.na(rt_cid) &
-    (iks %in% assigned_iks) &
-    !(row_pairs %in% opt_pairs))
+  cid_pos <- fastmatch::fmatch(rt_cid, active_cids)
+  ik_id <- fastmatch::fmatch(iks, act_iks)
+  row_assigned <- !is.na(ik_id) & lkp$is_assigned_ik[ik_id]
+  row_key <- as.double(cid_pos - 1L) * lkp$m_all + ik_id
+  row_is_opt <- !is.na(row_key) &
+    !is.na(fastmatch::fmatch(row_key, lkp$opt_edge_key))
+  keep_row <- !(valid_ik & !is.na(rt_cid) & row_assigned & !row_is_opt)
 
-  act_fids <- unique(
-    fids[keep_row & !is.na(rt_cid) & rt_cid %in% opt$active_cids]
-  )
-  in_act_fid <- which(fids %in% act_fids)
-  rows_by_fid <- split(in_act_fid, fids[in_act_fid])
-  drop_updates <- lapply(act_fids, function(lfid) {
-    f_all <- rows_by_fid[[lfid]]
+  act_fids <- unique(fids[keep_row & !is.na(cid_pos)])
+  in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
+  fid_pos_a <- fastmatch::fmatch(fids[in_act_fid], act_fids)
+  rows_by_fid <- split(in_act_fid, fid_pos_a)
+
+  drop_updates <- lapply(seq_along(act_fids), function(f_idx) {
+    f_all <- rows_by_fid[[f_idx]]
     r1_orig <- f_all[col_rk[f_all] == 1L & valid_ik[f_all]]
     orig_iks <- unique(iks[r1_orig])
+    orig_ik_ids <- fastmatch::fmatch(orig_iks, act_iks)
+
     rem_f <- f_all[keep_row[f_all]]
-    cid_chr <- as.character(rt_cid[rem_f[[1L]]])
-    target_iks <- target_iks_by_cid[[cid_chr]]
-    displaced_iks <- orig_iks[
-      !(orig_iks %in% target_iks) & (orig_iks %in% assigned_iks)
-    ]
-    tied_iks <- orig_iks[
-      (orig_iks %in% target_iks) & lengths(optimal_cids_by_ik[orig_iks]) > 1L
-    ]
-    eff_target_iks <- if (length(displaced_iks) > 0L || length(tied_iks) > 0L) {
-      target_iks
+    c_pos <- cid_pos[rem_f[[1L]]]
+    target_ik_ids <- lkp$target_ik_ids_by_cid[[c_pos]]
+
+    in_tgt <- !is.na(orig_ik_ids) &
+      !is.na(match(orig_ik_ids, target_ik_ids))
+    disp_idx <- which(
+      !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
+    )
+    tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
+
+    is_target_rem <- if (length(disp_idx) > 0L || length(tied_idx) > 0L) {
+      rem_ik_ids <- ik_id[rem_f]
+      valid_ik[rem_f] &
+        !is.na(rem_ik_ids) &
+        !is.na(match(rem_ik_ids, target_ik_ids))
     } else {
-      orig_iks
+      valid_ik[rem_f] & !is.na(match(iks[rem_f], orig_iks))
     }
-    is_target_rem <- valid_ik[rem_f] & (iks[rem_f] %in% eff_target_iks)
     tier <- ifelse(is_target_rem, 0L, 1L)
     ord_idx <- order(
       tier,
@@ -1163,8 +1128,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
     ord_rem <- rem_f[ord_idx]
     tier_s <- tier[ord_idx]
     rk_key_part <- ifelse(tier_s == 0L, 1L, col_rk[ord_rem])
-    old_key <- paste(tier_s, rk_key_part, sep = ":")
-    new_rk <- match(old_key, unique(old_key))
+    new_rk <- .compute_cross_rt_new_ranks(tier_s, rk_key_part)
 
     r1_new <- ord_rem[new_rk == 1L]
     new_top_iks <- unique(iks[r1_new])
@@ -1175,41 +1139,42 @@ drop_cross_rt_duplicate_final_candidates <- function(
         !(length(orig_iks) == length(new_top_iks) &&
           all(orig_iks %in% new_top_iks))
     ) {
-      if (length(displaced_iks) > 0L) {
-        displaced_ik <- displaced_iks[[1L]]
-        holders <- holder_fids_by_ik[[displaced_ik]]
-        other_holders <- holders[names(holders) != cid_chr]
-        holder_fid <- unname(other_holders[[1L]])
-        r1_promoted <- r1_new[!(iks[r1_new] %in% orig_iks)]
+      r1_promoted <- r1_new[is.na(match(iks[r1_new], orig_iks))]
+      if (length(disp_idx) > 0L) {
+        k_idx <- disp_idx[[1L]]
+        holder_fid <- .pick_other_holder_fid(
+          lkp = lkp,
+          ik_id = orig_ik_ids[[k_idx]],
+          cid_pos = c_pos
+        )
         na_note <- is.na(col_note[r1_promoted]) |
           !nzchar(trimws(col_note[r1_promoted]))
         if (any(na_note)) {
           note_rows <- r1_promoted[na_note]
           note_str <- paste0(
             "Promoted to rank 1: cross-RT duplicate InChIKey ",
-            displaced_ik,
+            orig_iks[[k_idx]],
             " assigned to feature ",
             holder_fid
           )
         }
-      } else {
-        tied_ik <- tied_iks[[1L]]
-        holders <- holder_fids_by_ik[[tied_ik]]
-        other_holders <- holders[names(holders) != cid_chr]
-        tied_fid <- unname(other_holders[[1L]])
-        r1_promoted <- r1_new[!(iks[r1_new] %in% orig_iks)]
-        if (length(r1_promoted) > 0L) {
-          na_note <- is.na(col_note[r1_promoted]) |
-            !nzchar(trimws(col_note[r1_promoted]))
-          if (any(na_note)) {
-            note_rows <- r1_promoted[na_note]
-            note_str <- paste0(
-              "Promoted to rank 1: cross-RT duplicate InChIKey ",
-              tied_ik,
-              " tied with feature ",
-              tied_fid
-            )
-          }
+      } else if (length(tied_idx) > 0L && length(r1_promoted) > 0L) {
+        k_idx <- tied_idx[[1L]]
+        tied_fid <- .pick_other_holder_fid(
+          lkp = lkp,
+          ik_id = orig_ik_ids[[k_idx]],
+          cid_pos = c_pos
+        )
+        na_note <- is.na(col_note[r1_promoted]) |
+          !nzchar(trimws(col_note[r1_promoted]))
+        if (any(na_note)) {
+          note_rows <- r1_promoted[na_note]
+          note_str <- paste0(
+            "Promoted to rank 1: cross-RT duplicate InChIKey ",
+            orig_iks[[k_idx]],
+            " tied with feature ",
+            tied_fid
+          )
         }
       }
     }

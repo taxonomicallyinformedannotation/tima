@@ -5,14 +5,15 @@
 \title{Prepare ranked candidate tables for downstream tiers}
 \usage{
 prepare_ranked_candidates(
-  annot_table_wei_chemo,
+  annot_table_wei_chemo = NULL,
   minimal_ms1_bio,
   minimal_ms1_chemo,
   minimal_ms1_condition,
   best_percentile,
   max_per_score,
   components_table = NULL,
-  enforce_cluster_consensus = TRUE
+  enforce_cluster_consensus = TRUE,
+  .input_env = NULL
 )
 }
 \arguments{
