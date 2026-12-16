@@ -856,3 +856,122 @@ test_that("gnps_chain_dp_wrapper handles shifted-only underflowed pairs without 
   expect_equal(res[[1L]], 1.0, tolerance = 1e-12)
   expect_equal(res[[2L]], 1.0, tolerance = 1e-12)
 })
+
+test_that("sparse_bipartite_max_weight_wrapper handles edges, errors, and matches dense Hungarian + ties", {
+  expect_identical(
+    sparse_bipartite_max_weight_wrapper(
+      0L,
+      3L,
+      integer(0),
+      integer(0),
+      numeric(0)
+    ),
+    integer(0)
+  )
+  expect_identical(
+    sparse_bipartite_max_weight_wrapper(
+      3L,
+      0L,
+      integer(0),
+      integer(0),
+      numeric(0)
+    ),
+    integer(0)
+  )
+  expect_identical(
+    sparse_bipartite_max_weight_wrapper(
+      2L,
+      2L,
+      integer(0),
+      integer(0),
+      numeric(0)
+    ),
+    integer(0)
+  )
+  # Non-positive / non-finite edge weights are ignored cleanly
+  expect_identical(
+    sparse_bipartite_max_weight_wrapper(
+      2L,
+      2L,
+      c(1L, 2L),
+      c(1L, 2L),
+      c(-1, Inf)
+    ),
+    integer(0)
+  )
+
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, -1L, 2L, 1L, 1L, 1.0, 1e-11),
+    "non-negative"
+  )
+  expect_error(
+    .Call(
+      C_sparse_bipartite_max_weight,
+      2L,
+      2L,
+      c(1L, 3L),
+      c(1L, 1L),
+      c(1.0, 1.0),
+      1e-11
+    ),
+    "out of bounds"
+  )
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, 2L, 2L, 1L, c(1L, 2L), 1.0, 1e-11),
+    "equal length"
+  )
+
+  dense_oracle <- function(k, m, r, c_idx, w) {
+    mat <- matrix(-Inf, nrow = k, ncol = m)
+    mat[cbind(r, c_idx)] <- w
+    res <- hungarian_max_weight_wrapper(mat)
+    mc <- res[[1L]]
+    ok <- which(!is.na(mc))
+    w_star <- sum(mat[cbind(ok, mc[ok])])
+    opt <- matrix(FALSE, nrow = k, ncol = m)
+    opt[cbind(ok, mc[ok])] <- TRUE
+    rc <- res[[2L]]
+    tol <- 1e-12 * max(1, abs(w_star))
+    cands <- which(!opt & is.finite(mat) & (rc <= 1e-8), arr.ind = TRUE)
+    if (nrow(cands) > 0L) {
+      for (p in seq_len(nrow(cands))) {
+        ii <- cands[p, 1L]
+        jj <- cands[p, 2L]
+        w_rem <- if (k == 1L || m == 1L) {
+          0
+        } else {
+          sub_m <- mat[-ii, -jj, drop = FALSE]
+          rm_c <- hungarian_max_weight_wrapper(sub_m)[[1L]]
+          ok_r <- which(!is.na(rm_c))
+          sum(sub_m[cbind(ok_r, rm_c[ok_r])])
+        }
+        if ((w_star - (mat[ii, jj] + w_rem)) <= tol) {
+          opt[ii, jj] <- TRUE
+        }
+      }
+    }
+    which(opt[cbind(r, c_idx)])
+  }
+
+  withr::with_seed(2026L, {
+    for (trial in seq_len(50L)) {
+      k <- sample(1:10, 1L)
+      m <- sample(1:10, 1L)
+      max_e <- k * m
+      e_n <- sample(seq_len(max_e), 1L)
+      cells <- sample.int(max_e, e_n)
+      rr <- ((cells - 1L) %% k) + 1L
+      cc <- ((cells - 1L) %/% k) + 1L
+      ww <- if (trial %% 2L == 0L) {
+        sample(c(100.5, 100.8, 110.5, 110.9), e_n, replace = TRUE)
+      } else {
+        round(runif(e_n, 0.5, 120.0), 2)
+      }
+      expect_identical(
+        sort(sparse_bipartite_max_weight_wrapper(k, m, rr, cc, ww)),
+        sort(dense_oracle(k, m, rr, cc, ww)),
+        info = sprintf("trial=%d k=%d m=%d", trial, k, m)
+      )
+    }
+  })
+})

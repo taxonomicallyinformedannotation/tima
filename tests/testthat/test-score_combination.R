@@ -297,3 +297,32 @@ test_that("expand_combined_scores_for_filtering does not mutate wide_bio_table i
   na_bio$feature_id[[1L]] <- NA_character_
   expect_false(.has_unique_feature_ik(na_bio))
 })
+
+test_that("expand_combined_scores_for_filtering handles non-aligned unique-key tables cleanly", {
+  bio <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2", "IK3"),
+    score_biological = c(0.8, 0.5, 0.2),
+    candidate_score_pseudo_initial = c(0.9, 0.4, 0.1),
+    score_weighted_bio = c(0.85, 0.45, 0.15)
+  )
+  chemo <- tidytable::tidytable(
+    feature_id = c("F3", "F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("IK3", "IK1", "IK2"),
+    score_chemical = c(0.3, 0.6, 0.9),
+    score_weighted_chemo = c(0.2, 0.7, 0.6)
+  )
+  comb <- combine_weighted_scores(
+    score_bio_table = extract_bio_scores(bio),
+    score_chemo_table = extract_chemo_scores(chemo),
+    weight_biological = 0.4,
+    weight_chemical = 0.3,
+    weight_spectral = 0.3
+  )
+  # Subset combined_scores so row count differs from wide tables
+  comb_sub <- comb |> tidytable::filter(feature_id %in% c("F1", "F2"))
+  expanded <- expand_combined_scores_for_filtering(comb_sub, bio, chemo)
+  expect_identical(nrow(expanded), 2L)
+  expect_identical(expanded$feature_id, c("F1", "F2"))
+  expect_equal(expanded$score_chemical, c(0.6, 0.9))
+})

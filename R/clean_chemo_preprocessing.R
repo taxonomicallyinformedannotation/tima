@@ -683,3 +683,24 @@ compute_candidate_M <- function(mz, adduct_string) {
   }
   has_ms2
 }
+
+#' Reorder rows of a tidytable column-by-column to avoid full-table copies
+#' @keywords internal
+#' @noRd
+.reorder_tidytable_in_place <- function(df, ord) {
+  out <- tidytable::as_tidytable(as.list(df))
+  for (col_nm in names(out)) {
+    data.table::set(out, j = col_nm, value = out[[col_nm]][ord])
+  }
+  out
+}
+
+#' Check whether selected key columns have duplicate rows without CHARSXP paste
+#' @keywords internal
+#' @noRd
+.has_duplicate_key_rows <- function(tbl, cols) {
+  if (nrow(tbl) <= 1L || length(cols) == 0L) {
+    return(FALSE)
+  }
+  anyDuplicated(tidytable::as_tidytable(as.list(tbl)[cols])) > 0L
+}

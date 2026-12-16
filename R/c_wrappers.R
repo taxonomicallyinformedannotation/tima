@@ -196,6 +196,37 @@ hungarian_max_weight_wrapper <- function(weight_mat) {
   .Call(C_hungarian_max_weight, weight_mat)
 }
 
+#' @title Wrapper for the sparse bipartite maximum-weight C solver
+#'
+#' @param k Integer number of left vertices.
+#' @param m Integer number of right vertices.
+#' @param row_idx Integer vector of 1-based left vertex indices.
+#' @param col_idx Integer vector of 1-based right vertex indices.
+#' @param weights Numeric vector of positive edge weights.
+#' @param tol Numeric non-negative tolerance for tight residual edges.
+#'
+#' @return Integer vector of 1-based edge indices belonging to at least one
+#'   maximum-weight bipartite matching.
+#' @keywords internal
+sparse_bipartite_max_weight_wrapper <- function(
+  k,
+  m,
+  row_idx,
+  col_idx,
+  weights,
+  tol = 1e-11
+) {
+  .Call(
+    C_sparse_bipartite_max_weight,
+    as.integer(k),
+    as.integer(m),
+    as.integer(row_idx),
+    as.integer(col_idx),
+    as.double(weights),
+    as.double(tol)
+  )
+}
+
 #' @title Wrapper for the C function "parse_mgf_peaks"
 #'
 #' @param pk_lines Character vector of trimmed MGF peak lines.

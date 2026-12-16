@@ -297,3 +297,39 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
     df_f_na
   )
 })
+
+test_that("resolve_cross_rt_duplicate_candidates solves large sparse conflict component cleanly", {
+  k_feat <- 500L
+  fids <- sprintf("F%04d", seq_len(k_feat))
+  rts <- seq(1.0, by = 0.2, length.out = k_feat)
+  # Chain of overlapping rank-1 / rank-2 isomers across 500 distinct RT clusters
+  df <- tidytable::tidytable(
+    feature_id = rep(fids, each = 2L),
+    rt = rep(rts, each = 2L),
+    rank_final = rep(1:2, times = k_feat),
+    candidate_structure_inchikey_connectivity_layer = c(rbind(
+      sprintf("IK%04d", seq_len(k_feat)),
+      sprintf("IK%04d", c(seq_len(k_feat - 1L) + 1L, k_feat + 1L))
+    )),
+    score_weighted_chemo = c(rbind(
+      rep(c(0.95, 0.94), length.out = k_feat),
+      rep(c(0.89, 0.50), length.out = k_feat)
+    ))
+  )
+  # Force initial rank-1 duplicates on consecutive pairs (F1, F2 share IK0002, etc.)
+  idx_swap <- seq(1L, k_feat, by = 2L)
+  r1_rows <- 2L * idx_swap - 1L
+  r2_rows <- 2L * idx_swap
+  tmp_ik <- df$candidate_structure_inchikey_connectivity_layer[r1_rows]
+  df$candidate_structure_inchikey_connectivity_layer[r1_rows] <-
+    df$candidate_structure_inchikey_connectivity_layer[r2_rows]
+  df$candidate_structure_inchikey_connectivity_layer[r2_rows] <- tmp_ik
+
+  out <- resolve_cross_rt_duplicate_candidates(df, rt_tolerance = 0.05)
+  r1 <- out[out$rank_final == 1L, ]
+  expect_identical(nrow(r1), k_feat)
+  expect_identical(
+    anyDuplicated(r1$candidate_structure_inchikey_connectivity_layer),
+    0L
+  )
+})

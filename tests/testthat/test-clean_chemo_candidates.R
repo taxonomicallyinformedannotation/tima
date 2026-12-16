@@ -1461,3 +1461,39 @@ test_that("resolve_cross_rt_duplicate_candidates treats peaks 0.1 min apart as d
     c("IK_A", "IK_B")
   )
 })
+
+test_that(".match_tied_rows_to_anchors handles duplicate anchor IKs across mass/RT windows", {
+  df_tied <- data.frame(
+    .candidate_M = c(200.000, 200.005, 200.050, 300.000),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_A",
+      "IK_B"
+    ),
+    feature_id = c("F1", "F2", "F3", "F1"),
+    rt = c(5.00, 5.01, 5.00, 8.00),
+    stringsAsFactors = FALSE
+  )
+  anchors <- data.frame(
+    .candidate_M = c(200.000, 200.004, 300.000),
+    candidate_structure_inchikey_connectivity_layer = c("IK_A", "IK_A", "IK_B"),
+    feature_id = c("F1", "A2", "A3"),
+    rt = c(5.00, 5.03, 9.00),
+    stringsAsFactors = FALSE
+  )
+  # Row 1 matches A2 (within mass tol 0.01 and RT tol 0.05, different feature_id)
+  # Row 2 matches F1 (within mass tol 0.01 and RT tol 0.05, different feature_id)
+  # Row 3 outside mass tol (0.046 > 0.01)
+  # Row 4 outside RT tol (|9.00 - 8.00| > 0.05)
+  expect_identical(
+    .match_tied_rows_to_anchors(
+      df_tied,
+      anchors,
+      tol = 0.01,
+      rt_tol = 0.05,
+      has_rt_feature_col = TRUE
+    ),
+    c(TRUE, TRUE, FALSE, FALSE)
+  )
+})
