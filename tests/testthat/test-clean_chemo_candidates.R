@@ -899,7 +899,7 @@ test_that("clean_chemo_candidates helpers cover edge cases, complete linkage, an
     c(NA_integer_, NA_integer_)
   )
 
-  # 6. .cross_rt_row_priority_and_weights and .solve_bipartite_max_weight edge cases
+  # 6. .cross_rt_row_priority_and_weights edge cases
   pw_edge <- .cross_rt_row_priority_and_weights(tidytable::tidytable(
     feature_id = c("F1", "F2"),
     candidate_score_sirius_confidence = c(0.8, 0.0),
@@ -908,8 +908,8 @@ test_that("clean_chemo_candidates helpers cover edge cases, complete linkage, an
   ))
   expect_length(pw_edge$weights, 2L)
   expect_identical(
-    .solve_bipartite_max_weight(matrix(numeric(0), nrow = 0L, ncol = 0L)),
-    integer(0)
+    .compute_cross_rt_new_ranks(integer(0L), integer(0L)),
+    integer(0L)
   )
 
   # 7. resolve_cross_rt_duplicate_candidates and drop_cross_rt_duplicate_final_candidates edge cases
@@ -1495,5 +1495,25 @@ test_that(".match_tied_rows_to_anchors handles duplicate anchor IKs across mass/
       has_rt_feature_col = TRUE
     ),
     c(TRUE, TRUE, FALSE, FALSE)
+  )
+
+  # Duplicate IK_A anchors fall inside the overall row mass range (via the
+  # IK_B row) but no IK_A row lies within their mass window
+  anchors_far <- data.frame(
+    .candidate_M = c(300.000, 300.004),
+    candidate_structure_inchikey_connectivity_layer = c("IK_A", "IK_A"),
+    feature_id = c("A4", "A5"),
+    rt = c(5.00, 5.00),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(
+    .match_tied_rows_to_anchors(
+      df_tied[c(3L, 4L), ],
+      anchors_far,
+      tol = 0.01,
+      rt_tol = 0.05,
+      has_rt_feature_col = TRUE
+    ),
+    c(FALSE, FALSE)
   )
 })

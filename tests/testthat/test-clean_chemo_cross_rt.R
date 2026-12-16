@@ -333,3 +333,47 @@ test_that("resolve_cross_rt_duplicate_candidates solves large sparse conflict co
     0L
   )
 })
+
+test_that("resolve_cross_rt_duplicate_candidates leaves rankings untouched when no feature needs reassignment", {
+  # Tied rank-1 alternatives already give each RT cluster a distinct candidate
+  df_distinct <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    rt = c(1.01, 1.01, 1.01, 5.0, 5.0),
+    rank_final = c(1L, 1L, 3L, 1L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_D",
+      "IK_A",
+      "IK_D",
+      "IK_C",
+      "IK_D"
+    ),
+    score_weighted_chemo = c(0.8, 0.8, 0.2, 0.5, 0.5),
+    candidate_score_similarity = c(0.5, 0.9, NA, 0.5, NA)
+  )
+  out_distinct <- resolve_cross_rt_duplicate_candidates(df_distinct, 0.05)
+  expect_identical(out_distinct$rank_final, df_distinct$rank_final)
+  expect_identical(
+    out_distinct$candidate_structure_inchikey_connectivity_layer,
+    df_distinct$candidate_structure_inchikey_connectivity_layer
+  )
+
+  # Exact cross-RT tie where the second feature has no valid alternative
+  df_no_alt <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F3"),
+    rt = c(5.0, 3.0, 8.0, 8.0),
+    rank_final = c(1L, 1L, 1L, 2L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_D",
+      "IK_B",
+      "IK_B",
+      NA_character_
+    ),
+    score_weighted_chemo = c(0.5, 0.8, 0.8, 0.5)
+  )
+  out_no_alt <- resolve_cross_rt_duplicate_candidates(df_no_alt, 0.05)
+  expect_identical(out_no_alt$rank_final, df_no_alt$rank_final)
+  expect_identical(
+    out_no_alt$candidate_structure_inchikey_connectivity_layer,
+    df_no_alt$candidate_structure_inchikey_connectivity_layer
+  )
+})

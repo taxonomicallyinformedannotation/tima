@@ -761,10 +761,8 @@ clean_bio <- function(
   pos <- 1L
   while (pos <= n_k) {
     base_d <- if (pos == 1L) 0 else cum_d[pos - 1L]
-    end_pos <- findInterval(base_d + chunk_cap, cum_d)
-    if (end_pos < pos) {
-      end_pos <- pos
-    }
+    # Always advance by at least one key even if it alone exceeds chunk_cap
+    end_pos <- max(pos, findInterval(base_d + chunk_cap, cum_d))
     sub <- pos:end_pos
     c_deg <- deg_k[sub]
     seq_idx <- sequence(c_deg, from = starts_k[sub])

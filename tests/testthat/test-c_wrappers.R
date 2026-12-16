@@ -920,6 +920,34 @@ test_that("sparse_bipartite_max_weight_wrapper handles edges, errors, and matche
     .Call(C_sparse_bipartite_max_weight, 2L, 2L, 1L, c(1L, 2L), 1.0, 1e-11),
     "equal length"
   )
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, c(1L, 2L), 2L, 1L, 1L, 1.0, 1e-11),
+    "scalar integers"
+  )
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, 2L, 2L, 1.0, 1L, 1.0, 1e-11),
+    "integer vectors"
+  )
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, 2L, 2L, 1L, 1L, 1.0, c(0, 1)),
+    "scalar numeric"
+  )
+  expect_error(
+    .Call(C_sparse_bipartite_max_weight, 2L, 2L, 1L, 1L, 1.0, -1),
+    "finite and non-negative"
+  )
+  expect_error(
+    .Call(
+      C_sparse_bipartite_max_weight,
+      .Machine$integer.max,
+      .Machine$integer.max,
+      1L,
+      1L,
+      1.0,
+      1e-11
+    ),
+    "vertex count overflow"
+  )
 
   dense_oracle <- function(k, m, r, c_idx, w) {
     mat <- matrix(-Inf, nrow = k, ncol = m)
@@ -962,11 +990,13 @@ test_that("sparse_bipartite_max_weight_wrapper handles edges, errors, and matche
       cells <- sample.int(max_e, e_n)
       rr <- ((cells - 1L) %% k) + 1L
       cc <- ((cells - 1L) %/% k) + 1L
-      ww <- if (trial %% 2L == 0L) {
-        sample(c(100.5, 100.8, 110.5, 110.9), e_n, replace = TRUE)
-      } else {
-        round(runif(e_n, 0.5, 120.0), 2)
-      }
+      ww <- switch(
+        trial %% 3L + 1L,
+        sample(c(100.5, 100.8, 110.5, 110.9), e_n, replace = TRUE),
+        round(runif(e_n, 0.5, 120.0), 2),
+        # Near-ties exercise dual clamping and dummy-column augmentation
+        sample(c(5, 5.0000000001, 4.9999999), e_n, replace = TRUE)
+      )
       expect_identical(
         sort(sparse_bipartite_max_weight_wrapper(k, m, rr, cc, ww)),
         sort(dense_oracle(k, m, rr, cc, ww)),

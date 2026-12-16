@@ -207,26 +207,6 @@ NULL
   list(prio_rank = prio_rank, weights = weights)
 }
 
-#' Solve exact maximum-weight bipartite assignment via Hungarian shortest augmenting paths
-#'
-#' @param weight_mat Numeric matrix (`K x M`) with `-Inf` for absent edges and
-#'   positive weights for valid `(RT_cluster, InChIKey)` edges.
-#' @return Integer vector of length `K` with matched column index in `1..M`, or
-#'   `NA_integer_` when a row is best left unmatched.
-#' @keywords internal
-.solve_bipartite_max_weight <- function(weight_mat) {
-  k <- nrow(weight_mat)
-  m <- ncol(weight_mat)
-  if (k == 0L || m == 0L) {
-    return(rep.int(NA_integer_, k))
-  }
-  res <- hungarian_max_weight_wrapper(weight_mat)
-  match_col <- res[[1L]]
-  attr(match_col, "reduced_cost") <- res[[2L]]
-  attr(match_col, "reduced_cost_dummy") <- res[[3L]]
-  match_col
-}
-
 #' Compute globally optimal RT-cluster to InChIKey assignment for conflicting clusters
 #' @keywords internal
 .solve_optimal_rt_cluster_assignment <- function(
@@ -395,12 +375,9 @@ NULL
   iter <- 0L
   repeat {
     iter <- iter + 1L
+    # active_fids comes from sort(unique()), which drops NA
     af_v_rows <- valid_rows[
-      if (anyNA(active_fids)) {
-        v_fids %in% active_fids
-      } else {
-        fastmatch::fmatch(v_fids, active_fids, nomatch = 0L) > 0L
-      }
+      fastmatch::fmatch(v_fids, active_fids, nomatch = 0L) > 0L
     ]
     n_af <- length(active_fids)
     af_pos_v <- fastmatch::fmatch(fids[af_v_rows], active_fids)
@@ -725,10 +702,8 @@ resolve_cross_rt_duplicate_candidates <- function(
   act_fids <- unique(
     fids[col_rk == 1L & valid_ik & !is.na(row_cid_pos)]
   )
+  # An empty in_act_fid yields an empty need_feat below, which returns early
   in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
-  if (length(in_act_fid) == 0L) {
-    return(df_ranked)
-  }
 
   a_ik_id <- fastmatch::fmatch(iks[in_act_fid], act_iks)
   a_cid_pos <- row_cid_pos[in_act_fid]

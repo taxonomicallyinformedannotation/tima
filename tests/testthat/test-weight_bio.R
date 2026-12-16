@@ -462,3 +462,109 @@ test_that("weight_bio scores multiple sample organisms sharing candidate structu
     out_single_b$score_biological[[1L]]
   )
 })
+
+test_that("multi-organism helpers return empty results when structures or organisms do not overlap", {
+  sop_ik_org <- tidytable::tidytable(
+    candidate_structure_inchikey_connectivity_layer = c("IK_A", "IK_B"),
+    candidate_organism_name = c("CandA", "CandB")
+  )
+  sample_tax <- tidytable::tidytable(
+    sample_organism_name = c("OrgA", "OrgB"),
+    sample_organism_01_domain = "Eukaryota"
+  )
+  cand_tax <- tidytable::tidytable(
+    candidate_organism_name = c("CandA", "CandB"),
+    candidate_organism_01_domain = "Eukaryota"
+  )
+
+  # No annotated structure has any structure-organism pair
+  no_overlap <- .weight_bio_build_df2_multi(
+    ann_ik = c("IK_X", "IK_Y"),
+    ann_so = c("OrgA", "OrgB"),
+    u_ann_so = c("OrgA", "OrgB"),
+    sop_ik_org = sop_ik_org,
+    sample_tax_distinct = sample_tax,
+    cand_tax_distinct = cand_tax
+  )
+  expect_identical(nrow(no_overlap$df2), 0L)
+  expect_identical(no_overlap$df1$ann_ik_u, c("IK_X", "IK_Y"))
+
+  overlap <- .weight_bio_build_df2_multi(
+    ann_ik = c("IK_A", "IK_B"),
+    ann_so = c("OrgA", "OrgB"),
+    u_ann_so = c("OrgA", "OrgB"),
+    sop_ik_org = sop_ik_org,
+    sample_tax_distinct = sample_tax,
+    cand_tax_distinct = cand_tax
+  )
+  expect_identical(overlap$df2$sample_organism_name, c("OrgA", "OrgB"))
+  expect_identical(overlap$df2$candidate_organism_name, c("CandA", "CandB"))
+
+  annot <- tidytable::tidytable(
+    candidate_structure_inchikey_connectivity_layer = c("IK_A", "IK_B"),
+    sample_organism_name = c("OrgA", "OrgB")
+  )
+  init <- tidytable::tidytable(
+    sample_organism_name = "OrgA",
+    candidate_organism_name = "CandA",
+    score_biological = 0.5,
+    candidate_structure_organism_occurrence_closest = "CandA"
+  )
+  all_na <- list(
+    score_biological = rep(NA_real_, 2L),
+    occ_closest = rep(NA_character_, 2L)
+  )
+
+  # Structure-organism pairs reference no annotated structure
+  expect_identical(
+    .weight_bio_attach_multi(
+      annot,
+      init,
+      list(
+        ann_ik_u = c("IK_X", "IK_Y"),
+        ann_so_u = c("OrgA", "OrgB"),
+        sop_ik_org = sop_ik_org
+      )
+    ),
+    all_na
+  )
+
+  # OrgA's structure has no pair (IK_C) and OrgB has no initial score, so
+  # every sample organism is skipped and no winner is recorded
+  expect_identical(
+    .weight_bio_attach_multi(
+      tidytable::tidytable(
+        candidate_structure_inchikey_connectivity_layer = c("IK_C", "IK_B"),
+        sample_organism_name = c("OrgA", "OrgB")
+      ),
+      tidytable::bind_rows(
+        init,
+        tidytable::tidytable(
+          sample_organism_name = "OrgB",
+          candidate_organism_name = "CandA",
+          score_biological = 0.2,
+          candidate_structure_organism_occurrence_closest = "CandA"
+        )
+      ),
+      list(
+        ann_ik_u = c("IK_C", "IK_B", "IK_A"),
+        ann_so_u = c("OrgA", "OrgB", "OrgC"),
+        sop_ik_org = sop_ik_org
+      )
+    ),
+    all_na
+  )
+
+  # Scored path: OrgA wins CandA's score for IK_A
+  scored <- .weight_bio_attach_multi(
+    annot,
+    init,
+    list(
+      ann_ik_u = c("IK_A", "IK_B"),
+      ann_so_u = c("OrgA", "OrgB"),
+      sop_ik_org = sop_ik_org
+    )
+  )
+  expect_identical(scored$score_biological, c(0.5, NA_real_))
+  expect_identical(scored$occ_closest, c("CandA", NA_character_))
+})

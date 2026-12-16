@@ -325,4 +325,13 @@ test_that("expand_combined_scores_for_filtering handles non-aligned unique-key t
   expect_identical(nrow(expanded), 2L)
   expect_identical(expanded$feature_id, c("F1", "F2"))
   expect_equal(expanded$score_chemical, c(0.6, 0.9))
+
+  # Every wide row has a combined score, so the whole bio table is kept
+  expanded_all <- expand_combined_scores_for_filtering(comb, bio, chemo)
+  expect_identical(expanded_all$feature_id, c("F1", "F2", "F3"))
+  expect_equal(expanded_all$score_chemical, c(0.6, 0.9, 0.3))
+  expect_equal(
+    expanded_all$score_weighted_chemo,
+    comb$score_final[match(expanded_all$feature_id, comb$feature_id)]
+  )
 })

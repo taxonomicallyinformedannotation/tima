@@ -407,6 +407,43 @@ test_that("hypothesis scoring can prefer NH3 cluster over H3N loss aliases on th
   expect_equal(out$n_loss_dropped, 1L)
 })
 
+test_that("hypothesis scoring tolerates ambiguous pairs without destination hypotheses", {
+  cluster_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    cluster = "H2O",
+    mass = 18.0106,
+    feature_id_dest = "F9"
+  )
+  loss_edges <- tidytable::tidytable(
+    feature_id = "F1",
+    loss = "H2O",
+    mass = 18.0106,
+    feature_id_dest = "F9"
+  )
+  node_hypotheses <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = "[M+H]+",
+    source = "pair",
+    candidate_adduct_origin = "supported",
+    adduct_support = 1L
+  )
+
+  out <- resolve_competing_cluster_loss_edges_by_hypotheses(
+    cluster_edges = cluster_edges,
+    loss_edges = loss_edges,
+    node_hypotheses = node_hypotheses,
+    ms_mode = "pos"
+  )
+
+  expect_type(out$n_cluster_dropped, "integer")
+  expect_type(out$n_loss_dropped, "integer")
+  expect_equal(
+    nrow(out$cluster_edges) + out$n_cluster_dropped,
+    nrow(cluster_edges)
+  )
+  expect_equal(nrow(out$loss_edges) + out$n_loss_dropped, nrow(loss_edges))
+})
+
 test_that("ambiguous modifier edges are kept when annotation context is inconclusive", {
   cluster_edges <- tidytable::tidytable(
     feature_id = "F1",
