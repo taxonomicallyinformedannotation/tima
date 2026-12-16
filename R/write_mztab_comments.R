@@ -262,6 +262,109 @@
   c(header, row_lines)
 }
 
+#' Stream COM lines embedding edges into mzTab text exports in chunks
+#' @keywords internal
+.mztab_write_edges_comments <- function(
+  con,
+  edges_file,
+  passthrough_lines = character(0),
+  chunk_size = 50000L
+) {
+  if (is.null(edges_file) || !is.character(edges_file) || !nzchar(edges_file)) {
+    return(invisible(NULL))
+  }
+
+  edges <- safe_fread(
+    file = edges_file,
+    file_type = "edge table",
+    na.strings = c("", "NA", "null", "NULL"),
+    colClasses = "character"
+  )
+  if (nrow(edges) == 0L) {
+    empty_line <- "COM\tTIMA edges\tedges_file present but empty"
+    if (!empty_line %in% passthrough_lines) {
+      .mztab_write_lines(empty_line, con)
+      .mztab_write_lines("", con)
+    }
+    return(invisible(NULL))
+  }
+
+  df <- as.data.frame(edges, stringsAsFactors = FALSE, check.names = FALSE)
+  rm(edges)
+  cols <- colnames(df)
+  n_rows <- nrow(df)
+
+  header <- paste0(
+    "COM\tTIMA edges\trows=",
+    n_rows,
+    "; cols=",
+    paste(cols, collapse = "|")
+  )
+  if (header %in% passthrough_lines) {
+    edge_comments <- .mztab_build_edges_comments(edges_file)
+    if (
+      !is.null(edge_comments) &&
+        length(edge_comments) > 0L &&
+        !all(edge_comments %in% passthrough_lines)
+    ) {
+      .mztab_write_lines(edge_comments, con)
+      .mztab_write_lines("", con)
+    }
+    return(invisible(NULL))
+  }
+
+  if (n_rows > 500L) {
+    log_warn(
+      "Embedding %s edges into mzTab COM lines from %s",
+      n_rows,
+      basename(edges_file)
+    )
+  }
+
+  .mztab_write_lines(header, con)
+  encode_json_col <- function(col_name, vec) {
+    key_prefix <- paste0(
+      as.character(jsonlite::toJSON(col_name, auto_unbox = TRUE)),
+      ":"
+    )
+    out <- rep(paste0(key_prefix, "null"), length(vec))
+    valid <- which(!is.na(vec))
+    if (length(valid) > 0L) {
+      v_sub <- vec[valid]
+      u <- unique(v_sub)
+      special <- grepl('["\\\\\\x00-\\x1f]', u, perl = TRUE)
+      u_enc <- paste0('"', u, '"')
+      if (any(special)) {
+        u_enc[special] <- vapply(
+          u[special],
+          function(s) as.character(jsonlite::toJSON(s, auto_unbox = TRUE)),
+          character(1L)
+        )
+      }
+      u_full <- paste0(key_prefix, u_enc)
+      out[valid] <- u_full[fastmatch::fmatch(v_sub, u)]
+    }
+    out
+  }
+
+  step <- max(1L, as.integer(chunk_size))
+  for (start_i in seq.int(1L, n_rows, by = step)) {
+    end_i <- min(start_i + step - 1L, n_rows)
+    idx <- start_i:end_i
+    col_pieces <- lapply(seq_along(cols), function(j) {
+      encode_json_col(cols[[j]], df[[j]][idx])
+    })
+    row_lines <- paste0(
+      "COM\tTIMA edge\t{",
+      do.call(paste, c(col_pieces, list(sep = ","))),
+      "}"
+    )
+    .mztab_write_lines(row_lines, con)
+  }
+  .mztab_write_lines("", con)
+  invisible(NULL)
+}
+
 #' @keywords internal
 .mztab_is_json_path <- function(path) {
   is.character(path) &&

@@ -694,23 +694,26 @@
     return(invisible(NULL))
   }
 
-  row_data <- lapply(write_cols, function(col) {
-    v <- tbl[[col]]
-    if (is.numeric(v)) {
-      return(.mztab_format_decimal(v))
-    }
-    # mzTab spec: tab/CR/LF would corrupt the tab-delimited row structure.
-    v_chr <- .mztab_escape(if (is.character(v)) v else as.character(v))
-    bad <- is.na(v_chr) | !nzchar(v_chr)
-    if (any(bad)) {
-      v_chr[bad] <- "null"
-    }
-    v_chr
-  })
-
-  # Vectorized paste prepends row_prefix in a single pass
-  rows <- do.call(paste, c(list(row_prefix), row_data, list(sep = "\t")))
-  .mztab_write_lines(rows, con)
+  chunk_size <- 50000L
+  for (start_i in seq.int(1L, n_rows, by = chunk_size)) {
+    end_i <- min(start_i + chunk_size - 1L, n_rows)
+    idx <- start_i:end_i
+    row_data <- lapply(write_cols, function(col) {
+      v <- tbl[[col]][idx]
+      if (is.numeric(v)) {
+        return(.mztab_format_decimal(v))
+      }
+      # mzTab spec: tab/CR/LF would corrupt the tab-delimited row structure.
+      v_chr <- .mztab_escape(if (is.character(v)) v else as.character(v))
+      bad <- is.na(v_chr) | !nzchar(v_chr)
+      if (any(bad)) {
+        v_chr[bad] <- "null"
+      }
+      v_chr
+    })
+    rows <- do.call(paste, c(list(row_prefix), row_data, list(sep = "\t")))
+    .mztab_write_lines(rows, con)
+  }
   .mztab_write_lines("", con)
   invisible(NULL)
 }
