@@ -147,8 +147,19 @@ test_that("create_edges_spectra handles single spectrum", {
   expect_true(file.exists(output))
 
   df <- tidytable::fread(output)
-  # Single spectrum should produce empty edges or single NA row
-  expect_true(nrow(df) <= 1)
+  # Single spectrum should produce zero-row schema with no NA placeholder row
+  expect_identical(nrow(df), 0L)
+  expect_true(all(
+    c(
+      "CLUSTERID1",
+      "CLUSTERID2",
+      "feature_spectrum_entropy",
+      "feature_spectrum_peaks",
+      "candidate_score_similarity",
+      "candidate_count_similarity_peaks_matched"
+    ) %in%
+      names(df)
+  ))
 })
 
 test_that("create_edges_spectra creates output file", {
@@ -387,6 +398,10 @@ test_that("create_edges_spectra uses precursor_mz metadata when present", {
   cut_df <- tidytable::fread(out_empty_cut)
   expect_true(all(c("source", "target") %in% names(cut_df)))
   expect_equal(nrow(cut_df), 2L)
+  expect_false(anyNA(cut_df$feature_spectrum_entropy))
+  expect_true(all(is.finite(cut_df$feature_spectrum_entropy)))
+  expect_false(anyNA(cut_df$feature_spectrum_peaks))
+  expect_true(all(cut_df$feature_spectrum_peaks == 2))
 
   out_ms1_skip <- withr::local_tempfile(fileext = ".tsv")
   testthat::with_mocked_bindings(
