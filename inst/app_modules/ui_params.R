@@ -657,6 +657,16 @@
         "If checked, only one of the candidates with the exact same score will be kept randomly.",
         "Not advised, but here for convenience."
       )),
+    shiny::selectInput(
+      inputId = "rt_unit",
+      label = "Features retention time unit",
+      choices = c("auto", "minutes", "seconds"),
+      selected = "auto"
+    ) |>
+      .with_help(c(
+        "Unit of the retention time column in the raw features table.",
+        "Use `auto` to detect automatically, or set `minutes` or `seconds` explicitly for short runs."
+      )),
     shiny::checkboxInput(
       inputId = "summarize",
       label = "summarize results to one row per feature",

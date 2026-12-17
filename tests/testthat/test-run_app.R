@@ -196,4 +196,51 @@ test_that("app_ui.R and app_server.R load cleanly from modules", {
   expect_s3_class(app_env$ui, "shiny.tag.list")
   expect_true(is.function(app_env$server))
   expect_identical(names(formals(app_env$server)), c("input", "output"))
+
+  ui_html <- as.character(app_env$ui)
+  expect_match(ui_html, 'id="rt_unit"', fixed = TRUE)
+
+  adv_path <- system.file(
+    "params",
+    "prepare_params_advanced.yaml",
+    package = "tima"
+  )
+  if (!nzchar(adv_path)) {
+    adv_path <- testthat::test_path(
+      "..",
+      "..",
+      "inst",
+      "params",
+      "prepare_params_advanced.yaml"
+    )
+  }
+  out_adv <- withr::local_tempfile(fileext = ".yaml")
+  test_env <- new.env(parent = app_env)
+  test_env$.get_params <- function(...) {
+    list(files = list(pattern = "custom_pat"), gnps = list(id = NULL))
+  }
+  environment(app_env$.save_write_advanced_yaml) <- test_env
+
+  app_env$.save_write_advanced_yaml(
+    input = list(rt_unit = "seconds", remove_ties = FALSE),
+    yamls_params = list(
+      prepare_params_advanced = yaml::read_yaml(adv_path)
+    ),
+    default_paths = list(
+      data = list(source = list(path = tempdir())),
+      gnps = list(example = "41c6068e905d482db5698ad81d145d7c"),
+      params = list(prepare_params_advanced = out_adv)
+    ),
+    staged = list(
+      fil_pat = "custom_pat",
+      gnps_job_id = "gnps999"
+    )
+  )
+
+  saved_adv <- yaml::read_yaml(out_adv)
+  expect_identical(saved_adv$options$rt_unit, "seconds")
+  expect_match(
+    saved_adv$files$annotations$filtered[[1L]],
+    "gnps999_"
+  )
 })

@@ -294,6 +294,7 @@
   ya$options$high_evidence <- staged$hig_evi
   ya$options$force <- input$force
   ya$options$remove_ties <- input$remove_ties
+  ya$options$rt_unit <- input$rt_unit %||% "auto"
   ya$options$summarize <- staged$summarize
   yaml::write_yaml(
     x = ya,
