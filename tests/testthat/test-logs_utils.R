@@ -493,6 +493,18 @@ test_that("log_similarity_distribution_counts preserves bin order", {
   expect_no_error(log_similarity_distribution_counts(counts, "Distribution"))
 })
 
+test_that("log_similarity_distribution_counts handles counts above 32-bit INT_MAX without warning", {
+  large_counts <- stats::setNames(
+    c(3e9, rep(0, 9L)),
+    paste0("[", 0:9 / 10, ",", 1:10 / 10, ")")
+  )
+  expect_no_warning(
+    expect_no_error(
+      log_similarity_distribution_counts(large_counts, "Large counts")
+    )
+  )
+})
+
 ## log_similarity_distribution ----
 
 test_that("log_similarity_distribution handles empty scores", {

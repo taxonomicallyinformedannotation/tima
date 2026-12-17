@@ -137,12 +137,33 @@ calculate_entropy_and_similarity <- function(
   lib_precursors_used <- space$lib_precursors_used
   rm(space)
 
-  lib_prec_ord <- order(lib_precursors_used, na.last = NA)
+  lib_valid <- vapply(
+    lib_spectra,
+    function(sp) is.matrix(sp) && nrow(sp) > 0L && ncol(sp) >= 2L,
+    logical(1L)
+  )
+  use_gnps_batch <- method %in% c("gnps", "cosine")
+  use_precursor <- (method == "gnps")
+  if (use_gnps_batch && any(lib_valid)) {
+    lib_spectra[lib_valid] <- lapply(
+      lib_spectra[lib_valid],
+      function(sp) {
+        if (!is.double(sp)) {
+          storage.mode(sp) <- "double"
+        }
+        if (nrow(sp) > 1L && isTRUE(is.unsorted(sp[, 1L]))) {
+          sp <- sp[order(sp[, 1L]), , drop = FALSE]
+        }
+        sp
+      }
+    )
+  }
+
+  valid_lib_idx <- which(lib_valid & is.finite(lib_precursors_used))
+  lib_prec_ord <- valid_lib_idx[order(lib_precursors_used[valid_lib_idx])]
   lib_precursors_sorted_vals <- lib_precursors_used[lib_prec_ord]
   lib_precursors_sorted_idx <- lib_prec_ord
 
-  use_gnps <- (method == "gnps")
-  use_gnps_batch <- use_gnps && compute_forward_reverse
   lib_mz_sorted_list <- if (!use_gnps_batch) {
     new.env(hash = TRUE, parent = emptyenv())
   } else {
@@ -156,8 +177,14 @@ calculate_entropy_and_similarity <- function(
     n_queries = n_queries,
     n_lib = n_lib,
     dalton = dalton,
-    ppm = ppm
+    ppm = ppm,
+    valid_lib_indices = which(lib_valid)
   )
+  batch_lib_precursors <- if (use_gnps_batch && !use_precursor) {
+    rep.int(NA_real_, n_lib)
+  } else {
+    as.numeric(lib_precursors)
+  }
 
   results <- lapply(
     X = seq_along(query_spectra),
@@ -176,24 +203,49 @@ calculate_entropy_and_similarity <- function(
       } else {
         lib_indices_sub <- windows$all_lib_indices
       }
+      if (length(lib_indices_sub) == 0L) {
+        return(NULL)
+      }
 
       current_spectrum <- query_spectra[[spectrum_idx]]
+      if (
+        !is.matrix(current_spectrum) ||
+          nrow(current_spectrum) == 0L ||
+          ncol(current_spectrum) < 2L
+      ) {
+        return(NULL)
+      }
       current_precursor <- query_precursors_used[spectrum_idx]
       current_ion_precursor <- query_precursors[spectrum_idx]
       current_id <- query_ids[spectrum_idx]
 
       if (use_gnps_batch) {
+        if (!is.double(current_spectrum)) {
+          storage.mode(current_spectrum) <- "double"
+        }
+        if (
+          nrow(current_spectrum) > 1L &&
+            isTRUE(is.unsorted(current_spectrum[, 1L]))
+        ) {
+          current_spectrum <- current_spectrum[
+            order(current_spectrum[, 1L]),
+            ,
+            drop = FALSE
+          ]
+        }
         return(.score_query_gnps_batch(
           current_spectrum = current_spectrum,
           current_precursor = current_precursor,
           current_ion_precursor = current_ion_precursor,
           current_id = current_id,
           lib_indices_sub = lib_indices_sub,
-          lib_precursors = lib_precursors,
+          lib_precursors = batch_lib_precursors,
           lib_spectra = lib_spectra,
           dalton = dalton,
           ppm = ppm,
-          threshold = threshold
+          threshold = threshold,
+          use_precursor = use_precursor,
+          compute_forward_reverse = compute_forward_reverse
         ))
       }
 
@@ -316,10 +368,11 @@ calculate_entropy_and_similarity <- function(
   n_queries,
   n_lib,
   dalton,
-  ppm
+  ppm,
+  valid_lib_indices = seq_len(n_lib)
 ) {
   if (approx) {
-    return(list(all_lib_indices = seq_len(n_lib)))
+    return(list(all_lib_indices = valid_lib_indices))
   }
   low_vals_all <- pmin(
     query_precursors_used - dalton,
@@ -398,19 +451,25 @@ calculate_entropy_and_similarity <- function(
   lib_spectra,
   dalton,
   ppm,
-  threshold
+  threshold,
+  use_precursor = TRUE,
+  compute_forward_reverse = TRUE
 ) {
-  lib_batch_precursors <- lib_precursors[lib_indices_sub]
-  lib_batch_spectra <- lib_spectra[lib_indices_sub]
+  q_prec <- if (isTRUE(use_precursor)) {
+    as.numeric(current_ion_precursor)
+  } else {
+    NA_real_
+  }
 
   batch_result <- tryCatch(
     gnps_chain_dp_batch_wrapper(
       x = current_spectrum,
-      xPrecursorMz = current_ion_precursor,
-      y_list = lib_batch_spectra,
-      yPrecursorMz = lib_batch_precursors,
+      xPrecursorMz = q_prec,
+      y_list = lib_spectra,
+      yPrecursorMz = lib_precursors,
       tolerance = dalton,
-      ppm = ppm
+      ppm = ppm,
+      y_idx = lib_indices_sub
     ),
     error = function(e) {
       log_warn(
@@ -424,14 +483,24 @@ calculate_entropy_and_similarity <- function(
   if (!is.null(batch_result) && is.matrix(batch_result)) {
     scores_col <- batch_result[, 1L]
     valid_indices <- which(!is.na(scores_col) & scores_col >= threshold)
+    fwd_col <- if (isTRUE(compute_forward_reverse)) {
+      batch_result[, 3L]
+    } else {
+      rep.int(NA_real_, length(scores_col))
+    }
+    rev_col <- if (isTRUE(compute_forward_reverse)) {
+      batch_result[, 4L]
+    } else {
+      rep.int(NA_real_, length(scores_col))
+    }
     return(.format_similarity_hits(
       current_id = current_id,
       current_precursor = current_precursor,
       lib_indices_sub = lib_indices_sub,
       valid_indices = valid_indices,
       scores = scores_col,
-      scores_forward = batch_result[, 3L],
-      scores_reverse = batch_result[, 4L],
+      scores_forward = fwd_col,
+      scores_reverse = rev_col,
       matched_counts = batch_result[, 2L]
     ))
   }
@@ -451,17 +520,27 @@ calculate_entropy_and_similarity <- function(
       res <- gnps_chain_dp_wrapper(
         current_spectrum,
         lib_spectrum,
-        current_ion_precursor,
+        q_prec,
         lib_precursors[[lib_idx]],
         dalton,
         ppm,
         matchedPeaksCount = TRUE
       )
+      fwd_val <- if (isTRUE(compute_forward_reverse)) {
+        as.numeric(res[[3L]])
+      } else {
+        NA_real_
+      }
+      rev_val <- if (isTRUE(compute_forward_reverse)) {
+        as.numeric(res[[4L]])
+      } else {
+        NA_real_
+      }
       c(
         as.numeric(res[[1L]]),
         as.numeric(as.integer(res[[2L]])),
-        as.numeric(res[[3L]]),
-        as.numeric(res[[4L]])
+        fwd_val,
+        rev_val
       )
     },
     numeric(4L)

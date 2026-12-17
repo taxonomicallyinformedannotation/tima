@@ -520,10 +520,16 @@ test_that("create_edges sanitizes unsorted spectra on-demand and handles NULL th
   expect_identical(res_san$feature_id, 1L)
   expect_identical(res_san$target_id, 2L)
 
-  # Non-finite / NA scores in GNPS batch wrapper
+  # Non-finite / NA scores in GNPS all-pairs wrapper
   local_mocked_bindings(
-    gnps_chain_dp_batch_wrapper = function(...) {
-      matrix(c(NA_real_, 0.85, 2, 3, 0, 0, 0, 0), nrow = 2L, ncol = 4L)
+    gnps_chain_dp_all_pairs_wrapper = function(...) {
+      list(
+        feature_id = c(1L, 2L),
+        target_id = c(3L, 3L),
+        score = c(0.85, 0.85),
+        matched_peaks = c(3L, 3L),
+        bin_counts = c(1, rep(0, 7L), 2, 0)
+      )
     }
   )
   res_na <- create_edges(
@@ -554,10 +560,10 @@ test_that("create_edges keeps entropy edges under the default matched_peaks filt
     matched_peaks = 1L
   )
   expect_equal(nrow(result), 3L)
-  expect_true(all(result$candidate_count_similarity_peaks_matched == n_peaks))
+  expect_true(all(result$matched_peaks == n_peaks))
 })
 
-test_that("create_edges handles scalar calculate_similarity return values", {
+test_that("create_edges handles scalar entropy return and skips matched-peak C call below threshold", {
   sp_a <- cbind(mz = c(100, 150), intensity = c(10, 20))
   sp_b <- cbind(mz = c(100, 150), intensity = c(12, 25))
   out <- with_mocked_bindings(
@@ -566,7 +572,7 @@ test_that("create_edges handles scalar calculate_similarity return values", {
       frags = list(sp_a, sp_b),
       nspecs = 2L,
       precs = c(200, 250),
-      method = "cosine",
+      method = "entropy",
       ms2_tolerance = 0.01,
       ppm_tolerance = 10,
       threshold = 0.5,
@@ -575,7 +581,25 @@ test_that("create_edges handles scalar calculate_similarity return values", {
   )
   expect_identical(nrow(out), 1L)
   expect_identical(out$score[[1L]], 0.85)
-  expect_identical(out$matched_peaks[[1L]], 0L)
+  expect_identical(out$matched_peaks[[1L]], 2L)
+
+  sp_c <- cbind(mz = c(300, 350), intensity = c(10, 20))
+  out_below <- with_mocked_bindings(
+    gnps_chain_dp_batch_wrapper = function(...) {
+      stop("unexpected matched-peaks C call for below-threshold entropy pair")
+    },
+    create_edges(
+      frags = list(sp_a, sp_c),
+      nspecs = 2L,
+      precs = c(200, 350),
+      method = "entropy",
+      ms2_tolerance = 0.01,
+      ppm_tolerance = 10,
+      threshold = 0.5,
+      matched_peaks = 1L
+    )
+  )
+  expect_true(all(is.na(out_below$feature_id)))
 })
 
 test_that("create_edges sanitizes 1-peak integer-storage spectra before C scoring", {

@@ -752,6 +752,7 @@ finalize_results <- function(
   neg_score <- -score_sim
   ord <- order(
     fid_id,
+    qadd_id,
     lib_id,
     sm_id,
     neg_score,
@@ -760,17 +761,24 @@ finalize_results <- function(
     method = "radix"
   )
 
-  # Combine integer codes into a unique deduplication key per
-  # (feature_id, candidate_adduct, candidate_library, smiles_no_stereo)
-  n_qadd <- max(1L, length(u_qadd))
-  n_libs <- max(1L, length(u_libs))
-  n_sm <- max(1L, length(u_sm))
-  grp_key <- (((as.double(fid_id[ord] - 1L) * n_qadd + (qadd_id[ord] - 1L)) *
-    n_libs +
-    (lib_id[ord] - 1L)) *
-    n_sm) +
-    sm_id[ord]
-  keep_ord <- ord[!duplicated(grp_key)]
+  # Keep the best-ranked row for each contiguous
+  # (feature_id, candidate_adduct, candidate_library, smiles_no_stereo) group
+  if (n_sim == 1L) {
+    keep_ord <- ord
+  } else {
+    f_o <- fid_id[ord]
+    q_o <- qadd_id[ord]
+    l_o <- lib_id[ord]
+    s_o <- sm_id[ord]
+    is_new <- c(
+      TRUE,
+      f_o[-1L] != f_o[-n_sim] |
+        q_o[-1L] != q_o[-n_sim] |
+        l_o[-1L] != l_o[-n_sim] |
+        s_o[-1L] != s_o[-n_sim]
+    )
+    keep_ord <- ord[is_new]
+  }
 
   idx_m_keep <- idx_meta[keep_ord]
   q_add_keep <- query_adduct[keep_ord]

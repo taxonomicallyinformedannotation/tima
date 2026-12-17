@@ -156,31 +156,53 @@ create_edges <- function(
 
   log_metadata(ctx, phase = "calculating", n_comparisons = n_comparisons)
 
-  use_gnps <- (method == "gnps")
-  precs_num <- as.numeric(precs)
+  use_c_all_pairs <- method %in% c("gnps", "cosine")
+  if (use_c_all_pairs) {
+    ap <- gnps_chain_dp_all_pairs_wrapper(
+      x_list = frags,
+      xPrecursorMz = if (method == "gnps") as.numeric(precs) else NULL,
+      tolerance = ms2_tolerance,
+      ppm = ppm_tolerance,
+      threshold = threshold,
+      matched_peaks = matched_peaks
+    )
+    bin_counts <- as.numeric(ap$bin_counts)
+    f_vec <- ap$feature_id
+    t_vec <- ap$target_id
+    s_vec <- ap$score
+    m_vec <- ap$matched_peaks
+    rm(ap)
+  } else {
+    n_queries <- nspecs - 1L
+    na_precs <- rep.int(NA_real_, nspecs)
+    query_results <- lapply(seq_len(n_queries), function(i) {
+      q_sp <- frags[[i]]
+      q_pre <- precs[i]
+      targets <- (i + 1L):nspecs
 
-  query_results <- lapply(seq_len(n_queries), function(i) {
-    q_sp <- frags[[i]]
-    q_pre <- precs[i]
-    targets <- (i + 1L):nspecs
-
-    if (use_gnps) {
-      res_mat <- gnps_chain_dp_batch_wrapper(
-        x = q_sp,
-        xPrecursorMz = q_pre,
-        y_list = frags[targets],
-        yPrecursorMz = precs_num[targets],
-        tolerance = ms2_tolerance,
-        ppm = ppm_tolerance
+      sc_vec <- vapply(
+        targets,
+        function(j) {
+          res <- calculate_similarity(
+            method = method,
+            query_spectrum = q_sp,
+            target_spectrum = frags[[j]],
+            query_precursor = q_pre,
+            target_precursor = precs[j],
+            dalton = ms2_tolerance,
+            ppm = ppm_tolerance,
+            return_matched_peaks = FALSE
+          )
+          if (is.numeric(res) && length(res) >= 1L) {
+            as.numeric(res[[1L]])
+          } else {
+            0
+          }
+        },
+        numeric(1L)
       )
 
-      sc_vec <- res_mat[, 1L]
-      sc_fin <- if (!anyNA(sc_vec) && !any(is.infinite(sc_vec))) {
-        sc_vec
-      } else {
-        sc_vec[is.finite(sc_vec)]
-      }
-      bins <- pmin(9L, pmax(0L, as.integer(sc_fin * 10)))
+      bins <- pmin(9L, pmax(0L, as.integer(sc_vec[is.finite(sc_vec)] * 10)))
       bc <- tabulate(bins + 1L, nbins = 10L)
 
       kept_idx <- if (!is.null(threshold)) {
@@ -190,83 +212,53 @@ create_edges <- function(
       }
 
       if (length(kept_idx) > 0L) {
-        mp_sub <- res_mat[kept_idx, 2L]
+        t_kept <- targets[kept_idx]
+        if (is.matrix(q_sp) && nrow(q_sp) > 0L && ncol(q_sp) >= 2L) {
+          if (!is.double(q_sp)) {
+            storage.mode(q_sp) <- "double"
+          }
+          mp_vec <- as.integer(
+            gnps_chain_dp_batch_wrapper(
+              x = q_sp,
+              xPrecursorMz = NA_real_,
+              y_list = frags,
+              yPrecursorMz = na_precs,
+              tolerance = ms2_tolerance,
+              ppm = ppm_tolerance,
+              y_idx = t_kept
+            )[, 2L]
+          )
+        } else {
+          mp_vec <- integer(length(t_kept))
+        }
         if (!is.null(matched_peaks)) {
-          mp_ok <- !is.na(mp_sub) & mp_sub >= matched_peaks
+          mp_ok <- !is.na(mp_vec) & mp_vec >= matched_peaks
           kept_idx <- kept_idx[mp_ok]
-          mp_sub <- mp_sub[mp_ok]
+          t_kept <- t_kept[mp_ok]
+          mp_vec <- mp_vec[mp_ok]
         }
         if (length(kept_idx) > 0L) {
-          t_kept <- targets[kept_idx]
           return(list(
             bc = bc,
             f = rep.int(i, length(t_kept)),
             t = t_kept,
             s = sc_vec[kept_idx],
-            m = as.integer(mp_sub)
+            m = mp_vec
           ))
         }
       }
-      return(list(bc = bc, f = NULL, t = NULL, s = NULL, m = NULL))
-    }
+      list(bc = bc, f = NULL, t = NULL, s = NULL, m = NULL)
+    })
 
-    pair_mat <- vapply(
-      targets,
-      function(j) {
-        res <- calculate_similarity(
-          method = method,
-          query_spectrum = q_sp,
-          target_spectrum = frags[[j]],
-          query_precursor = q_pre,
-          target_precursor = precs[j],
-          dalton = ms2_tolerance,
-          ppm = ppm_tolerance,
-          return_matched_peaks = TRUE
-        )
-        if (is.numeric(res) && length(res) >= 2L) {
-          c(as.numeric(res[1L]), as.numeric(as.integer(res[2L])))
-        } else {
-          c(as.numeric(res), 0)
-        }
-      },
-      numeric(2L)
+    bin_counts <- as.numeric(
+      rowSums(vapply(query_results, `[[`, integer(10L), "bc"))
     )
-    sc_vec <- pair_mat[1L, ]
-    mp_vec <- as.integer(pair_mat[2L, ])
-
-    bins <- pmin(9L, pmax(0L, as.integer(sc_vec[is.finite(sc_vec)] * 10)))
-    bc <- tabulate(bins + 1L, nbins = 10L)
-
-    keep <- rep(TRUE, length(targets))
-    if (!is.null(threshold)) {
-      keep <- keep & (sc_vec >= threshold)
-    }
-    if (!is.null(matched_peaks)) {
-      keep <- keep & (mp_vec >= matched_peaks)
-    }
-    keep[is.na(keep)] <- FALSE
-
-    if (any(keep)) {
-      t_kept <- targets[keep]
-      return(list(
-        bc = bc,
-        f = rep.int(i, length(t_kept)),
-        t = t_kept,
-        s = sc_vec[keep],
-        m = mp_vec[keep]
-      ))
-    }
-    list(bc = bc, f = NULL, t = NULL, s = NULL, m = NULL)
-  })
-
-  bin_counts <- as.integer(
-    rowSums(vapply(query_results, `[[`, integer(10L), "bc"))
-  )
-  res_f <- lapply(query_results, `[[`, "f")
-  res_t <- lapply(query_results, `[[`, "t")
-  res_s <- lapply(query_results, `[[`, "s")
-  res_m <- lapply(query_results, `[[`, "m")
-  rm(query_results)
+    f_vec <- unlist(lapply(query_results, `[[`, "f"), use.names = FALSE)
+    t_vec <- unlist(lapply(query_results, `[[`, "t"), use.names = FALSE)
+    s_vec <- unlist(lapply(query_results, `[[`, "s"), use.names = FALSE)
+    m_vec <- unlist(lapply(query_results, `[[`, "m"), use.names = FALSE)
+    rm(query_results, na_precs)
+  }
 
   if (any(sanitized_indices)) {
     log_warn(
@@ -284,19 +276,18 @@ create_edges <- function(
     title = "Here is the distribution of edge similarity scores (0.1 bins):"
   )
 
-  f_vec <- unlist(res_f, use.names = FALSE)
   if (length(f_vec) > 0L) {
     result <- tidytable::tidytable(
       feature_id = f_vec,
-      target_id = unlist(res_t, use.names = FALSE),
-      score = unlist(res_s, use.names = FALSE),
-      matched_peaks = unlist(res_m, use.names = FALSE)
+      target_id = t_vec,
+      score = s_vec,
+      matched_peaks = m_vec
     )
     rm(
-      res_f,
-      res_t,
-      res_s,
-      res_m,
+      f_vec,
+      t_vec,
+      s_vec,
+      m_vec,
       bin_counts,
       bin_labels,
       sanitized_indices,

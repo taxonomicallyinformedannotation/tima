@@ -10,7 +10,8 @@ gnps_chain_dp_batch_wrapper(
   y_list,
   yPrecursorMz,
   tolerance,
-  ppm
+  ppm,
+  y_idx = NULL
 )
 }
 \description{

@@ -473,9 +473,15 @@ log_similarity_distribution_counts <- function(counts, title) {
   if (is.null(counts) || length(counts) == 0L) {
     return(invisible(NULL))
   }
+  n_vals <- as.numeric(counts)
+  n_col <- if (all(is.na(n_vals) | n_vals <= .Machine$integer.max)) {
+    as.integer(n_vals)
+  } else {
+    n_vals
+  }
   dist <- data.frame(
     bin = names(counts),
-    N = as.integer(counts),
+    N = n_col,
     stringsAsFactors = FALSE
   )
   dist <- add_percentage_column(dist, count_col = "N", out_col = "Pct")

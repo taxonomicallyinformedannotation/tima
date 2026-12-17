@@ -169,8 +169,21 @@ gnps_chain_dp_batch_wrapper <- function(
   y_list,
   yPrecursorMz,
   tolerance,
-  ppm
+  ppm,
+  y_idx = NULL
 ) {
+  if (!is.null(y_idx)) {
+    return(.Call(
+      C_gnps_chain_dp_batch_indexed,
+      x,
+      xPrecursorMz,
+      y_list,
+      yPrecursorMz,
+      as.integer(y_idx),
+      tolerance,
+      ppm
+    ))
+  }
   .Call(
     C_gnps_chain_dp_batch,
     x,
@@ -179,6 +192,27 @@ gnps_chain_dp_batch_wrapper <- function(
     yPrecursorMz,
     tolerance,
     ppm
+  )
+}
+
+#' @title Wrapper for the C function "gnps_chain_dp_all_pairs"
+#' @keywords internal
+gnps_chain_dp_all_pairs_wrapper <- function(
+  x_list,
+  xPrecursorMz,
+  tolerance,
+  ppm,
+  threshold = NULL,
+  matched_peaks = NULL
+) {
+  .Call(
+    C_gnps_chain_dp_all_pairs,
+    x_list,
+    xPrecursorMz,
+    tolerance,
+    ppm,
+    threshold,
+    matched_peaks
   )
 }
 
