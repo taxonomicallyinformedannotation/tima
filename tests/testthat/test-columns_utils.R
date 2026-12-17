@@ -388,3 +388,47 @@ test_that("select_* column helpers filter extraneous columns and preserve matchi
     res_ac
   )
 })
+
+# ---- .drop_empty_feature_ids -------------------------------------------------
+
+test_that(".drop_empty_feature_ids strips NA, empty, and whitespace-only rows", {
+  df <- data.frame(
+    feature_id = c("7589", NA_character_, "", "   ", "7590"),
+    val = 1:5,
+    stringsAsFactors = FALSE
+  )
+  out_df <- .drop_empty_feature_ids(df)
+  expect_identical(out_df$feature_id, c("7589", "7590"))
+  expect_identical(out_df$val, c(1L, 5L))
+
+  dt <- data.table::data.table(
+    feature_id = c(NA_character_, "10", ""),
+    val = c(1.0, 2.0, 3.0)
+  )
+  out_dt <- .drop_empty_feature_ids(dt)
+  expect_s3_class(out_dt, "data.table")
+  expect_identical(out_dt$feature_id, "10")
+
+  tt <- tidytable::tidytable(
+    feature_id = c("a", " ", NA_character_),
+    score = c(0.1, 0.2, 0.3)
+  )
+  out_tt <- .drop_empty_feature_ids(tt)
+  expect_s3_class(out_tt, "tidytable")
+  expect_identical(out_tt$feature_id, "a")
+
+  # All-empty preserves 0 rows and column types
+  stub <- fake_annotations_columns()
+  out_stub <- .drop_empty_feature_ids(stub)
+  expect_identical(nrow(out_stub), 0L)
+  expect_identical(names(out_stub), names(stub))
+  expect_type(out_stub$feature_id, "character")
+  expect_type(out_stub$candidate_structure_error_mz, "double")
+
+  # Pass-through guards
+  no_fid <- tidytable::tidytable(x = 1:2)
+  expect_identical(.drop_empty_feature_ids(no_fid), no_fid)
+  zero_fid <- tidytable::tidytable(feature_id = character(0))
+  expect_identical(.drop_empty_feature_ids(zero_fid), zero_fid)
+  expect_identical(.drop_empty_feature_ids("not_a_df"), "not_a_df")
+})

@@ -516,6 +516,24 @@ clean_character_columns <- function(df) {
     ))
 }
 
+#' Drop rows with missing or blank feature_id values
+#' @keywords internal
+#' @noRd
+.drop_empty_feature_ids <- function(df) {
+  if (!is.data.frame(df) || nrow(df) == 0L || !"feature_id" %in% names(df)) {
+    return(df)
+  }
+  fid <- df$feature_id
+  keep <- !is.na(fid) & nzchar(trimws(as.character(fid)))
+  if (all(keep)) {
+    return(df)
+  }
+  if (data.table::is.data.table(df)) {
+    return(df[which(keep)])
+  }
+  df[which(keep), , drop = FALSE]
+}
+
 #' @title Create template annotation columns
 #'
 #' @description Creates a template data frame with all expected annotation

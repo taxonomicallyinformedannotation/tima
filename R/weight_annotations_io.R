@@ -7,6 +7,7 @@
 #'     Stops execution with informative messages if any condition is violated.
 #'
 #' @include add_xrefs_to_annotations.R
+#' @include columns_utils.R
 #' @include constants.R
 #' @include safe_fread.R
 #' @include validations_utils.R
@@ -239,6 +240,8 @@ load_annotation_tables <- function(annotations, ms1_only) {
       )
     }
   )
+
+  annotation_table <- .drop_empty_feature_ids(annotation_table)
 
   if (ms1_only) {
     n_before <- nrow(annotation_table)
@@ -629,9 +632,18 @@ export_results <- function(results_list, output, pattern) {
     step = "prepare_params_advanced"
   )
 
-  export_output(x = results_list$mini, file = final_output_mini)
-  export_output(x = results_list$filtered, file = final_output_filtered)
-  export_output(x = results_list$full, file = final_output)
+  export_output(
+    x = .drop_empty_feature_ids(results_list$mini),
+    file = final_output_mini
+  )
+  export_output(
+    x = .drop_empty_feature_ids(results_list$filtered),
+    file = final_output_filtered
+  )
+  export_output(
+    x = .drop_empty_feature_ids(results_list$full),
+    file = final_output
+  )
 
   c(
     "filtered" = final_output_filtered,

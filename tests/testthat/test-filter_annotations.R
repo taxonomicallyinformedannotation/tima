@@ -1135,3 +1135,89 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     ms1
   )
 })
+
+test_that("filter_annotations drops NA and blank feature_id placeholder rows from omitted sources", {
+  td <- withr::local_tempdir("filter_ann_stubs")
+  feat <- file.path(td, "features.tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = c("7589", "7590"),
+      rt = c(1.0, 2.0),
+      mz = c(100.05, 150.08)
+    ),
+    feat,
+    sep = "\t"
+  )
+
+  ann_ms1 <- file.path(td, "ms1.tsv")
+  ms1_df <- tidytable::as_tidytable(fake_annotations_columns())
+  ms1_df$feature_id <- "7589"
+  ms1_df$candidate_library <- "MS1"
+  ms1_df$candidate_structure_inchikey_connectivity_layer <- "AAAAAAAAAAAAAA"
+  tidytable::fwrite(ms1_df, ann_ms1, sep = "\t", na = "")
+
+  ann_gnps_stub <- file.path(td, "gnps_stub.tsv")
+  ann_sirius_stub <- file.path(td, "sirius_stub.tsv")
+  ann_mzmine_stub <- file.path(td, "mzmine_stub.tsv")
+  tidytable::fwrite(
+    fake_annotations_columns(),
+    ann_gnps_stub,
+    sep = "\t",
+    na = ""
+  )
+  tidytable::fwrite(
+    fake_annotations_columns(),
+    ann_sirius_stub,
+    sep = "\t",
+    na = ""
+  )
+  tidytable::fwrite(
+    fake_annotations_columns(),
+    ann_mzmine_stub,
+    sep = "\t",
+    na = ""
+  )
+
+  local_mocked_bindings(
+    get_params = function(step) list(step = step),
+    export_params = function(...) invisible(NULL),
+    .package = "tima"
+  )
+
+  out_mixed <- file.path(td, "filtered_mixed.tsv")
+  filter_annotations(
+    annotations = c(ann_ms1, ann_gnps_stub, ann_sirius_stub, ann_mzmine_stub),
+    features = feat,
+    rts = character(0),
+    output = out_mixed,
+    tolerance_rt = 0.5
+  )
+  res_mixed <- data.table::fread(
+    out_mixed,
+    sep = "\t",
+    na.strings = character(0),
+    colClasses = "character"
+  )
+  expect_false(anyNA(res_mixed$feature_id))
+  expect_true(all(nzchar(trimws(res_mixed$feature_id))))
+  expect_setequal(res_mixed$feature_id, c("7589", "7590"))
+
+  # Also when all annotation files are 1-row NA stubs
+  out_all_stubs <- file.path(td, "filtered_all_stubs.tsv")
+  filter_annotations(
+    annotations = c(ann_gnps_stub, ann_sirius_stub),
+    features = feat,
+    rts = character(0),
+    output = out_all_stubs,
+    tolerance_rt = 0.5
+  )
+  res_stubs <- data.table::fread(
+    out_all_stubs,
+    sep = "\t",
+    na.strings = character(0),
+    colClasses = "character"
+  )
+  expect_false(anyNA(res_stubs$feature_id))
+  expect_true(all(nzchar(trimws(res_stubs$feature_id))))
+  expect_setequal(res_stubs$feature_id, c("7589", "7590"))
+})

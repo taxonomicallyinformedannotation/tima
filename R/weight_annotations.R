@@ -535,7 +535,8 @@ weight_annotations <- function(
     na.strings = c("", "NA"),
     colClasses = "character"
   ) |>
-    tidytable::select(tidyselect::any_of(c("feature_id", "component_id")))
+    tidytable::select(tidyselect::any_of(c("feature_id", "component_id"))) |>
+    .drop_empty_feature_ids()
 
   edges_table <- load_edges_table(edges, candidates_neighbors)
   canopus_table <- safe_fread(
@@ -543,13 +544,15 @@ weight_annotations <- function(
     file_type = "CANOPUS classifications",
     na.strings = c("", "NA"),
     colClasses = "character"
-  )
+  ) |>
+    .drop_empty_feature_ids()
   formula_table <- safe_fread(
     file = formula,
     file_type = "molecular formulas",
     na.strings = c("", "NA"),
     colClasses = "character"
-  )
+  ) |>
+    .drop_empty_feature_ids()
 
   annotation_table <- load_annotation_tables(annotations, ms1_only)
   log_annotation_stats(annotation_table)
@@ -588,7 +591,8 @@ weight_annotations <- function(
     file_type = "features taxed",
     na.strings = c("", "NA"),
     colClasses = "character"
-  )
+  ) |>
+    .drop_empty_feature_ids()
   taxa_new_cols <- setdiff(names(taxa_table), names(annotation_table))
   if (
     "feature_id" %in%
