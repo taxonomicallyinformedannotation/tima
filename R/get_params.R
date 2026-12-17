@@ -149,7 +149,7 @@ get_params <- function(step) {
   # Check for user-specified parameters
   user_param_path <- file.path(
     get_path(paths$params$user$path),
-    paste0(step_normalized, ".yaml")
+    paste0(step, ".yaml")
   )
 
   # Adjust path for prepare_params steps
