@@ -58,11 +58,18 @@ library(testthat)
   list(stereo = stereo, met = met, cla = cla, npc = npc)
 }
 
-test_that("prepare_annotations_mztab exports empty annotations when input is NULL, empty, or missing", {
+test_that("prepare_annotations_mztab exports empty annotations when input is NULL, NA, empty, or missing", {
   tmp_dir <- withr::local_tempdir()
   fx <- .create_mztab_lookup_fixtures(tmp_dir)
 
-  for (bad_in in list(NULL, "", file.path(tmp_dir, "missing.mztab"))) {
+  for (bad_in in list(
+    NULL,
+    NA,
+    NA_character_,
+    "",
+    character(0L),
+    file.path(tmp_dir, "missing.mztab")
+  )) {
     out_file <- tempfile(tmpdir = tmp_dir, fileext = ".tsv")
     res <- prepare_annotations_mztab(
       input = bad_in,

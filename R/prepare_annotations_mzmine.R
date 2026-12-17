@@ -71,7 +71,7 @@ prepare_annotations_mzmine <- function(
 
   ctx <- log_operation("prepare_annotations_mzmine", n_files = length(input))
 
-  if (length(input) > 0L && all(file.exists(unlist(input)))) {
+  if (.has_existing_input_files(input)) {
     table <- .read_annotation_tables(input, "mzmine results file") |>
       .prepare_mzmine_raw_table() |>
       select_annotations_columns(
