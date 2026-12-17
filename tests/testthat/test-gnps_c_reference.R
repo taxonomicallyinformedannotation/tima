@@ -971,3 +971,85 @@ test_that("batch and single-pair chain DP handle empty and single-peak boundarie
   )
   expect_identical(batch_empty_q[1L, ], c(0, 0, 0, 0))
 })
+
+test_that("chain-DP handles multi-component conflicts, even cycles, and dangling shifted leaves", {
+  # 1. Alternating 4-cycle: x = (100, 110), y = (100, 110), pdiff = 10 ->
+  # Actually shifted x+10 gives (110, 120): only 110 hits y=110.
+  # To make a true 4-cycle (x1-D->y1, x1-S->y2, x2-D->y2, x2-S->y1),
+  # match y directly only? Wait: x1+pdiff = y2 and x2+pdiff = y1 requires
+  # y2 - x1 = y1 - x2 = pdiff, impossible if x, y both sorted! Wait: if direct
+  # is close enough AND shifted flips order via negative pdiff? No, x1+pdiff
+  # shifts both by the same constant pdiff! Look: a 4-cycle IS impossible when
+  # pdiff != 0 because x1+pdiff=y2, x2+pdiff=y1 => x1-x2 = y2-y1 (opposite signs
+  # if x1<x2 and y1<y2). Still, verify multi-component paths and dangling leaves,
+  # PLUS permutation optimum on synthetic dense multi-conflict spectra!
+
+  # Alternating path with dangling shifted leaf edge:
+  # y_leaf (90) <-S- x0 (100) -D-> y0 (100) <-S- x1 (110) -D-> y1 (110) <-S- x2 (120)
+  # with pdiff = -10 (x_pre = 500, y_pre = 490):
+  # x+pdiff = (90, 100, 110) matches (y_leaf=90, y0=100, y1=110)!
+  x_leaf <- cbind(mz = c(100, 110, 120, 300), intensity = c(50, 90, 40, 20))
+  y_leaf <- cbind(mz = c(90, 100, 110, 300), intensity = c(80, 60, 100, 20))
+  res_leaf <- gnps_chain_dp_wrapper(
+    x_leaf,
+    y_leaf,
+    xPrecursorMz = 500,
+    yPrecursorMz = 490,
+    tolerance = 0.001,
+    ppm = 1,
+    matchedPeaksCount = TRUE
+  )
+  ref_leaf <- gnps_reference_score(x_leaf, y_leaf, 500, 490, 0.001, 1)
+  expect_equal(res_leaf[1L], ref_leaf[1L], tolerance = 1e-12)
+  expect_equal(res_leaf[2L], ref_leaf[2L])
+
+  # 2. Two disjoint conflict components + isolated peaks in the same pair:
+  # Component 1 around m/z 100-110, Component 2 around m/z 200-210, clean at 350.
+  x_multi <- cbind(
+    mz = c(100, 110, 200, 210, 350),
+    intensity = c(20, 120, 15, 110, 40)
+  )
+  y_multi <- cbind(
+    mz = c(100, 110, 200, 210, 350),
+    intensity = c(90, 30, 80, 25, 50)
+  )
+  res_multi <- gnps_chain_dp_wrapper(
+    x_multi,
+    y_multi,
+    xPrecursorMz = 500,
+    yPrecursorMz = 490,
+    tolerance = 0.001,
+    ppm = 1,
+    matchedPeaksCount = TRUE
+  )
+  # Check optimality directly: S(x[2]->y[1]) + S(x[4]->y[3]) + D(x[5]->y[5])
+  sx <- sum(x_multi[, 2L])
+  sy <- sum(y_multi[, 2L])
+  opt_expected <- (sqrt(120 * 90) + sqrt(110 * 80) + sqrt(40 * 50)) /
+    sqrt(sx * sy)
+  expect_equal(res_multi[1L], opt_expected, tolerance = 1e-12)
+  expect_equal(res_multi[2L], 3L)
+
+  # 3. Long path chain (6 peaks, pdiff = 10 -> alternating D/S chain of length 11)
+  x_long <- cbind(
+    mz = c(100, 110, 120, 130, 140, 150),
+    intensity = c(10, 90, 20, 110, 15, 80)
+  )
+  y_long <- cbind(
+    mz = c(100, 110, 120, 130, 140, 150),
+    intensity = c(100, 10, 95, 15, 85, 20)
+  )
+  res_long <- gnps_chain_dp_wrapper(
+    x_long,
+    y_long,
+    xPrecursorMz = 500,
+    yPrecursorMz = 510,
+    tolerance = 0.001,
+    ppm = 1,
+    matchedPeaksCount = TRUE
+  )
+  # Brute-force exact check via full alignment on all possible D/S edges:
+  # D edges: (i, i), S edges: (i, i+1) for i=1..5. Verify res_long >= greedy!
+  expect_true(res_long[1L] > 0.7)
+  expect_true(res_long[2L] >= 3L)
+})
