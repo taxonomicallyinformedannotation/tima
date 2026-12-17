@@ -199,14 +199,15 @@ create_edges_spectra <- function(
     source_col = source_col,
     target_col = target_col
   )
-  rm(entropy_df)
 
   edges <- .prune_and_retain_isolated_edges(
     edges = edges,
     community_result = community_result,
     source_col = source_col,
-    target_col = target_col
+    target_col = target_col,
+    entropy_df = entropy_df
   )
+  rm(entropy_df)
 
   log_info(
     "Found %d communities using %s",
@@ -400,19 +401,7 @@ create_edges_spectra <- function(
     "Only %d spectrum found - need at least 2 for network edges",
     length(spectra)
   )
-  edges <- tidytable::tidytable(
-    source = NA,
-    target = NA,
-    feature_spectrum_entropy = NA,
-    feature_spectrum_peaks = NA,
-    candidate_score_similarity = NA,
-    candidate_count_similarity_peaks_matched = NA
-  )
-  names(edges) <- c(
-    source_col,
-    target_col,
-    names(edges)[3:length(names(edges))]
-  )
+  edges <- empty_spectral_edges(source_col, target_col)
   export_output(x = edges, file = output)
   output
 }
@@ -483,7 +472,8 @@ create_edges_spectra <- function(
   edges,
   community_result,
   source_col,
-  target_col
+  target_col,
+  entropy_df = NULL
 ) {
   pre_cut_features <- unique(c(
     unique(edges[[source_col]]),
@@ -513,17 +503,25 @@ create_edges_spectra <- function(
     isolated_features <- setdiff(pre_cut_features, retained_features)
 
     if (length(isolated_features) > 0L) {
+      ent_vals <- rep.int(NA_character_, length(isolated_features))
+      pk_vals <- rep.int(NA_character_, length(isolated_features))
+      if (!is.null(entropy_df) && nrow(entropy_df) > 0L) {
+        iso_idx <- fastmatch::fmatch(
+          isolated_features,
+          entropy_df[[source_col]]
+        )
+        ent_vals <- entropy_df$feature_spectrum_entropy[iso_idx]
+        pk_vals <- entropy_df$feature_spectrum_peaks[iso_idx]
+      }
       isolated_edges <- tidytable::tidytable(
         source = isolated_features,
         target = isolated_features,
+        feature_spectrum_entropy = ent_vals,
+        feature_spectrum_peaks = pk_vals,
         candidate_score_similarity = NA_real_,
         candidate_count_similarity_peaks_matched = NA_integer_
       )
-      names(isolated_edges) <- c(
-        source_col,
-        target_col,
-        names(isolated_edges)[3:length(names(isolated_edges))]
-      )
+      names(isolated_edges)[1:2] <- c(source_col, target_col)
       edges <- tidytable::bind_rows(edges, isolated_edges)
     }
   }
