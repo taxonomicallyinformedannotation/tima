@@ -1291,3 +1291,160 @@ test_that("weight_annotations forwards spectral_fusion and use_zodiac to weight_
     )
   )
 })
+
+test_that("exported results TSVs never contain NA or empty feature_id rows when stub inputs are omitted", {
+  fixtures <- setup_weight_annotations_env()
+  td <- fixtures$tmpdir
+
+  # Map F1/F2/F3 to integer feature IDs matching real LC-MS feature tables
+  fid_map <- c(F1 = "7589", F2 = "7590", F3 = "7591")
+  remap_fids <- function(df, cols = "feature_id") {
+    for (col in intersect(cols, names(df))) {
+      m <- fid_map[as.character(df[[col]])]
+      df[[col]] <- ifelse(is.na(m), as.character(df[[col]]), unname(m))
+    }
+    df
+  }
+
+  ann_real_df <- data.table::fread(
+    fixtures$annotations,
+    colClasses = "character"
+  ) |>
+    remap_fids()
+  ann_real_path <- file.path(td, "ann_real.tsv")
+  tidytable::fwrite(ann_real_df, ann_real_path, sep = "\t", na = "")
+
+  # Omitted GNPS, MZmine, SIRIUS stub files with 1-row NA feature_id placeholders
+  gnps_stub <- file.path(td, "gnps_empty.tsv")
+  mzmine_stub <- file.path(td, "mzmine_empty.tsv")
+  sirius_stub <- file.path(td, "sirius_empty.tsv")
+  tidytable::fwrite(fake_annotations_columns(), gnps_stub, sep = "\t", na = "")
+  tidytable::fwrite(
+    fake_annotations_columns(),
+    mzmine_stub,
+    sep = "\t",
+    na = ""
+  )
+  tidytable::fwrite(
+    fake_annotations_columns(),
+    sirius_stub,
+    sep = "\t",
+    na = ""
+  )
+
+  feat_path <- file.path(td, "features_int.tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = c("7589", "7590", "7591"),
+      rt = c("1.2", "2.5", "3.1"),
+      mz = c("100.05", "150.08", "200.10")
+    ),
+    feat_path,
+    sep = "\t"
+  )
+
+  comp_path <- file.path(td, "comp_int.tsv")
+  data.table::fread(fixtures$components, colClasses = "character") |>
+    remap_fids() |>
+    tidytable::bind_rows(tidytable::tidytable(
+      feature_id = NA_character_,
+      component_id = NA_character_
+    )) |>
+    tidytable::fwrite(comp_path, sep = "\t", na = "")
+
+  edges_path <- file.path(td, "edges_int.tsv")
+  data.table::fread(fixtures$edges, colClasses = "character") |>
+    remap_fids(cols = c("feature_source", "feature_target")) |>
+    tidytable::fwrite(edges_path, sep = "\t", na = "")
+
+  taxa_path <- file.path(td, "taxa_int.tsv")
+  data.table::fread(fixtures$taxa, colClasses = "character") |>
+    remap_fids() |>
+    tidytable::bind_rows(tidytable::tidytable(feature_id = NA_character_)) |>
+    tidytable::fwrite(taxa_path, sep = "\t", na = "")
+
+  filtered_path <- file.path(td, "filtered_ann.tsv")
+  filter_annotations(
+    annotations = c(ann_real_path, gnps_stub, mzmine_stub, sirius_stub),
+    features = feat_path,
+    rts = character(0),
+    output = filtered_path,
+    tolerance_rt = 0.5
+  )
+
+  # Direct multi-input weight_annotations test also including raw stub files
+  out_paths <- call_weight_annotations(
+    list(
+      library = fixtures$library,
+      annotations = c(filtered_path, gnps_stub, mzmine_stub, sirius_stub),
+      components = comp_path,
+      edges = edges_path,
+      taxa = taxa_path,
+      canopus = fixtures$canopus,
+      formula = fixtures$formula,
+      org_tax_ott = fixtures$org_tax_ott,
+      output = file.path(td, "custom_results.tsv")
+    ),
+    include_scores = TRUE,
+    pattern = "custom"
+  )
+
+  full_file <- unname(out_paths[["full"]])
+  filtered_file <- unname(out_paths[["filtered"]])
+  mini_file <- sub("\\.tsv$", "_mini.tsv", full_file)
+
+  for (p in c(full_file, filtered_file, mini_file)) {
+    expect_true(file.exists(p))
+    raw_chr <- data.table::fread(
+      p,
+      sep = "\t",
+      na.strings = character(0),
+      colClasses = "character"
+    )
+    expect_gt(nrow(raw_chr), 0L)
+    expect_false(anyNA(raw_chr$feature_id))
+    expect_true(all(nzchar(trimws(raw_chr$feature_id))))
+
+    parsed_auto <- data.table::fread(p, sep = "\t", na.strings = c("", "NA"))
+    expect_type(parsed_auto$feature_id, "integer")
+  }
+})
+
+test_that("export_results strips NA and blank feature_id rows before writing TSV tiers", {
+  td <- withr::local_tempdir("export_results_empty_fids")
+  local_mocked_bindings(
+    get_default_paths = function() {
+      list(data = list(processed = list(path = td)))
+    },
+    get_params = function(step) list(step = step),
+    export_params = function(...) invisible(NULL),
+    .package = "tima"
+  )
+
+  stub_tbl <- tidytable::tidytable(
+    feature_id = c("7589", NA_character_, "", "  ", "7590"),
+    score = c(0.9, NA_real_, 0.1, 0.2, 0.8)
+  )
+  out_paths <- export_results(
+    results_list = list(mini = stub_tbl, filtered = stub_tbl, full = stub_tbl),
+    output = file.path(td, "custom_results.tsv"),
+    pattern = "custom"
+  )
+  mini_path <- sub("\\.tsv$", "_mini.tsv", unname(out_paths[["full"]]))
+
+  for (p in c(
+    unname(out_paths[["full"]]),
+    unname(out_paths[["filtered"]]),
+    mini_path
+  )) {
+    tbl_chr <- data.table::fread(
+      p,
+      sep = "\t",
+      na.strings = character(0),
+      colClasses = "character"
+    )
+    expect_identical(tbl_chr$feature_id, c("7589", "7590"))
+    tbl_int <- data.table::fread(p, sep = "\t")
+    expect_type(tbl_int$feature_id, "integer")
+  }
+})

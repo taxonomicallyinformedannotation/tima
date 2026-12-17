@@ -161,6 +161,8 @@ clean_chemo <- function(
     score_chemical_npc_class = score_chemical_npc_class
   )
 
+  annot_table_wei_chemo <- .drop_empty_feature_ids(annot_table_wei_chemo)
+
   if (nrow(annot_table_wei_chemo) == 0L) {
     log_complete(ctx, n_final = 0, note = "Empty annotation table")
     return(annot_table_wei_chemo)
@@ -169,6 +171,8 @@ clean_chemo <- function(
   # Validate features and components schema minimally
   .validate_features_dataframe(features_table)
   .validate_features_dataframe(components_table)
+  features_table <- .drop_empty_feature_ids(features_table)
+  components_table <- .drop_empty_feature_ids(components_table)
   if (!is.data.frame(structure_organism_pairs_table)) {
     tima_abort(
       problem = "structure_organism_pairs_table must be a data frame",

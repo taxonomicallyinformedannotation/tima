@@ -13,6 +13,7 @@
 #' @include export_params.R
 #' @include export_output.R
 #' @include clean_chemo_preprocessing.R
+#' @include columns_utils.R
 #' @include filter_annotations_adducts.R
 #'
 #' @param annotations Character vector or list of paths to prepared annotation
@@ -115,7 +116,8 @@ filter_annotations <- function(
           file_type = paste0("annotation file ", y),
           na.strings = c("", "NA"),
           colClasses = "character"
-        )
+        ) |>
+          .drop_empty_feature_ids()
       },
       annotations,
       seq_along(annotations)
@@ -155,6 +157,8 @@ filter_annotations <- function(
   }
   rm(features_table, features_annotated_table_2)
 
+  final_table <- .drop_empty_feature_ids(final_table)
+
   export_params(
     parameters = get_params(step = "filter_annotations"),
     step = "filter_annotations"
@@ -185,7 +189,8 @@ filter_annotations <- function(
     select = distinct_cols,
     colClasses = "character",
     na.strings = c("", "NA")
-  )
+  ) |>
+    .drop_empty_feature_ids()
   if (anyDuplicated(features_table$feature_id) > 0L) {
     features_table <- features_table[!duplicated(features_table$feature_id), ]
   }
@@ -294,7 +299,7 @@ filter_annotations <- function(
     data.table::set(
       out,
       j = "candidate_structure_error_rt",
-      value = NA_real_
+      value = rep.int(NA_real_, nrow(out))
     )
   }
 
