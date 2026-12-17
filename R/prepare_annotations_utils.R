@@ -43,6 +43,22 @@ NULL
   validate_file_existence(file_list = str_files, allow_null = FALSE)
 }
 
+#' Check whether annotation input resolves to one or more existing file paths
+#' @keywords internal
+.has_existing_input_files <- function(input) {
+  if (is.null(input) || length(input) == 0L) {
+    return(FALSE)
+  }
+  paths <- unlist(input, use.names = FALSE)
+  if (!is.character(paths) || length(paths) == 0L) {
+    return(FALSE)
+  }
+  if (anyNA(paths) || !all(nzchar(paths))) {
+    return(FALSE)
+  }
+  all(file.exists(paths))
+}
+
 #' Read one or more tabular annotation files as character columns and bind rows
 #' @keywords internal
 .read_annotation_tables <- function(input, file_label) {

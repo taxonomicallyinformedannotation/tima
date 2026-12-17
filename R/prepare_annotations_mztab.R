@@ -82,7 +82,9 @@ prepare_annotations_mztab <- function(
 
   if (
     is.null(input) ||
+      length(input) != 1L ||
       !is.character(input) ||
+      is.na(input) ||
       !nzchar(input) ||
       !file.exists(input)
   ) {

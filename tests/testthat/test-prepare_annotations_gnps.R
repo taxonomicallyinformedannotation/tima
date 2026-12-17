@@ -118,3 +118,27 @@ test_that(".add_gnps_error_mz converts MZErrorPPM to Da and ignores MassDiff", {
   no_ppm <- .add_gnps_error_mz(data.frame(Precursor_MZ = "500"))
   expect_true(is.na(no_ppm$candidate_structure_error_mz))
 })
+
+test_that("prepare_annotations_gnps handles NA, empty string, and list(NA_character_) inputs", {
+  s <- stage_structure_fixtures("prep_gnps_na")
+  withr::local_dir(new = as.character(s$root))
+
+  for (bad_in in list(NA, NA_character_, "", list(NA_character_))) {
+    out <- temp_test_path("gnps_na.tsv")
+    expect_no_error(
+      res <- prepare_annotations_gnps(
+        input = bad_in,
+        output = out,
+        str_stereo = s$stereo,
+        str_met = s$met,
+        str_tax_cla = s$cla,
+        str_tax_npc = s$npc
+      )
+    )
+    expect_identical(res, out)
+    expect_true(file.exists(out))
+    tbl <- tidytable::fread(out)
+    expect_identical(nrow(tbl), 1L)
+    expect_true(all(is.na(tbl$feature_id)))
+  }
+})

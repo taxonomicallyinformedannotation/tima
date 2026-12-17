@@ -157,10 +157,16 @@ prepare_annotations_sirius <-
   }
 
 .normalize_sirius_input_directory <- function(input_directory) {
-  if (is.null(input_directory)) {
+  if (
+    is.null(input_directory) ||
+      length(input_directory) == 0L ||
+      !is.character(input_directory) ||
+      is.na(input_directory[[1L]]) ||
+      !nzchar(input_directory[[1L]])
+  ) {
     return("Th1sd1rw0nt3x1st")
   }
-  input_directory
+  input_directory[[1L]]
 }
 
 .prepare_sirius_annotations_table <- function(

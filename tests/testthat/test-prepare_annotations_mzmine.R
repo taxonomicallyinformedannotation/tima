@@ -244,3 +244,27 @@ test_that("prepare_annotations_mzmine preserves optional MZmine fields and fallb
     1L
   ]]))
 })
+
+test_that("prepare_annotations_mzmine handles NA, empty string, and list(NA_character_) inputs", {
+  s <- stage_structure_fixtures("prep_mzmine_na")
+  withr::local_dir(new = as.character(s$root))
+
+  for (bad_in in list(NA, NA_character_, "", list(NA_character_))) {
+    out <- temp_test_path("mzmine_na.tsv")
+    expect_no_error(
+      res <- prepare_annotations_mzmine(
+        input = bad_in,
+        output = out,
+        str_stereo = s$stereo,
+        str_met = s$met,
+        str_tax_cla = s$cla,
+        str_tax_npc = s$npc
+      )
+    )
+    expect_identical(res, out)
+    expect_true(file.exists(out))
+    tbl <- tidytable::fread(out)
+    expect_identical(nrow(tbl), 1L)
+    expect_true(all(is.na(tbl$feature_id)))
+  }
+})

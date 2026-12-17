@@ -71,7 +71,7 @@ prepare_annotations_gnps <- function(
 
   ctx <- log_operation("prepare_annotations_gnps", n_files = length(input))
 
-  if (length(input) > 0L && all(file.exists(unlist(input)))) {
+  if (.has_existing_input_files(input)) {
     ## See https://github.com/CCMS-UCSD/GNPS_Workflows/issues/747
     table <- .read_annotation_tables(input, "GNPS results file") |>
       .add_gnps_error_mz() |>

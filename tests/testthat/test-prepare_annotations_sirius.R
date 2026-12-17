@@ -184,8 +184,17 @@ test_that("test-prepare_annotations_sirius uses populated input branch when dire
 })
 
 test_that("normalize and component helpers for SIRIUS annotations behave as expected", {
-  expect_identical(.normalize_sirius_input_directory(NULL), "Th1sd1rw0nt3x1st")
+  for (bad_dir in list(NULL, NA, NA_character_, "", character(0L))) {
+    expect_identical(
+      .normalize_sirius_input_directory(bad_dir),
+      "Th1sd1rw0nt3x1st"
+    )
+  }
   expect_identical(.normalize_sirius_input_directory("path"), "path")
+  expect_identical(
+    .normalize_sirius_input_directory(c("path1", "path2")),
+    "path1"
+  )
 
   tables <- list(
     canopus = tidytable::tidytable(feature_id = "F1", raw = "can"),
