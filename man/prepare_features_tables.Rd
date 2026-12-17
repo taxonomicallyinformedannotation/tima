@@ -12,7 +12,8 @@ prepare_features_tables(
   name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
   name_features = get_params(step = "prepare_features_tables")$names$features,
   name_rt = get_params(step = "prepare_features_tables")$names$rt$features,
-  name_mz = get_params(step = "prepare_features_tables")$names$precursor
+  name_mz = get_params(step = "prepare_features_tables")$names$precursor,
+  rt_unit = get_params(step = "prepare_features_tables")$options$rt_unit
 )
 }
 \arguments{
@@ -31,6 +32,10 @@ coverage).}
 \item{name_rt}{\link{character} Name of the retention time column in input.}
 
 \item{name_mz}{\link{character} Name of the m/z column in input.}
+
+\item{rt_unit}{\link{character} Unit of the retention time column in input
+("auto", "minutes", or "seconds"; default from params, falling back
+to "auto").}
 }
 \value{
 character(1) Path to the prepared feature table (invisibly).

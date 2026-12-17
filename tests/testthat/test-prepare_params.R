@@ -235,3 +235,21 @@ test_that("get_params('prepare_params_advanced') reads prepare_params_advanced.y
   loaded <- get_params(step = "prepare_params_advanced")
   expect_identical(loaded$options$spectral_fusion, "noisy_or")
 })
+
+test_that("prepare_params propagates options$rt_unit to prepare_features_tables", {
+  home <- local_test_home()
+  tmp_cache <- file.path(home, "cache")
+  copy_backbone(cache_dir = tmp_cache)
+  withr::local_dir(new = tmp_cache)
+  if (!dir.exists("params")) {
+    stage_installed_params()
+  }
+
+  adv <- get_params(step = "prepare_params_advanced")
+  adv$options$rt_unit <- "seconds"
+  paths <- prepare_params(params_advanced = adv)
+  ft <- yaml::read_yaml(
+    paths[grepl("prepare_features_tables", paths)][[1L]]
+  )
+  expect_identical(ft$options$rt_unit, "seconds")
+})

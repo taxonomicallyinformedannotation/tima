@@ -588,4 +588,54 @@ test_that("prepare_features_tables default candidates comes from the YAML", {
     get_params(step = "prepare_features_tables")$annotations$candidates$samples
   )
   expect_false(is.null(eval(formals(prepare_features_tables)$candidates)))
+  expect_identical(
+    get_params(step = "prepare_features_tables")$options$rt_unit,
+    "auto"
+  )
+})
+
+test_that("prepare_features_tables respects explicit rt_unit on short 200 s runs and validates rt_unit", {
+  withr::local_dir(new = temp_test_dir("prep_feat_tables_rt_unit"))
+
+  rts_200s <- c(seq(10, 160, by = 10), 165, 170, 175, 200)
+  n_feat <- length(rts_200s)
+  feat_tbl <- tidytable::tidytable(
+    "row ID" = seq_len(n_feat),
+    "row m/z" = seq(100, by = 10, length.out = n_feat),
+    "row retention time" = rts_200s,
+    "sample1.mzML Peak area" = rep(1000, n_feat)
+  )
+  dir.create("data/source", recursive = TRUE, showWarnings = FALSE)
+  in_file <- file.path("data", "source", "short_200s.csv")
+  tidytable::fwrite(feat_tbl, in_file)
+
+  out_sec <- file.path("data", "interim", "features", "out_sec.tsv")
+  prepare_features_tables(
+    features = in_file,
+    output = out_sec,
+    candidates = 1,
+    rt_unit = "seconds"
+  )
+  res_sec <- safe_fread(out_sec)
+  expect_equal(as.numeric(res_sec$rt), rts_200s / 60, tolerance = 1e-6)
+
+  out_min <- file.path("data", "interim", "features", "out_min.tsv")
+  prepare_features_tables(
+    features = in_file,
+    output = out_min,
+    candidates = 1,
+    rt_unit = "minutes"
+  )
+  res_min <- safe_fread(out_min)
+  expect_equal(as.numeric(res_min$rt), rts_200s, tolerance = 1e-6)
+
+  expect_error(
+    prepare_features_tables(
+      features = in_file,
+      output = out_sec,
+      rt_unit = "hours"
+    ),
+    "Must be one of: auto, minutes, seconds",
+    class = "tima_validation_error"
+  )
 })

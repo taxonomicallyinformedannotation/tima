@@ -153,6 +153,7 @@
   force = "options.force:logical",
   high_evidence = "options.high_evidence:logical",
   remove_ties = "options.remove_ties:logical",
+  rt_unit = "options.rt_unit:character",
   spectral_fusion = "options.spectral_fusion:character",
   summarize = "options.summarize:logical",
   use_zodiac = "options.use_zodiac:logical"

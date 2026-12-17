@@ -77,3 +77,93 @@ test_that("normalize_rt_to_minutes: max > 180 triggers seconds detection", {
   out_loud <- normalize_rt_to_minutes(x, unit = "seconds", quiet = FALSE)
   expect_equal(out_loud, x / 60)
 })
+
+test_that("normalize_rt_to_minutes handles short 200 s runs with explicit units and warns in auto ambiguous zone", {
+  # Short UHPLC run in seconds where max = 200 s but q95 = 176.25 <= 180
+  run_200s <- c(seq(10, 160, by = 10), 165, 170, 175, 200)
+  expect_equal(
+    normalize_rt_to_minutes(run_200s, unit = "seconds", quiet = TRUE),
+    run_200s / 60
+  )
+  expect_equal(
+    normalize_rt_to_minutes(run_200s, unit = "minutes", quiet = TRUE),
+    run_200s
+  )
+
+  capture_warns <- function(expr) {
+    rec <- new.env(parent = emptyenv())
+    rec$warns <- character(0)
+    res <- testthat::with_mocked_bindings(
+      log_warn = function(msg, ...) {
+        args <- list(...)
+        formatted <- if (length(args) > 0L) {
+          do.call(sprintf, c(list(msg), args))
+        } else {
+          msg
+        }
+        rec$warns <- c(rec$warns, formatted)
+        invisible(NULL)
+      },
+      .package = "tima",
+      expr
+    )
+    list(res = res, warns = rec$warns)
+  }
+
+  # q95 in (60, 180] -> ambiguous zone, treated as minutes, warns
+  w_ambig_min <- capture_warns(
+    normalize_rt_to_minutes(run_200s, unit = "auto", quiet = FALSE)
+  )
+  expect_equal(w_ambig_min$res, run_200s)
+  expect_true(any(grepl("ambiguous range", w_ambig_min$warns, fixed = TRUE)))
+  expect_true(any(grepl("rt_unit", w_ambig_min$warns, fixed = TRUE)))
+  expect_true(any(grepl("minutes", w_ambig_min$warns, fixed = TRUE)))
+
+  # q95 in (180, 240] -> ambiguous zone, treated as seconds, warns
+  w_ambig_sec <- capture_warns(
+    normalize_rt_to_minutes(
+      c(20, 100, 180, 200, 220),
+      unit = "auto",
+      quiet = FALSE
+    )
+  )
+  expect_equal(w_ambig_sec$res, c(20, 100, 180, 200, 220) / 60)
+  expect_true(any(grepl("ambiguous range", w_ambig_sec$warns, fixed = TRUE)))
+  expect_true(any(grepl("seconds", w_ambig_sec$warns, fixed = TRUE)))
+
+  # No warning outside (60, 240], with explicit units, or when quiet = TRUE
+  expect_length(
+    capture_warns(
+      normalize_rt_to_minutes(c(1, 5, 10, 20, 30), unit = "auto", quiet = FALSE)
+    )$warns,
+    0L
+  )
+  expect_length(
+    capture_warns(
+      normalize_rt_to_minutes(
+        c(50, 150, 300, 400),
+        unit = "auto",
+        quiet = FALSE
+      )
+    )$warns,
+    0L
+  )
+  expect_length(
+    capture_warns(
+      normalize_rt_to_minutes(run_200s, unit = "seconds", quiet = FALSE)
+    )$warns,
+    0L
+  )
+  expect_length(
+    capture_warns(
+      normalize_rt_to_minutes(run_200s, unit = "minutes", quiet = FALSE)
+    )$warns,
+    0L
+  )
+  expect_length(
+    capture_warns(
+      normalize_rt_to_minutes(run_200s, unit = "auto", quiet = TRUE)
+    )$warns,
+    0L
+  )
+})

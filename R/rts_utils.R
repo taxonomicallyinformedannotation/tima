@@ -3,8 +3,10 @@
 #'     from an explicit `unit` or by detection (`unit = "auto"`). Detection
 #'     treats values as seconds if every non-missing RT is > 120 or the 95th
 #'     percentile is > 180, i.e. if read as minutes the run would start after
-#'     2 h or mostly elute after 3 h. Otherwise values are taken as minutes.
-#'     Seconds-scale runs shorter than 3 min are therefore read as minutes;
+#'     2 h or mostly elute after 3 h. When `unit = "auto"` and the 95th
+#'     percentile falls in the ambiguous range (60, 240], a warning is
+#'     emitted advising users to verify or set `rt_unit` explicitly.
+#'     Seconds-scale runs shorter than 3 min are otherwise read as minutes;
 #'     pass an explicit `unit` for those.
 #'
 #' @include logs_utils.R
@@ -55,6 +57,20 @@ normalize_rt_to_minutes <- function(
       decided_unit <- "seconds"
     } else {
       decided_unit <- "minutes"
+    }
+    if (!quiet && q95 > 60 && q95 <= 240) {
+      log_warn(
+        paste0(
+          "Feature RT auto-detection is in the ambiguous range ",
+          "(95th percentile = %.2f; treated as '%s'). ",
+          "Short runs in seconds (<= 4 min) or long runs in minutes ",
+          "(> 60 min) can be misclassified; set `rt_unit` explicitly ",
+          "('seconds' or 'minutes') in prepare_features_tables or ",
+          "prepare_params_advanced."
+        ),
+        as.numeric(q95),
+        decided_unit
+      )
     }
   }
 
