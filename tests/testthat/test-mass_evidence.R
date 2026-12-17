@@ -647,3 +647,99 @@ test_that(".split_transitive_rt_runs splits chained RT clusters exceeding tolera
   split_res <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt = 0.05)
   expect_identical(split_res, c(TRUE, FALSE, TRUE, FALSE))
 })
+
+test_that("build_evidence_supported_hypotheses enforces adaptive per-feature cap cleanly across features", {
+  uni <- build_adduct_universe(
+    list(pos = c("[M+H]+", "[M+Na]+", "[M+K]+")),
+    character(),
+    character(),
+    "pos"
+  )
+  u_meta <- annotate_adduct_universe_metadata(uni, polarity = "pos")
+  u_meta <- unique(u_meta[, c(
+    "adduct",
+    "adduct_mass",
+    "adduct_mass_per_monomer"
+  )])
+  off <- stats::setNames(
+    as.numeric(u_meta$adduct_mass) + as.numeric(u_meta$adduct_mass_per_monomer),
+    as.character(u_meta$adduct)
+  )
+
+  mz_f1 <- 150.0 + off[["[M+Na]+"]]
+  mz_f2 <- 250.0 + off[["[M+Na]+"]]
+  m_f2_k <- mz_f2 - off[["[M+K]+"]]
+  feats <- data.frame(
+    feature_id = c("F1", "F2", "F3", "F4", "F5"),
+    rt = c(1.0, 5.0, 1.0, 5.0, 5.0),
+    mz = c(
+      mz_f1,
+      mz_f2,
+      150.0 + off[["[M+H]+"]],
+      250.0 + off[["[M+H]+"]],
+      m_f2_k + off[["[M+H]+"]]
+    ),
+    sample = "s"
+  )
+
+  res <- with_mocked_bindings(
+    .evidence_compute_effective_cap = function(
+      n_feat,
+      max_hypotheses_per_feature
+    ) {
+      list(cap_eff = 1L, cap_in = 10L)
+    },
+    build_evidence_supported_hypotheses(
+      df_fea_min = feats,
+      universe = uni,
+      tolerance_ppm = 10,
+      tolerance_rt = 0.05,
+      ms_mode = "pos",
+      exact_masses = c(150.0, 250.0, m_f2_k),
+      max_hypotheses_per_feature = 10L
+    )
+  )
+
+  f1_ads <- sort(as.character(res$adduct[res$feature_id == "F1"]))
+  f2_ads <- sort(as.character(res$adduct[res$feature_id == "F2"]))
+  expect_identical(f1_ads, c("[M+H]+", "[M+Na]+"))
+
+  u_full <- unique(annotate_adduct_universe_metadata(uni, polarity = "pos")[,
+    c("adduct", "adduct_tier")
+  ])
+  non_h <- u_full[u_full$adduct %in% c("[M+Na]+", "[M+K]+"), ]
+  expected_f2_top <- as.character(
+    non_h$adduct[order(non_h$adduct_tier, match(non_h$adduct, u_full$adduct))][[
+      1L
+    ]]
+  )
+  expect_identical(f2_ads, sort(c("[M+H]+", expected_f2_top)))
+
+  # cap_eff == cap_in or cap_eff == 0L must NOT truncate F2's second adduct
+  for (cap_case in list(
+    list(cap_eff = 1L, cap_in = 1L),
+    list(cap_eff = 0L, cap_in = 10L)
+  )) {
+    res_uncapped <- with_mocked_bindings(
+      .evidence_compute_effective_cap = function(
+        n_feat,
+        max_hypotheses_per_feature
+      ) {
+        cap_case
+      },
+      build_evidence_supported_hypotheses(
+        df_fea_min = feats,
+        universe = uni,
+        tolerance_ppm = 10,
+        tolerance_rt = 0.05,
+        ms_mode = "pos",
+        exact_masses = c(150.0, 250.0, m_f2_k),
+        max_hypotheses_per_feature = 1L
+      )
+    )
+    expect_identical(
+      sort(as.character(res_uncapped$adduct[res_uncapped$feature_id == "F2"])),
+      c("[M+H]+", "[M+K]+", "[M+Na]+")
+    )
+  }
+})

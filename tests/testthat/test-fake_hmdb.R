@@ -114,7 +114,7 @@ test_that("fake_hmdb errors when temporary archive cannot be moved", {
 
 test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
   tmp_dir <- withr::local_tempdir()
-  sdf_path <- file.path(tmp_dir, "nested", "compounds.sdf")
+  sdf_path <- file.path(tmp_dir, "lvl1", "lvl2", "compounds.sdf")
 
   res <- with_mocked_bindings(
     .fake_hmdb_zip_cmd = function(...) stop("zip should not be called"),
@@ -127,5 +127,36 @@ test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
 
   expect_identical(res, sdf_path)
   expect_true(file.exists(sdf_path))
-  expect_true(any(grepl("HMDB0000001", readLines(sdf_path), fixed = TRUE)))
+  sdf_txt <- paste(readLines(sdf_path), collapse = "\n")
+  expect_true(grepl("> <DATABASE_ID>", sdf_txt, fixed = TRUE))
+  expect_true(grepl("HMDB0000001", sdf_txt, fixed = TRUE))
+  expect_true(grepl("> <SMILES>", sdf_txt, fixed = TRUE))
+  expect_true(grepl("> <INCHI_KEY>", sdf_txt, fixed = TRUE))
+  expect_true(grepl("BRMWTNUJHUMWMS-LURJTMIESA-N", sdf_txt, fixed = TRUE))
+  expect_true(grepl("> <FORMULA>", sdf_txt, fixed = TRUE))
+  expect_true(grepl("C7H11N3O2", sdf_txt, fixed = TRUE))
+  expect_true(grepl("> <GENERIC_NAME>", sdf_txt, fixed = TRUE))
+  expect_true(grepl("1-Methylhistidine", sdf_txt, fixed = TRUE))
+})
+
+test_that("fake_hmdb detects uppercase .ZIP case-insensitively and creates target dirs", {
+  tmp_dir <- withr::local_tempdir()
+  zip_path <- file.path(tmp_dir, "lvl_a", "lvl_b", "hmdb.sdf.ZIP")
+  state <- new.env(parent = emptyenv())
+  state$zip_called <- FALSE
+
+  res <- with_mocked_bindings(
+    .fake_hmdb_zip_cmd = function(export, fake_export) {
+      state$zip_called <- TRUE
+      expect_true(file.exists(fake_export))
+      file.create(basename(export))
+      0L
+    },
+    log_warn = function(...) invisible(NULL),
+    fake_hmdb(export = zip_path)
+  )
+
+  expect_true(state$zip_called)
+  expect_identical(res, zip_path)
+  expect_true(file.exists(zip_path))
 })

@@ -45,3 +45,64 @@ test_that("replace_id handles different input combinations", {
     "example/example_features.tsv"
   )
 })
+
+test_that("replace_id handles length-0, non-scalar inputs, and default get_params resolution", {
+  expect_identical(
+    replace_id(
+      x = "example/123456_features.tsv",
+      user_gnps = character(0),
+      user_filename = "Foo"
+    ),
+    "example/Foo_features.tsv"
+  )
+  expect_identical(
+    replace_id(
+      x = "123456_features.tsv",
+      user_gnps = NULL,
+      user_filename = "Foo"
+    ),
+    "Foo_features.tsv"
+  )
+  expect_identical(
+    replace_id(
+      x = "example/123456_features.tsv",
+      user_gnps = get_default_paths()$gnps$example,
+      user_filename = c("A", "B")
+    ),
+    "example/example_features.tsv"
+  )
+  expect_identical(
+    replace_id(
+      x = "example/123456_features.tsv",
+      user_gnps = get_default_paths()$gnps$example,
+      user_filename = character(0)
+    ),
+    "example/example_features.tsv"
+  )
+
+  with_mocked_bindings(
+    get_params = function(step, ...) {
+      list(
+        gnps = list(id = "mock_gnps"),
+        files = list(pattern = "mock_pat")
+      )
+    },
+    expect_identical(
+      replace_id(x = "example/123456_features.tsv"),
+      "example/mock_gnps_features.tsv"
+    )
+  )
+
+  with_mocked_bindings(
+    get_params = function(step, ...) {
+      list(
+        gnps = list(id = NULL),
+        files = list(pattern = "mock_pat")
+      )
+    },
+    expect_identical(
+      replace_id(x = "example/123456_features.tsv"),
+      "example/mock_pat_features.tsv"
+    )
+  )
+})

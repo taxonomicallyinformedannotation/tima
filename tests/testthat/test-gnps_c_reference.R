@@ -1135,3 +1135,150 @@ test_that("chain-DP handles multi-component conflicts, even cycles, and dangling
     expect_identical(as.integer(dp_cyc[2L]), as.integer(hu_c[2L]))
   }
 })
+
+test_that("mutation-hardening: tie-breaking, y[0]/x[0] updates, isolated peaks in conflict mode, and zero-intensity alignment", {
+  # 1. Direct equidistant x tie-breaking (gnps.c:565 <_to_<=): strict < keeps x[0]
+  x_tie <- cbind(mz = c(100, 102), intensity = c(10, 90))
+  y_tie <- cbind(mz = 101, intensity = 100)
+  res_tie <- gnps_chain_dp_wrapper(
+    x_tie,
+    y_tie,
+    xPrecursorMz = 500,
+    yPrecursorMz = 500,
+    tolerance = 1.5,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(res_tie[[1L]], sqrt(10) / 10, tolerance = 1e-12)
+  expect_identical(as.integer(res_tie[[2L]]), 1L)
+
+  # 2. Direct replacement on x[0] (gnps.c:573 >=_to_>): closer y[1] replaces y[0]
+  x_rep <- cbind(mz = 100, intensity = 100)
+  y_rep <- cbind(mz = c(99.6, 100.1), intensity = c(10, 90))
+  res_rep <- gnps_chain_dp_wrapper(
+    x_rep,
+    y_rep,
+    xPrecursorMz = 500,
+    yPrecursorMz = 500,
+    tolerance = 0.5,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(res_rep[[1L]], sqrt(0.9), tolerance = 1e-12)
+  expect_identical(as.integer(res_rep[[2L]]), 1L)
+
+  # 3. Shifted equidistant / farther / closer replacement on x[0] (gnps.c:615, 618, 621)
+  y_s_eq <- cbind(mz = c(109.9, 110.1), intensity = c(90, 10))
+  res_s_eq <- gnps_chain_dp_wrapper(
+    x_rep,
+    y_s_eq,
+    xPrecursorMz = 200,
+    yPrecursorMz = 210,
+    tolerance = 0.5,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(res_s_eq[[1L]], sqrt(0.9), tolerance = 1e-12)
+
+  y_s_far <- cbind(mz = c(109.9, 110.3), intensity = c(90, 10))
+  res_s_far <- gnps_chain_dp_wrapper(
+    x_rep,
+    y_s_far,
+    xPrecursorMz = 200,
+    yPrecursorMz = 210,
+    tolerance = 0.5,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(res_s_far[[1L]], sqrt(0.9), tolerance = 1e-12)
+
+  y_s_rep <- cbind(mz = c(109.6, 110.1), intensity = c(10, 90))
+  res_s_rep <- gnps_chain_dp_wrapper(
+    x_rep,
+    y_s_rep,
+    xPrecursorMz = 200,
+    yPrecursorMz = 210,
+    tolerance = 0.5,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(res_s_rep[[1L]], sqrt(0.9), tolerance = 1e-12)
+
+  # 4. Non-conflict direct vs shifted choice involving index 0 and zero weight (gnps.c:671)
+  expect_equal(
+    gnps_chain_dp_wrapper(
+      cbind(mz = 110, intensity = 100),
+      cbind(mz = c(100, 110), intensity = c(90, 10)),
+      xPrecursorMz = 210,
+      yPrecursorMz = 200,
+      tolerance = 0.01,
+      ppm = 0,
+      matchedPeaksCount = TRUE
+    )[[1L]],
+    sqrt(0.9),
+    tolerance = 1e-12
+  )
+  expect_equal(
+    gnps_chain_dp_wrapper(
+      cbind(mz = 100, intensity = 100),
+      cbind(mz = c(100, 110), intensity = c(90, 10)),
+      xPrecursorMz = 200,
+      yPrecursorMz = 210,
+      tolerance = 0.01,
+      ppm = 0,
+      matchedPeaksCount = TRUE
+    )[[1L]],
+    sqrt(0.9),
+    tolerance = 1e-12
+  )
+  res_zero_nc <- gnps_chain_dp_wrapper(
+    cbind(mz = c(110, 300), intensity = c(0, 100)),
+    cbind(mz = c(100, 300), intensity = c(50, 50)),
+    xPrecursorMz = 210,
+    yPrecursorMz = 200,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  expect_equal(
+    res_zero_nc,
+    gnps_reference_score(
+      cbind(mz = c(110, 300), intensity = c(0, 100)),
+      cbind(mz = c(100, 300), intensity = c(50, 50)),
+      210,
+      200,
+      0.01,
+      0
+    ),
+    tolerance = 1e-12
+  )
+  expect_identical(as.integer(res_zero_nc[[2L]]), 1L)
+
+  # 5. Isolated peaks alongside a conflict component (gnps.c:725, 726, 729)
+  x_iso <- cbind(
+    mz = c(110, 200, 300, 350, 500, 510),
+    intensity = c(100, 100, 0, 0, 40, 80)
+  )
+  y_iso <- cbind(
+    mz = c(100, 110, 190, 200, 300, 340, 490, 500),
+    intensity = c(90, 10, 10, 90, 50, 50, 40, 80)
+  )
+  res_iso <- gnps_chain_dp_wrapper(
+    x_iso,
+    y_iso,
+    xPrecursorMz = 510,
+    yPrecursorMz = 500,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  ref_iso <- gnps_reference_score(x_iso, y_iso, 510, 500, 0.01, 0)
+  expect_equal(res_iso, ref_iso, tolerance = 1e-12)
+  expect_identical(as.integer(res_iso[[2L]]), 4L)
+
+  # 6. One-sided zero intensity in gnps_wrapper (gnps.c:1141 ||_to_&&)
+  xa_z <- cbind(c(100, 200), c(0, 0))
+  ya_nz <- cbind(c(100, 200), c(50, 50))
+  expect_identical(gnps_wrapper(xa_z, ya_nz), c(0, 0, 0, 0))
+  expect_identical(gnps_wrapper(ya_nz, xa_z), c(0, 0, 0, 0))
+})

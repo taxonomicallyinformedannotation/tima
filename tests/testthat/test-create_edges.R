@@ -670,3 +670,74 @@ test_that("create_edges handles NULL threshold, integer and 0-row query spectra,
   expect_identical(nrow(out_nonnum), 1L)
   expect_identical(out_nonnum$score[[1L]], 0)
 })
+
+test_that("create_edges enforces shifted gnps vs cosine dispatch, 1-peak entropy matches, and zero-bin histogram counts", {
+  sp_s1 <- cbind(mz = c(100.0, 200.0), intensity = c(100.0, 100.0))
+  sp_s2 <- cbind(mz = c(110.0, 210.0), intensity = c(100.0, 100.0))
+
+  edge_gnps <- create_edges(
+    frags = list(sp_s1, sp_s2),
+    nspecs = 2L,
+    precs = c(500.0, 510.0),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L,
+    assume_sanitized = TRUE
+  )
+  expect_identical(nrow(edge_gnps), 1L)
+  expect_equal(edge_gnps$score[[1L]], 1.0, tolerance = 1e-12)
+
+  edge_cos <- create_edges(
+    frags = list(sp_s1, sp_s2),
+    nspecs = 2L,
+    precs = c(500.0, 510.0),
+    method = "cosine",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L,
+    assume_sanitized = TRUE
+  )
+  expect_true(all(is.na(edge_cos$feature_id)))
+
+  sp_1pk <- cbind(mz = 100.0, intensity = 100.0)
+  edge_1pk <- create_edges(
+    frags = list(sp_1pk, sp_1pk),
+    nspecs = 2L,
+    precs = c(200.0, 200.0),
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L,
+    assume_sanitized = TRUE
+  )
+  expect_identical(nrow(edge_1pk), 1L)
+  expect_identical(edge_1pk$matched_peaks[[1L]], 1L)
+
+  rec <- new.env(parent = emptyenv())
+  rec$counts <- NULL
+  with_mocked_bindings(
+    log_similarity_distribution_counts = function(counts, title) {
+      rec$counts <- counts
+      invisible(NULL)
+    },
+    create_edges(
+      frags = list(
+        cbind(mz = 100.0, intensity = 100.0),
+        cbind(mz = 900.0, intensity = 100.0)
+      ),
+      nspecs = 2L,
+      precs = c(200.0, 200.0),
+      method = "entropy",
+      ms2_tolerance = 0.01,
+      ppm_tolerance = 10,
+      threshold = 0.5,
+      matched_peaks = 1L,
+      assume_sanitized = TRUE
+    )
+  )
+  expect_gte(rec$counts[[1L]], 1)
+})

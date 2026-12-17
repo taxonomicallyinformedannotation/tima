@@ -821,3 +821,46 @@ test_that("change_params_small clears optional mzmine and mztab fields when omit
   expect_null(updated$files$annotations$raw$spectral$mzmine)
   expect_null(updated$files$mztab$raw)
 })
+
+test_that("change_params_small resets non-list or NULL spectral and mztab containers before writing", {
+  tmpdir <- make_small_cache_dir(pattern = "old")
+  p <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  p$files$annotations$raw$spectral <- "scalar_invalid"
+  p$files$mztab <- "scalar_invalid"
+  yaml::write_yaml(p, file.path(tmpdir, "params/prepare_params.yaml"))
+
+  mzm_file <- file.path(tmpdir, "rebuilt_mzm.mztab")
+  mzt_file <- file.path(tmpdir, "rebuilt.mztab")
+  file.create(mzm_file, mzt_file)
+
+  expect_no_warning(expect_no_error(change_params_small(
+    fil_pat = "rebuilt",
+    fil_ann_mzm = mzm_file,
+    fil_mzt_raw = mzt_file,
+    cache_dir = tmpdir
+  )))
+
+  rebuilt <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  expect_identical(
+    rebuilt$files$annotations$raw$spectral,
+    list(mzmine = "data/interim/annotations/rebuilt_mzm.mztab")
+  )
+  expect_identical(rebuilt$files$mztab, list(raw = "data/source/rebuilt.mztab"))
+
+  # Also when annotations$raw$spectral and mztab are NULL while clearing fields
+  p2 <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  p2$files$annotations$raw$spectral <- NULL
+  p2$files$mztab <- NULL
+  yaml::write_yaml(p2, file.path(tmpdir, "params/prepare_params.yaml"))
+
+  expect_no_error(change_params_small(
+    fil_ann_mzm = NULL,
+    fil_mzt_raw = NULL,
+    cache_dir = tmpdir
+  ))
+  cleared <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  expect_true(is.list(cleared$files$annotations$raw$spectral))
+  expect_true(is.list(cleared$files$mztab))
+  expect_null(cleared$files$annotations$raw$spectral$mzmine)
+  expect_null(cleared$files$mztab$raw)
+})

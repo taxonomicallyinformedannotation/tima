@@ -856,3 +856,90 @@ test_that(".format_similarity_hits returns NULL when valid_indices is empty", {
     matched_counts = c(0L, 0L, 0L)
   ))
 })
+
+test_that("calculate_entropy_and_similarity distinguishes shifted gnps vs cosine, 1-peak threshold=0, and m/z sorting", {
+  q_shift <- cbind(mz = 100.0, intensity = 100.0)
+  l_shift <- cbind(mz = 110.0, intensity = 100.0)
+
+  out_gnps <- calculate_entropy_and_similarity(
+    lib_ids = 1L,
+    lib_precursors = 510.0,
+    lib_spectra = list(l_shift),
+    query_ids = 1L,
+    query_precursors = 500.0,
+    query_spectra = list(q_shift),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE
+  )
+  expect_identical(nrow(out_gnps), 1L)
+  expect_equal(
+    out_gnps$candidate_score_similarity[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_identical(out_gnps$candidate_count_similarity_peaks_matched[[1L]], 1L)
+
+  out_cos <- calculate_entropy_and_similarity(
+    lib_ids = 1L,
+    lib_precursors = 510.0,
+    lib_spectra = list(l_shift),
+    query_ids = 1L,
+    query_precursors = 500.0,
+    query_spectra = list(q_shift),
+    method = "cosine",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE
+  )
+  expect_true(all(is.na(out_cos$feature_id)))
+
+  out_1pk_zero <- calculate_entropy_and_similarity(
+    lib_ids = 1L,
+    lib_precursors = 500.0,
+    lib_spectra = list(q_shift),
+    query_ids = 1L,
+    query_precursors = 500.0,
+    query_spectra = list(q_shift),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0,
+    approx = TRUE
+  )
+  expect_identical(nrow(out_1pk_zero), 1L)
+  expect_equal(
+    out_1pk_zero$candidate_score_similarity[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_identical(
+    out_1pk_zero$candidate_count_similarity_peaks_matched[[1L]],
+    1L
+  )
+
+  sp_opp <- cbind(mz = c(200.0, 100.0), intensity = c(10.0, 90.0))
+  expect_identical(
+    .normalize_spectrum_for_c(sp_opp),
+    cbind(mz = c(100.0, 200.0), intensity = c(90.0, 10.0))
+  )
+
+  out_empty_q <- calculate_entropy_and_similarity(
+    lib_ids = 1L,
+    lib_precursors = 500.0,
+    lib_spectra = list(q_shift),
+    query_ids = 1L,
+    query_precursors = 500.0,
+    query_spectra = list(cbind(mz = numeric(0), intensity = numeric(0))),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0,
+    approx = TRUE
+  )
+  expect_identical(nrow(out_empty_q), 1L)
+  expect_true(is.na(out_empty_q$feature_id[[1L]]))
+})

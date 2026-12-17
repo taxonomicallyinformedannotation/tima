@@ -559,3 +559,31 @@ test_that("prepare_libraries_rt uses unit_rt when col_rt is not RTINSECONDS", {
   rt_tbl <- tidytable::fread(res["rt"], colClasses = "character")
   expect_equal(as.numeric(rt_tbl$rt), 4.5, tolerance = 1e-6)
 })
+
+test_that("prepare_libraries_rt requires both rt and structure_inchikey to be non-NA", {
+  dir <- withr::local_tempdir()
+  csv_exp <- file.path(dir, "exp_half_na.csv")
+  df_in <- tidytable::tidytable(
+    rt = c(5.2, 6.4, NA_real_),
+    inchikey = c(
+      "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+      NA_character_,
+      "RYYVLZVUVIJVGH-UHFFFAOYSA-N"
+    ),
+    smiles = c("CC(C)C", NA_character_, "CCO"),
+    structure_name = c("isobutane", "propane", "ethanol")
+  )
+  export_output(x = df_in, file = csv_exp)
+
+  res <- suppressWarnings(call_prepare_libraries_rt(
+    temp_exp = list(csv_exp),
+    dir = dir
+  ))
+  rt_tbl <- tidytable::fread(res["rt"], colClasses = "character")
+  expect_identical(nrow(rt_tbl), 1L)
+  expect_identical(
+    rt_tbl$candidate_structure_inchikey_connectivity_layer,
+    "LFQSCWFLJHTTHZ"
+  )
+  expect_equal(as.numeric(rt_tbl$rt), 5.2, tolerance = 1e-6)
+})

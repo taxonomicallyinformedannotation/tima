@@ -167,3 +167,95 @@ test_that("normalize_rt_to_minutes handles short 200 s runs with explicit units 
     0L
   )
 })
+
+test_that("normalize_rt_to_minutes enforces exact boundaries, singletons, and quiet logging", {
+  expect_equal(
+    normalize_rt_to_minutes(300, unit = "auto", quiet = TRUE),
+    5
+  )
+  expect_equal(
+    normalize_rt_to_minutes(c(NA_real_, 300), unit = "auto", quiet = TRUE),
+    c(NA_real_, 5)
+  )
+  expect_equal(
+    normalize_rt_to_minutes(c(120, 150), unit = "auto", quiet = TRUE),
+    c(120, 150)
+  )
+  q95_over_180 <- c(10, rep(180.5, 20L))
+  expect_equal(
+    normalize_rt_to_minutes(q95_over_180, unit = "auto", quiet = TRUE),
+    q95_over_180 / 60
+  )
+
+  run_with_logs <- function(expr) {
+    rec <- new.env(parent = emptyenv())
+    rec$warns <- character(0)
+    rec$debugs <- character(0)
+    rec$infos <- character(0)
+    testthat::with_mocked_bindings(
+      log_warn = function(msg, ...) {
+        rec$warns <- c(rec$warns, msg)
+        invisible(NULL)
+      },
+      log_debug = function(msg, ...) {
+        rec$debugs <- c(rec$debugs, msg)
+        invisible(NULL)
+      },
+      log_info = function(msg, ...) {
+        rec$infos <- c(rec$infos, msg)
+        invisible(NULL)
+      },
+      .package = "tima",
+      expr
+    )
+    rec
+  }
+
+  expect_length(
+    run_with_logs(
+      normalize_rt_to_minutes(rep(60, 20L), unit = "auto", quiet = FALSE)
+    )$warns,
+    0L
+  )
+  expect_length(
+    run_with_logs(
+      normalize_rt_to_minutes(rep(60.5, 20L), unit = "auto", quiet = FALSE)
+    )$warns,
+    1L
+  )
+  expect_length(
+    run_with_logs(
+      normalize_rt_to_minutes(rep(240, 20L), unit = "auto", quiet = FALSE)
+    )$warns,
+    1L
+  )
+  expect_length(
+    run_with_logs(
+      normalize_rt_to_minutes(rep(240.5, 20L), unit = "auto", quiet = FALSE)
+    )$warns,
+    0L
+  )
+
+  logs_loud <- run_with_logs(
+    normalize_rt_to_minutes(c(60, 120), unit = "seconds", quiet = FALSE)
+  )
+  expect_gte(length(logs_loud$debugs), 1L)
+  expect_gte(length(logs_loud$infos), 1L)
+
+  logs_quiet <- run_with_logs(
+    normalize_rt_to_minutes(c(60, 120), unit = "seconds", quiet = TRUE)
+  )
+  expect_length(logs_quiet$debugs, 0L)
+  expect_length(logs_quiet$infos, 0L)
+
+  logs_default_warn <- run_with_logs(
+    normalize_rt_to_minutes(rep(100, 20L), unit = "auto")
+  )
+  expect_length(logs_default_warn$warns, 1L)
+
+  logs_default_sec <- run_with_logs(
+    normalize_rt_to_minutes(c(60, 120), unit = "seconds")
+  )
+  expect_gte(length(logs_default_sec$debugs), 1L)
+  expect_gte(length(logs_default_sec$infos), 1L)
+})
