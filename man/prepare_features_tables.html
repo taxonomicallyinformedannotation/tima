@@ -623,7 +623,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   name_adduct = get_params(step = "prepare_features_tables")\$names\$adduct,
   name_features = get_params(step = "prepare_features_tables")\$names\$features,
   name_rt = get_params(step = "prepare_features_tables")\$names\$rt\$features,
-  name_mz = get_params(step = "prepare_features_tables")\$names\$precursor
+  name_mz = get_params(step = "prepare_features_tables")\$names\$precursor,
+  rt_unit = get_params(step = "prepare_features_tables")\$options\$rt_unit
 )
 </code></pre>
 </section>
@@ -684,6 +685,14 @@ character Name of the retention time column in input.
 </td>
 <td>
 character Name of the m/z column in input.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="rt_unit">rt_unit</code>
+</td>
+<td>
+character Unit of the retention time column in input ("auto", "minutes", or "seconds"; default from params, falling back to "auto").
 </td>
 </tr>
 </tbody></table>
