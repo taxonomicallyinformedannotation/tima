@@ -797,3 +797,27 @@ test_that("change_params_small initializes missing mztab entry and updates optio
   ))
   expect_identical(captured$yaml$organisms$taxon, "Homo sapiens")
 })
+
+test_that("change_params_small clears optional mzmine and mztab fields when omitted or NULL", {
+  tmpdir <- make_small_cache_dir(
+    pattern = "old",
+    mztab_raw = "data/source/old.mztab"
+  )
+  p <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  p$files$annotations$raw$spectral <- list(
+    mzmine = "data/interim/annotations/mzmine_annotations.csv"
+  )
+  yaml::write_yaml(p, file.path(tmpdir, "params/prepare_params.yaml"))
+
+  expect_no_error(change_params_small(
+    fil_pat = "clean_run",
+    fil_ann_mzm = NULL,
+    fil_mzt_raw = NULL,
+    cache_dir = tmpdir
+  ))
+
+  updated <- yaml::read_yaml(file.path(tmpdir, "params/prepare_params.yaml"))
+  expect_identical(updated$files$pattern, "clean_run")
+  expect_null(updated$files$annotations$raw$spectral$mzmine)
+  expect_null(updated$files$mztab$raw)
+})

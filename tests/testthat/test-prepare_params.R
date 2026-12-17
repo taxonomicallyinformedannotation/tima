@@ -253,3 +253,37 @@ test_that("prepare_params propagates options$rt_unit to prepare_features_tables"
   )
   expect_identical(ft$options$rt_unit, "seconds")
 })
+
+test_that("prepare_params resolves custom gnps$id from prepare_params_advanced without breaking custom pattern", {
+  home <- local_test_home()
+  tmp_cache <- file.path(home, "cache")
+  copy_backbone(cache_dir = tmp_cache)
+  withr::local_dir(new = tmp_cache)
+  if (!dir.exists("params")) {
+    stage_installed_params()
+  }
+
+  small <- yaml::read_yaml("params/prepare_params.yaml")
+  small$files$pattern <- "custom"
+  yaml::write_yaml(small, "params/prepare_params.yaml")
+
+  # Untouched example gnps$id should leave custom pattern intact
+  paths_pat <- prepare_params()
+  expect_match(
+    yaml::read_yaml(
+      paths_pat[grepl("weight_annotations", paths_pat)][[1L]]
+    )$files$annotations$processed[[1L]],
+    "custom_results"
+  )
+
+  # Custom gnps$id in prepare_params_advanced overrides output step paths
+  adv <- get_params(step = "prepare_params_advanced")
+  adv$gnps$id <- "abc999"
+  paths_gnps <- prepare_params(params_advanced = adv)
+  expect_match(
+    yaml::read_yaml(
+      paths_gnps[grepl("weight_annotations", paths_gnps)][[1L]]
+    )$files$annotations$processed[[1L]],
+    "abc999_results"
+  )
+})
