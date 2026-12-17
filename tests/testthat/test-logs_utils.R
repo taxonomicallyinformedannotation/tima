@@ -706,3 +706,21 @@ test_that("log_operation returns tima_log_context class", {
   )
   expect_invisible(log_failed(ctx, fatal_err))
 })
+
+test_that("log_similarity_distribution_counts keeps integer storage up to exact integer max alongside NA", {
+  rec <- new.env(parent = emptyenv())
+  rec$n_col <- NULL
+  local_mocked_bindings(
+    add_percentage_column = function(dist, ...) {
+      rec$n_col <- dist$N
+      dist
+    },
+    log_info = function(...) invisible(NULL)
+  )
+  log_similarity_distribution_counts(
+    counts = c(a = as.numeric(.Machine$integer.max), b = NA_real_),
+    title = "t"
+  )
+  expect_true(is.integer(rec$n_col))
+  expect_identical(rec$n_col, c(.Machine$integer.max, NA_integer_))
+})

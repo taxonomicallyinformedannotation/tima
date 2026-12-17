@@ -1239,3 +1239,135 @@ test_that("log_library_stats filters partial NA structure IDs when no fallback c
   expect_match(rec$msg, "LibA\\s+2\\s+1")
   expect_match(rec$msg, "LibB\\s+1\\s+0")
 })
+
+test_that("finalize_results separates 1-row groups before 2-row groups across all four dedup keys", {
+  meta <- tidytable::tidytable(
+    target_id = c(1L, 2L, 3L),
+    target_adduct = c("[M+H]+", "[M+H]+", "[M+H]+"),
+    target_library = c("LibA", "LibB", "LibA"),
+    target_spectrum_id = c("s1", "s2", "s3"),
+    target_smiles = c("SAME_SMILES", "SAME_SMILES", "SAME_SMILES"),
+    target_smiles_no_stereo = c("CC", "CC", "CCC"),
+    target_name = c("CompA", "CompB", "CompC"),
+    target_precursorMz = c(100, 100, 120),
+    target_neutral_mass = c(99, 99, 119)
+  )
+
+  # Group layout in sorted deduplication order (feature_id, query_adduct, library, smiles_no_stereo):
+  # F0: 1 row  -> F1: 2 rows  (feature_id boundary)
+  # F2: [M+H]+ (1 row) -> [M+Na]+ (2 rows) (query_adduct boundary)
+  # F3: LibA (1 row) -> LibB (2 rows) (library boundary)
+  # F4: CC (1 row) -> CCC (2 rows, same target_smiles!) (smiles_no_stereo boundary)
+  # F5: 1 trailing row
+  df_sim <- tidytable::tidytable(
+    feature_id = c(
+      "F0",
+      "F1",
+      "F1",
+      "F2",
+      "F2",
+      "F2",
+      "F3",
+      "F3",
+      "F3",
+      "F4",
+      "F4",
+      "F4",
+      "F5"
+    ),
+    target_id = c(1L, 1L, 1L, 1L, 1L, 1L, 1L, 2L, 2L, 1L, 3L, 3L, 1L),
+    precursorMz = rep(100, 13L),
+    candidate_spectrum_entropy = rep(0.5, 13L),
+    candidate_score_similarity = c(
+      0.90,
+      0.85,
+      0.40,
+      0.80,
+      0.82,
+      0.30,
+      0.80,
+      0.84,
+      0.25,
+      0.80,
+      0.86,
+      0.20,
+      0.95
+    ),
+    candidate_count_similarity_peaks_matched = rep(3L, 13L),
+    .similarity_space = rep("precursor_mz", 13L),
+    query_adduct = c(
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+Na]+",
+      "[M+Na]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+",
+      "[M+H]+"
+    )
+  )
+
+  out <- finalize_results(df_sim = df_sim, meta = meta, query_meta = NULL)
+  expect_identical(nrow(out), 9L)
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F0"],
+    0.90
+  )
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F1"],
+    0.85
+  )
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F2"],
+    c(0.80, 0.82)
+  )
+  expect_identical(
+    out$candidate_library[out$feature_id == "F3"],
+    c("LibA", "LibB")
+  )
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F3"],
+    c(0.80, 0.84)
+  )
+  expect_identical(
+    out$candidate_structure_smiles_no_stereo[out$feature_id == "F4"],
+    c("CC", "CCC")
+  )
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F4"],
+    c(0.80, 0.86)
+  )
+  expect_identical(
+    out$candidate_score_similarity[out$feature_id == "F5"],
+    0.95
+  )
+
+  # Separate 2-row inputs sharing feature_id so index 1->2 difference relies
+  # solely on query_adduct, candidate_library, or smiles_no_stereo respectively.
+  base2 <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    target_id = c(1L, 1L),
+    precursorMz = c(100, 100),
+    candidate_spectrum_entropy = c(0.5, 0.5),
+    candidate_score_similarity = c(0.8, 0.7),
+    candidate_count_similarity_peaks_matched = c(3L, 3L),
+    .similarity_space = c("precursor_mz", "precursor_mz"),
+    query_adduct = c("[M+H]+", "[M+H]+")
+  )
+  q2 <- base2
+  q2$query_adduct <- c("[M+H]+", "[M+Na]+")
+  expect_identical(nrow(finalize_results(q2, meta)), 2L)
+
+  l2 <- base2
+  l2$target_id <- c(1L, 2L)
+  expect_identical(nrow(finalize_results(l2, meta)), 2L)
+
+  s2 <- base2
+  s2$target_id <- c(1L, 3L)
+  expect_identical(nrow(finalize_results(s2, meta)), 2L)
+})

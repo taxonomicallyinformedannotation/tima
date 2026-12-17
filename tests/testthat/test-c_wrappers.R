@@ -1332,3 +1332,108 @@ test_that("C_gnps_chain_dp_batch_indexed and C_gnps_chain_dp_all_pairs validate 
     )
   }
 })
+
+test_that("gnps_chain_dp batch_indexed and all_pairs handle exact boundaries and OpenMP merge", {
+  sp_dup <- cbind(mz = c(100.0, 100.0), intensity = c(50.0, 50.0))
+  res_dup <- gnps_chain_dp_batch_wrapper(
+    x = sp_dup,
+    xPrecursorMz = 300.0,
+    y_list = list(sp_dup),
+    yPrecursorMz = 300.0,
+    tolerance = 0,
+    ppm = 10,
+    y_idx = 1L
+  )
+  expect_equal(res_dup[1L, 1L], 0.5, tolerance = 1e-12)
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      x = sp_dup,
+      xPrecursorMz = 300.0,
+      y_list = list(sp_dup),
+      yPrecursorMz = 300.0,
+      tolerance = Inf,
+      ppm = 10,
+      y_idx = 1L
+    ),
+    "gnps_chain_dp_batch_core_api failed"
+  )
+
+  # All-pairs n == 2, tolerance == 0, threshold == 0 / 1, matched_peaks boundary
+  sp_two_valid <- cbind(mz = c(100.0, 200.0), intensity = c(50.0, 50.0))
+  ap_two <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = list(sp_two_valid, sp_two_valid),
+    xPrecursorMz = NULL,
+    tolerance = 0,
+    ppm = 10,
+    threshold = 1,
+    matched_peaks = 2L
+  )
+  expect_identical(ap_two$feature_id, 1L)
+  expect_identical(ap_two$target_id, 2L)
+  expect_equal(ap_two$score, 1.0, tolerance = 1e-12)
+  expect_identical(ap_two$matched_peaks, 2L)
+
+  expect_error(
+    gnps_chain_dp_all_pairs_wrapper(
+      x_list = list(sp_two_valid, sp_two_valid),
+      xPrecursorMz = NULL,
+      tolerance = Inf,
+      ppm = 10
+    ),
+    "invalid tolerance or ppm"
+  )
+
+  ap_zero <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = list(sp_two_valid, cbind(mz = 900.0, intensity = 50.0)),
+    xPrecursorMz = NULL,
+    tolerance = 0.01,
+    ppm = 10,
+    threshold = 0,
+    matched_peaks = NULL
+  )
+  expect_identical(ap_zero$feature_id, 1L)
+  expect_identical(ap_zero$target_id, 2L)
+  expect_identical(ap_zero$score, 0.0)
+  expect_identical(ap_zero$matched_peaks, 0L)
+
+  # Tight 1e-6 vs 1e-5 ppm window check (20 ppm gap must not match at 5 ppm)
+  ap_ppm <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = list(
+      cbind(mz = 500.0, intensity = 100.0),
+      cbind(mz = 500.01, intensity = 100.0)
+    ),
+    xPrecursorMz = NULL,
+    tolerance = 0,
+    ppm = 5,
+    threshold = 0.5
+  )
+  expect_identical(length(ap_ppm$feature_id), 0L)
+
+  # n = 40 triggers OpenMP parallel merge path (n > 32) and qsort comparator
+  sp_40 <- lapply(seq_len(40L), function(k) {
+    cbind(mz = c(100.0, 200.0), intensity = c(100.0, 50.0 + k))
+  })
+  ap_omp <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = sp_40,
+    xPrecursorMz = NULL,
+    tolerance = 0.01,
+    ppm = 10,
+    threshold = 0.5
+  )
+  expect_identical(length(ap_omp$feature_id), 780L)
+  expect_identical(
+    order(ap_omp$feature_id, ap_omp$target_id),
+    seq_along(ap_omp$feature_id)
+  )
+})
+
+test_that("hungarian_max_weight_wrapper allows unmatched rows via dummy columns", {
+  expect_identical(
+    hungarian_max_weight_wrapper(matrix(-5, nrow = 1L, ncol = 1L))[[1L]],
+    NA_integer_
+  )
+  expect_identical(
+    hungarian_max_weight_wrapper(matrix(c(-5, -2), nrow = 1L, ncol = 2L))[[1L]],
+    NA_integer_
+  )
+})

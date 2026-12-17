@@ -324,4 +324,155 @@ test_that(".set_yaml_field and .prepare_params_resolve_ids handle NULL, list, an
     params_advanced = list(gnps = list(id = ""))
   )
   expect_true(is.na(out_na$write_mztab$files$output$mztab))
+
+  # Named character vectors and lists on resolve_preserve(), plus NULL edge cases
+  params_edge <- list(
+    write_mztab = list(
+      files = list(
+        annotations = list(
+          processed = c(
+            a = "data/example_ann1.tsv",
+            b = "data/example_ann2.tsv"
+          )
+        ),
+        output = list(
+          mztab = list(
+            x = "data/example_x.mztab",
+            y = "data/example_y.mztab"
+          )
+        )
+      )
+    )
+  )
+  out_edge <- .prepare_params_resolve_ids(
+    yamls_params = params_edge,
+    params_small = list(files = list(pattern = "custom"), gnps = list(id = "")),
+    params_advanced = list(gnps = list(id = ""))
+  )
+  expect_null(names(out_edge$write_mztab$files$annotations$processed))
+  expect_identical(
+    out_edge$write_mztab$files$annotations$processed,
+    c("data/custom_ann1.tsv", "data/custom_ann2.tsv")
+  )
+  expect_identical(
+    out_edge$write_mztab$files$output$mztab,
+    list(x = "data/custom_x.mztab", y = "data/custom_y.mztab")
+  )
+
+  params_null_containers <- list(
+    prepare_features_tables = list(files = NULL),
+    write_mztab = list(files = list(annotations = NULL, output = NULL))
+  )
+  out_null_c <- .prepare_params_resolve_ids(
+    yamls_params = params_null_containers,
+    params_small = list(files = list(pattern = "custom"), gnps = list(id = "")),
+    params_advanced = list(gnps = list(id = ""))
+  )
+  expect_null(out_null_c$write_mztab$files$annotations)
+  expect_null(out_null_c$write_mztab$files$output)
+
+  params_null_leaves <- list(
+    write_mztab = list(
+      files = list(
+        annotations = list(processed = NULL),
+        output = list(mztab = NULL)
+      )
+    )
+  )
+  out_null_l <- .prepare_params_resolve_ids(
+    yamls_params = params_null_leaves,
+    params_small = list(files = list(pattern = "custom"), gnps = list(id = "")),
+    params_advanced = list(gnps = list(id = ""))
+  )
+  expect_null(out_null_l$write_mztab$files$annotations$processed)
+  expect_null(out_null_l$write_mztab$files$output$mztab)
+})
+
+test_that(".prepare_params_extract_inputs and .prepare_params_update_advanced_yaml handle defaults and NULL spectral", {
+  inp_default <- .prepare_params_extract_inputs(
+    params_small = list(
+      files = list(pattern = "p1", spectral = list(raw = "s.mgf")),
+      ms = list(),
+      names = list(),
+      organisms = list(),
+      tools = list(),
+      gnps = list(),
+      options = list()
+    ),
+    params_advanced = list(
+      files = list(),
+      ms = list(),
+      names = list(),
+      organisms = list(),
+      tools = list(),
+      gnps = list(),
+      options = list()
+    )
+  )
+  expect_identical(inp_default$opt_use_zod, FALSE)
+  expect_null(inp_default$org_tax)
+
+  inp_empty_tax <- .prepare_params_extract_inputs(
+    params_small = list(
+      files = list(
+        pattern = "p1",
+        spectral = list(raw = "s.mgf"),
+        metadata = list(raw = "meta.tsv")
+      ),
+      ms = list(),
+      names = list(),
+      organisms = list(taxon = ""),
+      tools = list(),
+      gnps = list(),
+      options = list()
+    ),
+    params_advanced = list(
+      files = list(),
+      ms = list(),
+      names = list(),
+      organisms = list(),
+      tools = list(),
+      gnps = list(),
+      options = list(use_zodiac = TRUE)
+    )
+  )
+  expect_null(inp_empty_tax$org_tax)
+  expect_identical(inp_empty_tax$fil_met_raw, "meta.tsv")
+  expect_identical(inp_empty_tax$opt_use_zod, TRUE)
+
+  inp_set_tax <- .prepare_params_extract_inputs(
+    params_small = list(
+      files = list(
+        pattern = "p1",
+        spectral = list(raw = "s.mgf"),
+        metadata = list(raw = "meta.tsv")
+      ),
+      ms = list(),
+      names = list(),
+      organisms = list(taxon = "Plantae"),
+      tools = list(),
+      gnps = list(),
+      options = list()
+    ),
+    params_advanced = list(
+      files = list(),
+      ms = list(),
+      names = list(),
+      organisms = list(),
+      tools = list(),
+      gnps = list(),
+      options = list()
+    )
+  )
+  expect_identical(inp_set_tax$org_tax, "Plantae")
+  expect_null(inp_set_tax$fil_met_raw)
+
+  adv_updated <- .prepare_params_update_advanced_yaml(
+    adv_yaml = list(files = list(pattern = "old", spectral = NULL)),
+    params_small = list(
+      files = list(pattern = "new_pat", spectral = list(raw = "new.mgf"))
+    )
+  )
+  expect_identical(adv_updated$files$pattern, "new_pat")
+  expect_identical(adv_updated$files$spectral$raw, "new.mgf")
 })

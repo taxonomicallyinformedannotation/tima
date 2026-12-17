@@ -428,3 +428,77 @@ test_that("create_edges_spectra applies the edge score and matched-peak threshol
   expect_identical(n_edges(threshold = 0, matched_peaks = 10L), 0L)
   expect_null(.validate_create_edges_input_files(list(mgf_file)))
 })
+
+test_that(".prune_and_retain_isolated_edges attaches 1-row entropy_df and handles NULL entropy_df", {
+  edges_in <- tidytable::tidytable(
+    CLUSTERID1 = "F1",
+    CLUSTERID2 = "F2",
+    candidate_score_similarity = 0.9,
+    candidate_count_similarity_peaks_matched = 3L
+  )
+  comm <- list(component_membership = c(F1 = 1L, F2 = 2L))
+  ent_one <- tidytable::tidytable(
+    CLUSTERID1 = "F1",
+    feature_spectrum_entropy = 0.75,
+    feature_spectrum_peaks = 4L
+  )
+
+  res <- .prune_and_retain_isolated_edges(
+    edges = edges_in,
+    community_result = comm,
+    source_col = "CLUSTERID1",
+    target_col = "CLUSTERID2",
+    entropy_df = ent_one
+  )
+  expect_identical(nrow(res), 2L)
+  f1_row <- res[res$CLUSTERID1 == "F1", ]
+  f2_row <- res[res$CLUSTERID1 == "F2", ]
+  expect_identical(f1_row$CLUSTERID2[[1L]], "F1")
+  expect_equal(f1_row$feature_spectrum_entropy[[1L]], 0.75, tolerance = 1e-12)
+  expect_identical(as.integer(f1_row$feature_spectrum_peaks[[1L]]), 4L)
+  expect_identical(f2_row$CLUSTERID2[[1L]], "F2")
+  expect_true(is.na(f2_row$feature_spectrum_entropy[[1L]]))
+  expect_true(is.na(f2_row$feature_spectrum_peaks[[1L]]))
+
+  res_null <- .prune_and_retain_isolated_edges(
+    edges = edges_in,
+    community_result = comm,
+    source_col = "CLUSTERID1",
+    target_col = "CLUSTERID2",
+    entropy_df = NULL
+  )
+  expect_identical(nrow(res_null), 2L)
+  expect_true(all(is.na(res_null$feature_spectrum_entropy)))
+  expect_true(all(is.na(res_null$feature_spectrum_peaks)))
+
+  # Exactly 1 isolated feature (length == 1L) and 0 isolated features (length == 0L)
+  edges_3 <- tidytable::tidytable(
+    CLUSTERID1 = c("F1", "F1"),
+    CLUSTERID2 = c("F2", "F3"),
+    candidate_score_similarity = c(0.9, 0.8),
+    candidate_count_similarity_peaks_matched = c(3L, 2L)
+  )
+  res_one_iso <- .prune_and_retain_isolated_edges(
+    edges = edges_3,
+    community_result = list(
+      component_membership = c(F1 = 1L, F2 = 1L, F3 = 2L)
+    ),
+    source_col = "CLUSTERID1",
+    target_col = "CLUSTERID2",
+    entropy_df = ent_one
+  )
+  expect_identical(nrow(res_one_iso), 2L)
+  expect_true(any(
+    res_one_iso$CLUSTERID1 == "F3" & res_one_iso$CLUSTERID2 == "F3"
+  ))
+
+  res_zero_iso <- .prune_and_retain_isolated_edges(
+    edges = edges_in,
+    community_result = list(component_membership = c(F1 = 1L, F2 = 1L)),
+    source_col = "CLUSTERID1",
+    target_col = "CLUSTERID2",
+    entropy_df = ent_one
+  )
+  expect_identical(nrow(res_zero_iso), 1L)
+  expect_identical(res_zero_iso$CLUSTERID2[[1L]], "F2")
+})

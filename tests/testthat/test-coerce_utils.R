@@ -164,3 +164,47 @@ test_that(".fast_match matches base::match semantics across vectors, NAs, and fa
   expect_identical(.fast_match(fx, ft), match(fx, ft))
   expect_identical(.fast_match(c("a", "b"), ft), match(c("a", "b"), ft))
 })
+
+test_that("coerce_utils helpers enforce exact int max, NA sentinel non-warnings, duplicates, and empty context", {
+  expect_no_warning(
+    expect_identical(
+      .parse_numeric_vector(c("1.5", NA_character_), warn_invalid = TRUE),
+      c(1.5, NA_real_)
+    )
+  )
+  expect_no_warning(
+    expect_identical(
+      .parse_integer_vector(c("1", NA_character_), warn_invalid = TRUE),
+      c(1L, NA_integer_)
+    )
+  )
+  expect_no_warning(
+    expect_identical(
+      .parse_integer_vector(c(1.0, 2.0), warn_invalid = TRUE),
+      c(1L, 2L)
+    )
+  )
+
+  max_i <- .Machine$integer.max
+  expect_identical(
+    .parse_integer_vector(c(as.double(max_i), -as.double(max_i))),
+    c(max_i, -max_i)
+  )
+  expect_identical(
+    .parse_integer_vector(c(as.character(max_i), paste0("-", max_i))),
+    c(max_i, -max_i)
+  )
+  expect_identical(
+    .parse_integer_vector(c("1", "1", "2")),
+    c(1L, 1L, 2L)
+  )
+
+  expect_warning(
+    .parse_numeric_vector("bad", warn_invalid = TRUE, context = ""),
+    "^Invalid numeric value\\(s\\): bad$"
+  )
+  expect_warning(
+    .parse_integer_vector(1.5, warn_invalid = TRUE, context = ""),
+    "^Invalid integer value\\(s\\): 1\\.5$"
+  )
+})

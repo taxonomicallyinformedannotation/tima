@@ -295,3 +295,97 @@ test_that("read_mgf_opti aborts on a block without END IONS", {
     class = "tima_validation_error"
   )
 })
+
+test_that("parse_mgf_peaks_wrapper handles edge tokens, long numbers, stable sort, and range validation", {
+  na_res <- expect_no_warning(
+    parse_mgf_peaks_wrapper(
+      pk_lines = c("NA 100"),
+      pk_blocks = 1L,
+      n_blocks = 1L
+    )
+  )
+  expect_identical(na_res[[2L]][[1L]], NA_real_)
+  expect_identical(na_res[[3L]][[1L]], 100)
+
+  expect_warning(
+    na1_res <- parse_mgf_peaks_wrapper(
+      pk_lines = c("NA1 100"),
+      pk_blocks = 1L,
+      n_blocks = 1L
+    ),
+    "NAs introduced by coercion"
+  )
+  expect_identical(na1_res[[2L]][[1L]], NA_real_)
+
+  long_tok <- paste0("100.", strrep("0", 123L), "5")
+  expect_identical(nchar(long_tok), 128L)
+  long_res <- expect_no_warning(
+    parse_mgf_peaks_wrapper(
+      pk_lines = paste(long_tok, "50"),
+      pk_blocks = 1L,
+      n_blocks = 1L
+    )
+  )
+  expect_equal(long_res[[2L]][[1L]], 100, tolerance = 1e-12)
+  expect_identical(long_res[[3L]][[1L]], 50)
+
+  expect_warning(
+    trail_res <- parse_mgf_peaks_wrapper(
+      pk_lines = c("100abc 50"),
+      pk_blocks = 1L,
+      n_blocks = 1L
+    ),
+    "NAs introduced by coercion"
+  )
+  expect_identical(trail_res[[2L]][[1L]], NA_real_)
+
+  stable_res <- parse_mgf_peaks_wrapper(
+    pk_lines = c("200 10", "100 1", "100 2"),
+    pk_blocks = c(1L, 1L, 1L),
+    n_blocks = 1L
+  )
+  expect_identical(stable_res[[2L]][[1L]], c(100, 100, 200))
+  expect_identical(stable_res[[3L]][[1L]], c(1, 2, 10))
+
+  na_sort_res <- expect_no_warning(
+    parse_mgf_peaks_wrapper(
+      pk_lines = c("NA 99", "200 10", "100 5"),
+      pk_blocks = c(1L, 1L, 1L),
+      n_blocks = 1L
+    )
+  )
+  expect_identical(na_sort_res[[2L]][[1L]], c(100, 200, NA_real_))
+  expect_identical(na_sort_res[[3L]][[1L]], c(5, 10, 99))
+
+  expect_null(
+    parse_mgf_peaks_wrapper(
+      pk_lines = character(0),
+      pk_blocks = integer(0),
+      n_blocks = 1L
+    )
+  )
+  expect_null(
+    parse_mgf_peaks_wrapper(
+      pk_lines = "100 50",
+      pk_blocks = 1L,
+      n_blocks = 0L
+    )
+  )
+
+  single_tok <- parse_mgf_peaks_wrapper(
+    pk_lines = c("100", "200 50"),
+    pk_blocks = c(1L, 1L),
+    n_blocks = 1L
+  )
+  expect_identical(single_tok[[2L]][[1L]], 200)
+  expect_identical(single_tok[[3L]][[1L]], 50)
+
+  expect_error(
+    parse_mgf_peaks_wrapper(pk_lines = "100 50", pk_blocks = 0L, n_blocks = 1L),
+    "out of valid block range"
+  )
+  expect_error(
+    parse_mgf_peaks_wrapper(pk_lines = "100 50", pk_blocks = 2L, n_blocks = 1L),
+    "out of valid block range"
+  )
+})

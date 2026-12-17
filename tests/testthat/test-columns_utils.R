@@ -431,4 +431,14 @@ test_that(".drop_empty_feature_ids strips NA, empty, and whitespace-only rows", 
   zero_fid <- tidytable::tidytable(feature_id = character(0))
   expect_identical(.drop_empty_feature_ids(zero_fid), zero_fid)
   expect_identical(.drop_empty_feature_ids("not_a_df"), "not_a_df")
+  expect_null(.drop_empty_feature_ids(NULL))
+
+  df_one_col <- data.frame(
+    feature_id = c("1", "", NA_character_),
+    stringsAsFactors = FALSE
+  )
+  out_one_col <- .drop_empty_feature_ids(df_one_col)
+  expect_true(is.data.frame(out_one_col))
+  expect_identical(ncol(out_one_col), 1L)
+  expect_identical(out_one_col$feature_id, "1")
 })
