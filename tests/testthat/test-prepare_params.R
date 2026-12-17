@@ -287,3 +287,41 @@ test_that("prepare_params resolves custom gnps$id from prepare_params_advanced w
     "abc999_results"
   )
 })
+
+test_that(".set_yaml_field and .prepare_params_resolve_ids handle NULL, list, and scalar edge values", {
+  expect_identical(.set_yaml_field(NULL, "a", 1L), list(a = 1L))
+  expect_identical(.set_yaml_field("bad", "a", NULL), list(a = NULL))
+
+  params_in <- list(
+    weight_annotations = list(
+      files = list(
+        metadata = list(prepared = NULL)
+      )
+    ),
+    write_mztab = list(
+      files = list(
+        annotations = list(processed = list("data/processed/custom_a.tsv")),
+        output = list(mztab = NULL)
+      )
+    )
+  )
+  out_list <- .prepare_params_resolve_ids(
+    yamls_params = params_in,
+    params_small = list(files = list(pattern = "custom"), gnps = list(id = "")),
+    params_advanced = list(gnps = list(id = ""))
+  )
+  expect_null(out_list$weight_annotations$files$metadata$prepared)
+  expect_identical(
+    out_list$write_mztab$files$annotations$processed,
+    list("data/processed/custom_a.tsv")
+  )
+  expect_null(out_list$write_mztab$files$output$mztab)
+
+  params_in$write_mztab$files$output$mztab <- NA
+  out_na <- .prepare_params_resolve_ids(
+    yamls_params = params_in,
+    params_small = list(files = list(pattern = "custom"), gnps = list(id = "")),
+    params_advanced = list(gnps = list(id = ""))
+  )
+  expect_true(is.na(out_na$write_mztab$files$output$mztab))
+})

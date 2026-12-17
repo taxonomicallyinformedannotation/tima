@@ -620,3 +620,53 @@ test_that("create_edges sanitizes 1-peak integer-storage spectra before C scorin
   expect_equal(out$score[[1L]], 1.0, tolerance = 1e-12)
   expect_identical(out$matched_peaks[[1L]], 1L)
 })
+
+test_that("create_edges handles NULL threshold, integer and 0-row query spectra, and non-numeric entropy fallback", {
+  sp_int <- matrix(c(100L, 150L, 50L, 100L), ncol = 2L)
+  sp_dbl <- cbind(mz = c(100.0, 150.0), intensity = c(50.0, 100.0))
+  out_int <- create_edges(
+    frags = list(sp_int, sp_dbl),
+    nspecs = 2L,
+    precs = c(200, 200),
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = NULL,
+    matched_peaks = 1L,
+    assume_sanitized = TRUE
+  )
+  expect_identical(nrow(out_int), 1L)
+  expect_identical(out_int$matched_peaks[[1L]], 2L)
+
+  sp_empty <- matrix(numeric(0L), ncol = 2L)
+  out_empty_q <- create_edges(
+    frags = list(sp_empty, sp_dbl),
+    nspecs = 2L,
+    precs = c(200, 200),
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0,
+    matched_peaks = 0L,
+    assume_sanitized = TRUE
+  )
+  expect_identical(nrow(out_empty_q), 1L)
+  expect_identical(out_empty_q$matched_peaks[[1L]], 0L)
+
+  out_nonnum <- with_mocked_bindings(
+    calculate_similarity = function(...) NULL,
+    create_edges(
+      frags = list(sp_dbl, sp_dbl),
+      nspecs = 2L,
+      precs = c(200, 200),
+      method = "entropy",
+      ms2_tolerance = 0.01,
+      ppm_tolerance = 10,
+      threshold = 0,
+      matched_peaks = 0L,
+      assume_sanitized = TRUE
+    )
+  )
+  expect_identical(nrow(out_nonnum), 1L)
+  expect_identical(out_nonnum$score[[1L]], 0)
+})

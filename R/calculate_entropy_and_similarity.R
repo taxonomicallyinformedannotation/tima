@@ -137,29 +137,10 @@ calculate_entropy_and_similarity <- function(
   lib_precursors_used <- space$lib_precursors_used
   rm(space)
 
-  lib_valid <- vapply(
-    lib_spectra,
-    function(sp) is.matrix(sp) && nrow(sp) > 0L && ncol(sp) >= 2L,
-    logical(1L)
-  )
   use_gnps_batch <- method %in% c("gnps", "cosine")
   use_precursor <- (method == "gnps")
-  if (use_gnps_batch && any(lib_valid)) {
-    lib_spectra[lib_valid] <- lapply(
-      lib_spectra[lib_valid],
-      function(sp) {
-        if (!is.double(sp)) {
-          storage.mode(sp) <- "double"
-        }
-        if (nrow(sp) > 1L && isTRUE(is.unsorted(sp[, 1L]))) {
-          sp <- sp[order(sp[, 1L]), , drop = FALSE]
-        }
-        sp
-      }
-    )
-  }
 
-  valid_lib_idx <- which(lib_valid & is.finite(lib_precursors_used))
+  valid_lib_idx <- which(is.finite(lib_precursors_used))
   lib_prec_ord <- valid_lib_idx[order(lib_precursors_used[valid_lib_idx])]
   lib_precursors_sorted_vals <- lib_precursors_used[lib_prec_ord]
   lib_precursors_sorted_idx <- lib_prec_ord
@@ -177,8 +158,7 @@ calculate_entropy_and_similarity <- function(
     n_queries = n_queries,
     n_lib = n_lib,
     dalton = dalton,
-    ppm = ppm,
-    valid_lib_indices = which(lib_valid)
+    ppm = ppm
   )
   batch_lib_precursors <- if (use_gnps_batch && !use_precursor) {
     rep.int(NA_real_, n_lib)
@@ -220,19 +200,6 @@ calculate_entropy_and_similarity <- function(
       current_id <- query_ids[spectrum_idx]
 
       if (use_gnps_batch) {
-        if (!is.double(current_spectrum)) {
-          storage.mode(current_spectrum) <- "double"
-        }
-        if (
-          nrow(current_spectrum) > 1L &&
-            isTRUE(is.unsorted(current_spectrum[, 1L]))
-        ) {
-          current_spectrum <- current_spectrum[
-            order(current_spectrum[, 1L]),
-            ,
-            drop = FALSE
-          ]
-        }
         return(.score_query_gnps_batch(
           current_spectrum = current_spectrum,
           current_precursor = current_precursor,
@@ -368,11 +335,10 @@ calculate_entropy_and_similarity <- function(
   n_queries,
   n_lib,
   dalton,
-  ppm,
-  valid_lib_indices = seq_len(n_lib)
+  ppm
 ) {
   if (approx) {
-    return(list(all_lib_indices = valid_lib_indices))
+    return(list(all_lib_indices = seq_len(n_lib)))
   }
   low_vals_all <- pmin(
     query_precursors_used - dalton,
@@ -409,6 +375,17 @@ calculate_entropy_and_similarity <- function(
 }
 
 #' @noRd
+.normalize_spectrum_for_c <- function(sp) {
+  if (!is.double(sp)) {
+    storage.mode(sp) <- "double"
+  }
+  if (nrow(sp) > 1L && isTRUE(is.unsorted(sp[, 1L]))) {
+    sp <- sp[order(sp[, 1L]), , drop = FALSE]
+  }
+  sp
+}
+
+#' @noRd
 .format_similarity_hits <- function(
   current_id,
   current_precursor,
@@ -423,17 +400,23 @@ calculate_entropy_and_similarity <- function(
     return(NULL)
   }
   n_v <- length(valid_indices)
+  fwd_out <- if (is.null(scores_forward)) {
+    rep.int(NA_real_, n_v)
+  } else {
+    as.numeric(scores_forward[valid_indices])
+  }
+  rev_out <- if (is.null(scores_reverse)) {
+    rep.int(NA_real_, n_v)
+  } else {
+    as.numeric(scores_reverse[valid_indices])
+  }
   list(
     feature_id = rep(current_id, n_v),
     precursorMz = rep.int(current_precursor, n_v),
     lib_pos = lib_indices_sub[valid_indices],
     candidate_score_similarity = as.numeric(scores[valid_indices]),
-    candidate_score_similarity_forward = as.numeric(
-      scores_forward[valid_indices]
-    ),
-    candidate_score_similarity_reverse = as.numeric(
-      scores_reverse[valid_indices]
-    ),
+    candidate_score_similarity_forward = fwd_out,
+    candidate_score_similarity_reverse = rev_out,
     candidate_count_similarity_peaks_matched = as.integer(
       matched_counts[valid_indices]
     )
@@ -483,15 +466,25 @@ calculate_entropy_and_similarity <- function(
   if (!is.null(batch_result) && is.matrix(batch_result)) {
     scores_col <- batch_result[, 1L]
     valid_indices <- which(!is.na(scores_col) & scores_col >= threshold)
+    if (threshold == 0 && length(valid_indices) > 0L) {
+      valid_indices <- valid_indices[vapply(
+        lib_indices_sub[valid_indices],
+        function(idx) nrow(lib_spectra[[idx]]) > 0L,
+        logical(1L)
+      )]
+    }
+    if (length(valid_indices) == 0L) {
+      return(NULL)
+    }
     fwd_col <- if (isTRUE(compute_forward_reverse)) {
       batch_result[, 3L]
     } else {
-      rep.int(NA_real_, length(scores_col))
+      NULL
     }
     rev_col <- if (isTRUE(compute_forward_reverse)) {
       batch_result[, 4L]
     } else {
-      rep.int(NA_real_, length(scores_col))
+      NULL
     }
     return(.format_similarity_hits(
       current_id = current_id,
@@ -505,6 +498,7 @@ calculate_entropy_and_similarity <- function(
     ))
   }
 
+  q_sp <- .normalize_spectrum_for_c(current_spectrum)
   fallback_mat <- vapply(
     seq_along(lib_indices_sub),
     function(pos_idx) {
@@ -517,9 +511,10 @@ calculate_entropy_and_similarity <- function(
       ) {
         return(c(NA_real_, 0, NA_real_, NA_real_))
       }
+      lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
       res <- gnps_chain_dp_wrapper(
-        current_spectrum,
-        lib_spectrum,
+        q_sp,
+        lib_sp,
         q_prec,
         lib_precursors[[lib_idx]],
         dalton,
@@ -613,21 +608,11 @@ calculate_entropy_and_similarity <- function(
       mc_val <- .count_matched_peaks(q_mz, lib_mz_sorted, dalton, ppm)
 
       if (compute_forward_reverse) {
-        fwd_rev_q_prec <- if (method == "cosine") {
-          NA_real_
-        } else {
-          current_ion_precursor
-        }
-        fwd_rev_t_prec <- if (method == "cosine") {
-          NA_real_
-        } else {
-          target_ion_precursor
-        }
         fwd_rev <- gnps_chain_dp_wrapper(
           current_spectrum,
           lib_spectrum,
-          fwd_rev_q_prec,
-          fwd_rev_t_prec,
+          current_ion_precursor,
+          target_ion_precursor,
           dalton,
           ppm,
           matchedPeaksCount = TRUE
