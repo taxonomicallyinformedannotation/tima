@@ -321,12 +321,8 @@
   ]
   u_f2 <- unique(f2)
   u_ik2 <- unique(ik2)
-  f2_id <- if (anyNA(u_f2)) match(f2, u_f2) else fastmatch::fmatch(f2, u_f2)
-  ik2_id <- if (anyNA(u_ik2)) {
-    match(ik2, u_ik2)
-  } else {
-    fastmatch::fmatch(ik2, u_ik2)
-  }
+  f2_id <- .fast_match(f2, u_f2)
+  ik2_id <- .fast_match(ik2, u_ik2)
   n_ik2 <- max(1L, length(u_ik2))
   k2 <- as.double(f2_id - 1L) * n_ik2 + ik2_id
   keep2_mask <- !duplicated(k2)

@@ -366,3 +366,19 @@ test_that("test-select_sirius_columns_spectral maps analog hits", {
   expect_equal(nrow(res_spec_edge), 1L)
   expect_equal(res_spec_edge$candidate_library, "SIRIUS spectral (analog)")
 })
+
+test_that("test-select_sirius_columns_spectral maps SIRIUS v5 id column", {
+  df_v5 <- tidytable::tidytable(
+    id = "sirius_v5_F9",
+    analogHit = "false",
+    similarity = "0.88",
+    sharedPeaks = "12",
+    referenceAdduct = "[M+H]+",
+    referenceSmiles = "CCO",
+    ionMass = "47.049",
+    referencePrecursorMz = "47.049"
+  )
+  res_v5 <- select_sirius_columns_spectral(df_v5, sirius_version = "5")
+  expect_identical(res_v5$feature_id[[1L]], "F9")
+  expect_identical(res_v5$candidate_library[[1L]], "SIRIUS spectral")
+})

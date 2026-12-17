@@ -601,17 +601,10 @@ weight_annotations <- function(
       !anyDuplicated(taxa_table$feature_id)
   ) {
     annotation_table_taxed <- annotation_table
-    m_tax <- if (
-      anyNA(taxa_table$feature_id) ||
-        anyNA(annotation_table_taxed$feature_id)
-    ) {
-      match(annotation_table_taxed$feature_id, taxa_table$feature_id)
-    } else {
-      fastmatch::fmatch(
-        annotation_table_taxed$feature_id,
-        taxa_table$feature_id
-      )
-    }
+    m_tax <- .fast_match(
+      annotation_table_taxed$feature_id,
+      taxa_table$feature_id
+    )
     data.table::set(
       annotation_table_taxed,
       j = taxa_new_cols,

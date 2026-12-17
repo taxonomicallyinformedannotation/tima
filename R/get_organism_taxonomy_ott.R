@@ -521,7 +521,7 @@ get_organism_taxonomy_ott <- function(
     first_ro <- !duplicated(lin_ro)
     rk_mat[lin_ro[first_ro]] <- otl_sub_name[ok_ro[first_ro]]
   }
-  ott_u_id <- if (n_uo > 0L) fastmatch::fmatch(ott_vec, u_otts) else integer(0L)
+  ott_u_id <- fastmatch::fmatch(ott_vec, u_otts)
   rk_cols <- lapply(seq_len(n_rk), function(j) rk_mat[ott_u_id, j])
   names(rk_cols) <- names(target_ranks)
 

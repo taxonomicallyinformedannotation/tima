@@ -786,3 +786,85 @@ test_that("filter_modifier_edges_by_assigned_adducts keeps edges when endpoint a
   expect_equal(nrow(out$cluster_edges), 1L)
   expect_equal(nrow(out$loss_edges), 1L)
 })
+
+test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos and neg modes and resolves neg-mode modifier ambiguities", {
+  M_test <- 200.1
+  for (mode in c("pos", "neg")) {
+    ad_base <- if (mode == "pos") "[M+H]+" else "[M-H]-"
+    ad_mod <- if (mode == "pos") "[M+H2O+H]+" else "[M+H2O-H]-"
+    ion_tables <- build_annotate_masses_ion_tables(
+      adducts_list = list(pos = c("H1", "Na1"), neg = c("H1")),
+      clusters_list = list(pos = "H2O", neg = "H2O"),
+      solvents_list = list(pos = character(0), neg = character(0)),
+      neutral_losses_list = character(0),
+      ms_mode = mode
+    )
+    mz1 <- as.numeric(calculate_mz_from_mass(M_test, ad_base))
+    mz2 <- as.numeric(calculate_mz_from_mass(M_test, ad_mod))
+    ft <- tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      rt = c(1.0, 1.0),
+      rt_min = c(0.95, 0.95),
+      rt_max = c(1.05, 1.05),
+      mz = c(mz1, mz2),
+      sample = c("S1", "S1")
+    )
+    pairs <- build_feature_pairs_within_rt(
+      df_rt_tol = ft,
+      df_fea_min = ft,
+      tolerance_ppm = 10,
+      tolerance_dalton = 0.01
+    )
+    res <- discover_annotate_masses_edge_sets(
+      pairs = pairs,
+      features_table = ft,
+      transition_tables = list(
+        adduct_diffs = ion_tables$adduct_diffs,
+        cluster_transitions = ion_tables$cluster_transitions,
+        loss_transitions = ion_tables$loss_transitions
+      ),
+      adducts = ion_tables$adducts,
+      evidence_seed_adducts = unique(c(
+        ion_tables$evidence_seed_adducts,
+        ad_mod
+      )),
+      clusters = ion_tables$clusters,
+      neutral_losses_list = character(0),
+      ms_mode = mode,
+      tolerance_ppm = 10,
+      tolerance_rt = 0.05,
+      tolerance_dalton = 0.01,
+      exact_masses = M_test
+    )
+    expect_equal(nrow(res$cluster_edges), 1L)
+    expect_equal(nrow(res$evidence_signal$hypotheses), 2L)
+  }
+
+  c_edg <- tidytable::tidytable(
+    feature_id = "F1",
+    cluster = "H2O",
+    mass = 18.01056,
+    feature_id_dest = "F2"
+  )
+  l_edg <- tidytable::tidytable(
+    feature_id = "F1",
+    loss = "H2O",
+    mass = 18.01056,
+    feature_id_dest = "F2"
+  )
+  hyps <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M-H]-", "[M+H2O-H]-"),
+    source = c("pair", "pair"),
+    candidate_adduct_origin = c("supported", "supported"),
+    adduct_support = c(2L, 2L)
+  )
+  res_neg <- .resolve_modifier_edges_by_pair_hypotheses(
+    cluster_edges = c_edg,
+    loss_edges = l_edg,
+    node_hypotheses = hyps,
+    ms_mode = "neg"
+  )
+  expect_identical(res_neg$n_loss_dropped, 1L)
+  expect_identical(res_neg$n_cluster_dropped, 0L)
+})

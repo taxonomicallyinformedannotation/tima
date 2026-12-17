@@ -295,7 +295,7 @@ build_evidence_supported_hypotheses <- function(
     f_ord <- f_idx_vec[ord_cap]
     a_ord <- a_idx_vec[ord_cap]
     n_h <- length(f_ord)
-    new_f <- if (n_h > 1L) c(TRUE, f_ord[-1L] != f_ord[-n_h]) else TRUE
+    new_f <- c(TRUE, f_ord[-1L] != f_ord[-n_h])
     rank_v <- seq_len(n_h) - cummax(ifelse(new_f, seq_len(n_h), 0L)) + 1L
     keep_cap <- ord_cap[rank_v <= cap_eff | a_ord %in% baseline_idx]
     f_idx_vec <- f_idx_vec[keep_cap]
@@ -467,7 +467,7 @@ build_evidence_supported_hypotheses <- function(
   )
   log_debug(
     "Mass clustering: %d clusters in %.2fs",
-    if (length(mc_v) > 0L) mc_v[length(mc_v)] else 0L,
+    mc_v[length(mc_v)],
     as.numeric(Sys.time() - t_mc, units = "secs")
   )
 
@@ -497,7 +497,7 @@ build_evidence_supported_hypotheses <- function(
   cs_step <- cumsum(step_rt)
   grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
   rt_cl <- cs_step - grp_base + 1L
-  n_clusters <- if (n_h > 0L) cs_step[n_h] else 0L
+  n_clusters <- cs_step[n_h]
   cid <- cs_step
   log_debug(
     "RT clustering: %d evidence clusters in %.2fs",

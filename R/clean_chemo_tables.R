@@ -78,7 +78,7 @@ build_mini_taxonomy_table <- function(
     u_trim[
       u_trim %in% c("", "notClassified", "empty", "N/A", "null")
     ] <- NA_character_
-    idx <- if (anyNA(u)) match(x_chr, u) else fastmatch::fmatch(x_chr, u)
+    idx <- .fast_match(x_chr, u)
     u_trim[idx]
   }
 

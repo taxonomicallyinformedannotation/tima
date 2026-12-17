@@ -6,7 +6,7 @@
   }
   u <- unique(x)
   u_chr <- as.character(u)
-  m <- if (anyNA(u)) match(x, u) else fastmatch::fmatch(x, u)
+  m <- .fast_match(x, u)
   u_chr[m]
 }
 

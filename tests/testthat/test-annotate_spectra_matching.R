@@ -1216,3 +1216,26 @@ test_that("finalize_results deduplicates by exact 4-key group across adducts, NA
     "s5"
   )
 })
+
+test_that("log_library_stats filters partial NA structure IDs when no fallback column exists", {
+  sp_partial <- Spectra::Spectra(data.frame(
+    precursorMz = c(100, 101, 102),
+    library = c("LibA", "LibA", "LibB"),
+    smiles_no_stereo = c("CCO", NA_character_, NA_character_),
+    mz = I(list(50, 50, 50)),
+    intensity = I(list(10, 10, 10))
+  ))
+
+  rec <- new.env(parent = emptyenv())
+  rec$msg <- NULL
+  local_mocked_bindings(
+    log_info = function(fmt, ...) {
+      rec$msg <- sprintf(fmt, ...)
+      invisible(NULL)
+    }
+  )
+
+  expect_null(log_library_stats(sp_partial))
+  expect_match(rec$msg, "LibA\\s+2\\s+1")
+  expect_match(rec$msg, "LibB\\s+1\\s+0")
+})

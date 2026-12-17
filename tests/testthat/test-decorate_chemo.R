@@ -162,3 +162,15 @@ test_that("decorate_chemo cascades ClassyFire and NPClassifier filters independe
     df_no_sub
   )
 })
+
+test_that("decorate_chemo coerces non-double score_chemical columns", {
+  df_int <- tidytable::tidytable(
+    feature_id = c("FT1", "FT2"),
+    score_chemical = c(1L, 0L),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
+    feature_pred_tax_cla_01kin_val = c("Organic", "Organic"),
+    feature_pred_tax_npc_01pat_val = c("Path1", "Path1")
+  )
+  res <- call_decorate_chemo(df_int, .score_all = 0.5)
+  expect_identical(res, df_int)
+})

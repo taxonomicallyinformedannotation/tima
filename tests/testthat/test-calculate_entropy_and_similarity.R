@@ -843,3 +843,16 @@ test_that("entropy mode skips empty/invalid library entries and GNPS fallback no
   )
   expect_true(all(is.na(out_empty_lib$feature_id)))
 })
+
+test_that(".format_similarity_hits returns NULL when valid_indices is empty", {
+  expect_null(.format_similarity_hits(
+    current_id = "1",
+    current_precursor = 100.0,
+    lib_indices_sub = 1:3,
+    valid_indices = integer(0L),
+    scores = c(0.1, 0.2, 0.3),
+    scores_forward = NULL,
+    scores_reverse = NULL,
+    matched_counts = c(0L, 0L, 0L)
+  ))
+})

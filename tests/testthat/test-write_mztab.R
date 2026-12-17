@@ -1836,3 +1836,10 @@ test_that(".mztab_write_edges_comments covers empty, passthrough, large, and esc
   )
   expect_identical(sum(startsWith(big, "COM\tTIMA edge\t{")), 501L)
 })
+
+test_that("write_mztab rejects empty character input path cleanly", {
+  expect_error(
+    write_mztab(input = character(0), output = withr::local_tempfile()),
+    regexp = "."
+  )
+})

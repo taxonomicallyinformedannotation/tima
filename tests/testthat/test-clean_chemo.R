@@ -1233,3 +1233,15 @@ test_that("build_mini_taxonomy_table predicted label beats low-scoring structure
   expect_false(is.na(out$score_classyfire[[1L]]))
   expect_false(is.na(out$score_npclassifier[[1L]]))
 })
+
+test_that("build_mini_taxonomy_table coerces factor taxonomy columns", {
+  df_fac <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "IK1",
+    candidate_structure_tax_cla_01kin = factor("Organic"),
+    candidate_structure_tax_npc_01pat = factor("Alkaloids")
+  )
+  out <- call_build_mini_taxonomy(df_fac)
+  expect_identical(out$label_classyfire[[1L]], "Organic")
+  expect_identical(out$label_npclassifier[[1L]], "Alkaloids")
+})

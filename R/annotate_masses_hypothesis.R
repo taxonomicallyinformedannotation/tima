@@ -68,7 +68,7 @@ match_pairs_to_mass_diffs <- function(pairs, diffs, diff_col) {
 .fast_group_median <- function(vals, groups) {
   n <- length(vals)
   u_g <- unique(groups)
-  g_id <- if (anyNA(u_g)) match(groups, u_g) else fastmatch::fmatch(groups, u_g)
+  g_id <- .fast_match(groups, u_g)
   ord <- order(g_id, vals, method = "radix")
   g_sorted <- g_id[ord]
   v_sorted <- vals[ord]

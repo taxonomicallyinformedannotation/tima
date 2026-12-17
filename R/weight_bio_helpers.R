@@ -287,7 +287,7 @@
   sample_tax_distinct <- if ("feature_id" %in% names(annotation_table_taxed)) {
     f_col <- annotation_table_taxed$feature_id
     u_f <- unique(f_col)
-    f_id <- if (anyNA(u_f)) match(f_col, u_f) else fastmatch::fmatch(f_col, u_f)
+    f_id <- .fast_match(f_col, u_f)
     first_f <- which(!duplicated(f_id))
     .fast_distinct_with_key_guard(
       tidytable::as_tidytable(as.list(annotation_table_taxed)[samp_cols])[

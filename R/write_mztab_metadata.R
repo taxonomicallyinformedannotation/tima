@@ -227,11 +227,7 @@
   meta <- .mztab_meta_add(meta, "description", .mztab_escape(description))
   meta <- .mztab_meta_add(meta, "uri[1]", defaults[["uri[1]"]])
 
-  ord <- if (is.null(meta$order)) {
-    character(0)
-  } else {
-    unlist(meta$order, use.names = FALSE)
-  }
+  ord <- unlist(meta$order, use.names = FALSE)
   cv_label_keys <- grep("^cv\\[\\d+\\]-label$", ord, value = TRUE, perl = TRUE)
   existing_cv_labels <- if (length(cv_label_keys) > 0L) {
     vapply(

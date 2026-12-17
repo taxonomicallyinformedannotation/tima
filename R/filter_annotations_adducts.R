@@ -429,15 +429,13 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
   if (length(dedup_cols) > 0L && nrow(out) > 1L) {
     c1 <- out[[dedup_cols[[1L]]]]
     u1 <- unique(c1)
-    comp_key <- as.double(
-      (if (anyNA(u1)) match(c1, u1) else fastmatch::fmatch(c1, u1)) - 1L
-    )
+    comp_key <- as.double(.fast_match(c1, u1) - 1L)
     if (length(dedup_cols) >= 2L) {
       comp_key <- Reduce(
         function(cur_k, k_i) {
           ck <- out[[dedup_cols[[k_i]]]]
           uk <- unique(ck)
-          idk <- if (anyNA(uk)) match(ck, uk) else fastmatch::fmatch(ck, uk)
+          idk <- .fast_match(ck, uk)
           cur_k * (length(uk) + 1L) + (idk - 1L)
         },
         2:length(dedup_cols),

@@ -206,3 +206,13 @@ test_that("decorate_bio formats optional domain and sub-rank biological levels",
     logged
   ))
 })
+
+test_that("decorate_bio coerces non-double score_biological columns", {
+  df_int <- tidytable::tidytable(
+    feature_id = c("FT1", "FT2"),
+    score_biological = c(1L, 0L),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2")
+  )
+  res <- call_decorate_bio(df_int, .score_all = 0.5)
+  expect_identical(res, df_int)
+})

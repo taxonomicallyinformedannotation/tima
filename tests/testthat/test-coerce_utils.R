@@ -145,3 +145,22 @@ test_that(".parse_integer_vector handles integer/numeric inputs, overflow, and m
     "^Invalid integer value\\(s\\): abc$"
   )
 })
+
+test_that(".fast_match matches base::match semantics across vectors, NAs, and factors", {
+  expect_identical(
+    .fast_match(c("a", "b", "c"), c("b", "a")),
+    c(2L, 1L, NA_integer_)
+  )
+  expect_identical(
+    .fast_match(c("a", NA_character_, "b"), c("b", NA_character_)),
+    match(c("a", NA_character_, "b"), c("b", NA_character_))
+  )
+  expect_identical(
+    .fast_match(c(1L, NA_integer_, 2L), c(2L, 1L)),
+    c(2L, NA_integer_, 1L)
+  )
+  fx <- factor(c("b", "a", "c"))
+  ft <- factor(c("a", "b"))
+  expect_identical(.fast_match(fx, ft), match(fx, ft))
+  expect_identical(.fast_match(c("a", "b"), ft), match(c("a", "b"), ft))
+})
