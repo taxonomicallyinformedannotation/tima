@@ -691,7 +691,7 @@ test_that(".count_matched_peaks includes exact lower and upper tolerance boundar
     ),
     1L
   )
-  # Multiple queries hitting same library spectra exercise cached sorted m/z env
+  # Multiple queries hitting same library spectra with entropy exercise cached sorted m/z env
   out_pair <- calculate_entropy_and_similarity(
     lib_ids = c(10L, 20L),
     lib_precursors = c(61.0, 61.0),
@@ -702,11 +702,88 @@ test_that(".count_matched_peaks includes exact lower and upper tolerance boundar
     query_ids = c(1L, 2L),
     query_precursors = c(61.0, 61.0),
     query_spectra = list(sp_acetic, sp_acetic),
-    method = "cosine",
+    method = "entropy",
     dalton = 0.01,
     ppm = 10,
     threshold = 0.5,
     approx = FALSE
   )
   expect_true(all(out_pair$candidate_count_similarity_peaks_matched == 2L))
+})
+
+test_that("cosine and gnps use C batch regardless of compute_forward_reverse and pre-sort inputs", {
+  sp_unsorted_int <- matrix(c(60L, 45L, 7L, 3L), ncol = 2L)
+  out_cos_fr <- calculate_entropy_and_similarity(
+    lib_ids = c(10L, 20L),
+    lib_precursors = c(61.0, 100.0),
+    lib_spectra = list(sp_unsorted_int, sp_propane),
+    query_ids = c(1L, 2L),
+    query_precursors = c(61.0, 61.0),
+    query_spectra = list(sp_acetic, matrix(numeric(0L), ncol = 2L)),
+    method = "cosine",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = FALSE,
+    compute_forward_reverse = TRUE
+  )
+  expect_identical(nrow(out_cos_fr), 1L)
+  expect_equal(
+    out_cos_fr$candidate_score_similarity[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    out_cos_fr$candidate_score_similarity_forward[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_identical(
+    out_cos_fr$candidate_count_similarity_peaks_matched[[1L]],
+    2L
+  )
+
+  out_cos_nofr <- calculate_entropy_and_similarity(
+    lib_ids = 10L,
+    lib_precursors = 61.0,
+    lib_spectra = list(sp_acetic),
+    query_ids = 1L,
+    query_precursors = 61.0,
+    query_spectra = list(sp_acetic),
+    method = "cosine",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE,
+    compute_forward_reverse = FALSE
+  )
+  expect_equal(
+    out_cos_nofr$candidate_score_similarity[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_true(is.na(out_cos_nofr$candidate_score_similarity_forward[[1L]]))
+  expect_true(is.na(out_cos_nofr$candidate_score_similarity_reverse[[1L]]))
+
+  out_gnps_nofr <- calculate_entropy_and_similarity(
+    lib_ids = 10L,
+    lib_precursors = 30.05,
+    lib_spectra = list(sp_ethane),
+    query_ids = 1L,
+    query_precursors = 30.05,
+    query_spectra = list(sp_ethane),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE,
+    compute_forward_reverse = FALSE
+  )
+  expect_equal(
+    out_gnps_nofr$candidate_score_similarity[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+  expect_true(is.na(out_gnps_nofr$candidate_score_similarity_forward[[1L]]))
+  expect_true(is.na(out_gnps_nofr$candidate_score_similarity_reverse[[1L]]))
 })

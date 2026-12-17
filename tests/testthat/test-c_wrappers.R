@@ -1005,3 +1005,151 @@ test_that("sparse_bipartite_max_weight_wrapper handles edges, errors, and matche
     }
   })
 })
+
+test_that("gnps_chain_dp_batch_wrapper y_idx matches full batch without list slicing", {
+  q <- cbind(mz = c(100.0, 150.0, 200.0), intensity = c(100.0, 60.0, 40.0))
+  libs <- list(
+    cbind(mz = c(100.002, 150.001, 250.0), intensity = c(90.0, 55.0, 30.0)),
+    cbind(mz = c(120.001, 170.002), intensity = c(80.0, 50.0)),
+    cbind(mz = c(100.0, 120.0, 150.0), intensity = c(50.0, 80.0, 40.0)),
+    matrix(numeric(0), ncol = 2L)
+  )
+  lib_pre <- c(300.0, 320.0, 320.0, 300.0)
+  full <- gnps_chain_dp_batch_wrapper(
+    x = q,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10
+  )
+
+  sub_idx <- c(3L, 1L, 4L)
+  sub <- gnps_chain_dp_batch_wrapper(
+    x = q,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10,
+    y_idx = sub_idx
+  )
+  expect_equal(sub, full[sub_idx, , drop = FALSE], tolerance = 1e-15)
+
+  empty_sub <- gnps_chain_dp_batch_wrapper(
+    x = q,
+    xPrecursorMz = 300.0,
+    y_list = libs,
+    yPrecursorMz = lib_pre,
+    tolerance = 0.01,
+    ppm = 10,
+    y_idx = integer(0L)
+  )
+  expect_identical(dim(empty_sub), c(0L, 4L))
+
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      x = q,
+      xPrecursorMz = 300.0,
+      y_list = libs,
+      yPrecursorMz = lib_pre,
+      tolerance = 0.01,
+      ppm = 10,
+      y_idx = c(1L, 5L)
+    ),
+    "out of range"
+  )
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      x = q,
+      xPrecursorMz = 300.0,
+      y_list = libs,
+      yPrecursorMz = lib_pre,
+      tolerance = 0.01,
+      ppm = 10,
+      y_idx = NA_integer_
+    ),
+    "out of range"
+  )
+})
+
+test_that("gnps_chain_dp_all_pairs_wrapper matches pairwise C scoring across modes and edge cases", {
+  sp_set <- list(
+    cbind(mz = c(100.0, 150.0, 200.0), intensity = c(100.0, 60.0, 40.0)),
+    cbind(mz = c(100.002, 150.001, 250.0), intensity = c(90.0, 55.0, 30.0)),
+    cbind(mz = c(120.001, 170.002), intensity = c(80.0, 50.0)),
+    matrix(numeric(0), ncol = 2L),
+    cbind(mz = c(100.0, 120.0, 150.0), intensity = c(50.0, 80.0, 40.0))
+  )
+  precs <- c(300.0, 300.0, 320.0, 300.0, 320.0)
+
+  # < 2 spectra
+  res_zero <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = list(),
+    xPrecursorMz = numeric(0L),
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_identical(length(res_zero$feature_id), 0L)
+  expect_identical(sum(res_zero$bin_counts), 0)
+
+  res_one <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = sp_set[1L],
+    xPrecursorMz = NULL,
+    tolerance = 0.01,
+    ppm = 10
+  )
+  expect_identical(length(res_one$feature_id), 0L)
+
+  # Full upper triangle without filters in GNPS and cosine (NULL precursor) modes
+  for (use_gnps in c(TRUE, FALSE)) {
+    ap <- gnps_chain_dp_all_pairs_wrapper(
+      x_list = sp_set,
+      xPrecursorMz = if (use_gnps) precs else NULL,
+      tolerance = 0.01,
+      ppm = 10,
+      threshold = NULL,
+      matched_peaks = NULL
+    )
+    expect_identical(length(ap$feature_id), 10L)
+    expect_true(all(ap$feature_id < ap$target_id))
+    expect_identical(
+      order(ap$feature_id, ap$target_id),
+      seq_along(ap$feature_id)
+    )
+    expect_identical(sum(ap$bin_counts), 10)
+
+    k <- 1L
+    for (i in seq_len(4L)) {
+      for (j in (i + 1L):5L) {
+        ref <- gnps_chain_dp_wrapper(
+          x = sp_set[[i]],
+          y = sp_set[[j]],
+          xPrecursorMz = if (use_gnps) precs[[i]] else NA_real_,
+          yPrecursorMz = if (use_gnps) precs[[j]] else NA_real_,
+          tolerance = 0.01,
+          ppm = 10,
+          matchedPeaksCount = TRUE
+        )
+        expect_identical(ap$feature_id[[k]], i)
+        expect_identical(ap$target_id[[k]], j)
+        expect_equal(ap$score[[k]], ref[[1L]], tolerance = 1e-14)
+        expect_identical(ap$matched_peaks[[k]], as.integer(ref[[2L]]))
+        k <- k + 1L
+      }
+    }
+  }
+
+  # Filtering by threshold & matched_peaks retains bin_counts over all pairs
+  ap_filt <- gnps_chain_dp_all_pairs_wrapper(
+    x_list = sp_set,
+    xPrecursorMz = precs,
+    tolerance = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    matched_peaks = 2L
+  )
+  expect_identical(sum(ap_filt$bin_counts), 10)
+  expect_true(all(ap_filt$score >= 0.5))
+  expect_true(all(ap_filt$matched_peaks >= 2L))
+})

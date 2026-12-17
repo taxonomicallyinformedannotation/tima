@@ -1140,3 +1140,79 @@ test_that("resolve_ms1_query_adduct_map, compute_similarity_safe, and finalize_r
   )
   expect_identical(nrow(zero_rows_suppressed), 0L)
 })
+
+test_that("finalize_results deduplicates by exact 4-key group across adducts, NA keys, and 1-row inputs", {
+  meta <- tidytable::tidytable(
+    target_id = c(1L, 2L, 3L, 4L, 5L),
+    target_adduct = c("[M+Na]+", "[M+H]+", "[M+Na]+", "[M+H]+", "[M+H]+"),
+    target_library = c("Lib1", "Lib1", "Lib1", NA_character_, NA_character_),
+    target_spectrum_id = c("s1", "s2", "s3", "s4", "s5"),
+    target_smiles = c("CCO", "CCO", "CCO", NA_character_, NA_character_),
+    target_smiles_no_stereo = c(
+      "CCO",
+      "CCO",
+      "CCO",
+      NA_character_,
+      NA_character_
+    ),
+    target_name = c("A", "A", "A", "B", "B"),
+    target_precursorMz = c(100, 100, 122, 150, 150),
+    target_neutral_mass = c(99, 99, 99, 149, 149)
+  )
+
+  # Single-row fast path (n_sim == 1L)
+  out_one <- finalize_results(
+    df_sim = tidytable::tidytable(
+      feature_id = "F1",
+      target_id = 1L,
+      precursorMz = 100,
+      candidate_spectrum_entropy = 0.5,
+      candidate_score_similarity = 0.8,
+      candidate_count_similarity_peaks_matched = 3L,
+      .similarity_space = "precursor_mz"
+    ),
+    meta = meta,
+    query_meta = tidytable::tidytable(
+      feature_id = "F1",
+      query_adduct = "[M+H]+",
+      query_precursorMz = 100,
+      query_neutral_mass = 99
+    )
+  )
+  expect_identical(nrow(out_one), 1L)
+  expect_identical(out_one$candidate_spectrum_id[[1L]], "s1")
+
+  # Same (F1, Lib1, CCO) across two distinct query adducts must retain both,
+  # while duplicate hits within the same 4-key group keep highest score / best mode_rank;
+  # NA library + NA SMILES group also deduplicates cleanly.
+  df_sim <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    target_id = c(1L, 2L, 3L, 4L, 5L),
+    precursorMz = c(100, 100, 122, 150, 150),
+    candidate_spectrum_entropy = rep(0.5, 5L),
+    candidate_score_similarity = c(0.9, 0.9, 0.7, 0.6, 0.85),
+    candidate_count_similarity_peaks_matched = rep(3L, 5L),
+    .similarity_space = c(
+      "neutral_M",
+      "precursor_mz",
+      "precursor_mz",
+      "precursor_mz",
+      "precursor_mz"
+    )
+  )
+  df_sim$query_adduct <- c(
+    "[M+H]+",
+    "[M+H]+",
+    "[M+Na]+",
+    NA_character_,
+    NA_character_
+  )
+  out_multi <- finalize_results(df_sim = df_sim, meta = meta, query_meta = NULL)
+  expect_identical(nrow(out_multi), 3L)
+  expect_true("s2" %in% out_multi$candidate_spectrum_id)
+  expect_true("s3" %in% out_multi$candidate_spectrum_id)
+  expect_identical(
+    out_multi$candidate_spectrum_id[out_multi$feature_id == "F2"],
+    "s5"
+  )
+})
