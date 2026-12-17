@@ -1004,17 +1004,15 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
     withr::with_options(
       list(reticulate.uv_binary = NULL),
       {
-        win_uv <- normalizePath(
-          file.path(
-            tools::R_user_dir("reticulate", "cache"),
-            "uv",
-            "bin",
-            "uv.exe"
-          ),
-          mustWork = FALSE
+        win_uv <- file.path(
+          tools::R_user_dir("reticulate", "cache"),
+          "uv",
+          "bin",
+          "uv.exe"
         )
         dir.create(dirname(win_uv), recursive = TRUE, showWarnings = FALSE)
         file.create(win_uv)
+        win_uv <- normalizePath(win_uv, mustWork = TRUE)
         expect_identical(
           as.character(resolve_uv_binary(os_type = "windows")),
           win_uv
