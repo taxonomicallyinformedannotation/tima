@@ -108,15 +108,16 @@
  *   Step 2 - shifted match  [O(n+m)] - same thing on x+pdiff vs y,
  *            skipped entirely if the precursor difference is within
  *            measurement noise (no real neutral loss to look for)
- *   Step 3 - scoring        [O(n) typical, O(n + k^3) worst]
- *            no conflicts (~99% of real pairs): greedy max(direct,shifted)
+ *   Step 3 - scoring        [O(n+m) exact]
+ *            no conflicts (~99% of DDA pairs): greedy max(direct,shifted)
  *            per x-peak is the optimum over the matched pairs, since no
  *            y-peak is claimed twice.
- *            conflicts (~1%): a shifted match and a direct match land on
- *            the same y-peak. Score everything outside that cluster
- *            greedily (still safe), then solve the small (k~3-5) cluster
- *            exactly with the Hungarian algorithm - O(k^3) on a tiny
- *            matrix instead of O(n^3) on the whole thing.
+ *            conflicts: since direct and shifted passes are each 1-to-1
+ *            matchings, their union has max degree <= 2 and decomposes
+ *            into isolated pairs, alternating paths, and alternating even
+ *            cycles. Each non-trivial component is solved in O(k) by
+ *            dynamic programming on the path (or 2-case cycle DP), giving
+ *            O(n+m) total worst-case time instead of O(N^3) Hungarian.
  *
  * score(i,j) = sqrt(x_int[i])/sqrt(sum_x) * sqrt(y_int[j])/sqrt(sum_y)
  *
@@ -313,12 +314,11 @@ static SEXP make_result(double score, int matches,
  *
  * Every field grows (via scratch_ensure()) to the largest size requested
  * so far and is then reused across calls without being freed in between.
- * The conflict-cluster fields (x_dirty onward) only ever get touched on
- * the rare path where a shifted match collides with a direct match - see
- * score_matched() for details.
+ * The conflict-component fields (x_vis onward) only ever get touched when
+ * a shifted match collides with a direct match.
  */
 typedef struct {
-    int    *idx_buf;       /* dm_arr[nx] + sm_arr[nx] + bd_arr[ny] packed */
+    int    *idx_buf;       /* dm_arr[nx] + sm_arr[nx] + bd_arr[ny] + bs_arr[ny] */
     size_t  idx_buf_cap;
 
     double *x_tol;         /* tol + ppm*x_mz[i]*1e-6 + eps, per peak */
@@ -333,15 +333,19 @@ typedef struct {
     double *scaled_y;      /* sqrt(y_int[j]) * inv_sy */
     size_t  scaled_y_cap;
 
-    unsigned char *x_dirty;
-    size_t         x_dirty_cap;
+    unsigned char *x_vis;
+    size_t         x_vis_cap;
 
-    int    *xi_map, *xi_rmap, *yi_map, *yi_rmap;
-    size_t  xi_map_cap, xi_rmap_cap, yi_map_cap, yi_rmap_cap;
-    double *smat;
-    size_t  smat_cap;
-    char   *hbuf;
-    size_t  hbuf_cap;
+    int    *edge_x;
+    size_t  edge_x_cap;
+    int    *edge_y;
+    size_t  edge_y_cap;
+    double *edge_w;
+    size_t  edge_w_cap;
+    double *dp_buf;
+    size_t  dp_buf_cap;
+    unsigned char *dp_take;
+    size_t         dp_take_cap;
 } GnpsScratch;
 
 /** @brief The scratch instance itself - one per thread, see GNPS_TLS. */
@@ -430,8 +434,62 @@ static void solve_hungarian_max_square(const double *smat, int N,
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- * score_matched - the actual matching + scoring work. Same result as the
- * original for every input; see the file header for what changed and why.
+ * path / cycle chain-DP helpers for score_matched() conflict components
+ * ══════════════════════════════════════════════════════════════════════ */
+
+static double solve_path_dp_score(
+    const double *w, int len,
+    double *dp, unsigned char *take) {
+    if (len <= 0) {
+        dp[0] = 0.0;
+        return 0.0;
+    }
+    dp[0] = 0.0;
+    if (w[0] > 0.0) {
+        dp[1] = w[0];
+        take[0] = 1u;
+    } else {
+        dp[1] = 0.0;
+        take[0] = 0u;
+    }
+    for (int t = 1; t < len; t++) {
+        double skip = dp[t];
+        double pick = dp[t - 1] + w[t];
+        if (w[t] > 0.0 && pick > skip) {
+            dp[t + 1] = pick;
+            take[t] = 1u;
+        } else {
+            dp[t + 1] = skip;
+            take[t] = 0u;
+        }
+    }
+    return dp[len];
+}
+
+static void accumulate_path_dp(
+    const int *ex, const int *ey, const double *ew,
+    int offset, int len, const unsigned char *take,
+    const double *x_int, const double *y_int,
+    double *total, int *matched,
+    double *matched_xsum, double *matched_ysum) {
+    int t = len - 1;
+    while (t >= 0) {
+        if (take[t]) {
+            int idx = offset + t;
+            *total += ew[idx];
+            (*matched)++;
+            *matched_xsum += x_int[ex[idx]];
+            *matched_ysum += y_int[ey[idx]];
+            t -= 2;
+        } else {
+            t -= 1;
+        }
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * score_matched - the actual matching + scoring work. Exact O(n+m) chain-DP
+ * over disjoint paths and even cycles formed by direct + shifted matchings.
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -473,15 +531,15 @@ static double score_matched(
     GnpsScratch *sc = &g_scratch;
     const double eps_tol = sqrt(DBL_EPSILON);
 
-    size_t int_need = ((size_t) nx + (size_t) nx + (size_t) ny) * sizeof(int);
+    size_t int_need = ((size_t) nx * 2u + (size_t) ny * 2u) * sizeof(int);
     if (!scratch_ensure((void **) &sc->idx_buf, &sc->idx_buf_cap, int_need))
         return -1.0;
     int *dm_arr = sc->idx_buf;
     int *sm_arr = dm_arr + nx;
     int *bd_arr = sm_arr + nx;
-    memset(dm_arr, 0xFF, (size_t) nx * sizeof(int));
-    memset(sm_arr, 0xFF, (size_t) nx * sizeof(int));
-    memset(bd_arr, 0xFF, (size_t) ny * sizeof(int));
+    int *bs_arr = bd_arr + ny;
+    memset(dm_arr, 0xFF, (size_t) nx * 2u * sizeof(int));
+    memset(bd_arr, 0xFF, (size_t) ny * 2u * sizeof(int));
 
     /* per-peak tolerance, computed once instead of on every window check */
     const double *x_tol = pre_x_tol;
@@ -558,10 +616,15 @@ static double score_matched(
             }
             if (best_i >= 0 && sm_arr[best_i] < 0) {
                 sm_arr[best_i] = j;
+                bs_arr[j] = best_i;
             } else if (best_i >= 0) {
                 int prev_j = sm_arr[best_i];
                 double prev_d = fabs(shift_val[best_i] - y_mz[prev_j]);
-                if (best_d < prev_d) sm_arr[best_i] = j;
+                if (best_d < prev_d) {
+                    bs_arr[prev_j] = -1;
+                    sm_arr[best_i] = j;
+                    bs_arr[j] = best_i;
+                }
             }
         }
     }
@@ -614,117 +677,135 @@ static double score_matched(
             }
         }
     } else {
-        /* now that we know we need it, build the dirty bitset by redoing
-         * the same scan with marking turned on */
+        /* Decompose the union of direct (1-to-1) and shifted (1-to-1) matchings
+         * into isolated peaks, alternating paths, and alternating even cycles,
+         * solving each non-trivial component in O(L) with chain-DP. */
+        size_t max_edges = (size_t) nx * 2u;
         size_t x_bs = (size_t) (((unsigned) nx + 7u) >> 3);
-        if (!scratch_ensure((void **) &sc->x_dirty, &sc->x_dirty_cap, x_bs))
+        if (!scratch_ensure((void **) &sc->x_vis, &sc->x_vis_cap, x_bs))
             return -1.0;
-        unsigned char *x_dirty = sc->x_dirty;
-        memset(x_dirty, 0, x_bs);
+        if (!scratch_ensure((void **) &sc->edge_x, &sc->edge_x_cap, max_edges * sizeof(int)))
+            return -1.0;
+        if (!scratch_ensure((void **) &sc->edge_y, &sc->edge_y_cap, max_edges * sizeof(int)))
+            return -1.0;
+        if (!scratch_ensure((void **) &sc->edge_w, &sc->edge_w_cap, max_edges * sizeof(double)))
+            return -1.0;
+        if (!scratch_ensure((void **) &sc->dp_buf, &sc->dp_buf_cap, (max_edges + 1u) * sizeof(double)))
+            return -1.0;
+        if (!scratch_ensure((void **) &sc->dp_take, &sc->dp_take_cap, max_edges * sizeof(unsigned char)))
+            return -1.0;
 
+        unsigned char *x_vis = sc->x_vis;
+        memset(x_vis, 0, x_bs);
+        int *ex = sc->edge_x;
+        int *ey = sc->edge_y;
+        double *ew = sc->edge_w;
+        double *dp_buf = sc->dp_buf;
+        unsigned char *dp_take = sc->dp_take;
+
+        /* Drop any duplicate parallel edge (x[i], y) appearing in both passes. */
         for (int i = 0; i < nx; i++) {
-            int sj = sm_arr[i];
-            if (sj < 0) continue;
-            int k = bd_arr[sj];
-            if (k >= 0 && k != i) {
-                BS_SET(x_dirty, (unsigned)i);
-                BS_SET(x_dirty, (unsigned)k);
+            if (dm_arr[i] >= 0 && sm_arr[i] == dm_arr[i]) {
+                bs_arr[sm_arr[i]] = -1;
+                sm_arr[i] = -1;
             }
         }
 
-        /* clean peaks scored greedily, same as the no-conflict path */
         for (int i = 0; i < nx; i++) {
-            if (BS_TEST(x_dirty, (unsigned)i)) continue;
+            if (BS_TEST(x_vis, (unsigned)i)) continue;
             int dm = dm_arr[i], sm = sm_arr[i];
             if (dm < 0 && sm < 0) continue;
-            double ds = (dm >= 0) ? scaled_x[i] * scaled_y[dm] : 0.0;
-            double ss = (sm >= 0) ? scaled_x[i] * scaled_y[sm] : 0.0;
-            int use_direct = (dm >= 0) && (sm < 0 || ds >= ss);
-            double best_s = use_direct ? ds : ss;
-            int best_j = use_direct ? dm : sm;
-            if (best_s > 0.0) {
-                total += best_s;
-                matched_xsum += x_int[i];
-                matched_ysum += y_int[best_j];
-                matched++;
-            }
-        }
 
-        /* Hungarian on the dirty cluster only - all workspace reused */
-        if (!scratch_ensure((void **) &sc->xi_map, &sc->xi_map_cap, (size_t) nx * sizeof(int)))
-            return -1.0;
-        if (!scratch_ensure((void **) &sc->xi_rmap, &sc->xi_rmap_cap, (size_t) nx * sizeof(int)))
-            return -1.0;
-        int *xi_map = sc->xi_map, *xi_rmap = sc->xi_rmap;
-        memset(xi_map, 0xFF, (size_t) nx * sizeof(int));
-
-        int n_xm = 0, n_ym = 0;
-        for (int i = 0; i < nx; i++)
-            if (BS_TEST(x_dirty, (unsigned)i)) {
-                xi_rmap[n_xm] = i;
-                xi_map[i] = n_xm++;
+            /* Fast O(1) path for isolated components (neither y peak shared). */
+            if ((dm < 0 || bs_arr[dm] < 0) && (sm < 0 || bd_arr[sm] < 0)) {
+                BS_SET(x_vis, (unsigned)i);
+                double ds = (dm >= 0) ? scaled_x[i] * scaled_y[dm] : 0.0;
+                double ss = (sm >= 0) ? scaled_x[i] * scaled_y[sm] : 0.0;
+                int use_direct = (dm >= 0) && (sm < 0 || ds >= ss);
+                double best_s = use_direct ? ds : ss;
+                int best_j = use_direct ? dm : sm;
+                if (best_s > 0.0) {
+                    total += best_s;
+                    matched_xsum += x_int[i];
+                    matched_ysum += y_int[best_j];
+                    matched++;
+                }
+                continue;
             }
 
-        if (!scratch_ensure((void **) &sc->yi_map, &sc->yi_map_cap, (size_t) ny * sizeof(int)))
-            return -1.0;
-        if (!scratch_ensure((void **) &sc->yi_rmap, &sc->yi_rmap_cap, (size_t) ny * sizeof(int)))
-            return -1.0;
-        int *yi_map = sc->yi_map, *yi_rmap = sc->yi_rmap;
-        memset(yi_map, 0xFF, (size_t) ny * sizeof(int));
-
-        for (int i = 0; i < nx; i++) {
-            if (!BS_TEST(x_dirty, (unsigned)i)) continue;
-            if (dm_arr[i] >= 0 && yi_map[dm_arr[i]] < 0) {
-                yi_rmap[n_ym] = dm_arr[i];
-                yi_map[dm_arr[i]] = n_ym++;
+            /* Walk backward along (x <-bd- y <-S- x) to find path start or detect cycle. */
+            int is_cycle = 0;
+            int x_left = i;
+            for (;;) {
+                int sy = sm_arr[x_left];
+                if (sy < 0) break;
+                int x_prev = bd_arr[sy];
+                if (x_prev < 0) break;
+                if (x_prev == i) {
+                    is_cycle = 1;
+                    break;
+                }
+                x_left = x_prev;
             }
-            if (sm_arr[i] >= 0 && yi_map[sm_arr[i]] < 0) {
-                yi_rmap[n_ym] = sm_arr[i];
-                yi_map[sm_arr[i]] = n_ym++;
+
+            /* Walk forward along alternating D and S edges, collecting the component. */
+            int L = 0;
+            if (!is_cycle && sm_arr[x_left] >= 0) {
+                int sy0 = sm_arr[x_left];
+                ex[L] = x_left;
+                ey[L] = sy0;
+                ew[L] = scaled_x[x_left] * scaled_y[sy0];
+                L++;
             }
-        }
-
-        int N = (n_xm > n_ym) ? n_xm : n_ym;
-        if (!scratch_ensure((void **) &sc->smat, &sc->smat_cap,
-                            (size_t) N * (size_t) N * sizeof(double)))
-            return -1.0;
-        double *smat = sc->smat;
-        memset(smat, 0, (size_t) N * (size_t) N * sizeof(double));
-
-        for (int i = 0; i < nx; i++) {
-            int r = xi_map[i];
-            if (r < 0) continue;
-            if (dm_arr[i] >= 0 && yi_map[dm_arr[i]] >= 0) {
-                int c = yi_map[dm_arr[i]];
-                double sc_val = scaled_x[i] * scaled_y[dm_arr[i]];
-                if (sc_val > smat[(size_t) r * (size_t) N + (size_t) c])
-                    smat[(size_t) r * (size_t) N + (size_t) c] = sc_val;
+            int cur_x = x_left;
+            for (;;) {
+                BS_SET(x_vis, (unsigned)cur_x);
+                int dy = dm_arr[cur_x];
+                if (dy < 0) break;
+                ex[L] = cur_x;
+                ey[L] = dy;
+                ew[L] = scaled_x[cur_x] * scaled_y[dy];
+                L++;
+                int next_x = bs_arr[dy];
+                if (next_x < 0) break;
+                ex[L] = next_x;
+                ey[L] = dy;
+                ew[L] = scaled_x[next_x] * scaled_y[dy];
+                L++;
+                if (is_cycle && next_x == x_left) break;
+                cur_x = next_x;
             }
-            if (sm_arr[i] >= 0 && yi_map[sm_arr[i]] >= 0) {
-                int c = yi_map[sm_arr[i]];
-                double sc_val = scaled_x[i] * scaled_y[sm_arr[i]];
-                if (sc_val > smat[(size_t) r * (size_t) N + (size_t) c])
-                    smat[(size_t) r * (size_t) N + (size_t) c] = sc_val;
-            }
-        }
 
-        /* exact shortest-augmenting-path Hungarian, 1-indexed,
-         * workspace reused across calls the same way as everything
-         * else above */
-        size_t N1 = (size_t) (N + 1);
-        size_t hneed = N1 * 3 * sizeof(double) + N1 * 3 * sizeof(int);
-        if (!scratch_ensure((void **) &sc->hbuf, &sc->hbuf_cap, hneed))
-            return -1.0;
-        int *hp = NULL;
-        solve_hungarian_max_square(smat, N, sc->hbuf, &hp);
-
-        for (int j = 1; j <= N; j++) {
-            double sc_val = smat[(size_t) (hp[j] - 1) * (size_t) N + (size_t) (j - 1)];
-            if (sc_val > 0.0) {
-                total += sc_val;
-                matched++;
-                if (hp[j] - 1 < n_xm) matched_xsum += x_int[xi_rmap[hp[j] - 1]];
-                if (j - 1 < n_ym) matched_ysum += y_int[yi_rmap[j - 1]];
+            if (!is_cycle) {
+                solve_path_dp_score(ew, L, dp_buf, dp_take);
+                accumulate_path_dp(ex, ey, ew, 0, L, dp_take,
+                                   x_int, y_int, &total, &matched,
+                                   &matched_xsum, &matched_ysum);
+            } else {
+                /* Even cycle of length L >= 4: compare skipping ew[0] vs picking ew[0]. */
+                double val_a = solve_path_dp_score(ew + 1, L - 1, dp_buf, dp_take);
+                double val_b = -1.0;
+                if (ew[0] > 0.0) {
+                    val_b = ew[0] + ((L > 3)
+                        ? solve_path_dp_score(ew + 2, L - 3, dp_buf, dp_take)
+                        : 0.0);
+                }
+                if (ew[0] > 0.0 && val_b > val_a) {
+                    total += ew[0];
+                    matched++;
+                    matched_xsum += x_int[ex[0]];
+                    matched_ysum += y_int[ey[0]];
+                    if (L > 3) {
+                        accumulate_path_dp(ex, ey, ew, 2, L - 3, dp_take,
+                                           x_int, y_int, &total, &matched,
+                                           &matched_xsum, &matched_ysum);
+                    }
+                } else {
+                    solve_path_dp_score(ew + 1, L - 1, dp_buf, dp_take);
+                    accumulate_path_dp(ex, ey, ew, 1, L - 1, dp_take,
+                                       x_int, y_int, &total, &matched,
+                                       &matched_xsum, &matched_ysum);
+                }
             }
         }
     }
