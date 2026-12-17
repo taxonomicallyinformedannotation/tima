@@ -1667,6 +1667,11 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
     if (!isInteger(y_idx)) error("y_idx must be an integer vector");
 
     const double *x_mz = REAL(x), *x_int = x_mz + nx;
+    for (int r = 1; r < nx; r++) {
+        if (x_mz[r] < x_mz[r - 1]) {
+            error("x m/z values must be sorted in ascending order");
+        }
+    }
     double x_pre = asReal(xPrecursorMz);
     double tol = asReal(tolerance), ppm_val = asReal(ppm);
 
@@ -1699,6 +1704,11 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
         int nyk = check_spectrum_matrix_sexp_indexed(yk, "y_list", pos1);
         ny_arr[k] = nyk;
         y_mz_arr[k] = REAL(yk);
+        for (int r = 1; r < nyk; r++) {
+            if (y_mz_arr[k][r] < y_mz_arr[k][r - 1]) {
+                error("y_list[[%d]] m/z values must be sorted in ascending order", pos1);
+            }
+        }
         y_int_arr[k] = y_mz_arr[k] + nyk;
         y_pre_sub[k] = y_pre_full[pos0];
     }
@@ -1740,12 +1750,14 @@ typedef struct {
     size_t cap;
 } GnpsEdgeBuf;
 
+#ifdef _OPENMP
 static int edge_rec_cmp(const void *a, const void *b) {
     const GnpsEdgeRec *ea = (const GnpsEdgeRec *) a;
     const GnpsEdgeRec *eb = (const GnpsEdgeRec *) b;
     if (ea->f != eb->f) return (ea->f < eb->f) ? -1 : 1;
     return (ea->t < eb->t) ? -1 : (ea->t > eb->t);
 }
+#endif
 
 static SEXP build_all_pairs_list(SEXP rf, SEXP rt, SEXP rs, SEXP rm,
                                  const double bins[10]) {
@@ -1813,9 +1825,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         double mp_d = asReal(matched_peaks);
         if (!isfinite(mp_d) || mp_d < 0.0 || mp_d > (double) INT_MAX)
             error("matched_peaks must be NULL or a non-negative integer");
-        mp_min = asInteger(matched_peaks);
-        if (mp_min == NA_INTEGER || mp_min < 0)
-            error("matched_peaks must be NULL or a non-negative integer");
+        mp_min = (int) mp_d;
     }
 
     double total_bins[10] = {0};
@@ -1985,13 +1995,17 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
 
     int any_err = 0, any_oom = 0;
     size_t total_edges = 0;
+    #ifdef _OPENMP
     int nonempty_bufs = 0;
+    #endif
     for (int t = 0; t < max_threads; t++) {
         if (t_err[t]) any_err = 1;
         if (t_oom[t]) any_oom = 1;
         if (t_bufs[t].len > 0) {
             total_edges += t_bufs[t].len;
+            #ifdef _OPENMP
             nonempty_bufs++;
+            #endif
         }
         for (int b = 0; b < 10; b++) {
             total_bins[b] += t_bins[(size_t) t * 10u + (size_t) b];
@@ -2024,6 +2038,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     int *mp = INTEGER(rm);
 
     if (total_edges > 0) {
+        #ifdef _OPENMP
         if (nonempty_bufs > 1 && total_edges > 1) {
             GnpsEdgeRec *merged = (GnpsEdgeRec *) malloc(total_edges * sizeof(GnpsEdgeRec));
             if (!merged) {
@@ -2048,6 +2063,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
             }
             free(merged);
         } else {
+        #endif
             size_t pos = 0;
             for (int t = 0; t < max_threads; t++) {
                 for (size_t k = 0; k < t_bufs[t].len; k++) {
@@ -2059,7 +2075,9 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                 }
             }
             free_edge_bufs(t_bufs, max_threads);
+        #ifdef _OPENMP
         }
+        #endif
     } else {
         free_edge_bufs(t_bufs, max_threads);
     }

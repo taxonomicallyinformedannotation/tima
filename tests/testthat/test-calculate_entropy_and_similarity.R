@@ -787,3 +787,59 @@ test_that("cosine and gnps use C batch regardless of compute_forward_reverse and
   expect_true(is.na(out_gnps_nofr$candidate_score_similarity_forward[[1L]]))
   expect_true(is.na(out_gnps_nofr$candidate_score_similarity_reverse[[1L]]))
 })
+
+test_that("entropy mode skips empty/invalid library entries and GNPS fallback normalizes unsorted integer spectra", {
+  out_ent <- calculate_entropy_and_similarity(
+    lib_ids = c(10L, 20L, 30L),
+    lib_precursors = c(61.0, 61.0, 61.0),
+    lib_spectra = list(NULL, matrix(numeric(0L), ncol = 2L), sp_acetic),
+    query_ids = 1L,
+    query_precursors = 61.0,
+    query_spectra = list(sp_acetic),
+    method = "entropy",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = FALSE
+  )
+  expect_identical(nrow(out_ent), 1L)
+  expect_identical(out_ent$target_id[[1L]], 30L)
+
+  sp_q_unsorted <- matrix(c(60L, 45L, 7L, 3L), ncol = 2L)
+  sp_l_unsorted <- matrix(c(60L, 45L, 70L, 30L), ncol = 2L)
+  out_fb <- calculate_entropy_and_similarity(
+    lib_ids = 10L,
+    lib_precursors = 61.0,
+    lib_spectra = list(sp_l_unsorted),
+    query_ids = 1L,
+    query_precursors = 61.0,
+    query_spectra = list(sp_q_unsorted),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE,
+    compute_forward_reverse = TRUE
+  )
+  expect_equal(out_fb$candidate_score_similarity[[1L]], 1.0, tolerance = 1e-12)
+  expect_equal(
+    out_fb$candidate_score_similarity_forward[[1L]],
+    1.0,
+    tolerance = 1e-12
+  )
+
+  out_empty_lib <- calculate_entropy_and_similarity(
+    lib_ids = integer(0L),
+    lib_precursors = numeric(0L),
+    lib_spectra = list(),
+    query_ids = 1L,
+    query_precursors = 61.0,
+    query_spectra = list(sp_acetic),
+    method = "gnps",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    approx = TRUE
+  )
+  expect_true(all(is.na(out_empty_lib$feature_id)))
+})

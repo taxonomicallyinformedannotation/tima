@@ -1153,3 +1153,182 @@ test_that("gnps_chain_dp_all_pairs_wrapper matches pairwise C scoring across mod
   expect_true(all(ap_filt$score >= 0.5))
   expect_true(all(ap_filt$matched_peaks >= 2L))
 })
+
+test_that("C_gnps_chain_dp_batch_indexed and C_gnps_chain_dp_all_pairs validate arguments and m/z order", {
+  sp1 <- cbind(mz = c(100.0, 200.0), intensity = c(50.0, 100.0))
+  sp2 <- cbind(mz = c(100.0, 200.0), intensity = c(40.0, 90.0))
+  sp_unsorted <- cbind(mz = c(200.0, 100.0), intensity = c(100.0, 50.0))
+
+  # C_gnps_chain_dp_batch_indexed guards
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      "not_a_list",
+      300.0,
+      1L,
+      0.01,
+      10.0
+    ),
+    "y_list must be a list of matrices"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      list(sp2),
+      300L,
+      1L,
+      0.01,
+      10.0
+    ),
+    "yPrecursorMz must be a numeric vector"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      list(sp2),
+      300.0,
+      1.0,
+      0.01,
+      10.0
+    ),
+    "y_idx must be an integer vector"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      list(sp2),
+      300.0,
+      1L,
+      -0.01,
+      10.0
+    ),
+    "gnps_chain_dp_batch_core_api failed"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      list(sp2),
+      c(300.0, 310.0),
+      1L,
+      0.01,
+      10.0
+    ),
+    "yPrecursorMz must have one entry per y_list element"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp_unsorted,
+      300.0,
+      list(sp2),
+      300.0,
+      1L,
+      0.01,
+      10.0
+    ),
+    "x m/z values must be sorted in ascending order"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_batch_indexed,
+      sp1,
+      300.0,
+      list(sp_unsorted),
+      300.0,
+      1L,
+      0.01,
+      10.0
+    ),
+    "y_list\\[\\[1\\]\\] m/z values must be sorted in ascending order"
+  )
+
+  # C_gnps_chain_dp_all_pairs guards
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_all_pairs,
+      "not_a_list",
+      NULL,
+      0.01,
+      10.0,
+      NULL,
+      NULL
+    ),
+    "x_list must be a list of matrices"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_all_pairs,
+      list(sp1, sp2),
+      NULL,
+      -0.01,
+      10.0,
+      NULL,
+      NULL
+    ),
+    "invalid tolerance or ppm"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_all_pairs,
+      list(sp1, sp2),
+      c(300.0),
+      0.01,
+      10.0,
+      NULL,
+      NULL
+    ),
+    "xPrecursorMz must be NULL or a numeric vector matching x_list"
+  )
+  expect_error(
+    .Call(
+      C_gnps_chain_dp_all_pairs,
+      list(sp1, sp2),
+      c(300L, 300L),
+      0.01,
+      10.0,
+      NULL,
+      NULL
+    ),
+    "xPrecursorMz must be NULL or a numeric vector matching x_list"
+  )
+
+  for (bad_thresh in list("0.5", c(0.1, 0.2), -0.1, 1.5, NA_real_)) {
+    expect_error(
+      .Call(
+        C_gnps_chain_dp_all_pairs,
+        list(sp1, sp2),
+        NULL,
+        0.01,
+        10.0,
+        bad_thresh,
+        NULL
+      ),
+      "threshold must be NULL or a numeric value between 0 and 1"
+    )
+  }
+
+  for (bad_mp in list("1", c(1L, 2L), -1L, Inf, NA_integer_)) {
+    expect_error(
+      .Call(
+        C_gnps_chain_dp_all_pairs,
+        list(sp1, sp2),
+        NULL,
+        0.01,
+        10.0,
+        NULL,
+        bad_mp
+      ),
+      "matched_peaks must be NULL or a non-negative integer"
+    )
+  }
+})
