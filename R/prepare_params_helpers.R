@@ -3,9 +3,22 @@
 #' @include get_params.R
 #' @include replace_id.R
 #' @noRd
+.set_yaml_field <- function(lst, key, val) {
+  if (!is.list(lst)) {
+    lst <- list()
+  }
+  if (is.null(val)) {
+    lst[key] <- list(NULL)
+  } else {
+    lst[[key]] <- val
+  }
+  lst
+}
+
+#' @noRd
 .prepare_params_extract_inputs <- function(params_small, params_advanced) {
-  fil_ann_raw_spe_mzm <- params_small$files$annotations$raw$spectral$mzmine %||%
-    params_advanced$files$annotations$raw$spectral$mzmine
+  adv <- .prepare_params_update_advanced_yaml(params_advanced, params_small)
+  fil_ann_raw_spe_mzm <- adv$files$annotations$raw$spectral$mzmine
   org_tax <- params_small$organisms$taxon
   fil_met_raw <- params_small$files$metadata$raw
   if (!is.null(org_tax)) {
@@ -17,15 +30,15 @@
   }
 
   list(
-    adv = params_advanced,
+    adv = adv,
     small = params_small,
     fil_ann_raw_spe_mzm = fil_ann_raw_spe_mzm,
     fil_met_raw = fil_met_raw,
     org_tax = org_tax,
-    ms_clu = unique(as.character(params_advanced$ms$clusters)),
-    ms_sol = unique(as.character(params_advanced$ms$solvents)),
-    opt_spe_fus = params_advanced$options$spectral_fusion %||% "mean",
-    opt_use_zod = params_advanced$options$use_zodiac %||% FALSE
+    ms_clu = unique(as.character(adv$ms$clusters)),
+    ms_sol = unique(as.character(adv$ms$solvents)),
+    opt_spe_fus = adv$options$spectral_fusion %||% "mean",
+    opt_use_zod = adv$options$use_zodiac %||% FALSE
   )
 }
 
@@ -33,15 +46,35 @@
 .prepare_params_update_advanced_yaml <- function(adv_yaml, params_small) {
   adv_yaml$files$pattern <- params_small$files$pattern
   adv_yaml$files$features$raw <- params_small$files$features$raw
-  adv_yaml$files$metadata$raw <- params_small$files$metadata$raw
+  adv_yaml$files$metadata <- .set_yaml_field(
+    adv_yaml$files$metadata,
+    "raw",
+    params_small$files$metadata$raw
+  )
   adv_yaml$files$spectral$raw <- params_small$files$spectral$raw
-  adv_yaml$files$mztab$raw <- params_small$files$mztab$raw
-  adv_yaml$files$annotations$raw$spectral$mzmine <-
-    params_small$files$annotations$raw$spectral$mzmine
-  adv_yaml$files$annotations$raw$sirius <-
+  adv_yaml$files$mztab <- .set_yaml_field(
+    adv_yaml$files$mztab,
+    "raw",
+    params_small$files$mztab$raw
+  )
+  if (!is.null(params_small$files$annotations$raw$spectral)) {
+    adv_yaml$files$annotations$raw$spectral <- .set_yaml_field(
+      adv_yaml$files$annotations$raw$spectral,
+      "mzmine",
+      params_small$files$annotations$raw$spectral$mzmine
+    )
+  }
+  adv_yaml$files$annotations$raw <- .set_yaml_field(
+    adv_yaml$files$annotations$raw,
+    "sirius",
     params_small$files$annotations$raw$sirius
+  )
   adv_yaml$ms$polarity <- params_small$ms$polarity
-  adv_yaml$organisms$taxon <- params_small$organisms$taxon
+  adv_yaml$organisms <- .set_yaml_field(
+    adv_yaml$organisms,
+    "taxon",
+    params_small$organisms$taxon
+  )
   adv_yaml$options$high_evidence <- params_small$options$high_evidence
   adv_yaml$options$summarize <- params_small$options$summarize
   adv_yaml
@@ -62,13 +95,15 @@
 
 #' @noRd
 .prepare_params_apply_step_overrides <- function(yamls_params, cfg) {
-  adv_str <- cfg$adv$files$libraries$sop$merged$structures
-  ms_pol <- cfg$small$ms$polarity
-
   yamls_params$prepare_params_advanced <- .prepare_params_update_advanced_yaml(
     yamls_params$prepare_params_advanced,
     cfg$small
   )
+  cfg$adv <- .prepare_params_update_advanced_yaml(cfg$adv, cfg$small)
+  cfg$fil_ann_raw_spe_mzm <- cfg$adv$files$annotations$raw$spectral$mzmine
+
+  adv_str <- cfg$adv$files$libraries$sop$merged$structures
+  ms_pol <- cfg$small$ms$polarity
 
   yamls_params <- .apply_ms_and_network_overrides(yamls_params, cfg, ms_pol)
   yamls_params <- .apply_annotation_prep_overrides(
@@ -176,7 +211,11 @@
   )
 
   mzm <- yamls_params$prepare_annotations_mzmine
-  mzm$files$annotations$raw$spectral$mzmine <- cfg$fil_ann_raw_spe_mzm
+  mzm$files$annotations$raw$spectral <- .set_yaml_field(
+    mzm$files$annotations$raw$spectral,
+    "mzmine",
+    cfg$fil_ann_raw_spe_mzm
+  )
   mzm$files$annotations$prepared$structural$mzmine <-
     adv$files$annotations$prepared$structural$mzmine
   yamls_params$prepare_annotations_mzmine <- .set_merged_sop_structure_paths(
@@ -185,7 +224,11 @@
   )
 
   mzt <- yamls_params$prepare_annotations_mztab
-  mzt$files$mztab$raw <- small$files$mztab$raw
+  mzt$files$mztab <- .set_yaml_field(
+    mzt$files$mztab,
+    "raw",
+    small$files$mztab$raw
+  )
   mzt$files$annotations$prepared$structural$mztab <-
     adv$files$annotations$prepared$structural$mztab
   yamls_params$prepare_annotations_mztab <- .set_merged_sop_structure_paths(
@@ -194,7 +237,11 @@
   )
 
   sir <- yamls_params$prepare_annotations_sirius
-  sir$files$annotations$raw$sirius <- small$files$annotations$raw$sirius
+  sir$files$annotations$raw <- .set_yaml_field(
+    sir$files$annotations$raw,
+    "sirius",
+    small$files$annotations$raw$sirius
+  )
   sir$files$annotations$prepared$canopus <-
     adv$files$annotations$prepared$canopus
   sir$files$annotations$prepared$formula <-
@@ -289,14 +336,22 @@
 
   tx <- yamls_params$prepare_taxa
   tx$files$features$prepared <- adv$files$features$prepared
-  tx$files$metadata$raw <- cfg$fil_met_raw
+  tx$files$metadata <- .set_yaml_field(
+    tx$files$metadata,
+    "raw",
+    cfg$fil_met_raw
+  )
   tx$files$metadata$prepared <- adv$files$metadata$prepared
   tx$files$libraries$sop$merged$organisms$taxonomies$ott <-
     adv$files$libraries$sop$merged$organisms$taxonomies$ott
   tx$names$extension <- adv$names$extension
   tx$names$filename <- adv$names$filename
   tx$names$taxon <- adv$names$taxon
-  tx$organisms$taxon <- cfg$org_tax
+  tx$organisms <- .set_yaml_field(
+    tx$organisms,
+    "taxon",
+    cfg$org_tax
+  )
   yamls_params$prepare_taxa <- tx
 
   yamls_params
@@ -339,7 +394,11 @@
   wa$options$use_zodiac <- cfg$opt_use_zod
   yamls_params$weight_annotations <- wa
 
-  yamls_params$write_mztab$files$mztab$raw <- small$files$mztab$raw
+  yamls_params$write_mztab$files$mztab <- .set_yaml_field(
+    yamls_params$write_mztab$files$mztab,
+    "raw",
+    small$files$mztab$raw
+  )
   yamls_params$write_mztab$files$annotations$processed <-
     wa$files$annotations$processed
   yamls_params$write_mztab$files$output$mztab <- sub(
@@ -353,8 +412,8 @@
 }
 
 #' @noRd
-.prepare_params_resolve_ids <- function(yamls_params) {
-  prep_params_for_id <- get_params(step = "prepare_params")
+.prepare_params_resolve_ids <- function(yamls_params, params_small = NULL) {
+  prep_params_for_id <- params_small %||% get_params(step = "prepare_params")
   user_filename_for_id <- prep_params_for_id$files$pattern
   user_gnps_for_id <- prep_params_for_id$gnps$id
   example_gnps_for_id <- get_default_paths()$gnps$example
@@ -419,6 +478,22 @@
       "prepared",
       "structural",
       "ms1"
+    ),
+    c(
+      "filter_annotations",
+      "files",
+      "annotations",
+      "prepared",
+      "structural",
+      "mzmine"
+    ),
+    c(
+      "filter_annotations",
+      "files",
+      "annotations",
+      "prepared",
+      "structural",
+      "mztab"
     ),
     c(
       "filter_annotations",
@@ -505,6 +580,14 @@
       "mzmine"
     ),
     c(
+      "prepare_annotations_mztab",
+      "files",
+      "annotations",
+      "prepared",
+      "structural",
+      "mztab"
+    ),
+    c(
       "prepare_annotations_sirius",
       "files",
       "annotations",
@@ -540,6 +623,7 @@
       "prepared",
       "structural"
     ),
+    c("prepare_taxa", "files", "features", "prepared"),
     c("prepare_taxa", "files", "metadata", "prepared"),
     c("weight_annotations", "files", "annotations", "filtered"),
     c("weight_annotations", "files", "annotations", "prepared", "canopus"),
@@ -567,14 +651,45 @@
 
   apply_at <- function(lst, path) {
     if (length(path) == 1L) {
+      if (is.null(lst[[path]])) {
+        return(lst)
+      }
       lst[[path]] <- lapply(lst[[path]], replace_id_cached)
+      return(lst)
+    }
+    if (is.null(lst[[path[[1L]]]])) {
       return(lst)
     }
     lst[[path[[1L]]]] <- apply_at(lst[[path[[1L]]]], path[-1L])
     lst
   }
 
-  Reduce(apply_at, id_targets, init = yamls_params)
+  res <- Reduce(apply_at, id_targets, init = yamls_params)
+
+  resolve_preserve <- function(val) {
+    if (is.null(val)) {
+      return(NULL)
+    }
+    if (is.character(val)) {
+      return(vapply(val, replace_id_cached, character(1L), USE.NAMES = FALSE))
+    }
+    if (is.list(val)) {
+      return(lapply(val, replace_id_cached))
+    }
+    val
+  }
+  if (is.list(res$write_mztab$files$annotations)) {
+    res$write_mztab$files$annotations$processed <- resolve_preserve(
+      res$write_mztab$files$annotations$processed
+    )
+  }
+  if (is.list(res$write_mztab$files$output)) {
+    res$write_mztab$files$output$mztab <- resolve_preserve(
+      res$write_mztab$files$output$mztab
+    )
+  }
+
+  res
 }
 
 #' @noRd

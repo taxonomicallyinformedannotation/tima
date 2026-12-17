@@ -128,3 +128,110 @@ test_that("prepare_params propagates spectral_fusion and use_zodiac to weight_an
   expect_identical(wa$options$spectral_fusion, "corroborated")
   expect_true(isTRUE(wa$options$use_zodiac))
 })
+
+test_that("change_params_small and prepare_params propagate custom paths and null sirius", {
+  home <- local_test_home()
+  tmp_cache <- file.path(home, "cache")
+  copy_backbone(cache_dir = tmp_cache)
+  withr::local_dir(new = tmp_cache)
+  if (!dir.exists("params")) {
+    stage_installed_params()
+  }
+
+  src_dir <- withr::local_tempdir("custom_inputs")
+  custom_fea <- file.path(src_dir, "custom_features.csv")
+  custom_mgf <- file.path(src_dir, "custom.mgf")
+  writeLines("row ID,row m/z,row retention time\n1,100.1,1.0", custom_fea)
+  writeLines("BEGIN IONS\nFEATURE_ID=1\nPEPMASS=100.1\nEND IONS", custom_mgf)
+
+  change_params_small(
+    fil_pat = "custom",
+    fil_fea_raw = custom_fea,
+    fil_spe_raw = custom_mgf,
+    fil_sir_raw = NULL,
+    cache_dir = tmp_cache
+  )
+
+  # Test both direct prepare_params() and targets-style explicit params_small /
+  # params_advanced (where params_advanced on disk still has example_* defaults)
+  par_small <- parse_yaml_params(
+    def = "params/prepare_params.yaml",
+    usr = "params/prepare_params.yaml"
+  )
+  par_adv <- parse_yaml_params(
+    def = "params/prepare_params_advanced.yaml",
+    usr = "params/prepare_params_advanced.yaml"
+  )
+  expect_identical(
+    par_adv$files$spectral$raw,
+    "data/source/example_spectra.mgf"
+  )
+
+  paths_targets <- prepare_params(
+    params_small = par_small,
+    params_advanced = par_adv
+  )
+  expect_true(all(file.exists(paths_targets)))
+  expect_identical(
+    yaml::read_yaml("params/user/annotate_spectra.yaml")$files$spectral$raw,
+    "data/source/custom.mgf"
+  )
+  expect_identical(
+    yaml::read_yaml("params/user/create_edges_spectra.yaml")$files$spectral$raw,
+    "data/source/custom.mgf"
+  )
+
+  paths <- prepare_params()
+  expect_true(all(file.exists(paths)))
+
+  as_cfg <- yaml::read_yaml("params/user/annotate_spectra.yaml")
+  ce_cfg <- yaml::read_yaml("params/user/create_edges_spectra.yaml")
+  ft_cfg <- yaml::read_yaml("params/user/prepare_features_tables.yaml")
+  sir_cfg <- yaml::read_yaml("params/user/prepare_annotations_sirius.yaml")
+  adv_cfg <- yaml::read_yaml("params/prepare_params_advanced.yaml")
+
+  expect_identical(as_cfg$files$spectral$raw, "data/source/custom.mgf")
+  expect_identical(ce_cfg$files$spectral$raw, "data/source/custom.mgf")
+  expect_identical(adv_cfg$files$spectral$raw, "data/source/custom.mgf")
+  expect_identical(
+    ft_cfg$files$features$raw,
+    "data/source/custom_features.csv"
+  )
+  expect_identical(
+    adv_cfg$files$features$raw,
+    "data/source/custom_features.csv"
+  )
+
+  expect_false(grepl("example_spectra", as_cfg$files$spectral$raw))
+  expect_false(grepl("example_spectra", ce_cfg$files$spectral$raw))
+  expect_false(grepl("example_spectra", adv_cfg$files$spectral$raw))
+  expect_false(grepl("example_features", ft_cfg$files$features$raw))
+
+  expect_null(adv_cfg$files$annotations$raw$sirius)
+  expect_null(sir_cfg$files$annotations$raw$sirius)
+  expect_null(
+    get_params(step = "prepare_annotations_sirius")$files$annotations$raw$sirius
+  )
+
+  expect_match(
+    as_cfg$files$annotations$raw$spectral$spectral[[1L]],
+    "custom_spectralMatches"
+  )
+  expect_match(
+    ce_cfg$files$networks$spectral$edges$raw$spectral[[1L]],
+    "custom_edgesSpectra"
+  )
+  expect_match(ft_cfg$files$features$prepared[[1L]], "custom_features")
+})
+
+test_that("get_params('prepare_params_advanced') reads prepare_params_advanced.yaml", {
+  withr::local_dir(new = temp_test_dir("get_params_adv_user"))
+  stage_installed_params()
+
+  adv <- yaml::read_yaml("params/prepare_params_advanced.yaml")
+  adv$options$spectral_fusion <- "noisy_or"
+  yaml::write_yaml(adv, "params/prepare_params_advanced.yaml")
+
+  loaded <- get_params(step = "prepare_params_advanced")
+  expect_identical(loaded$options$spectral_fusion, "noisy_or")
+})
