@@ -1052,4 +1052,86 @@ test_that("chain-DP handles multi-component conflicts, even cycles, and dangling
   # D edges: (i, i), S edges: (i, i+1) for i=1..5. Verify res_long >= greedy!
   expect_true(res_long[1L] > 0.7)
   expect_true(res_long[2L] >= 3L)
+
+  # 4. Zero-weight opening edge in a conflict path (w[0] == 0 in solve_path_dp_score)
+  xc0 <- cbind(mz = c(100, 110), intensity = c(50, 100))
+  yc0 <- cbind(mz = c(110, 120), intensity = c(50, 0))
+  dp_c0 <- gnps_chain_dp_wrapper(
+    xc0,
+    yc0,
+    xPrecursorMz = 200,
+    yPrecursorMz = 210,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE
+  )
+  ref_c0 <- gnps_reference_score(xc0, yc0, 200, 210, 0.01, 0)
+  expect_equal(dp_c0, ref_c0, tolerance = 1e-12)
+
+  # 5. Parallel direct+shifted edge (dm == sm) alongside a conflict component
+  xp <- cbind(mz = c(100, 112, 500), intensity = c(10, 20, 30))
+  yp <- cbind(mz = c(112, 124, 500), intensity = c(15, 25, 35))
+  dp_p <- gnps_chain_dp_wrapper(
+    xp,
+    yp,
+    xPrecursorMz = 80,
+    yPrecursorMz = 92,
+    tolerance = 0,
+    ppm = 100000,
+    matchedPeaksCount = TRUE
+  )
+  jn_p <- join_gnps_wrapper(
+    xp[, 1L],
+    yp[, 1L],
+    xPrecursorMz = 80,
+    yPrecursorMz = 92,
+    tolerance = 0,
+    ppm = 100000
+  )
+  xa_p <- matrix(NA_real_, nrow = length(jn_p[[1L]]), ncol = 2L)
+  ya_p <- matrix(NA_real_, nrow = length(jn_p[[1L]]), ncol = 2L)
+  okx_p <- !is.na(jn_p[[1L]])
+  oky_p <- !is.na(jn_p[[2L]])
+  xa_p[okx_p, ] <- xp[jn_p[[1L]][okx_p], , drop = FALSE]
+  ya_p[oky_p, ] <- yp[jn_p[[2L]][oky_p], , drop = FALSE]
+  hu_p <- gnps_wrapper(xa_p, ya_p)
+  expect_equal(dp_p[1L], hu_p[1L], tolerance = 1e-12)
+  expect_identical(as.integer(dp_p[2L]), 3L)
+
+  # 6. Alternating even 4-cycle triggered by large relative ppm tolerance
+  # Covers both val_b > val_a (ew[0] picked) and val_b <= val_a (ew[0] skipped)
+  x_cyc_a <- cbind(mz = c(3.346187, 43.90849), intensity = c(100, 1))
+  y_cyc_a <- cbind(mz = c(7.330785, 65.91025), intensity = c(100, 1))
+  x_cyc_b <- cbind(mz = c(3.346187, 43.90849), intensity = c(100, 1))
+  y_cyc_b <- cbind(mz = c(7.330785, 65.91025), intensity = c(1, 100))
+  for (pair in list(list(x_cyc_a, y_cyc_a), list(x_cyc_b, y_cyc_b))) {
+    xx <- pair[[1L]]
+    yy <- pair[[2L]]
+    dp_cyc <- gnps_chain_dp_wrapper(
+      xx,
+      yy,
+      xPrecursorMz = 50,
+      yPrecursorMz = -50,
+      tolerance = 20,
+      ppm = 1500000,
+      matchedPeaksCount = TRUE
+    )
+    jn_c <- join_gnps_wrapper(
+      xx[, 1L],
+      yy[, 1L],
+      xPrecursorMz = 50,
+      yPrecursorMz = -50,
+      tolerance = 20,
+      ppm = 1500000
+    )
+    xa_c <- matrix(NA_real_, nrow = length(jn_c[[1L]]), ncol = 2L)
+    ya_c <- matrix(NA_real_, nrow = length(jn_c[[1L]]), ncol = 2L)
+    okx_c <- !is.na(jn_c[[1L]])
+    oky_c <- !is.na(jn_c[[2L]])
+    xa_c[okx_c, ] <- xx[jn_c[[1L]][okx_c], , drop = FALSE]
+    ya_c[oky_c, ] <- yy[jn_c[[2L]][oky_c], , drop = FALSE]
+    hu_c <- gnps_wrapper(xa_c, ya_c)
+    expect_equal(dp_cyc[1L], hu_c[1L], tolerance = 1e-12)
+    expect_identical(as.integer(dp_cyc[2L]), as.integer(hu_c[2L]))
+  }
 })

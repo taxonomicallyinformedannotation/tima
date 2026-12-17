@@ -85,18 +85,9 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
                         minv[j] = cur;
                         way[j] = j0;
                     }
-                    if (minv[j] < delta) {
+                    if (j1 == 0 || minv[j] < delta) {
                         delta = minv[j];
                         j1 = j;
-                    }
-                }
-            }
-            if (j1 == 0) {
-                for (int j = 1; j <= n_cols; ++j) {
-                    if (!used[j]) {
-                        delta = minv[j];
-                        j1 = j;
-                        break;
                     }
                 }
             }

@@ -11,9 +11,6 @@ static int is_mgf_sep(char c) {
 /* Parse an MGF numeric token matching R's as.double() semantics. */
 static double parse_mgf_double(const char *start, const char *end, int *warn_na) {
     size_t len = (size_t) (end - start);
-    if (len == 0) {
-        return NA_REAL;
-    }
     if (len == 2 && start[0] == 'N' && start[1] == 'A') {
         return NA_REAL;
     }
@@ -43,22 +40,9 @@ static double parse_mgf_double(const char *start, const char *end, int *warn_na)
 }
 
 /* Stable ascending sort of (mz, intensity) pairs (NA values placed last). */
-static void sort_spectrum_peaks(double *mz, double *inten, int n) {
-    if (n <= 1) {
-        return;
-    }
-    int *idx = (int *) malloc((size_t) n * sizeof(int));
-    int *tmp = (int *) malloc((size_t) n * sizeof(int));
-    double *mz_copy = (double *) malloc((size_t) n * sizeof(double));
-    double *int_copy = (double *) malloc((size_t) n * sizeof(double));
-    if (idx == NULL || tmp == NULL || mz_copy == NULL || int_copy == NULL) {
-        free(idx);
-        free(tmp);
-        free(mz_copy);
-        free(int_copy);
-        Rf_error("out of memory sorting MGF spectrum peaks");
-    }
-
+static void sort_spectrum_peaks(
+    double *mz, double *inten, int n,
+    int *idx, int *tmp, double *mz_copy, double *int_copy) {
     for (int i = 0; i < n; ++i) {
         idx[i] = i;
         mz_copy[i] = mz[i];
@@ -113,11 +97,6 @@ static void sort_spectrum_peaks(double *mz, double *inten, int n) {
         mz[i] = mz_copy[idx[i]];
         inten[i] = int_copy[idx[i]];
     }
-
-    free(idx);
-    free(tmp);
-    free(mz_copy);
-    free(int_copy);
 }
 
 /**
@@ -249,9 +228,23 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
         cursors[s] = k + 1;
     }
 
+    int max_sort_n = 0;
     for (int s = 0; s < n_sp; ++s) {
-        if (unsorted[s]) {
-            sort_spectrum_peaks(mz_ptrs[s], int_ptrs[s], sp_counts[s]);
+        if (unsorted[s] && sp_counts[s] > max_sort_n) {
+            max_sort_n = sp_counts[s];
+        }
+    }
+    if (max_sort_n > 0) {
+        int *sort_idx = (int *) R_alloc((size_t) max_sort_n, sizeof(int));
+        int *sort_tmp = (int *) R_alloc((size_t) max_sort_n, sizeof(int));
+        double *sort_mz = (double *) R_alloc((size_t) max_sort_n, sizeof(double));
+        double *sort_int = (double *) R_alloc((size_t) max_sort_n, sizeof(double));
+        for (int s = 0; s < n_sp; ++s) {
+            if (unsorted[s]) {
+                sort_spectrum_peaks(
+                    mz_ptrs[s], int_ptrs[s], sp_counts[s],
+                    sort_idx, sort_tmp, sort_mz, sort_int);
+            }
         }
     }
 

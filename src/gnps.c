@@ -440,10 +440,6 @@ static void solve_hungarian_max_square(const double *smat, int N,
 static double solve_path_dp_score(
     const double *w, int len,
     double *dp, unsigned char *take) {
-    if (len <= 0) {
-        dp[0] = 0.0;
-        return 0.0;
-    }
     dp[0] = 0.0;
     if (w[0] > 0.0) {
         dp[1] = w[0];
@@ -1100,7 +1096,18 @@ int gnps_aligned_core_api(
     if (n == 0) return 0;
 
     KP *buf = (KP *) xmalloc((size_t) n * sizeof(KP));
+    double *keep_xmz = NULL;
+    double *keep_ymz = NULL;
+    double *keep_xin = NULL;
+    double *keep_yin = NULL;
+    int *x_fac = NULL;
+    int *y_fac = NULL;
+    KP *kpb = NULL;
+    double *sm = NULL;
+    char *hbuf = NULL;
+    int rc = -1;
     if (!buf) return -1;
+
     int m = 0;
     for (int i = 0; i < n; i++) {
         if (!gnps_is_missing(x_mz[i])) {
@@ -1129,25 +1136,32 @@ int gnps_aligned_core_api(
         if (i == 0 || buf[i].key != buf[i - 1].key) ys_sum += y_int[buf[i].pos];
     }
     free(buf);
+    buf = NULL;
 
-    if (xs_sum == 0.0 || ys_sum == 0.0) return 0;
+    if (xs_sum == 0.0 || ys_sum == 0.0) {
+        rc = 0;
+        goto cleanup;
+    }
 
     int l = 0;
     for (int i = 0; i < n; i++) {
         if (!gnps_is_missing(x_mz[i]) && !gnps_is_missing(y_mz[i])) l++;
     }
-    if (l == 0) return 0;
+    if (l == 0) {
+        rc = 0;
+        goto cleanup;
+    }
 
-    double *keep_xmz = (double *) xmalloc((size_t) l * sizeof(double));
-    double *keep_ymz = (double *) xmalloc((size_t) l * sizeof(double));
-    double *keep_xin = (double *) xmalloc((size_t) l * sizeof(double));
-    double *keep_yin = (double *) xmalloc((size_t) l * sizeof(double));
-    if (!keep_xmz || !keep_ymz || !keep_xin || !keep_yin) {
-        free(keep_xmz);
-        free(keep_ymz);
-        free(keep_xin);
-        free(keep_yin);
-        return -1;
+    keep_xmz = (double *) xmalloc((size_t) l * sizeof(double));
+    keep_ymz = (double *) xmalloc((size_t) l * sizeof(double));
+    keep_xin = (double *) xmalloc((size_t) l * sizeof(double));
+    keep_yin = (double *) xmalloc((size_t) l * sizeof(double));
+    x_fac = (int *) xmalloc((size_t) l * sizeof(int));
+    y_fac = (int *) xmalloc((size_t) l * sizeof(int));
+    kpb = (KP *) xmalloc((size_t) l * sizeof(KP));
+    if (!keep_xmz || !keep_ymz || !keep_xin || !keep_yin ||
+        !x_fac || !y_fac || !kpb) {
+        goto cleanup;
     }
     {
         int k = 0;
@@ -1160,22 +1174,6 @@ int gnps_aligned_core_api(
                 k++;
             }
         }
-    }
-
-    int *x_fac = (int *) xmalloc((size_t) l * sizeof(int));
-    int *y_fac = (int *) xmalloc((size_t) l * sizeof(int));
-    KP *kpb = (KP *) xmalloc((size_t) l * sizeof(KP));
-    if (!x_fac || !y_fac || !kpb) {
-        free(x_fac);
-        free(y_fac);
-        free(kpb);
-        free(keep_xmz);
-        free(keep_ymz);
-        free(keep_xin);
-        free(keep_yin);
-        return -1;
-    }
-    {
         for (int i = 0; i < l; i++) {
             kpb[i].key = keep_xmz[i];
             kpb[i].pos = i;
@@ -1196,7 +1194,6 @@ int gnps_aligned_core_api(
             if (i == 0 || kpb[i].key != kpb[i - 1].key) rank++;
             y_fac[kpb[i].pos] = rank;
         }
-        free(kpb);
     }
 
     int n_xg = 0, n_yg = 0;
@@ -1207,35 +1204,18 @@ int gnps_aligned_core_api(
 
     int N = (n_xg > n_yg) ? n_xg : n_yg;
     double inv_sxs = 1.0 / sqrt(xs_sum), inv_sys = 1.0 / sqrt(ys_sum);
-    double *sm = (double *) xcalloc((size_t) N * (size_t) N, sizeof(double));
-    if (!sm) {
-        free(x_fac);
-        free(y_fac);
-        free(keep_xmz);
-        free(keep_ymz);
-        free(keep_xin);
-        free(keep_yin);
-        return -1;
-    }
+    sm = (double *) xcalloc((size_t) N * (size_t) N, sizeof(double));
+    if (!sm) goto cleanup;
     for (int i = 0; i < l; i++) {
         size_t r = (size_t) (x_fac[i] - 1), c = (size_t) (y_fac[i] - 1);
         sm[r * (size_t) N + c] = sqrt(keep_xin[i]) * inv_sxs
                                  * sqrt(keep_yin[i]) * inv_sys;
     }
-    free(x_fac);
-    free(y_fac);
-    free(keep_xmz);
-    free(keep_ymz);
-    free(keep_xin);
-    free(keep_yin);
 
     size_t N1 = (size_t) (N + 1);
     size_t buf_sz = N1 * 3 * sizeof(double) + N1 * 3 * sizeof(int);
-    char *hbuf = (char *) xmalloc(buf_sz);
-    if (!hbuf) {
-        free(sm);
-        return -1;
-    }
+    hbuf = (char *) xmalloc(buf_sz);
+    if (!hbuf) goto cleanup;
 
     int *p = NULL;
     solve_hungarian_max_square(sm, N, hbuf, &p);
@@ -1250,14 +1230,24 @@ int gnps_aligned_core_api(
         }
     }
 
-    free(hbuf);
-    free(sm);
-
     out->score = total;
     out->matches = matched;
     out->score_forward = total;
     out->score_reverse = total;
-    return 0;
+    rc = 0;
+
+cleanup:
+    free(hbuf);
+    free(sm);
+    free(kpb);
+    free(x_fac);
+    free(y_fac);
+    free(keep_xmz);
+    free(keep_ymz);
+    free(keep_xin);
+    free(keep_yin);
+    free(buf);
+    return rc;
 }
 
 /**
@@ -1306,11 +1296,15 @@ int gnps_join_core_api(
 
     MI *xs_arr = (MI *) xmalloc((size_t) nx * sizeof(MI));
     MI *ys_arr = (MI *) xmalloc((size_t) ny * sizeof(MI));
-    if (!xs_arr || !ys_arr) {
-        free(xs_arr);
-        free(ys_arr);
-        return -1;
-    }
+    int *dm_x = NULL;
+    int *dm_y = NULL;
+    int *sm_x = NULL;
+    unsigned char *y_used = NULL;
+    int *ox = NULL;
+    int *oy = NULL;
+    int rc = -1;
+    if (!xs_arr || !ys_arr) goto cleanup;
+
     int vx = 0, vy = 0;
     for (int i = 0; i < nx; i++) {
         if (!gnps_is_missing(x[i])) {
@@ -1329,16 +1323,17 @@ int gnps_join_core_api(
     if (vx > 1) qsort(xs_arr, (size_t) vx, sizeof(MI), mi_cmp);
     if (vy > 1) qsort(ys_arr, (size_t) vy, sizeof(MI), mi_cmp);
 
-    int *dm_x = (int *) xmalloc((size_t) vx * sizeof(int));
-    int *dm_y = (int *) xmalloc((size_t) vy * sizeof(int));
-    if (!dm_x || !dm_y) {
-        free(xs_arr);
-        free(ys_arr);
-        free(dm_x);
-        free(dm_y);
-        return -1;
+    dm_x = (int *) xmalloc((size_t) vx * sizeof(int));
+    dm_y = (int *) xmalloc((size_t) vy * sizeof(int));
+    sm_x = (int *) xmalloc((size_t) vx * sizeof(int));
+    const size_t bsz = (ny > 0) ? (((size_t) ny + 7u) >> 3) : 1u;
+    y_used = (unsigned char *) xcalloc(bsz, 1);
+    if (!dm_x || !dm_y || !sm_x || !y_used) goto cleanup;
+
+    if (vx > 0) {
+        memset(dm_x, 0xFF, (size_t) vx * sizeof(int));
+        memset(sm_x, 0xFF, (size_t) vx * sizeof(int));
     }
-    if (vx > 0) memset(dm_x, 0xFF, (size_t) vx * sizeof(int));
     if (vy > 0) memset(dm_y, 0xFF, (size_t) vy * sizeof(int));
 
     {
@@ -1377,16 +1372,6 @@ int gnps_join_core_api(
         }
     }
 
-    int *sm_x = (int *) xmalloc((size_t) vx * sizeof(int));
-    if (!sm_x) {
-        free(xs_arr);
-        free(ys_arr);
-        free(dm_x);
-        free(dm_y);
-        return -1;
-    }
-    if (vx > 0) memset(sm_x, 0xFF, (size_t) vx * sizeof(int));
-
     if (do_pdiff) {
         int ilo = 0;
         for (int j = 0; j < vy; j++) {
@@ -1419,17 +1404,6 @@ int gnps_join_core_api(
         }
     }
 
-    const size_t bsz = (ny > 0) ? (((size_t) ny + 7u) >> 3) : 1u;
-    unsigned char *y_used = (unsigned char *) xcalloc(bsz, 1);
-    if (!y_used) {
-        free(xs_arr);
-        free(ys_arr);
-        free(dm_x);
-        free(dm_y);
-        free(sm_x);
-        return -1;
-    }
-
     int cnt = 0;
     for (int i = 0; i < nx; i++) if (gnps_is_missing(x[i])) cnt++;
     for (int i = 0; i < vx; i++) {
@@ -1447,21 +1421,11 @@ int gnps_join_core_api(
         if (!gnps_is_missing(y[i]) && !BS_TEST(y_used, (unsigned)i)) cnt++;
     }
 
-    int *ox = (int *) xmalloc((size_t) cnt * sizeof(int));
-    int *oy = (int *) xmalloc((size_t) cnt * sizeof(int));
-    if (!ox || !oy) {
-        free(xs_arr);
-        free(ys_arr);
-        free(y_used);
-        free(dm_x);
-        free(dm_y);
-        free(sm_x);
-        free(ox);
-        free(oy);
-        return -1;
-    }
-    int pos = 0;
+    ox = (int *) xmalloc((size_t) cnt * sizeof(int));
+    oy = (int *) xmalloc((size_t) cnt * sizeof(int));
+    if (!ox || !oy) goto cleanup;
 
+    int pos = 0;
     for (int i = 0; i < nx; i++) {
         if (gnps_is_missing(x[i])) {
             ox[pos] = i;
@@ -1469,13 +1433,11 @@ int gnps_join_core_api(
             pos++;
         }
     }
-
     for (int i = 0; i < vx; i++) {
         ox[pos] = xs_arr[i].idx;
         oy[pos] = (dm_x[i] >= 0) ? ys_arr[dm_x[i]].idx : -1;
         pos++;
     }
-
     for (int i = 0; i < vx; i++) {
         if (sm_x[i] >= 0) {
             ox[pos] = xs_arr[i].idx;
@@ -1483,7 +1445,6 @@ int gnps_join_core_api(
             pos++;
         }
     }
-
     for (int i = 0; i < ny; i++) {
         if (!gnps_is_missing(y[i]) && !BS_TEST(y_used, (unsigned)i)) {
             ox[pos] = -1;
@@ -1492,17 +1453,23 @@ int gnps_join_core_api(
         }
     }
 
-    free(xs_arr);
-    free(ys_arr);
-    free(y_used);
-    free(dm_x);
-    free(dm_y);
-    free(sm_x);
-
     out->x_idx = ox;
     out->y_idx = oy;
     out->n_rows = cnt;
-    return 0;
+    ox = NULL;
+    oy = NULL;
+    rc = 0;
+
+cleanup:
+    free(ox);
+    free(oy);
+    free(y_used);
+    free(sm_x);
+    free(dm_y);
+    free(dm_x);
+    free(ys_arr);
+    free(xs_arr);
+    return rc;
 }
 
 #if GNPS_HAS_R_API
@@ -1867,13 +1834,26 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
 
     double *all_tol = NULL;
     double *all_scaled = NULL;
+    int max_threads = 1;
+    #ifdef _OPENMP
+    max_threads = omp_get_max_threads();
+    if (max_threads < 1) max_threads = 1;
+    #endif
+    GnpsEdgeBuf *t_bufs = NULL;
+    double *t_bins = NULL;
+    int *t_err = NULL;
+    int *t_oom = NULL;
+    GnpsEdgeRec *merged = NULL;
+    const char *err_msg = NULL;
+    int n_prot = 0;
+    SEXP out = R_NilValue;
+
     if (total_peaks > 0) {
         all_tol = (double *) malloc(total_peaks * sizeof(double));
         all_scaled = (double *) malloc(total_peaks * sizeof(double));
         if (!all_tol || !all_scaled) {
-            free(all_tol);
-            free(all_scaled);
-            error("gnps_chain_dp_all_pairs failed: memory allocation failed");
+            err_msg = "gnps_chain_dp_all_pairs failed: memory allocation failed";
+            goto cleanup;
         }
     }
 
@@ -1899,24 +1879,13 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         }
     }
 
-    int max_threads = 1;
-    #ifdef _OPENMP
-    max_threads = omp_get_max_threads();
-    if (max_threads < 1) max_threads = 1;
-    #endif
-
-    GnpsEdgeBuf *t_bufs = (GnpsEdgeBuf *) calloc((size_t) max_threads, sizeof(GnpsEdgeBuf));
-    double *t_bins = (double *) calloc((size_t) max_threads * 10u, sizeof(double));
-    int *t_err = (int *) calloc((size_t) max_threads, sizeof(int));
-    int *t_oom = (int *) calloc((size_t) max_threads, sizeof(int));
+    t_bufs = (GnpsEdgeBuf *) calloc((size_t) max_threads, sizeof(GnpsEdgeBuf));
+    t_bins = (double *) calloc((size_t) max_threads * 10u, sizeof(double));
+    t_err = (int *) calloc((size_t) max_threads, sizeof(int));
+    t_oom = (int *) calloc((size_t) max_threads, sizeof(int));
     if (!t_bufs || !t_bins || !t_err || !t_oom) {
-        free(all_tol);
-        free(all_scaled);
-        free_edge_bufs(t_bufs, max_threads);
-        free(t_bins);
-        free(t_err);
-        free(t_oom);
-        error("gnps_chain_dp_all_pairs failed: thread workspace allocation failed");
+        err_msg = "gnps_chain_dp_all_pairs failed: thread workspace allocation failed";
+        goto cleanup;
     }
 
     #ifdef _OPENMP
@@ -1990,9 +1959,6 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         }
     }
 
-    free(all_tol);
-    free(all_scaled);
-
     int any_err = 0, any_oom = 0;
     size_t total_edges = 0;
     #ifdef _OPENMP
@@ -2011,20 +1977,17 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
             total_bins[b] += t_bins[(size_t) t * 10u + (size_t) b];
         }
     }
-    free(t_bins);
-    free(t_err);
-    free(t_oom);
 
     if (any_err || any_oom) {
-        free_edge_bufs(t_bufs, max_threads);
-        error(any_oom
-                  ? "gnps_chain_dp_all_pairs failed: edge buffer allocation failed"
-                  : "gnps_chain_dp_all_pairs failed");
+        err_msg = any_oom
+            ? "gnps_chain_dp_all_pairs failed: edge buffer allocation failed"
+            : "gnps_chain_dp_all_pairs failed";
+        goto cleanup;
     }
 
     if (total_edges > (size_t) R_XLEN_T_MAX) {
-        free_edge_bufs(t_bufs, max_threads);
-        error("gnps_chain_dp_all_pairs failed: too many edges");
+        err_msg = "gnps_chain_dp_all_pairs failed: too many edges";
+        goto cleanup;
     }
 
     R_xlen_t r_len = (R_xlen_t) total_edges;
@@ -2032,6 +1995,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     SEXP rt = PROTECT(allocVector(INTSXP, r_len));
     SEXP rs = PROTECT(allocVector(REALSXP, r_len));
     SEXP rm = PROTECT(allocVector(INTSXP, r_len));
+    n_prot = 4;
     int *fp = INTEGER(rf);
     int *tp = INTEGER(rt);
     double *sp = REAL(rs);
@@ -2040,11 +2004,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     if (total_edges > 0) {
         #ifdef _OPENMP
         if (nonempty_bufs > 1 && total_edges > 1) {
-            GnpsEdgeRec *merged = (GnpsEdgeRec *) malloc(total_edges * sizeof(GnpsEdgeRec));
+            merged = (GnpsEdgeRec *) malloc(total_edges * sizeof(GnpsEdgeRec));
             if (!merged) {
-                free_edge_bufs(t_bufs, max_threads);
-                UNPROTECT(4);
-                error("gnps_chain_dp_all_pairs failed: merge buffer allocation failed");
+                err_msg = "gnps_chain_dp_all_pairs failed: merge buffer allocation failed";
+                goto cleanup;
             }
             size_t pos = 0;
             for (int t = 0; t < max_threads; t++) {
@@ -2053,7 +2016,6 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                     pos += t_bufs[t].len;
                 }
             }
-            free_edge_bufs(t_bufs, max_threads);
             qsort(merged, total_edges, sizeof(GnpsEdgeRec), edge_rec_cmp);
             for (size_t k = 0; k < total_edges; k++) {
                 fp[k] = merged[k].f;
@@ -2061,7 +2023,6 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                 sp[k] = merged[k].s;
                 mp[k] = merged[k].m;
             }
-            free(merged);
         } else {
         #endif
             size_t pos = 0;
@@ -2074,16 +2035,23 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                     pos++;
                 }
             }
-            free_edge_bufs(t_bufs, max_threads);
         #ifdef _OPENMP
         }
         #endif
-    } else {
-        free_edge_bufs(t_bufs, max_threads);
     }
 
-    SEXP out = build_all_pairs_list(rf, rt, rs, rm, total_bins);
-    UNPROTECT(4);
+    out = build_all_pairs_list(rf, rt, rs, rm, total_bins);
+
+cleanup:
+    free(merged);
+    free(all_tol);
+    free(all_scaled);
+    free_edge_bufs(t_bufs, max_threads);
+    free(t_bins);
+    free(t_err);
+    free(t_oom);
+    if (n_prot > 0) UNPROTECT(n_prot);
+    if (err_msg) error("%s", err_msg);
     return out;
 }
 
