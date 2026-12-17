@@ -332,3 +332,16 @@ test_that(".parse_single_legacy_adduct_row rejects invalid or empty adduct input
   expect_null(.parse_single_legacy_adduct_row(""))
   expect_null(.parse_single_legacy_adduct_row(123))
 })
+
+test_that(".adduct_carrier_state returns empty integer when active carriers cancel out", {
+  res <- .adduct_carrier_state(
+    counts = c(1L, 1L),
+    parsed_carriers = list(
+      list(symbols = c(H = 1L)),
+      list(symbols = c(H = -1L))
+    ),
+    carrier_mass = c(1.007825, -1.007825)
+  )
+  expect_identical(res$carriers_named, integer())
+  expect_equal(res$base_carrier_offset, 0)
+})

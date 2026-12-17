@@ -17,6 +17,16 @@ NULL
 
 .INTEGER_TOKEN_REGEX <- "^[+-]?\\d+$"
 
+#' Fast match with NA and factor fallback
+#' @noRd
+.fast_match <- function(x, table) {
+  if (is.factor(x) || is.factor(table) || anyNA(table)) {
+    match(x, table)
+  } else {
+    fastmatch::fmatch(x, table)
+  }
+}
+
 #' Parse a vector to double without emitting coercion warnings
 #'
 #' @param x Vector to parse (`numeric`, `integer`, `logical`, or `character`).

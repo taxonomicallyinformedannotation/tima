@@ -996,4 +996,30 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
 
   expect_null(.resolve_existing_uv(123L))
   expect_null(.resolve_existing_uv("nonexistent_uv_bin_xyz_999"))
+
+  win_cache <- file.path(tmp_dir, "win-managed-cache")
+  dir.create(win_cache)
+  withr::with_envvar(
+    c(RETICULATE_UV = "managed", R_USER_CACHE_DIR = win_cache),
+    withr::with_options(
+      list(reticulate.uv_binary = NULL),
+      {
+        win_uv <- normalizePath(
+          file.path(
+            tools::R_user_dir("reticulate", "cache"),
+            "uv",
+            "bin",
+            "uv.exe"
+          ),
+          mustWork = FALSE
+        )
+        dir.create(dirname(win_uv), recursive = TRUE, showWarnings = FALSE)
+        file.create(win_uv)
+        expect_identical(
+          as.character(resolve_uv_binary(os_type = "windows")),
+          win_uv
+        )
+      }
+    )
+  )
 })

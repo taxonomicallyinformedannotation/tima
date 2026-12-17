@@ -465,7 +465,7 @@ prepare_features_tables <- function(
     c_id <- c_id[ord_v]
     v_val <- v_val[ord_v]
     n_v <- length(r_id)
-    new_g <- if (n_v > 1L) c(TRUE, r_id[-1L] != r_id[-n_v]) else TRUE
+    new_g <- c(TRUE, r_id[-1L] != r_id[-n_v])
     rk <- seq_len(n_v) - cummax(ifelse(new_g, seq_len(n_v), 1L)) + 1L
     keep_rk <- which(rk <= max_keep)
     kept_r_all <- r_id[keep_rk]

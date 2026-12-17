@@ -164,13 +164,9 @@ compute_feature_adduct_support <- function(df_add, covariance_edges = NULL) {
   n_f <- length(u_f)
   n_a <- length(u_a)
 
-  f_id <- if (anyNA(u_f)) match(f_vec, u_f) else fastmatch::fmatch(f_vec, u_f)
-  nb_id <- if (anyNA(u_f)) {
-    match(nb_vec, u_f)
-  } else {
-    fastmatch::fmatch(nb_vec, u_f)
-  }
-  a_id <- if (anyNA(u_a)) match(a_vec, u_a) else fastmatch::fmatch(a_vec, u_a)
+  f_id <- .fast_match(f_vec, u_f)
+  nb_id <- .fast_match(nb_vec, u_f)
+  a_id <- .fast_match(a_vec, u_a)
 
   fa_id <- as.double(f_id - 1L) * n_a + a_id
   fan_key <- (fa_id - 1) * n_f + nb_id

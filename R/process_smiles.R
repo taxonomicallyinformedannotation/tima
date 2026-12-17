@@ -453,7 +453,7 @@ with_temp_envvar <- function(vars, code) {
 }
 
 #' @noRd
-resolve_uv_binary <- function() {
+resolve_uv_binary <- function(os_type = .Platform$OS.type) {
   configured_uv <- Sys.getenv("RETICULATE_UV", unset = NA_character_)
   if (!is.na(configured_uv)) {
     resolved <- .resolve_existing_uv(configured_uv)
@@ -491,7 +491,7 @@ resolve_uv_binary <- function() {
     }
   }
 
-  uv_bin <- if (identical(.Platform$OS.type, "windows")) "uv.exe" else "uv"
+  uv_bin <- if (identical(os_type, "windows")) "uv.exe" else "uv"
   managed_uv <- normalizePath(
     file.path(tools::R_user_dir("reticulate", "cache"), "uv", "bin", uv_bin),
     mustWork = FALSE

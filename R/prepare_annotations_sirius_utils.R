@@ -17,7 +17,7 @@
   if (length(u1) == n) {
     return(df)
   }
-  id1 <- if (anyNA(u1)) match(k1, u1) else fastmatch::fmatch(k1, u1)
+  id1 <- .fast_match(k1, u1)
   use_paste <- FALSE
   if (n_keys == 1L) {
     comp_key <- id1
@@ -25,7 +25,7 @@
     rest_info <- lapply(present_keys[-1L], function(k_nm) {
       ki <- df[[k_nm]]
       ui <- unique(ki)
-      idi <- if (anyNA(ui)) match(ki, ui) else fastmatch::fmatch(ki, ui)
+      idi <- .fast_match(ki, ui)
       list(id = idi, base = as.double(length(ui) + 1L))
     })
     ids <- c(list(id1), lapply(rest_info, `[[`, "id"))

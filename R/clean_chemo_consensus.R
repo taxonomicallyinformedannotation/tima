@@ -267,7 +267,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     )]
     fm_rp <- anc$fm_key[idx_part[ord_rp]]
     n_rp <- length(ord_rp)
-    new_g_rp <- if (n_rp > 1L) c(TRUE, fm_rp[-1L] != fm_rp[-n_rp]) else TRUE
+    new_g_rp <- c(TRUE, fm_rp[-1L] != fm_rp[-n_rp])
     rk_p[ord_rp] <- seq_len(n_rp) -
       cummax(ifelse(new_g_rp, seq_len(n_rp), 1L)) +
       1L
@@ -309,7 +309,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   )]
   f_aff <- anc$fid_id[ord_aff]
   n_aff <- length(ord_aff)
-  new_g_aff <- if (n_aff > 1L) c(TRUE, f_aff[-1L] != f_aff[-n_aff]) else TRUE
+  new_g_aff <- c(TRUE, f_aff[-1L] != f_aff[-n_aff])
   col_rk[ord_aff] <- seq_len(n_aff) -
     cummax(ifelse(new_g_aff, seq_len(n_aff), 1L)) +
     1L

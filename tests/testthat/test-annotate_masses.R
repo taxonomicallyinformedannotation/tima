@@ -1476,3 +1476,18 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
     1L
   )
 })
+
+test_that(".log_top_pair_deltas falls back to 12 digits for ultra-narrow delta clusters", {
+  rec <- new.env(parent = emptyenv())
+  rec$logs <- character()
+  local_mocked_bindings(
+    log_info = function(fmt, ...) {
+      msg <- if (...length() > 0L) sprintf(fmt, ...) else fmt
+      rec$logs <- c(rec$logs, msg)
+      invisible(NULL)
+    }
+  )
+  pairs <- tidytable::tidytable(delta = c(100, 100 + 1e-8, 100 + 2e-8))
+  expect_null(suppressWarnings(.log_top_pair_deltas(pairs)))
+  expect_true(any(grepl("(100,100]", rec$logs, fixed = TRUE)))
+})

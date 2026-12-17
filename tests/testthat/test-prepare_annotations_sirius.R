@@ -594,3 +594,24 @@ test_that("read_sirius_internal_file falls back gracefully when zip entry fails"
   expect_true(tidytable::is_tidytable(res))
   expect_identical(nrow(res), 0L)
 })
+
+test_that(".prepare_sirius_table_components maps mappingFeatureId for SIRIUS v6", {
+  tables <- list(
+    canopus = tidytable::tidytable(feature_id = "F1"),
+    formulas = tidytable::tidytable(feature_id = "F1"),
+    structures = tidytable::tidytable(mappingFeatureId = "M6_1"),
+    denovo = tidytable::tidytable(mappingFeatureId = "F1"),
+    spectral = tidytable::tidytable(feature_id = "F1")
+  )
+  summaries <- tidytable::tidytable(feature_id = "SUM6")
+  out <- with_mocked_bindings(
+    select_sirius_columns_canopus = function(x, sirius_version) x,
+    select_sirius_columns_formulas = function(x, sirius_version) x,
+    select_sirius_columns_structures = function(x, sirius_version) {
+      tidytable::select(x, tidytable::any_of("feature_id"))
+    },
+    select_sirius_columns_spectral = function(x, sirius_version) x,
+    .prepare_sirius_table_components(tables, summaries, sirius_version = "6")
+  )
+  expect_true(all(c("SUM6", "M6_1") %in% out$structures$feature_id))
+})

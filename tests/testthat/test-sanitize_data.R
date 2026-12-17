@@ -783,4 +783,20 @@ test_that("sanitize_all_inputs handles non-matching metadata debug branch and un
       sirius_dir = "dummy_sirius"
     )
   )
+
+  local_mocked_bindings(
+    sanitize_sirius = function(...) {
+      list(
+        valid = TRUE,
+        is_zip = TRUE,
+        sirius_version = "6",
+        n_features = 2L,
+        has_formula = TRUE,
+        has_canopus = TRUE,
+        has_structure = TRUE,
+        issues = character(0)
+      )
+    }
+  )
+  expect_true(sanitize_all_inputs(sirius_dir = "dummy_sirius.zip"))
 })

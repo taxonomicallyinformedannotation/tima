@@ -167,12 +167,11 @@ prepare_libraries_rt <- function(
   df_rts <- tidytable::bind_rows(rts_exp_1, rts_exp_2, rts_is_1, rts_is_2)
   rm(rts_exp_1, rts_exp_2, rts_is_1, rts_is_2)
 
-  rt_num <- if (is.numeric(df_rts$rt)) df_rts$rt else as.numeric(df_rts$rt)
-  keep_rts <- !is.na(rt_num) & !is.na(df_rts$structure_inchikey)
+  keep_rts <- !is.na(df_rts$rt) & !is.na(df_rts$structure_inchikey)
   if (!all(keep_rts)) {
     df_rts <- df_rts[keep_rts, ]
   }
-  rm(rt_num, keep_rts)
+  rm(keep_rts)
 
   .build_and_export_rt_tables(
     df_rts = df_rts,

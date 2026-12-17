@@ -639,3 +639,31 @@ test_that("prepare_features_tables respects explicit rt_unit on short 200 s runs
     class = "tima_validation_error"
   )
 })
+
+test_that(".select_intensity_columns coerces factor columns and .filter_top_intensity_samples handles NULL candidates", {
+  tbl_fac <- tidytable::tidytable(
+    id = c("1", "2"),
+    mz = c("100.0", "200.0"),
+    fac_int = factor(c("10", "20"))
+  )
+  sel_fac <- .select_intensity_columns(tbl_fac, "id", "rt", "mz", "adduct")
+  expect_true("fac_int" %in% colnames(sel_fac))
+
+  tbl_top <- data.frame(
+    feature_id = c("1", "2"),
+    rt = c(1.0, 2.0),
+    mz = c(100.0, 200.0),
+    s1 = c(50, 100),
+    s2 = c(80, 20),
+    stringsAsFactors = FALSE
+  )
+  res_null <- .filter_top_intensity_samples(
+    tbl_top,
+    candidates = NULL,
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz",
+    name_adduct = "adduct"
+  )
+  expect_identical(res_null$sample, c("s2", "s1"))
+})

@@ -588,7 +588,7 @@ NULL
     g_s <- g_c[ord]
     v_s <- v_c[ord]
     n_s <- length(g_s)
-    starts <- which(if (n_s > 1L) c(TRUE, g_s[-1L] != g_s[-n_s]) else TRUE)
+    starts <- which(c(TRUE, g_s[-1L] != g_s[-n_s]))
     ends <- c(starts[-1L] - 1L, n_s)
     bad_g <- g_s[starts[(v_s[ends] - v_s[starts]) > tolerance]]
     if (length(bad_g) > 0L) {

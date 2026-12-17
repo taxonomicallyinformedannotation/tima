@@ -365,8 +365,8 @@ clean_bio <- function(
     k <- annot_table$candidate_structure_inchikey_connectivity_layer
     uf <- unique(f)
     uk <- unique(k)
-    fid <- if (anyNA(uf)) match(f, uf) else fastmatch::fmatch(f, uf)
-    kid <- if (anyNA(uk)) match(k, uk) else fastmatch::fmatch(k, uk)
+    fid <- .fast_match(f, uf)
+    kid <- .fast_match(k, uk)
     nk <- max(1L, length(uk))
     pk <- as.double(fid - 1L) * nk + kid
     if (anyDuplicated(pk) == 0L) {

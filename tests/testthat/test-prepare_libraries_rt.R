@@ -530,3 +530,32 @@ test_that("read_mgf_metadata reads every block's fields", {
   )
   expect_true(file.exists(res_edge["rt"]))
 })
+
+test_that("prepare_libraries_rt uses unit_rt when col_rt is not RTINSECONDS", {
+  dir <- withr::local_tempdir()
+  mgf_custom <- file.path(dir, "custom_rt.mgf")
+  write_test_mgf(
+    format_mgf_block(
+      peaks = "43.0 100",
+      charge = NULL,
+      extra_headers = c(
+        "RT_MIN=4.5",
+        "SMILES=CCO",
+        "INCHIKEY=LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+      )
+    ),
+    mgf_custom
+  )
+
+  res <- call_prepare_libraries_rt(
+    mgf_exp = mgf_custom,
+    col_ik = "INCHIKEY",
+    col_na = "NAME",
+    col_rt = "RT_MIN",
+    col_sm = "SMILES",
+    unit_rt = "minutes",
+    dir = dir
+  )
+  rt_tbl <- tidytable::fread(res["rt"], colClasses = "character")
+  expect_equal(as.numeric(rt_tbl$rt), 4.5, tolerance = 1e-6)
+})
