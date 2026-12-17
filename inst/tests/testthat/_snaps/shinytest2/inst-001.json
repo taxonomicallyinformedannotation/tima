@@ -226,6 +226,7 @@
     "org_fil_val": "Streptophyta",
     "org_tax": "",
     "remove_ties": false,
+    "rt_unit": "auto",
     "save": 1,
     "sim_met_ann": "gnps",
     "sim_met_edg": "gnps",
