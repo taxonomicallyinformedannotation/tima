@@ -222,29 +222,33 @@ change_params_small <- function(
     )
   }
 
+  if (
+    is.null(yaml_small$files$annotations$raw$spectral) ||
+      !is.list(yaml_small$files$annotations$raw$spectral)
+  ) {
+    yaml_small$files$annotations$raw$spectral <- list(mzmine = NA)
+  }
   if (!is.null(fil_ann_mzm)) {
-    if (
-      is.null(yaml_small$files$annotations$raw$spectral) ||
-        !is.list(yaml_small$files$annotations$raw$spectral)
-    ) {
-      yaml_small$files$annotations$raw$spectral <- list(mzmine = NA)
-    }
     yaml_small$files$annotations$raw$spectral$mzmine <- copy_file_to_target(
       file_path = fil_ann_mzm,
       target_dir = paths_data_interim_annotations,
       file_description = "mzmine annotations"
     )
+  } else {
+    yaml_small$files$annotations$raw$spectral$mzmine <- NA
   }
 
+  if (is.null(yaml_small$files$mztab) || !is.list(yaml_small$files$mztab)) {
+    yaml_small$files$mztab <- list(raw = NA)
+  }
   if (!is.null(fil_mzt_raw)) {
-    if (is.null(yaml_small$files$mztab) || !is.list(yaml_small$files$mztab)) {
-      yaml_small$files$mztab <- list(raw = NA)
-    }
     yaml_small$files$mztab$raw <- copy_file_to_target(
       file_path = fil_mzt_raw,
       target_dir = paths_data_source,
       file_description = "mzTab"
     )
+  } else {
+    yaml_small$files$mztab$raw <- NA
   }
 
   if (!is.null(ms_pol)) {

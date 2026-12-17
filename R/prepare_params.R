@@ -54,7 +54,10 @@ prepare_params <- function(
   cfg <- .prepare_params_extract_inputs(params_small, params_advanced)
   yamls_params <- yaml_data$yamls_params |>
     .prepare_params_apply_step_overrides(cfg = cfg) |>
-    .prepare_params_resolve_ids(params_small = cfg$small)
+    .prepare_params_resolve_ids(
+      params_small = cfg$small,
+      params_advanced = cfg$adv
+    )
 
   .prepare_params_export_yamls(yamls_params, yaml_data, step)
 }

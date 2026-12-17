@@ -111,7 +111,7 @@
     .replace_id(
       x = x,
       user_filename = par_small$files$pattern,
-      user_gnps = par_small$gnps$id,
+      user_gnps = staged$gnps_job_id,
       example_gnps = default_paths$gnps$example
     )
   }

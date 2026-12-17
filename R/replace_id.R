@@ -39,21 +39,32 @@
 replace_id <- function(
   x,
   user_filename = get_params(step = "prepare_params")$files$pattern,
-  user_gnps = get_params(step = "prepare_params")$gnps$id,
+  user_gnps = get_params(step = "prepare_params")$gnps$id %||%
+    get_params(step = "prepare_params_advanced")$gnps$id,
   example_gnps = get_default_paths()$gnps$example
 ) {
   validate_character(x, param_name = "x", allow_empty = FALSE)
 
-  # Convert empty strings to NULL for consistent handling
+  # Convert empty or NA values to NULL for consistent handling
   if (
-    is.null(user_gnps) || length(user_gnps) == 0L || identical(user_gnps, "")
+    is.null(user_gnps) ||
+      length(user_gnps) == 0L ||
+      anyNA(user_gnps) ||
+      identical(user_gnps, "")
   ) {
     user_gnps <- NULL
   }
 
-  # Normalize example GNPS ID
+  # Normalize example GNPS ID: if a custom filename pattern is provided,
+  # do not let the untouched default example GNPS ID override it.
   if (!is.null(user_gnps) && user_gnps == example_gnps) {
-    user_gnps <- "example"
+    has_custom_filename <- !is.null(user_filename) &&
+      length(user_filename) == 1L &&
+      is.character(user_filename) &&
+      !is.na(user_filename) &&
+      nzchar(user_filename) &&
+      !identical(user_filename, "example")
+    user_gnps <- if (has_custom_filename) NULL else "example"
   }
 
   dir_path <- dirname(x)

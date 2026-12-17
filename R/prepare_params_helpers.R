@@ -415,10 +415,17 @@
 }
 
 #' @noRd
-.prepare_params_resolve_ids <- function(yamls_params, params_small = NULL) {
+.prepare_params_resolve_ids <- function(
+  yamls_params,
+  params_small = NULL,
+  params_advanced = NULL
+) {
   prep_params_for_id <- params_small %||% get_params(step = "prepare_params")
+  adv_params_for_id <- params_advanced %||%
+    get_params(step = "prepare_params_advanced")
   user_filename_for_id <- prep_params_for_id$files$pattern
-  user_gnps_for_id <- prep_params_for_id$gnps$id
+  user_gnps_for_id <- prep_params_for_id$gnps$id %||%
+    adv_params_for_id$gnps$id
   example_gnps_for_id <- get_default_paths()$gnps$example
   replace_id_cached <- function(x) {
     replace_id(
