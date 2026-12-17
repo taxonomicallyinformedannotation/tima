@@ -111,3 +111,21 @@ test_that("fake_hmdb errors when temporary archive cannot be moved", {
     class = "tima_runtime_error"
   )
 })
+
+test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
+  tmp_dir <- withr::local_tempdir()
+  sdf_path <- file.path(tmp_dir, "nested", "compounds.sdf")
+
+  res <- with_mocked_bindings(
+    .fake_hmdb_zip_cmd = function(...) stop("zip should not be called"),
+    .fake_hmdb_zip_fallback = function(...) {
+      stop("fallback zip should not be called")
+    },
+    log_warn = function(...) invisible(NULL),
+    fake_hmdb(export = sdf_path)
+  )
+
+  expect_identical(res, sdf_path)
+  expect_true(file.exists(sdf_path))
+  expect_true(any(grepl("HMDB0000001", readLines(sdf_path), fixed = TRUE)))
+})
