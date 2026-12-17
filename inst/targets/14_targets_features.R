@@ -61,7 +61,8 @@ targets_section_features <- function() {
           candidates = par_pre_fea_tab$annotations$candidates$samples,
           name_features = par_pre_fea_tab$names$features,
           name_rt = par_pre_fea_tab$names$rt$features,
-          name_mz = par_pre_fea_tab$names$precursor
+          name_mz = par_pre_fea_tab$names$precursor,
+          rt_unit = par_pre_fea_tab$options$rt_unit %||% "auto"
         )
       },
       format = "file"

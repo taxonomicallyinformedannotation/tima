@@ -141,3 +141,23 @@ test_that(".modify_nested replaces non-list intermediate values with a nested li
   res <- .modify_nested(list(a = 1L), c("a", "b"), 2L)
   expect_identical(res, list(a = list(b = 2L)))
 })
+
+test_that("prepare_features_tables --rt-unit round-trips through parse_cli_params", {
+  doc_ft <- paste(
+    readLines(
+      system.file(
+        "scripts",
+        "docopt",
+        "prepare_features_tables.txt",
+        package = "tima"
+      )
+    ),
+    collapse = "\n"
+  )
+  args_ft <- docopt::docopt(doc_ft, args = "--rt-unit=seconds")
+  res_ft <- parse_cli_params(
+    arguments = args_ft,
+    parameters = list(options = list(rt_unit = "auto"))
+  )
+  expect_identical(res_ft$options$rt_unit, "seconds")
+})

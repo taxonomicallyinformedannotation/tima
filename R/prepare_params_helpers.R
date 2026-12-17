@@ -37,6 +37,7 @@
     org_tax = org_tax,
     ms_clu = unique(as.character(adv$ms$clusters)),
     ms_sol = unique(as.character(adv$ms$solvents)),
+    opt_rt_unit = adv$options$rt_unit %||% "auto",
     opt_spe_fus = adv$options$spectral_fusion %||% "mean",
     opt_use_zod = adv$options$use_zodiac %||% FALSE
   )
@@ -101,6 +102,7 @@
   )
   cfg$adv <- .prepare_params_update_advanced_yaml(cfg$adv, cfg$small)
   cfg$fil_ann_raw_spe_mzm <- cfg$adv$files$annotations$raw$spectral$mzmine
+  cfg$opt_rt_unit <- cfg$adv$options$rt_unit %||% "auto"
 
   adv_str <- cfg$adv$files$libraries$sop$merged$structures
   ms_pol <- cfg$small$ms$polarity
@@ -287,6 +289,7 @@
   ft$names$features <- adv$names$features
   ft$names$precursor <- adv$names$precursor
   ft$names$rt$features <- adv$names$rt$features
+  ft$options$rt_unit <- cfg$opt_rt_unit
   yamls_params$prepare_features_tables <- ft
 
   yamls_params

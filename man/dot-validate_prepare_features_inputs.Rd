@@ -11,7 +11,8 @@
   name_adduct,
   name_features,
   name_rt,
-  name_mz
+  name_mz,
+  rt_unit = "auto"
 )
 }
 \description{

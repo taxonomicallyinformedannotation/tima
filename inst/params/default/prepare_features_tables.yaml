@@ -30,3 +30,8 @@ names:
   rt:
     #' Name of "retention time" variable in the feature table. STRING
     features: row retention time
+
+#' Options.
+options:
+  #' Retention time unit in the raw features table ("auto", "minutes", or "seconds"). STRING
+  rt_unit: auto

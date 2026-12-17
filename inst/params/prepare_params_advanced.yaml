@@ -957,6 +957,9 @@ options:
   #' Remove ties. BOOLEAN
   remove_ties: false
 
+  #' Retention time unit in the raw features table ("auto", "minutes", or "seconds"). STRING
+  rt_unit: auto
+
   #' Spectral fusion method combining library similarity and SIRIUS. STRING
   spectral_fusion: mean
 

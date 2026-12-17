@@ -4,6 +4,7 @@
 #' filtering to top-intensity samples per feature, and formatting for
 #' downstream analysis. Supports multiple formats (mzmine, SLAW, SIRIUS).
 #'
+#' @include assert_utils.R
 #' @include coerce_utils.R
 #' @include get_params.R
 #' @include rts_utils.R
@@ -23,6 +24,9 @@
 #' @param name_features [character] Name of the feature ID column in input.
 #' @param name_rt [character] Name of the retention time column in input.
 #' @param name_mz [character] Name of the m/z column in input.
+#' @param rt_unit [character] Unit of the retention time column in input
+#'     ("auto", "minutes", or "seconds"; default from params, falling back
+#'     to "auto").
 #'
 #' @return character(1) Path to the prepared feature table (invisibly).
 #'
@@ -52,8 +56,10 @@ prepare_features_tables <- function(
   name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
   name_features = get_params(step = "prepare_features_tables")$names$features,
   name_rt = get_params(step = "prepare_features_tables")$names$rt$features,
-  name_mz = get_params(step = "prepare_features_tables")$names$precursor
+  name_mz = get_params(step = "prepare_features_tables")$names$precursor,
+  rt_unit = get_params(step = "prepare_features_tables")$options$rt_unit
 ) {
+  rt_unit <- rt_unit %||% "auto"
   ctx <- log_operation(
     "prepare_features_tables",
     input = features,
@@ -67,7 +73,8 @@ prepare_features_tables <- function(
     name_adduct = name_adduct,
     name_features = name_features,
     name_rt = name_rt,
-    name_mz = name_mz
+    name_mz = name_mz,
+    rt_unit = rt_unit
   )
 
   log_debug("Retaining top %d intensity samples per feature", candidates)
@@ -99,7 +106,8 @@ prepare_features_tables <- function(
   # Normalize RT to minutes
   features_selected <- .normalize_rt_column(
     features_selected,
-    name_rt = name_rt
+    name_rt = name_rt,
+    rt_unit = rt_unit
   )
 
   # Standardize column names (remove format-specific prefixes/suffixes)
@@ -138,7 +146,8 @@ prepare_features_tables <- function(
   name_adduct,
   name_features,
   name_rt,
-  name_mz
+  name_mz,
+  rt_unit = "auto"
 ) {
   validate_character(features, param_name = "features", allow_empty = FALSE)
   validate_file_exists(
@@ -176,6 +185,8 @@ prepare_features_tables <- function(
     name_mz = name_mz
   )
   Map(.validate_column_name_param, col_params, names(col_params))
+
+  assert_choice(rt_unit, c("auto", "minutes", "seconds"), "rt_unit")
 
   invisible(NULL)
 }
@@ -309,13 +320,13 @@ prepare_features_tables <- function(
   selected
 }
 
-#' Normalize RT column to minutes (auto-detect unit if possible)
+#' Normalize RT column to minutes (auto-detect or use explicit unit)
 #' @keywords internal
-.normalize_rt_column <- function(tbl, name_rt) {
+.normalize_rt_column <- function(tbl, name_rt, rt_unit = "auto") {
   if (name_rt %in% colnames(tbl)) {
     tbl[[name_rt]] <- normalize_rt_to_minutes(
       tbl[[name_rt]],
-      unit = "auto",
+      unit = rt_unit,
       quiet = FALSE
     )
   }

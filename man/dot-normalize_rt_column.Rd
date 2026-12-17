@@ -2,11 +2,11 @@
 % Please edit documentation in R/prepare_features_tables.R
 \name{.normalize_rt_column}
 \alias{.normalize_rt_column}
-\title{Normalize RT column to minutes (auto-detect unit if possible)}
+\title{Normalize RT column to minutes (auto-detect or use explicit unit)}
 \usage{
-.normalize_rt_column(tbl, name_rt)
+.normalize_rt_column(tbl, name_rt, rt_unit = "auto")
 }
 \description{
-Normalize RT column to minutes (auto-detect unit if possible)
+Normalize RT column to minutes (auto-detect or use explicit unit)
 }
 \keyword{internal}
