@@ -108,7 +108,7 @@ execute_targets_pipeline <- function(target_pattern = "^(ann_wei|exp_mzt)$") {
       cli::cli_abort(
         c(
           "tima workflow pipeline failed",
-          "x" = conditionMessage(e),
+          "x" = "{conditionMessage(e)}",
           "i" = "check logs for details"
         ),
         class = c("tima_runtime_error", "tima_error"),
@@ -331,7 +331,7 @@ run_tima <- function(
       cli::cli_abort(
         c(
           "failed to navigate to cache directory",
-          "x" = conditionMessage(e)
+          "x" = "{conditionMessage(e)}"
         ),
         class = c("tima_runtime_error", "tima_error")
       )

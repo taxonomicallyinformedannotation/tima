@@ -456,3 +456,21 @@ test_that("ensure_targets_backbone copies backbone only when missing", {
   expect_length(state$calls, 1L)
   expect_true(file.exists("_targets.R"))
 })
+
+test_that("execute_targets_pipeline preserves literal braces in upstream targets error messages", {
+  tmp <- temp_test_dir("run_tima_braces")
+  withr::local_dir(tmp)
+  writeLines("list()", "_targets.R")
+
+  expect_error(
+    testthat::with_mocked_bindings(
+      tar_make = function(...) {
+        stop("already running a {targets} pipeline")
+      },
+      .package = "targets",
+      execute_targets_pipeline("^ann_")
+    ),
+    "already running a \\{targets\\} pipeline",
+    class = "tima_runtime_error"
+  )
+})

@@ -66,6 +66,16 @@ fake_hmdb <- function(export) {
     ""
   )
 
+  if (!grepl("\\.zip$", export, ignore.case = TRUE)) {
+    export_dir <- dirname(export)
+    if (!dir.exists(export_dir)) {
+      dir.create(export_dir, recursive = TRUE, showWarnings = FALSE)
+    }
+    writeLines(fake_sdf, export)
+    log_debug("Created fake HMDB file at: %s", export)
+    return(export)
+  }
+
   .write_fake_zip_archive(
     export = export,
     fake_export = fake_export,
