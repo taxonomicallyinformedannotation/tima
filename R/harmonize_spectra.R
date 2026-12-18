@@ -14,20 +14,8 @@
 #' @param spectra Data frame containing spectra to harmonize
 #' @param metad Metadata identifying the library source
 #' @param mode MS ionization mode (must contain 'pos' or 'neg')
-#' @param col_ad Adduct field name
-#' @param col_ce Collision energy field name
-#' @param col_ci Compound ID field name
-#' @param col_in InChI field name
-#' @param col_io InChI without stereochemistry field name
-#' @param col_ik InChIKey field name
-#' @param col_il InChIKey connectivity layer field name
-#' @param col_na Compound name field name
-#' @param col_po Polarity field name
-#' @param col_sm SMILES field name
-#' @param col_sn SMILES without stereochemistry field name
-#' @param col_si Spectrum ID field name
-#' @param col_sp SPLASH field name
-#' @param col_sy Synonyms field name
+#' @param cols Column spec built by `.spectra_column_spec()`: a named list
+#'     mapping each standard field to its source column name (or `NULL`)
 #'
 #' @return Data frame with harmonized column names and standardized fields
 #'
@@ -39,31 +27,15 @@
 #'   spectra = raw_spectra,
 #'   metad = "GNPS",
 #'   mode = "positive",
-#'   col_na = "Compound_Name",
-#'   col_sm = "SMILES",
-#'   col_ik = "InChIKey"
-#'   # ... other column mappings
+#'   cols = .spectra_column_spec(
+#'     col_na = "Compound_Name",
+#'     col_po = "IONMODE",
+#'     col_sm = "SMILES",
+#'     col_ik = "InChIKey"
+#'   )
 #' )
 #' }
-harmonize_spectra <- function(
-  spectra,
-  metad,
-  mode,
-  col_ad,
-  col_ce,
-  col_ci,
-  col_in,
-  col_io,
-  col_ik,
-  col_il,
-  col_na,
-  col_po,
-  col_sm,
-  col_sn,
-  col_si,
-  col_sp,
-  col_sy
-) {
+harmonize_spectra <- function(spectra, metad, mode, cols) {
   ctx <- log_operation(
     "harmonize_spectra",
     n_spectra = nrow(spectra),
@@ -84,28 +56,115 @@ harmonize_spectra <- function(
     )
   }
 
-  # Validate all column parameters are character strings or NULL
+  keep_idx <- .harmonize_polarity_rows(spectra[[cols$polarity]], mode)
+  out_cols <- .harmonize_header_columns(
+    spectra = spectra,
+    cols = cols,
+    keep_idx = keep_idx,
+    mode = mode,
+    metad = metad
+  )
+  spectra_harmonized <- .harmonize_join_smiles(
+    tidytable::as_tidytable(out_cols)
+  )
+
+  log_complete(ctx, n_harmonized = nrow(spectra_harmonized))
+
+  spectra_harmonized
+}
+
+#' Standard header fields of a spectral library, keyed by `col_*` argument
+#'
+#' @noRd
+.spectra_column_fields <- c(
+  col_ad = "adduct",
+  col_ce = "collision_energy",
+  col_ci = "compound_id",
+  col_in = "inchi",
+  col_io = "inchi_no_stereo",
+  col_ik = "inchikey",
+  col_il = "inchikey_connectivity_layer",
+  col_na = "name",
+  col_po = "polarity",
+  col_sm = "smiles",
+  col_sn = "smiles_no_stereo",
+  col_si = "spectrum_id",
+  col_sp = "splash",
+  col_sy = "synonyms"
+)
+
+#' Build and validate the column spec of a spectral library
+#'
+#' @description Collects the 14 `col_*` source column names into one named
+#'     list keyed by standard field name (`adduct`, `collision_energy`, ...,
+#'     `polarity`, ..., `synonyms`). `NULL` entries are kept, so the list
+#'     always has all 14 fields. Aborts with a `tima_validation_error` when a
+#'     name is neither `NULL` nor a single string.
+#' @noRd
+.spectra_column_spec <- function(
+  col_ad = NULL,
+  col_ce = NULL,
+  col_ci = NULL,
+  col_in = NULL,
+  col_io = NULL,
+  col_ik = NULL,
+  col_il = NULL,
+  col_na = NULL,
+  col_po = NULL,
+  col_sm = NULL,
+  col_sn = NULL,
+  col_si = NULL,
+  col_sp = NULL,
+  col_sy = NULL
+) {
+  cols <- list(
+    col_ad = col_ad,
+    col_ce = col_ce,
+    col_ci = col_ci,
+    col_in = col_in,
+    col_io = col_io,
+    col_ik = col_ik,
+    col_il = col_il,
+    col_na = col_na,
+    col_po = col_po,
+    col_sm = col_sm,
+    col_sn = col_sn,
+    col_si = col_si,
+    col_sp = col_sp,
+    col_sy = col_sy
+  )
   validate_all_with_predicate(
-    x_list = list(
-      col_ad = col_ad,
-      col_ce = col_ce,
-      col_ci = col_ci,
-      col_in = col_in,
-      col_io = col_io,
-      col_ik = col_ik,
-      col_il = col_il,
-      col_na = col_na,
-      col_po = col_po,
-      col_sm = col_sm,
-      col_sn = col_sn,
-      col_si = col_si,
-      col_sp = col_sp,
-      col_sy = col_sy
-    ),
+    x_list = cols,
     predicate_fn = is_null_or_single_string,
     error_prefix = "Column name parameter(s)"
   )
+  names(cols) <- unname(.spectra_column_fields[names(cols)])
+  cols
+}
 
+#' Indices of the spectra whose polarity matches the mode
+#'
+#' @description A polarity value matches when it contains `mode`
+#'     (case-insensitive) or parses to `1` (positive) or `-1` (negative).
+#'     Matching is done once per unique value.
+#' @noRd
+.harmonize_polarity_rows <- function(po_vec, mode) {
+  target_num_po <- if (grepl("pos", mode, ignore.case = TRUE)) 1 else -1
+  u_po <- unique(po_vec)
+  u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
+    (.parse_numeric_vector(u_po) %in% target_num_po)
+  m_po <- fastmatch::fmatch(po_vec, u_po)
+  which(u_keep[m_po])
+}
+
+#' Build the harmonized header columns of the kept spectra
+#'
+#' @description Renames the mapped source columns to standard names, fills
+#'     unmapped or absent fields with `NA`, defaults missing precursor charges
+#'     from the mode, and fills missing spectrum and compound ids.
+#' @return A named list of columns in the harmonized output order.
+#' @noRd
+.harmonize_header_columns <- function(spectra, cols, keep_idx, mode, metad) {
   columns <- c(
     "adduct",
     "collision_energy",
@@ -121,59 +180,19 @@ harmonize_spectra <- function(
     "splash",
     "synonyms"
   )
-
-  # Map provided column names to standard names
-  columns_full <- c(
-    "adduct" = col_ad,
-    "collision_energy" = col_ce,
-    "compound_id" = col_ci,
-    "inchi" = col_in,
-    "inchi_no_stereo" = col_io,
-    "inchikey" = col_ik,
-    "inchikey_connectivity_layer" = col_il,
-    "name" = col_na,
-    "smiles" = col_sm,
-    "smiles_no_stereo" = col_sn,
-    "spectrum_id" = col_si,
-    "splash" = col_sp,
-    "synonyms" = col_sy
-  )
-
+  # Map provided column names to standard names (NULL entries drop out)
+  columns_full <- unlist(cols[columns])
   columns_full <- columns_full[!is.na(columns_full)]
-
-  # Identify missing columns that need to be added
   columns_missing <- columns[!columns %in% names(columns_full)]
 
-  is_pos <- grepl("pos", mode, ignore.case = TRUE)
-  default_charge <- if (is_pos) 1L else -1L
-  target_num_po <- if (is_pos) 1 else -1
-
-  # Filter polarity on unique values of col_po before copying list columns
-  po_vec <- spectra[[col_po]]
-  u_po <- unique(po_vec)
-  u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
-    (.parse_numeric_vector(u_po) %in% target_num_po)
-  m_po <- fastmatch::fmatch(po_vec, u_po)
-  keep_idx <- which(u_keep[m_po])
-
+  spec_names <- names(spectra)
   n_keep <- length(keep_idx)
   target_order <- c(
-    "adduct",
-    "collision_energy",
-    "compound_id",
-    "inchi",
-    "inchi_no_stereo",
-    "inchikey",
-    "inchikey_connectivity_layer",
-    "name",
+    columns[1:8],
     "precursorMz",
     "precursorCharge",
-    "smiles",
-    "smiles_no_stereo",
-    "spectrum_id",
-    "splash",
-    "synonyms",
-    if ("rtime" %in% names(spectra)) "rtime",
+    columns[9:13],
+    if ("rtime" %in% spec_names) "rtime",
     "mz",
     "intensity",
     "library"
@@ -181,7 +200,6 @@ harmonize_spectra <- function(
   out_cols <- vector("list", length(target_order))
   names(out_cols) <- target_order
 
-  spec_names <- names(spectra)
   out_cols[names(columns_full)] <- lapply(
     columns_full,
     function(src_nm) {
@@ -200,52 +218,69 @@ harmonize_spectra <- function(
   }
 
   out_cols[["precursorMz"]] <- spectra[["precursorMz"]][keep_idx]
-  if ("precursorCharge" %in% spec_names) {
-    pc <- spectra[["precursorCharge"]][keep_idx]
-    na_pc <- is.na(pc)
-    if (any(na_pc)) {
-      pc[na_pc] <- default_charge
-    }
-    out_cols[["precursorCharge"]] <- pc
-  } else {
-    out_cols[["precursorCharge"]] <- rep(default_charge, n_keep)
-  }
-
+  out_cols[["precursorCharge"]] <- .harmonize_precursor_charge(
+    spectra = spectra,
+    keep_idx = keep_idx,
+    default_charge = if (grepl("pos", mode, ignore.case = TRUE)) 1L else -1L
+  )
   if ("rtime" %in% spec_names) {
     out_cols[["rtime"]] <- spectra[["rtime"]][keep_idx]
   }
   out_cols[["mz"]] <- as.list(spectra[["mz"]][keep_idx])
   out_cols[["intensity"]] <- as.list(spectra[["intensity"]][keep_idx])
-
   out_cols[["library"]] <- rep(metad, n_keep)
 
-  sid <- out_cols[["spectrum_id"]]
-  if (all(is.na(sid))) {
-    out_cols[["spectrum_id"]] <- as.character(seq_len(n_keep))
-  } else {
-    sid_chr <- as.character(sid)
-    na_sid <- is.na(sid_chr)
-    if (any(na_sid)) {
-      sid_chr[na_sid] <- as.character(which(na_sid))
-    }
-    out_cols[["spectrum_id"]] <- sid_chr
+  out_cols[["spectrum_id"]] <- .fill_na_ids(
+    ids = out_cols[["spectrum_id"]],
+    fallback = as.character(seq_len(n_keep))
+  )
+  out_cols[["compound_id"]] <- .fill_na_ids(
+    ids = out_cols[["compound_id"]],
+    fallback = as.character(out_cols[["name"]])
+  )
+  out_cols
+}
+
+#' Precursor charges of the kept spectra, defaulting missing ones
+#'
+#' @noRd
+.harmonize_precursor_charge <- function(spectra, keep_idx, default_charge) {
+  if (!"precursorCharge" %in% names(spectra)) {
+    return(rep(default_charge, length(keep_idx)))
   }
-
-  cid <- out_cols[["compound_id"]]
-  nm_chr <- as.character(out_cols[["name"]])
-  if (all(is.na(cid))) {
-    out_cols[["compound_id"]] <- nm_chr
-  } else {
-    cid_chr <- as.character(cid)
-    na_cid <- is.na(cid_chr)
-    if (any(na_cid)) {
-      cid_chr[na_cid] <- nm_chr[na_cid]
-    }
-    out_cols[["compound_id"]] <- cid_chr
+  pc <- spectra[["precursorCharge"]][keep_idx]
+  na_pc <- is.na(pc)
+  if (any(na_pc)) {
+    pc[na_pc] <- default_charge
   }
+  pc
+}
 
-  spectra_harmonized <- tidytable::as_tidytable(out_cols)
+#' Fill missing ids from a fallback vector of the same length
+#'
+#' @description When every id is missing the fallback is returned as is;
+#'     otherwise ids are coerced to character and only the missing positions
+#'     take the fallback value.
+#' @noRd
+.fill_na_ids <- function(ids, fallback) {
+  if (all(is.na(ids))) {
+    return(fallback)
+  }
+  ids_chr <- as.character(ids)
+  na_ids <- is.na(ids_chr)
+  if (any(na_ids)) {
+    ids_chr[na_ids] <- fallback[na_ids]
+  }
+  ids_chr
+}
 
+#' Replace raw SMILES by their processed forms
+#'
+#' @description Runs [process_smiles()] on the unique SMILES, drops spectra
+#'     whose SMILES could not be matched back, orders rows by processed SMILES
+#'     and replaces the raw SMILES columns by the processed ones.
+#' @noRd
+.harmonize_join_smiles <- function(spectra_harmonized) {
   smiles_harmonized <- spectra_harmonized |>
     process_smiles(smiles_colname = "smiles")
   colnames(smiles_harmonized) <- c(
@@ -278,10 +313,5 @@ harmonize_spectra <- function(
   sm_cols <- setdiff(colnames(smiles_harmonized), "smiles")
   sm_list <- lapply(as.list(smiles_harmonized)[sm_cols], `[`, sm_idx)
   names(sm_list)[names(sm_list) == "smiles_new"] <- "smiles"
-  spectra_harmonized <- tidytable::as_tidytable(c(base_list, sm_list))
-  rm(smiles_harmonized)
-
-  log_complete(ctx, n_harmonized = nrow(spectra_harmonized))
-
-  spectra_harmonized
+  tidytable::as_tidytable(c(base_list, sm_list))
 }
