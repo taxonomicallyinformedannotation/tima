@@ -10,34 +10,6 @@ mass_h2o <- 2 * mass_h + ATOMIC_MONOISOTOPIC_MASS[["O"]]
 proton <- mass_h - ELECTRON_MASS_DALTONS
 sodium_ion <- mass_na - ELECTRON_MASS_DALTONS
 
-# Hand-built typed universe rows (same schema as empty_adduct_universe()).
-universe_rows <- function(
-  adduct,
-  n_mer = 1L,
-  n_iso = 0L,
-  z = 1L,
-  adduct_mass,
-  clusters = NULL,
-  losses = NULL,
-  carriers = NULL
-) {
-  n <- length(adduct)
-  as_list_col <- function(x) {
-    x %||% rep(list(integer()), n)
-  }
-  tidytable::tidytable(
-    adduct = adduct,
-    n_mer = as.integer(rep_len(n_mer, n)),
-    n_iso = as.integer(rep_len(n_iso, n)),
-    z = as.integer(rep_len(z, n)),
-    adduct_mass = adduct_mass,
-    adduct_mass_per_monomer = 0,
-    carriers = as_list_col(carriers),
-    clusters = as_list_col(clusters),
-    losses = as_list_col(losses)
-  )
-}
-
 structured_universe <- function(
   n_mer = 1L,
   carriers = c("H", "Na"),
@@ -135,12 +107,9 @@ test_that("single_component_increment rejects anything but a single +1 step", {
 ## calculate_mz_from_lookup ----
 
 test_that("lookup m/z matches hand-computed values and recycles scalar M", {
-  lookup <- build_adduct_lookup(structured_universe(
-    n_mer = c(1L, 2L),
-    charges = c(1L, 2L)
-  ))
   m <- 180.0634
   adducts <- c("[M+H]+", "[M+Na]+", "[2M+H]+", "[M+2H]2+")
+  lookup <- build_adduct_lookup_from_strings(adducts)
   expected <- c(
     m + proton,
     m + sodium_ion,
@@ -160,17 +129,12 @@ test_that("lookup m/z matches hand-computed values and recycles scalar M", {
 
 test_that("calculate_mz_from_lookup adds n_iso isotope shifts per row", {
   m <- 250.1
-  uni <- universe_rows(
-    adduct = c("[M+H]+", "[M1+H]+", "[M2+H]+", "[M1+2H]2+"),
-    n_iso = c(0L, 1L, 2L, 1L),
-    z = c(1L, 1L, 1L, 2L),
-    adduct_mass = c(proton, proton, proton, 2 * proton)
-  )
-  lookup <- build_adduct_lookup(uni)
+  adducts <- c("[M+H]+", "[M1+H]+", "[M2+H]+", "[M1+2H]2+")
+  lookup <- build_adduct_lookup_from_strings(adducts)
 
   out <- calculate_mz_from_lookup(
     neutral_mass = c(m, m, m, m),
-    adducts = uni$adduct,
+    adducts = adducts,
     adduct_lookup = lookup,
     fallback = FALSE
   )
@@ -188,7 +152,7 @@ test_that("calculate_mz_from_lookup adds n_iso isotope shifts per row", {
   expect_equal(
     out,
     unname(vapply(
-      uni$adduct,
+      adducts,
       calculate_mz_from_mass,
       numeric(1L),
       neutral_mass = m
@@ -199,7 +163,7 @@ test_that("calculate_mz_from_lookup adds n_iso isotope shifts per row", {
   expect_equal(
     calculate_neutral_mass_from_lookup(
       mzs = out,
-      adducts = uni$adduct,
+      adducts = adducts,
       adduct_lookup = lookup,
       fallback = FALSE
     ),
@@ -209,7 +173,7 @@ test_that("calculate_mz_from_lookup adds n_iso isotope shifts per row", {
 })
 
 test_that("calculate_mz_from_lookup uses parsing fallback only when asked", {
-  lookup <- build_adduct_lookup(structured_universe(carriers = "H"))
+  lookup <- build_adduct_lookup_from_strings("[M+H]+")
   m <- 300.2
   adducts <- c("[M+H]+", "[M+K]+", NA_character_)
 
@@ -306,11 +270,10 @@ test_that(".fast_component_count_keys and .fast_single_component_increments matc
 })
 
 test_that("adduct_universe_matching and adduct_universe_config cover all edge cases", {
-  # 1. build_adduct_lookup without adduct_mass_per_monomer column
-  uni_no_ampm <- structured_universe(carriers = "H")
-  uni_no_ampm$adduct_mass_per_monomer <- NULL
-  lu_no_ampm <- build_adduct_lookup(uni_no_ampm)
+  # 1. lookup without adduct_mass_per_monomer column
+  lu_no_ampm <- build_adduct_lookup_from_strings("[M+H]+")
   expect_equal(lu_no_ampm$adduct_mass_per_monomer, 0)
+  lu_no_ampm$adduct_mass_per_monomer <- NULL
 
   # 2. calculate_neutral_mass_from_lookup with fallback = TRUE on unmatched adduct,
   # and calculate_mz_from_lookup with adduct_lookup = NULL

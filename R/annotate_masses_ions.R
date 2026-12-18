@@ -1,3 +1,4 @@
+#' @include adduct_universe_matching.R
 #' @include adducts_utils.R
 #' @include coerce_utils.R
 #' @include harmonize_adducts.R
@@ -149,19 +150,7 @@ build_parsed_legacy_adduct_table <- function(adducts) {
 build_adduct_lookup_from_strings <- function(adducts) {
   parsed <- build_parsed_legacy_adduct_table(adducts)
   if (nrow(parsed) == 0L) {
-    return(tidytable::tidytable(
-      adduct = character(),
-      n_mer = integer(),
-      z = integer(),
-      n_iso = integer(),
-      adduct_mass = numeric(),
-      adduct_mass_per_monomer = numeric(),
-      mz_slope = numeric(),
-      mz_offset = numeric(),
-      carrier_key = character(),
-      cluster_key = character(),
-      loss_key = character()
-    ))
+    return(.empty_adduct_lookup())
   }
   isotope_shift <- ISOTOPE_MASS_SHIFT_DALTONS
   parsed |>

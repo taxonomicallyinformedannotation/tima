@@ -454,24 +454,6 @@ test_that("log_complete works without results", {
   expect_no_error(log_complete(ctx))
 })
 
-test_that("log_failed validates context object", {
-  expect_error(
-    log_failed("not a context", "error"),
-    "ctx must be a tima_log_context"
-  )
-})
-
-test_that("log_failed handles error objects", {
-  ctx <- log_operation("test_op")
-  err <- simpleError("Test error")
-  expect_no_error(log_failed(ctx, err))
-})
-
-test_that("log_failed handles character messages", {
-  ctx <- log_operation("test_op")
-  expect_no_error(log_failed(ctx, "Failed"))
-})
-
 test_that("log_similarity_distribution_counts handles empty counts", {
   expect_no_error(log_similarity_distribution_counts(integer(0), "Test title"))
   expect_no_error(log_similarity_distribution_counts(NULL, "Test title"))
@@ -604,39 +586,6 @@ test_that("log_complete works without results", {
   expect_no_error(log_complete(ctx))
 })
 
-## log_failed ----
-
-test_that("log_failed validates context object", {
-  expect_error(
-    log_failed("not a context", "error"),
-    "ctx must be a tima_log_context"
-  )
-})
-
-test_that("log_failed handles error objects", {
-  ctx <- log_operation("test")
-  err <- simpleError("Test error message")
-  expect_no_error(log_failed(ctx, err))
-})
-
-test_that("log_failed handles character error messages", {
-  ctx <- log_operation("test")
-  expect_no_error(log_failed(ctx, "Error occurred"))
-})
-
-test_that("log_failed handles extra context", {
-  ctx <- log_operation("test")
-  expect_no_error(log_failed(ctx, "error", attempt = 3, retrying = TRUE))
-})
-
-test_that("log_failed returns context invisibly", {
-  ctx <- log_operation("test")
-  result <- withVisible(log_failed(ctx, "error"))
-
-  expect_false(result$visible)
-  expect_equal(class(result$value), class(ctx))
-})
-
 ## log_operation ----
 
 test_that("log_operation creates context with operation name", {
@@ -693,18 +642,13 @@ test_that("log_operation returns tima_log_context class", {
   expect_invisible(ensure_logging_initialized())
   expect_true(is_logging_initialized())
 
-  # log_fatal, add_percentage_column, log_failed with fatal error
+  # log_fatal and add_percentage_column edge cases
   expect_invisible(log_fatal("fatal %s", "test"))
   expect_identical(add_percentage_column("not_df", "n"), "not_df")
   expect_identical(
     add_percentage_column(data.frame(a = 1), "missing_col"),
     data.frame(a = 1)
   )
-  fatal_err <- structure(
-    list(message = "critical boom"),
-    class = c("tima_fatal_error", "error", "condition")
-  )
-  expect_invisible(log_failed(ctx, fatal_err))
 })
 
 test_that("log_similarity_distribution_counts keeps integer storage up to exact integer max alongside NA", {

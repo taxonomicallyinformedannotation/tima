@@ -587,62 +587,6 @@ log_complete <- function(ctx, ...) {
   invisible(ctx)
 }
 
-#' @title Log operation failure
-#'
-#' @description
-#' Logs operation failure with error details and timing.
-#'
-#' @param ctx tima_log_context object from log_operation()
-#' @param error Error object or character message
-#' @param ... Additional context to log
-#'
-#' @return The input context (invisibly)
-#' @keywords internal
-log_failed <- function(ctx, error, ...) {
-  if (!inherits(ctx, "tima_log_context")) {
-    cli::cli_abort(
-      "ctx must be a tima_log_context from log_operation()",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  extra <- list(...)
-  elapsed <- as.numeric(difftime(Sys.time(), ctx$start_time, units = "secs"))
-
-  error_msg <- if (inherits(error, "error")) {
-    conditionMessage(error)
-  } else {
-    as.character(error)
-  }
-
-  extra_str <- if (length(extra) > 0) {
-    paste0(" [", paste(names(extra), extra, sep = "=", collapse = ", "), "]")
-  } else {
-    ""
-  }
-
-  if (inherits(error, "tima_fatal_error")) {
-    log_fatal(
-      "[FAIL] Failed: %s - %s%s (%s)",
-      ctx$operation,
-      error_msg,
-      extra_str,
-      format_time(elapsed)
-    )
-  } else {
-    log_error(
-      "[FAIL] Failed: %s - %s%s (%s)",
-      ctx$operation,
-      error_msg,
-      extra_str,
-      format_time(elapsed)
-    )
-  }
-
-  invisible(ctx)
-}
-
 #' @title Log intermediate operation metadata
 #'
 #' @description
