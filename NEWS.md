@@ -195,6 +195,21 @@
   validated column spec built once per library; `prepare_libraries_spectra()`
   keeps its arguments, and `harmonize_spectra()` is split into small stage
   helpers
+- Split the long input and preparation steps (`create_edges()`,
+  `prepare_annotations_mztab()`, `prepare_features_edges()`,
+  `import_spectra()`, `process_smiles()`, `sanitize_metadata()`, and the
+  top-intensity sample filter) into focused stage helpers with direct tests, with
+  no change in results, written files, warnings, or log messages
+- Split the long annotation and cleaning functions (`annotate_masses()`,
+  `enforce_graph_adduct_consistency()`, the adduct simplification after
+  modifiers, `weight_chemo()`, `resolve_cross_rt_duplicate_candidates()`, and
+  `drop_cross_rt_duplicate_final_candidates()`) into stage helpers with direct
+  tests, with no change in results
+- Split the mzTab writer, reader, and validator: `write_mztab()` delegates to
+  parameter, table and writer helpers, the metadata blocks are built from
+  declarative key/value specs and lookup tables, the SME and SML table builders
+  and the features reader use per-section helpers, and reference checks run one
+  checker per reference kind; written files are byte-identical
 - Eliminated cartesian join explosions and intermediate table copies in
   `clean_chemo()`, `summarize_results()`, and `annotate_masses()`, reducing peak
   memory ~9x on large feature tables
