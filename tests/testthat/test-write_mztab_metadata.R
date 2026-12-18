@@ -392,3 +392,112 @@ test_that(".mztab_meta_add_header_and_cv writes publication and keeps key order"
   )
   expect_false("publication[1]" %in% mztab_meta_keys(m_null))
 })
+
+test_that(".mztab_meta_contact_spec keeps non-empty fields at the next index", {
+  m <- .mztab_meta_add(list(), "contact[1]-name", "A")
+  expect_identical(
+    .mztab_meta_contact_spec(
+      m,
+      list(name = "B", email = "", affiliation = "U")
+    ),
+    list("contact[2]-name" = "B", "contact[2]-affiliation" = "U")
+  )
+  expect_identical(.mztab_meta_contact_spec(list(), list(other = "x")), list())
+})
+
+test_that(".mztab_meta_sv_refs joins study variables or falls back", {
+  m <- .mztab_meta_add_spec(
+    list(),
+    list("study_variable[1]" = "a", "study_variable[2]" = "b")
+  )
+  expect_identical(
+    .mztab_meta_sv_refs(m),
+    "study_variable[1]|study_variable[2]"
+  )
+  m2 <- .mztab_meta_add(list(), "study_variable[3]-description", "x")
+  expect_identical(.mztab_meta_sv_refs(m2), "study_variable[3]")
+  expect_identical(.mztab_meta_sv_refs(list()), "study_variable[1]")
+})
+
+test_that(".mztab_meta_run_blocks and .mztab_meta_study_design_blocks declare guarded specs", {
+  catalog <- .mztab_schema_catalog("1.0.0")
+  run <- .mztab_meta_run_blocks(
+    ms_run_location = "file://x",
+    ms_run_format = "null",
+    ms_run_id_format = "[MS, MS:1, id, ]",
+    polarity = "Negative",
+    instrument = "null",
+    contact = list(),
+    catalog = catalog
+  )
+  expect_length(run, 4L)
+  expect_false(run[[1L]]$when)
+  expect_false(run[[2L]]$when)
+  expect_identical(run[[3L]]$unless, "^ms_run\\[\\d+\\]-location$")
+  expect_identical(
+    run[[3L]]$spec(list()),
+    list(
+      "ms_run[1]-location" = "file://x",
+      "ms_run[1]-format" = NULL,
+      "ms_run[1]-id_format" = "[MS, MS:1, id, ]",
+      "ms_run[1]-scan_polarity[1]" = catalog$terms$params$polarity$negative
+    )
+  )
+  design <- .mztab_meta_study_design_blocks(NULL, catalog)
+  expect_identical(
+    vapply(design, `[[`, character(1L), "unless"),
+    c(
+      "^sample\\[\\d+\\]$",
+      "^assay\\[\\d+\\]",
+      "^study_variable\\[\\d+\\]",
+      "^study_variable_group\\[\\d+\\]"
+    )
+  )
+  expect_identical(
+    design[[1L]]$spec(list())[["sample[1]-description"]],
+    catalog$terms$metadata_defaults[["sample[1]-description"]]
+  )
+})
+
+test_that(".mztab_meta_add_run_and_design adds instrument, contact and skips existing blocks", {
+  catalog <- .mztab_schema_catalog("1.0.0")
+  existing <- .mztab_meta_init(tidytable::tidytable(
+    key = c("ms_run[1]-location", "sample[2]", "instrument[1]-name"),
+    value = c("file://old", "s", "I0")
+  ))
+  m <- .mztab_meta_add_run_and_design(
+    meta = existing,
+    ms_run_location = "file://new",
+    ms_run_format = "null",
+    ms_run_id_format = "null",
+    polarity = "positive",
+    instrument = "Orbitrap",
+    contact = list(name = "Ann", email = "a@b.c"),
+    sample_name = "S1",
+    catalog = catalog
+  )
+  keys <- mztab_meta_keys(m)
+  expect_identical(
+    keys[4:6],
+    c("instrument[2]-name", "contact[1]-name", "contact[1]-email")
+  )
+  expect_identical(m$env[["ms_run[1]-location"]], "file://old")
+  expect_false("ms_run[1]-scan_polarity[1]" %in% keys)
+  expect_false("sample[1]" %in% keys)
+  expect_identical(keys[7], "quantification_method")
+  expect_true(all(c("assay[1]", "study_variable_group[1]") %in% keys))
+
+  m_empty <- .mztab_meta_add_run_and_design(
+    meta = list(),
+    ms_run_location = "file://x",
+    ms_run_format = NULL,
+    ms_run_id_format = NULL,
+    polarity = NULL,
+    instrument = NULL,
+    contact = NULL,
+    sample_name = "S1",
+    catalog = catalog
+  )
+  expect_identical(mztab_meta_keys(m_empty)[1], "ms_run[1]-location")
+  expect_identical(m_empty$env[["sample[1]-description"]], "S1")
+})

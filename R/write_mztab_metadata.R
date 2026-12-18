@@ -381,6 +381,196 @@
   .mztab_meta_add_software(meta, defaults)
 }
 
+#' Build the spec of the next contact block
+#'
+#' @description Keeps the `name`, `email` and `affiliation` fields of
+#'   `contact` that are non-empty (escaped) under the next free
+#'   `contact[n]` index.
+#' @noRd
+.mztab_meta_contact_spec <- function(meta, contact) {
+  next_ct <- .mztab_meta_next_index(
+    meta,
+    "^contact\\[(\\d+)\\]-(name|email|affiliation)$"
+  )
+  values <- list(
+    name = contact$name,
+    email = contact$email,
+    affiliation = contact$affiliation
+  )
+  spec <- list()
+  for (field in names(values)) {
+    v <- values[[field]]
+    if (!is.null(v) && nzchar(v)) {
+      spec[[paste0("contact[", next_ct, "]-", field)]] <- .mztab_escape(v)
+    }
+  }
+  spec
+}
+
+#' Reference the declared study variables from the default group
+#'
+#' @description Joins the bare `study_variable[n]` keys (or, failing that,
+#'   the `study_variable[n]` prefixes of their attribute keys) with `|`;
+#'   falls back to `"study_variable[1]"`.
+#' @noRd
+.mztab_meta_sv_refs <- function(meta) {
+  ord_now <- unlist(meta$order, use.names = FALSE)
+  sv_nums <- unique(grep(
+    "^study_variable\\[\\d+\\]$",
+    ord_now,
+    value = TRUE,
+    perl = TRUE
+  ))
+  if (length(sv_nums) == 0L) {
+    sv_assay_keys <- grep(
+      "^study_variable\\[(\\d+)\\]-",
+      ord_now,
+      value = TRUE,
+      perl = TRUE
+    )
+    sv_nums <- unique(sub(
+      "^(study_variable\\[\\d+\\])-.*$",
+      "\\1",
+      sv_assay_keys,
+      perl = TRUE
+    ))
+  }
+  if (length(sv_nums) > 0L) {
+    paste(sv_nums, collapse = "|")
+  } else {
+    "study_variable[1]"
+  }
+}
+
+#' Declare the run-level metadata blocks
+#'
+#' @description Returns the ordered instrument, contact, MS run and
+#'   quantification blocks applied by `.mztab_meta_add_run_and_design()`.
+#'   Each block has an optional `when` condition, an optional `unless` key
+#'   pattern (skip the block when the incoming metadata already has such a
+#'   key) and a `spec(meta)` function returning the named key/value list to
+#'   add.
+#' @noRd
+.mztab_meta_run_blocks <- function(
+  ms_run_location,
+  ms_run_format,
+  ms_run_id_format,
+  polarity,
+  instrument,
+  contact,
+  catalog
+) {
+  params <- catalog$terms$params
+  list(
+    list(
+      when = .mztab_meta_is_set(instrument),
+      spec = function(meta) {
+        n <- .mztab_meta_next_index(meta, "^instrument\\[(\\d+)\\]-name$")
+        stats::setNames(list(instrument), paste0("instrument[", n, "]-name"))
+      }
+    ),
+    list(
+      when = is.list(contact) && length(contact) > 0L,
+      spec = function(meta) .mztab_meta_contact_spec(meta, contact)
+    ),
+    list(
+      unless = "^ms_run\\[\\d+\\]-location$",
+      spec = function(meta) {
+        list(
+          "ms_run[1]-location" = ms_run_location,
+          "ms_run[1]-format" = .mztab_meta_if_set(ms_run_format),
+          "ms_run[1]-id_format" = .mztab_meta_if_set(ms_run_id_format),
+          "ms_run[1]-scan_polarity[1]" = .mztab_meta_if_set(
+            polarity,
+            switch(
+              tolower(polarity),
+              positive = params$polarity$positive,
+              negative = params$polarity$negative,
+              NULL
+            )
+          )
+        )
+      }
+    ),
+    list(
+      spec = function(meta) {
+        list(
+          "quantification_method" = params$quantification$label_free,
+          "small_molecule-quantification_unit" = params$quantification$peak_area,
+          "small_molecule_feature-quantification_unit" = params$quantification$peak_area
+        )
+      }
+    )
+  )
+}
+
+#' Declare the default study design metadata blocks
+#'
+#' @description Sample, assay, study variable and study variable group blocks
+#'   (same block shape as `.mztab_meta_run_blocks()`), each skipped
+#'   when the incoming metadata already declares that element.
+#' @noRd
+.mztab_meta_study_design_blocks <- function(sample_name, catalog) {
+  defaults <- catalog$terms$metadata_defaults
+  params <- catalog$terms$params
+  list(
+    list(
+      unless = "^sample\\[\\d+\\]$",
+      spec = function(meta) {
+        list(
+          "sample[1]" = params$sample,
+          "sample[1]-description" = .mztab_meta_if_set(
+            sample_name,
+            .mztab_escape(sample_name),
+            defaults[["sample[1]-description"]]
+          )
+        )
+      }
+    ),
+    list(
+      unless = "^assay\\[\\d+\\]",
+      spec = function(meta) {
+        list(
+          "assay[1]" = params$assay,
+          "assay[1]-sample_ref" = "sample[1]",
+          "assay[1]-ms_run_ref" = "ms_run[1]"
+        )
+      }
+    ),
+    list(
+      unless = "^study_variable\\[\\d+\\]",
+      spec = function(meta) {
+        list(
+          "study_variable[1]" = params$study_variable,
+          "study_variable[1]-assay_refs" = "assay[1]",
+          "study_variable[1]-description" = defaults[[
+            "study_variable[1]-description"
+          ]]
+        )
+      }
+    ),
+    list(
+      unless = "^study_variable_group\\[\\d+\\]",
+      spec = function(meta) {
+        sv_refs <- .mztab_meta_sv_refs(meta)
+        list(
+          "study_variable_group[1]" = params$study_variable_group,
+          "study_variable_group[1]-description" = defaults[[
+            "study_variable_group[1]-description"
+          ]],
+          "study_variable_group[1]-type" = defaults[[
+            "study_variable_group[1]-type"
+          ]],
+          "study_variable_group[1]-datatype" = defaults[[
+            "study_variable_group[1]-datatype"
+          ]],
+          "study_variable_group[1]-study_variable_refs" = sv_refs
+        )
+      }
+    )
+  )
+}
+
 #' @noRd
 .mztab_meta_add_run_and_design <- function(
   meta,
@@ -393,185 +583,28 @@
   sample_name,
   catalog
 ) {
-  defaults <- catalog$terms$metadata_defaults
-  params <- catalog$terms$params
-
-  if (!is.null(instrument) && nzchar(instrument) && instrument != "null") {
-    next_inst <- .mztab_meta_next_index(meta, "^instrument\\[(\\d+)\\]-name$")
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("instrument[", next_inst, "]-name"),
-      instrument
-    )
-  }
-  if (is.list(contact) && length(contact) > 0L) {
-    next_ct <- .mztab_meta_next_index(
-      meta,
-      "^contact\\[(\\d+)\\]-(name|email|affiliation)$"
-    )
-    if (!is.null(contact$name) && nzchar(contact$name)) {
-      meta <- .mztab_meta_add(
-        meta,
-        paste0("contact[", next_ct, "]-name"),
-        .mztab_escape(contact$name)
-      )
-    }
-    if (!is.null(contact$email) && nzchar(contact$email)) {
-      meta <- .mztab_meta_add(
-        meta,
-        paste0("contact[", next_ct, "]-email"),
-        .mztab_escape(contact$email)
-      )
-    }
-    if (!is.null(contact$affiliation) && nzchar(contact$affiliation)) {
-      meta <- .mztab_meta_add(
-        meta,
-        paste0("contact[", next_ct, "]-affiliation"),
-        .mztab_escape(contact$affiliation)
-      )
-    }
-  }
-
+  blocks <- c(
+    .mztab_meta_run_blocks(
+      ms_run_location = ms_run_location,
+      ms_run_format = ms_run_format,
+      ms_run_id_format = ms_run_id_format,
+      polarity = polarity,
+      instrument = instrument,
+      contact = contact,
+      catalog = catalog
+    ),
+    .mztab_meta_study_design_blocks(sample_name, catalog)
+  )
+  # Presence guards look at the incoming keys only (instrument and contact
+  # keys never match them, so this equals checking after those two blocks).
   ord <- unlist(meta$order, use.names = FALSE)
-  has_ms_run <- any(grepl("^ms_run\\[\\d+\\]-location$", ord, perl = TRUE))
-  if (!has_ms_run) {
-    meta <- .mztab_meta_add(meta, "ms_run[1]-location", ms_run_location)
-    if (
-      !is.null(ms_run_format) &&
-        ms_run_format != "null" &&
-        nzchar(ms_run_format)
-    ) {
-      meta <- .mztab_meta_add(meta, "ms_run[1]-format", ms_run_format)
-    }
-    if (
-      !is.null(ms_run_id_format) &&
-        ms_run_id_format != "null" &&
-        nzchar(ms_run_id_format)
-    ) {
-      meta <- .mztab_meta_add(meta, "ms_run[1]-id_format", ms_run_id_format)
-    }
-    if (!is.null(polarity) && nzchar(polarity) && polarity != "null") {
-      polarity_param <- switch(
-        tolower(polarity),
-        positive = params$polarity$positive,
-        negative = params$polarity$negative,
-        NULL
-      )
-      if (!is.null(polarity_param)) {
-        meta <- .mztab_meta_add(
-          meta,
-          "ms_run[1]-scan_polarity[1]",
-          polarity_param
-        )
-      }
+  for (block in blocks) {
+    absent <- is.null(block$unless) ||
+      !any(grepl(block$unless, ord, perl = TRUE))
+    if ((is.null(block$when) || block$when) && absent) {
+      meta <- .mztab_meta_add_spec(meta, block$spec(meta))
     }
   }
-
-  meta <- .mztab_meta_add(
-    meta,
-    "quantification_method",
-    params$quantification$label_free
-  )
-  meta <- .mztab_meta_add(
-    meta,
-    "small_molecule-quantification_unit",
-    params$quantification$peak_area
-  )
-  meta <- .mztab_meta_add(
-    meta,
-    "small_molecule_feature-quantification_unit",
-    params$quantification$peak_area
-  )
-
-  has_sample <- any(grepl("^sample\\[\\d+\\]$", ord, perl = TRUE))
-  if (!has_sample) {
-    meta <- .mztab_meta_add(meta, "sample[1]", params$sample)
-    meta <- .mztab_meta_add(
-      meta,
-      "sample[1]-description",
-      if (
-        !is.null(sample_name) && nzchar(sample_name) && sample_name != "null"
-      ) {
-        .mztab_escape(sample_name)
-      } else {
-        defaults[["sample[1]-description"]]
-      }
-    )
-  }
-
-  has_assay <- any(grepl("^assay\\[\\d+\\]", ord, perl = TRUE))
-  if (!has_assay) {
-    meta <- .mztab_meta_add(meta, "assay[1]", params$assay)
-    meta <- .mztab_meta_add(meta, "assay[1]-sample_ref", "sample[1]")
-    meta <- .mztab_meta_add(meta, "assay[1]-ms_run_ref", "ms_run[1]")
-  }
-
-  has_sv <- any(grepl("^study_variable\\[\\d+\\]", ord, perl = TRUE))
-  if (!has_sv) {
-    meta <- .mztab_meta_add(meta, "study_variable[1]", params$study_variable)
-    meta <- .mztab_meta_add(meta, "study_variable[1]-assay_refs", "assay[1]")
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable[1]-description",
-      defaults[["study_variable[1]-description"]]
-    )
-  }
-
-  has_svg <- any(grepl("^study_variable_group\\[\\d+\\]", ord, perl = TRUE))
-  if (!has_svg) {
-    ord_now <- unlist(meta$order, use.names = FALSE)
-    sv_nums <- unique(grep(
-      "^study_variable\\[\\d+\\]$",
-      ord_now,
-      value = TRUE,
-      perl = TRUE
-    ))
-    if (length(sv_nums) == 0L) {
-      sv_assay_keys <- grep(
-        "^study_variable\\[(\\d+)\\]-",
-        ord_now,
-        value = TRUE,
-        perl = TRUE
-      )
-      sv_nums <- unique(sub(
-        "^(study_variable\\[\\d+\\])-.*$",
-        "\\1",
-        sv_assay_keys,
-        perl = TRUE
-      ))
-    }
-    sv_refs <- if (length(sv_nums) > 0L) {
-      paste(sv_nums, collapse = "|")
-    } else {
-      "study_variable[1]"
-    }
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable_group[1]",
-      params$study_variable_group
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable_group[1]-description",
-      defaults[["study_variable_group[1]-description"]]
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable_group[1]-type",
-      defaults[["study_variable_group[1]-type"]]
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable_group[1]-datatype",
-      defaults[["study_variable_group[1]-datatype"]]
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      "study_variable_group[1]-study_variable_refs",
-      sv_refs
-    )
-  }
-
   meta
 }
 
