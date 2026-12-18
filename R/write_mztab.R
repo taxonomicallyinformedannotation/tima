@@ -172,105 +172,225 @@ write_mztab <- function(
       output = c("files", "output", "mztab")
     )
   )
-  # Some parameter files may accidentally provide character vectors for fields
-  # that are semantically scalar. Coerce deterministically to a length-1 value.
-  .mztab_scalar_chr <- function(x, param_name, allow_null = TRUE) {
-    if (is.null(x)) {
-      return(NULL)
-    }
-    if (!is.character(x)) {
-      return(x)
-    }
-    if (length(x) == 0L) {
-      return(if (allow_null) NULL else x)
-    }
-    if (length(x) > 1L) {
-      log_warn(
-        "Parameter '%s' received %d values; using the first one",
-        param_name,
-        length(x)
-      )
-    }
-    x[[1L]]
-  }
-
-  input <- .mztab_scalar_chr(input, "input", allow_null = FALSE)
-  output <- .mztab_scalar_chr(output, "output", allow_null = FALSE)
-  ms_run_location <- .mztab_scalar_chr(ms_run_location, "ms_run_location")
-  ms_run_format <- .mztab_scalar_chr(ms_run_format, "ms_run_format")
-  ms_run_id_format <- .mztab_scalar_chr(ms_run_id_format, "ms_run_id_format")
-  polarity <- .mztab_scalar_chr(polarity, "polarity")
-  instrument <- .mztab_scalar_chr(instrument, "instrument")
-  sample_name <- .mztab_scalar_chr(sample_name, "sample_name")
-  publication <- .mztab_scalar_chr(publication, "publication")
-  title <- .mztab_scalar_chr(title, "title", allow_null = FALSE)
-  description <- .mztab_scalar_chr(
-    description,
-    "description",
-    allow_null = FALSE
-  )
-  software_version <- .mztab_scalar_chr(
-    software_version,
-    "software_version",
-    allow_null = FALSE
-  )
-  xrefs_file <- .mztab_scalar_chr(xrefs_file, "xrefs_file")
-  edges_file <- .mztab_scalar_chr(edges_file, "edges_file")
-  base_mztab <- .mztab_scalar_chr(base_mztab, "base_mztab")
-
-  validate_character(input, param_name = "input")
-  validate_file_exists(
-    input,
-    file_type = "TIMA results file",
-    param_name = "input"
-  )
-  validate_character(output, param_name = "output")
+  p <- .write_mztab_coerce_params(list(
+    input = input,
+    output = output,
+    ms_run_location = ms_run_location,
+    ms_run_format = ms_run_format,
+    ms_run_id_format = ms_run_id_format,
+    polarity = polarity,
+    instrument = instrument,
+    sample_name = sample_name,
+    publication = publication,
+    title = title,
+    description = description,
+    software_version = software_version,
+    xrefs_file = xrefs_file,
+    edges_file = edges_file,
+    base_mztab = base_mztab
+  ))
+  .write_mztab_validate_params(p)
 
   # Keep exports beside the annotation input while preserving the requested
   # filename; this avoids writing mzTab to a different pipeline directory.
-  output <- file.path(dirname(input), basename(output))
+  output <- file.path(dirname(p$input), basename(p$output))
 
-  if (!is.null(instrument)) {
-    validate_character(instrument, param_name = "instrument")
+  p["polarity"] <- list(.write_mztab_normalize_polarity(p$polarity))
+  p["base_mztab"] <- list(
+    .write_mztab_resolve_base(p$base_mztab, step_params)
+  )
+
+  # Resolve xrefs index (connectivity-layer InChIKey only → list of prefix+id rows)
+  xrefs_index <- .mztab_build_xrefs_index(p$xrefs_file)
+
+  ctx <- log_operation(
+    "write_mztab",
+    input = basename(p$input),
+    output = basename(output)
+  )
+
+  results <- .write_mztab_read_results(p$input)
+
+  base <- if (is.null(p$base_mztab)) NULL else .mztab_read_base(p$base_mztab)
+  passthrough_lines <- if (is.null(base)) character(0) else base$passthrough
+
+  tables <- .write_mztab_build_tables(
+    results = results,
+    xrefs_index = xrefs_index,
+    base = base,
+    id_format = .write_mztab_effective_id_format(
+      p$ms_run_id_format,
+      base$metadata
+    )
+  )
+
+  # ── Write file ────────────────────────────────────────────────────────────
+
+  metadata_table <- .write_mztab_metadata(
+    p = p,
+    output = output,
+    contact = contact,
+    xrefs_index = xrefs_index,
+    tables = tables,
+    base = base
+  )
+
+  n_sml <- nrow(tables$sml)
+  n_smf <- nrow(tables$smf)
+  n_sme <- nrow(tables$sme)
+
+  .write_mztab_export(
+    output = output,
+    results = results,
+    metadata_table = metadata_table,
+    tables = tables,
+    passthrough_lines = passthrough_lines,
+    edges_file = p$edges_file
+  )
+
+  log_complete(
+    ctx,
+    n_sml = n_sml,
+    n_smf = n_smf,
+    n_sme = n_sme
+  )
+
+  invisible(output)
+}
+
+#' Coerce a scalar character parameter to length one
+#'
+#' @description Some parameter files may accidentally provide character
+#'   vectors for fields that are semantically scalar. Coerce
+#'   deterministically to a length-1 value, warning when values are dropped.
+#'   Non-character values are returned unchanged.
+#'
+#' @param x Parameter value.
+#' @param param_name `character` Parameter name used in the warning.
+#' @param allow_null `logical` Return `NULL` for zero-length input when `TRUE`.
+#'
+#' @return The (first) value, `NULL`, or `x` unchanged.
+#' @noRd
+.write_mztab_scalar_chr <- function(x, param_name, allow_null = TRUE) {
+  if (is.null(x)) {
+    return(NULL)
   }
-  if (!is.null(sample_name)) {
-    validate_character(sample_name, param_name = "sample_name")
+  if (!is.character(x)) {
+    return(x)
   }
-  if (!is.null(publication)) {
-    validate_character(publication, param_name = "publication")
+  if (length(x) == 0L) {
+    return(if (allow_null) NULL else x)
   }
-  if (!is.null(edges_file)) {
-    validate_character(edges_file, param_name = "edges_file")
+  if (length(x) > 1L) {
+    log_warn(
+      "Parameter '%s' received %d values; using the first one",
+      param_name,
+      length(x)
+    )
+  }
+  x[[1L]]
+}
+
+#' Coerce all scalar character parameters of write_mztab
+#'
+#' @description Applies [.write_mztab_scalar_chr()] to every entry of `params`
+#'   in order. `input`, `output`, `title`, `description` and
+#'   `software_version` are not nullable; the others are.
+#'
+#' @param params Named `list` of parameter values (entries may be `NULL`).
+#'
+#' @return Named `list` with the same names, `NULL` entries kept.
+#' @noRd
+.write_mztab_coerce_params <- function(params) {
+  not_null <- c("input", "output", "title", "description", "software_version")
+  for (nm in names(params)) {
+    params[nm] <- list(.write_mztab_scalar_chr(
+      params[[nm]],
+      nm,
+      allow_null = !nm %in% not_null
+    ))
+  }
+  params
+}
+
+#' Validate the coerced write_mztab parameters
+#'
+#' @description Checks `input` (character, existing file), `output`
+#'   (character) and the optional `instrument`, `sample_name`, `publication`
+#'   and `edges_file` (existing file) parameters. Errors on failure.
+#'
+#' @param p Named `list` from [.write_mztab_coerce_params()].
+#'
+#' @return `NULL`, invisibly.
+#' @noRd
+.write_mztab_validate_params <- function(p) {
+  validate_character(p$input, param_name = "input")
+  validate_file_exists(
+    p$input,
+    file_type = "TIMA results file",
+    param_name = "input"
+  )
+  validate_character(p$output, param_name = "output")
+
+  for (nm in c("instrument", "sample_name", "publication")) {
+    if (!is.null(p[[nm]])) {
+      validate_character(p[[nm]], param_name = nm)
+    }
+  }
+  if (!is.null(p$edges_file)) {
+    validate_character(p$edges_file, param_name = "edges_file")
     validate_file_exists(
-      edges_file,
+      p$edges_file,
       file_type = "edge table",
       param_name = "edges_file"
     )
   }
+  invisible(NULL)
+}
 
-  # Normalise polarity to NULL / "positive" / "negative"
+#' Normalise a polarity value
+#'
+#' @description Maps `polarity` to `NULL`, `"positive"` or `"negative"`.
+#'   `NULL`, `NA`, `""` and `"null"` mean unknown; `"pos"`/`"neg"` are
+#'   expanded; other values warn and become `NULL`.
+#'
+#' @param polarity `character | NULL` Raw polarity.
+#'
+#' @return `NULL`, `"positive"` or `"negative"`.
+#' @noRd
+.write_mztab_normalize_polarity <- function(polarity) {
   if (
-    !is.null(polarity) &&
-      !is.na(polarity) &&
-      nzchar(polarity) &&
-      polarity != "null"
+    is.null(polarity) ||
+      is.na(polarity) ||
+      !nzchar(polarity) ||
+      polarity == "null"
   ) {
-    polarity <- tolower(trimws(polarity))
-    if (!polarity %in% c("positive", "negative", "pos", "neg")) {
-      log_warn(
-        "Unrecognized polarity '%s'; treating as unknown",
-        polarity
-      )
-      polarity <- NULL
-    }
-    # Expand abbreviations
-    if (!is.null(polarity)) {
-      polarity <- switch(polarity, pos = "positive", neg = "negative", polarity)
-    }
-  } else {
-    polarity <- NULL
+    return(NULL)
   }
+  polarity <- tolower(trimws(polarity))
+  if (!polarity %in% c("positive", "negative", "pos", "neg")) {
+    log_warn(
+      "Unrecognized polarity '%s'; treating as unknown",
+      polarity
+    )
+    return(NULL)
+  }
+  switch(polarity, pos = "positive", neg = "negative", polarity)
+}
 
+#' Resolve and validate the base mzTab-M file
+#'
+#' @description When `base_mztab` is `NULL`, falls back to
+#'   `files$mztab$raw` from `step_params` (or from [get_params()] when no
+#'   step parameters are available, `NULL` on error). A non-`NULL` result
+#'   must be an existing file.
+#'
+#' @param base_mztab `character | NULL` User-supplied base file.
+#' @param step_params `list | NULL` Resolved step parameters.
+#'
+#' @return `character | NULL` Path to the base mzTab-M file.
+#' @noRd
+.write_mztab_resolve_base <- function(base_mztab, step_params) {
   if (is.null(base_mztab)) {
     base_mztab <- if (!is.null(step_params)) {
       .pluck_path(step_params, c("files", "mztab", "raw"))
@@ -292,16 +412,20 @@ write_mztab <- function(
       param_name = "base_mztab"
     )
   }
+  base_mztab
+}
 
-  # Resolve xrefs index (connectivity-layer InChIKey only → list of prefix+id rows)
-  xrefs_index <- .mztab_build_xrefs_index(xrefs_file)
-
-  ctx <- log_operation(
-    "write_mztab",
-    input = basename(input),
-    output = basename(output)
-  )
-
+#' Read the TIMA results table for mzTab-M export
+#'
+#' @description Reads `input` as all-character columns, replaces an empty
+#'   table with a minimal skeleton (with a warning), and expands summarized
+#'   (pipe-separated) rows to one row per candidate.
+#'
+#' @param input `character` Path to the TIMA results file.
+#'
+#' @return Data frame with one row per feature x candidate pair.
+#' @noRd
+.write_mztab_read_results <- function(input) {
   results <- safe_fread(
     file = input,
     file_type = "mztab export input",
@@ -318,39 +442,59 @@ write_mztab <- function(
     )
   }
 
-  # ── Build internal tables ─────────────────────────────────────────────────
-
   # Each row in `results` is one feature × candidate pair.
   # Detect "summarized" form (pipe-separated multi-values) by checking
   # whether score_final contains "|" characters – if so, we expand to one
   # row per candidate so mzTab-M has one SME per evidence item.
-  results <- .mztab_expand_summarized(results)
+  .mztab_expand_summarized(results)
+}
 
-  base <- NULL
-  passthrough_lines <- character(0)
-  effective_id_format <- ms_run_id_format
-  if (!is.null(base_mztab)) {
-    base <- .mztab_read_base(base_mztab)
-    passthrough_lines <- base$passthrough
-    if (
-      (is.null(effective_id_format) ||
-        identical(effective_id_format, "null") ||
-        !nzchar(effective_id_format)) &&
-        !is.null(base$metadata)
-    ) {
-      idx_fmt <- which(base$metadata$key == "ms_run[1]-id_format")
-      if (length(idx_fmt) > 0L) {
-        effective_id_format <- base$metadata$value[[idx_fmt[[1L]]]]
-      }
+#' Pick the effective spectrum ID format
+#'
+#' @description Keeps `id_format` unless it is `NULL`, `"null"` or empty, in
+#'   which case the first `ms_run[1]-id_format` value of the base metadata is
+#'   used (when present).
+#'
+#' @param id_format `character | NULL` User-supplied ID format.
+#' @param metadata Data frame with `key` and `value` columns, or `NULL`.
+#'
+#' @return `character | NULL` Effective ID format.
+#' @noRd
+.write_mztab_effective_id_format <- function(id_format, metadata) {
+  if (
+    (is.null(id_format) ||
+      identical(id_format, "null") ||
+      !nzchar(id_format)) &&
+      !is.null(metadata)
+  ) {
+    idx_fmt <- which(metadata$key == "ms_run[1]-id_format")
+    if (length(idx_fmt) > 0L) {
+      id_format <- metadata$value[[idx_fmt[[1L]]]]
     }
   }
+  id_format
+}
 
+#' Build the SML, SMF and SME tables
+#'
+#' @description Builds the three mzTab-M tables from `results`, merges them
+#'   with the base file tables when `base` is given, and refreshes the SMF to
+#'   SME evidence links.
+#'
+#' @param results Expanded TIMA results.
+#' @param xrefs_index Cross-reference index (or `NULL`).
+#' @param base `list | NULL` Parsed base mzTab-M from [.mztab_read_base()].
+#' @param id_format `character | NULL` Effective spectrum ID format.
+#'
+#' @return `list(sml, smf, sme)`.
+#' @noRd
+.write_mztab_build_tables <- function(results, xrefs_index, base, id_format) {
   smf_table <- .mztab_build_smf(results)
   sme_table <- .mztab_build_sme(
     results,
     smf_table,
     xrefs_index,
-    ms_run_id_format = effective_id_format
+    ms_run_id_format = id_format
   )
   sml_table <- .mztab_build_sml(results, smf_table, sme_table, xrefs_index)
 
@@ -368,100 +512,160 @@ write_mztab <- function(
 
   # Keep SMF -> SME evidence links explicit in the exported table.
   smf_table <- .mztab_refresh_smf_sme_refs(smf = smf_table, sme = sme_table)
+  list(sml = sml_table, smf = smf_table, sme = sme_table)
+}
 
-  # ── Write file ────────────────────────────────────────────────────────────
-
-  metadata_table <- .mztab_build_metadata_table(
+#' Build the MTD metadata table
+#'
+#' @description Thin wrapper around [.mztab_build_metadata_table()] that
+#'   takes the coerced parameters, the built tables and the base file.
+#'
+#' @param p Named `list` of coerced parameters (with normalised polarity).
+#' @param output `character` Destination path (gives the mzTab ID).
+#' @param contact `list | NULL` Contact information.
+#' @param xrefs_index Cross-reference index (or `NULL`).
+#' @param tables `list(sml, smf, sme)` from [.write_mztab_build_tables()].
+#' @param base `list | NULL` Parsed base mzTab-M.
+#'
+#' @return Metadata table.
+#' @noRd
+.write_mztab_metadata <- function(
+  p,
+  output,
+  contact,
+  xrefs_index,
+  tables,
+  base
+) {
+  .mztab_build_metadata_table(
     mztab_id = tools::file_path_sans_ext(basename(output)),
-    title = title,
-    description = description,
-    software_version = software_version,
-    ms_run_location = ms_run_location,
-    ms_run_format = ms_run_format,
-    ms_run_id_format = ms_run_id_format,
-    polarity = polarity,
-    instrument = instrument,
-    sample_name = sample_name,
-    publication = publication,
+    title = p$title,
+    description = p$description,
+    software_version = p$software_version,
+    ms_run_location = p$ms_run_location,
+    ms_run_format = p$ms_run_format,
+    ms_run_id_format = p$ms_run_id_format,
+    polarity = p$polarity,
+    instrument = p$instrument,
+    sample_name = p$sample_name,
+    publication = p$publication,
     contact = contact,
     xrefs_index = xrefs_index,
-    sme_table = sme_table,
+    sme_table = tables$sme,
     existing_metadata = if (is.null(base)) {
       NULL
     } else {
       base$metadata
     },
-    has_sml = nrow(sml_table) > 0L,
-    has_smf = nrow(smf_table) > 0L
+    has_sml = nrow(tables$sml) > 0L,
+    has_smf = nrow(tables$smf) > 0L
   )
+}
 
-  n_sml <- nrow(sml_table)
-  n_smf <- nrow(smf_table)
-  n_sme <- nrow(sme_table)
-
+#' Export the mzTab-M tables as JSON or text
+#'
+#' @description Writes JSON when `output` has a JSON extension, otherwise
+#'   the tab-separated mzTab-M text via [.write_mztab_write_text()].
+#'
+#' @inheritParams .write_mztab_write_text
+#'
+#' @return `NULL`, invisibly.
+#' @noRd
+.write_mztab_export <- function(
+  output,
+  results,
+  metadata_table,
+  tables,
+  passthrough_lines,
+  edges_file
+) {
   if (.mztab_is_json_path(output)) {
     .mztab_write_json(
       file = output,
       metadata = metadata_table,
-      sml_table = sml_table,
-      smf_table = smf_table,
-      sme_table = sme_table,
+      sml_table = tables$sml,
+      smf_table = tables$smf,
+      sme_table = tables$sme,
       edges_file = edges_file
     )
   } else {
-    create_dir(output)
-    con <- file(output, open = "wb")
-    on.exit(close(con), add = TRUE)
-    export_comments <- .mztab_build_export_comments(results)
-    ambiguity_comments <- .mztab_build_ambiguity_comments(results)
-    rm(results)
-
-    .mztab_write_metadata(con = con, meta = metadata_table)
-    rm(metadata_table)
-    .mztab_write_section(con, "SMH", "SML", sml_table)
-    rm(sml_table)
-    .mztab_write_section(con, "SFH", "SMF", smf_table)
-    rm(smf_table)
-    .mztab_write_section(con, "SEH", "SME", sme_table)
-    rm(sme_table)
-
-    # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
-    # remains on line 1 as required by mzTab-M 2.1.
-    if (length(passthrough_lines) > 0L) {
-      .mztab_write_lines(passthrough_lines, con)
-      .mztab_write_lines("", con)
-    }
-
-    if (
-      !is.null(export_comments) &&
-        length(export_comments) > 0L &&
-        !all(export_comments %in% passthrough_lines)
-    ) {
-      .mztab_write_lines(export_comments, con)
-      .mztab_write_lines("", con)
-    }
-
-    if (
-      length(ambiguity_comments) > 0L &&
-        !any(grepl("^COM\tTIMA ambiguity\t", passthrough_lines))
-    ) {
-      .mztab_write_lines(ambiguity_comments, con)
-      .mztab_write_lines("", con)
-    }
-
-    .mztab_write_edges_comments(
-      con = con,
-      edges_file = edges_file,
-      passthrough_lines = passthrough_lines
+    .write_mztab_write_text(
+      output = output,
+      results = results,
+      metadata_table = metadata_table,
+      tables = tables,
+      passthrough_lines = passthrough_lines,
+      edges_file = edges_file
     )
   }
+  invisible(NULL)
+}
 
-  log_complete(
-    ctx,
-    n_sml = n_sml,
-    n_smf = n_smf,
-    n_sme = n_sme
+#' Write the mzTab-M text file
+#'
+#' @description Writes MTD, SML, SMF and SME sections, then passthrough
+#'   lines from the base file, export and ambiguity `COM` lines (unless
+#'   already passed through) and the edge `COM` lines.
+#'
+#' @param output `character` Destination path.
+#' @param results Expanded TIMA results (for the `COM` lines).
+#' @param metadata_table Metadata from [.mztab_build_metadata_table()].
+#' @param tables `list(sml, smf, sme)` from [.write_mztab_build_tables()].
+#' @param passthrough_lines `character` Unmanaged base lines.
+#' @param edges_file `character | NULL` Optional edge table.
+#'
+#' @return `NULL`, invisibly.
+#' @noRd
+.write_mztab_write_text <- function(
+  output,
+  results,
+  metadata_table,
+  tables,
+  passthrough_lines,
+  edges_file
+) {
+  create_dir(output)
+  con <- file(output, open = "wb")
+  on.exit(close(con), add = TRUE)
+  export_comments <- .mztab_build_export_comments(results)
+  ambiguity_comments <- .mztab_build_ambiguity_comments(results)
+  rm(results)
+
+  .mztab_write_metadata(con = con, meta = metadata_table)
+  rm(metadata_table)
+  .mztab_write_section(con, "SMH", "SML", tables$sml)
+  .mztab_write_section(con, "SFH", "SMF", tables$smf)
+  .mztab_write_section(con, "SEH", "SME", tables$sme)
+  rm(tables)
+
+  # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
+  # remains on line 1 as required by mzTab-M 2.1.
+  if (length(passthrough_lines) > 0L) {
+    .mztab_write_lines(passthrough_lines, con)
+    .mztab_write_lines("", con)
+  }
+
+  if (
+    !is.null(export_comments) &&
+      length(export_comments) > 0L &&
+      !all(export_comments %in% passthrough_lines)
+  ) {
+    .mztab_write_lines(export_comments, con)
+    .mztab_write_lines("", con)
+  }
+
+  if (
+    length(ambiguity_comments) > 0L &&
+      !any(grepl("^COM\tTIMA ambiguity\t", passthrough_lines))
+  ) {
+    .mztab_write_lines(ambiguity_comments, con)
+    .mztab_write_lines("", con)
+  }
+
+  .mztab_write_edges_comments(
+    con = con,
+    edges_file = edges_file,
+    passthrough_lines = passthrough_lines
   )
-
-  invisible(output)
+  invisible(NULL)
 }
