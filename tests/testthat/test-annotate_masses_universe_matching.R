@@ -27,7 +27,7 @@ test_that("typed adduct lookup recovers inside-multimer neutral mass", {
 })
 
 test_that("calculate_mz_from_lookup falls back to batch conversion for unmatched adducts", {
-  lookup <- build_adduct_lookup(empty_adduct_universe())
+  lookup <- build_adduct_lookup_from_strings(character(0))
 
   neutral_mass <- c(122.45, 145.44)
   adducts <- c("[M+H]+", "[M+Na]+")
