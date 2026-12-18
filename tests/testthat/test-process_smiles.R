@@ -1021,3 +1021,187 @@ test_that("Windows ARM64 x86_64 Python subprocess helpers resolve, cache, execut
     )
   )
 })
+
+## Stage helpers ----
+
+test_that(".process_smiles_validate accepts valid input and rejects a missing column", {
+  df <- tidytable::tidytable(smi = "C")
+  expect_null(.process_smiles_validate(df, "smi"))
+  expect_error(
+    .process_smiles_validate(df, "other"),
+    "column not found in data frame",
+    class = "tima_validation_error"
+  )
+  expect_error(.process_smiles_validate(df, ""), class = "tima_error")
+})
+
+test_that(".process_smiles_match_cache splits cached and new SMILES", {
+  table_smiles <- tidytable::tidytable(smi = c("A", "B"))
+
+  # Template-like cache without the result columns: plain initial-SMILES match
+  partial <- tidytable::tidytable(smi = c("A", "Z"), other = 1:2)
+  res <- .process_smiles_match_cache(table_smiles, partial, "smi")
+  expect_identical(res$to_process$smi, "B")
+  expect_identical(res$extra_parts, list())
+  expect_null(attr(res$cached$smi, ".match.hash"))
+
+  # Empty cache table: everything must be processed
+  empty <- partial[0L, ]
+  res_empty <- .process_smiles_match_cache(table_smiles, empty, "smi")
+  expect_identical(res_empty$to_process$smi, c("A", "B"))
+})
+
+test_that(".process_smiles_reuse_cached matches initial, canonical and 2D SMILES", {
+  cache <- tidytable::tidytable(
+    smi = c("I1", "I2"),
+    structure_smiles = c("CAN1", "CAN2"),
+    structure_inchikey = c(
+      "AAAAAAAAAAAAAA-BBBBBBBBBB-N",
+      "CCCCCCCCCCCCCC-DDDDDDDDDD-P"
+    ),
+    structure_molecular_formula = c("X", "Y"),
+    structure_exact_mass = c(1, 2),
+    structure_smiles_no_stereo = c("D1", "D2"),
+    structure_xlogp = c(0, 0)
+  )
+  table_smiles <- tidytable::tidytable(smi = c("I1", "CAN1", "D2", "NEW"))
+  res <- .process_smiles_reuse_cached(table_smiles, cache, "smi")
+
+  expect_identical(res$to_process$smi, "NEW")
+  expect_length(res$extra_parts, 2L)
+  expect_identical(res$extra_parts[[1L]]$smi, "CAN1")
+  expect_identical(
+    res$extra_parts[[1L]]$structure_inchikey,
+    "AAAAAAAAAAAAAA-BBBBBBBBBB-N"
+  )
+  expect_identical(res$extra_parts[[2L]]$smi, "D2")
+  expect_identical(res$extra_parts[[2L]]$structure_smiles, "D2")
+  expect_identical(
+    res$extra_parts[[2L]]$structure_inchikey,
+    "CCCCCCCCCCCCCC-UHFFFAOYSA-P"
+  )
+  expect_null(attr(res$cached$structure_smiles, ".match.hash"))
+
+  # All SMILES found as initial SMILES: nothing to process, no extra rows
+  res_all <- .process_smiles_reuse_cached(
+    tidytable::tidytable(smi = c("I1", "I2")),
+    cache,
+    "smi"
+  )
+  expect_identical(nrow(res_all$to_process), 0L)
+  expect_identical(names(res_all$to_process), "smi")
+  expect_identical(res_all$extra_parts, list())
+})
+
+test_that(".process_smiles_inchikey_2d rewrites only full InChIKeys", {
+  expect_identical(
+    .process_smiles_inchikey_2d(
+      c("AAAAAAAAAAAAAA-BBBBBBBBBB-N", "SHORT", NA_character_)
+    ),
+    c("AAAAAAAAAAAAAA-UHFFFAOYSA-N", "SHORT", NA_character_)
+  )
+  expect_identical(.process_smiles_inchikey_2d(character(0)), character(0))
+})
+
+test_that(".process_smiles_add_inchikey_layers adds connectivity and no-stereo columns", {
+  tbl <- tidytable::tidytable(
+    structure_inchikey = c("AAAAAAAAAAAAAA-BBBBBBBBBB-N", NA_character_)
+  )
+  out <- .process_smiles_add_inchikey_layers(tbl)
+  expect_identical(
+    out$structure_inchikey_connectivity_layer,
+    c("AAAAAAAAAAAAAA", NA_character_)
+  )
+  expect_identical(
+    out$structure_inchikey_no_stereo,
+    c("AAAAAAAAAAAAAA-N", NA_character_)
+  )
+
+  out_empty <- .process_smiles_add_inchikey_layers(tbl[0L, ])
+  expect_identical(nrow(out_empty), 0L)
+  expect_true("structure_inchikey_no_stereo" %in% names(out_empty))
+})
+
+test_that(".process_smiles_assemble_cached keeps requested rows, appends extras and dedupes", {
+  cached <- tidytable::tidytable(
+    smi = c("A", "A", "B"),
+    structure_inchikey = c(
+      "AAAAAAAAAAAAAA-BBBBBBBBBB-N",
+      "AAAAAAAAAAAAAA-BBBBBBBBBB-N",
+      "CCCCCCCCCCCCCC-DDDDDDDDDD-P"
+    )
+  )
+  extra <- tidytable::tidytable(smi = "X", structure_inchikey = NA_character_)
+  out <- .process_smiles_assemble_cached(
+    cached,
+    list(extra),
+    tidytable::tidytable(smi = c("A", "X")),
+    "smi"
+  )
+  expect_identical(out$smi, c("A", "X"))
+  expect_identical(
+    out$structure_inchikey_no_stereo,
+    c("AAAAAAAAAAAAAA-N", NA_character_)
+  )
+
+  # No extras and no requested rows: empty result with the layer columns
+  out_none <- .process_smiles_assemble_cached(
+    cached,
+    list(),
+    tidytable::tidytable(smi = "Q"),
+    "smi"
+  )
+  expect_identical(nrow(out_none), 0L)
+  expect_true("structure_inchikey_connectivity_layer" %in% names(out_none))
+})
+
+test_that(".process_smiles_run_rdkit returns processor output renamed to the SMILES column", {
+  out <- with_mocked_bindings(
+    load_python_smiles_processor = function() invisible(NULL),
+    run_python_smiles_processor = function(input_smi_file, output_csv_file) {
+      expect_identical(readLines(input_smi_file), c("smi", "C"))
+      tidytable::fwrite(
+        tidytable::tidytable(
+          structure_smiles_initial = "C",
+          structure_smiles = "C"
+        ),
+        output_csv_file
+      )
+    },
+    .process_smiles_run_rdkit(tidytable::tidytable(smi = "C"), "smi")
+  )
+  expect_identical(names(out), c("smi", "structure_smiles"))
+  expect_identical(out$smi, "C")
+
+  expect_error(
+    with_mocked_bindings(
+      load_python_smiles_processor = function() invisible(NULL),
+      run_python_smiles_processor = function(...) stop("boom"),
+      .process_smiles_run_rdkit(tidytable::tidytable(smi = "C"), "smi")
+    ),
+    "rdkit smiles processing failed",
+    class = "tima_runtime_error"
+  )
+})
+
+test_that(".process_smiles_write_cache writes valid paths and skips invalid ones", {
+  tmp_dir <- withr::local_tempdir()
+  tbl <- tidytable::tidytable(smi = "C", structure_smiles = "C")
+
+  gz <- file.path(tmp_dir, "cache.tsv.gz")
+  .process_smiles_write_cache(tbl, gz)
+  expect_identical(readBin(gz, "raw", n = 2L), as.raw(c(0x1f, 0x8b)))
+
+  plain <- file.path(tmp_dir, "cache.csv")
+  .process_smiles_write_cache(tbl, plain)
+  expect_identical(readLines(plain), c("smi,structure_smiles", "C,C"))
+
+  missing_dir <- file.path(tmp_dir, "nope", "cache.csv")
+  expect_null(.process_smiles_write_cache(tbl, missing_dir))
+  expect_false(file.exists(missing_dir))
+  expect_null(.process_smiles_write_cache(tbl, NULL))
+  expect_null(.process_smiles_write_cache(tbl, ""))
+
+  # Directory as cache path: fwrite fails, error is swallowed
+  expect_no_error(.process_smiles_write_cache(tbl, tmp_dir))
+})
