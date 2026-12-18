@@ -232,233 +232,21 @@ complement_metadata_structures <- function(
   .cache <- new.env(parent = emptyenv())
 
   load_refs <- function(str_stereo, str_met, str_tax_cla, str_tax_npc) {
-    # Include file modification time so cache invalidates when any reference file is replaced.
-    mtime_key <- paste(
-      vapply(
-        c(
-          str_stereo[[1L]],
-          str_met[[1L]],
-          str_tax_cla[[1L]],
-          str_tax_npc[[1L]]
-        ),
-        function(f) {
-          mt <- tryCatch(
-            as.character(file.info(f)$mtime),
-            error = function(.e) "?"
-          )
-          mt %||% "?"
-        },
-        character(1L)
-      ),
-      collapse = "|"
-    )
-    cache_key <- paste(
+    cache_key <- .complement_refs_cache_key(
       str_stereo,
       str_met,
       str_tax_cla,
-      str_tax_npc,
-      mtime_key,
-      sep = "|"
+      str_tax_npc
     )
     cached <- .cache[[cache_key]]
     if (!is.null(cached)) {
       return(cached)
     }
-
-    stereo_cols <- .schema_stereo_cols()
-    stereo_full <- .safe_fread_selected(
-      file = str_stereo,
-      file_type = "stereochemistry data",
-      selected_cols = stereo_cols
-    ) |>
-      .ensure_columns(cols = stereo_cols)
-
-    if (
-      all(is.na(stereo_full$structure_inchikey_no_stereo)) &&
-        nrow(stereo_full) > 0L
-    ) {
-      stereo_full <- stereo_full |>
-        tidytable::mutate(
-          structure_inchikey_no_stereo = tidytable::if_else(
-            !is.na(structure_inchikey) & nchar(structure_inchikey) >= 27L,
-            paste0(
-              stri_sub(str = structure_inchikey, from = 1L, to = 14L),
-              "-",
-              stri_sub(str = structure_inchikey, from = -1L, to = -1L)
-            ),
-            NA_character_
-          )
-        )
-    }
-
-    met_cols <- .schema_metadata_cols()
-    met_full <- .safe_fread_selected(
-      file = str_met,
-      file_type = "structure metadata",
-      selected_cols = met_cols
-    )
-    met_selected_cols <- attr(met_full, "selected_cols")
-    met_full <- .ensure_columns(met_full, cols = met_cols)
-
-    tax_cla_full <- safe_fread(
-      file = str_tax_cla,
-      file_type = "ClassyFire taxonomy",
-      na.strings = c("", "NA"),
-      colClasses = "character",
-      select = .schema_classyfire_cols()
-    ) |>
-      .ensure_columns(cols = .schema_classyfire_cols())
-
-    tax_npc_full <- safe_fread(
-      file = str_tax_npc,
-      file_type = "NPClassifier taxonomy",
-      na.strings = c("", "NA"),
-      colClasses = "character",
-      select = .schema_npc_cols()
-    ) |>
-      .ensure_columns(cols = .schema_npc_cols())
-
-    # Precompute expensive per-reference lookups once and memoize them.
-    keep_met <- which(
-      !is.na(met_full$structure_inchikey_no_stereo) &
-        !duplicated(met_full$structure_inchikey_no_stereo)
-    )
-    met_lookup_full <- tidytable::tidytable(
-      candidate_structure_inchikey_no_stereo = met_full$structure_inchikey_no_stereo[
-        keep_met
-      ],
-      .lk_molecular_formula = met_full$structure_molecular_formula[keep_met],
-      .lk_exact_mass = met_full$structure_exact_mass[keep_met]
-    )
-    rm(met_full, keep_met)
-
-    keep_cla <- which(!duplicated(tax_cla_full$structure_inchikey))
-    tax_cla_lookup_full <- tidytable::tidytable(
-      candidate_structure_inchikey = tax_cla_full$structure_inchikey[keep_cla],
-      candidate_structure_tax_cla_chemontid_i = normalize_chemontid(
-        tax_cla_full$structure_tax_cla_chemontid[keep_cla]
-      ),
-      candidate_structure_tax_cla_01kin_i = tax_cla_full$structure_tax_cla_01kin[
-        keep_cla
-      ],
-      candidate_structure_tax_cla_02sup_i = tax_cla_full$structure_tax_cla_02sup[
-        keep_cla
-      ],
-      candidate_structure_tax_cla_03cla_i = tax_cla_full$structure_tax_cla_03cla[
-        keep_cla
-      ],
-      candidate_structure_tax_cla_04dirpar_i = tax_cla_full$structure_tax_cla_04dirpar[
-        keep_cla
-      ]
-    )
-    rm(tax_cla_full, keep_cla)
-
-    keep_npc <- which(!duplicated(tax_npc_full$structure_smiles))
-    tax_npc_lookup_full <- tidytable::tidytable(
-      candidate_structure_smiles = tax_npc_full$structure_smiles[keep_npc],
-      candidate_structure_tax_npc_01pat_s = tax_npc_full$structure_tax_npc_01pat[
-        keep_npc
-      ],
-      candidate_structure_tax_npc_02sup_s = tax_npc_full$structure_tax_npc_02sup[
-        keep_npc
-      ],
-      candidate_structure_tax_npc_03cla_s = tax_npc_full$structure_tax_npc_03cla[
-        keep_npc
-      ]
-    )
-    rm(tax_npc_full, keep_npc)
-
-    # Validate stereo completeness at load time before caching.
-    if (
-      nrow(stereo_full) > 0L &&
-        (!"structure_smiles_no_stereo" %in% colnames(stereo_full) ||
-          all(is.na(stereo_full$structure_smiles_no_stereo)))
-    ) {
-      cli::cli_abort(
-        paste(
-          "stereochemistry data must contain",
-          "structure_inchikey_connectivity_layer and structure_smiles_no_stereo"
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-
-    nam_lookup_full <- .build_name_lookup_from_stereo(stereo_full)
-    stereo_full <- tidytable::tidytable(
-      structure_inchikey = stereo_full$structure_inchikey,
-      structure_smiles = stereo_full$structure_smiles,
-      structure_inchikey_connectivity_layer = stereo_full$structure_inchikey_connectivity_layer,
-      structure_inchikey_no_stereo = stereo_full$structure_inchikey_no_stereo,
-      structure_smiles_no_stereo = stereo_full$structure_smiles_no_stereo
-    )
-    cl_csr <- .build_csr_index(
-      stereo_full$structure_inchikey_connectivity_layer
-    )
-    sm_csr <- .build_csr_index(stereo_full$structure_smiles_no_stereo)
-
-    # Pre-normalize all lookup columns once so repeated batches skip text normalization
-    norm_set_cols <- function(tbl, cols) {
-      cols <- intersect(cols, names(tbl))
-      data.table::set(
-        tbl,
-        j = cols,
-        value = lapply(cols, function(col) {
-          v <- .normalize_enrichment_text(tbl[[col]])
-          attr(v, "normalized") <- TRUE
-          v
-        })
-      )
-    }
-    norm_set_cols(
-      met_lookup_full,
-      c(".lk_molecular_formula", ".lk_exact_mass")
-    )
-    norm_set_cols(nam_lookup_full, c(".lk_name", ".lk_tag", ".lk_xlogp"))
-    norm_set_cols(
-      tax_cla_lookup_full,
-      setdiff(names(tax_cla_lookup_full), "candidate_structure_inchikey")
-    )
-    norm_set_cols(
-      tax_npc_lookup_full,
-      setdiff(names(tax_npc_lookup_full), "candidate_structure_smiles")
-    )
-
-    # Pre-warm fastmatch hash tables in the cached lookup tables
-    if (nrow(met_lookup_full) > 0L) {
-      invisible(fastmatch::fmatch(
-        "",
-        met_lookup_full$candidate_structure_inchikey_no_stereo
-      ))
-    }
-    if (nrow(nam_lookup_full) > 0L) {
-      invisible(fastmatch::fmatch(
-        "",
-        nam_lookup_full$candidate_structure_inchikey_no_stereo
-      ))
-    }
-    if (nrow(tax_cla_lookup_full) > 0L) {
-      invisible(fastmatch::fmatch(
-        "",
-        tax_cla_lookup_full$candidate_structure_inchikey
-      ))
-    }
-    if (nrow(tax_npc_lookup_full) > 0L) {
-      invisible(fastmatch::fmatch(
-        "",
-        tax_npc_lookup_full$candidate_structure_smiles
-      ))
-    }
-
-    result <- list(
-      stereo_full = stereo_full,
-      cl_csr = cl_csr,
-      sm_csr = sm_csr,
-      met_selected_cols = met_selected_cols,
-      met_lookup_full = met_lookup_full,
-      nam_lookup_full = nam_lookup_full,
-      tax_cla_lookup_full = tax_cla_lookup_full,
-      tax_npc_lookup_full = tax_npc_lookup_full
+    result <- .load_complement_refs(
+      str_stereo = str_stereo,
+      str_met = str_met,
+      str_tax_cla = str_tax_cla,
+      str_tax_npc = str_tax_npc
     )
     .cache[[cache_key]] <- result
     result
@@ -466,6 +254,291 @@ complement_metadata_structures <- function(
 
   list(load_refs = load_refs)
 })
+
+#' Build the cache key of the complement reference files
+#'
+#' @description Joins the four reference paths with their modification times,
+#'     so the cache invalidates when any reference file is replaced.
+#' @noRd
+.complement_refs_cache_key <- function(
+  str_stereo,
+  str_met,
+  str_tax_cla,
+  str_tax_npc
+) {
+  mtime_key <- paste(
+    vapply(
+      c(
+        str_stereo[[1L]],
+        str_met[[1L]],
+        str_tax_cla[[1L]],
+        str_tax_npc[[1L]]
+      ),
+      function(f) {
+        mt <- tryCatch(
+          as.character(file.info(f)$mtime),
+          error = function(.e) "?"
+        )
+        mt %||% "?"
+      },
+      character(1L)
+    ),
+    collapse = "|"
+  )
+  paste(
+    str_stereo,
+    str_met,
+    str_tax_cla,
+    str_tax_npc,
+    mtime_key,
+    sep = "|"
+  )
+}
+
+#' Load and index the complement reference tables
+#'
+#' @description Reads the stereochemistry, metadata and taxonomy references
+#'     and precomputes the lookup tables and CSR indexes used by
+#'     [complement_metadata_structures()]. Has no cache of its own: the
+#'     caching lives in `.complement_metadata_ref_cache`.
+#' @noRd
+.load_complement_refs <- function(
+  str_stereo,
+  str_met,
+  str_tax_cla,
+  str_tax_npc
+) {
+  stereo_full <- .read_complement_stereo(str_stereo)
+  met <- .read_complement_metadata_lookup(str_met)
+  tax_cla_lookup_full <- .read_complement_classyfire_lookup(str_tax_cla)
+  tax_npc_lookup_full <- .read_complement_npc_lookup(str_tax_npc)
+  .validate_complement_stereo(stereo_full)
+
+  nam_lookup_full <- .build_name_lookup_from_stereo(stereo_full)
+  stereo_full <- tidytable::tidytable(
+    structure_inchikey = stereo_full$structure_inchikey,
+    structure_smiles = stereo_full$structure_smiles,
+    structure_inchikey_connectivity_layer = stereo_full$structure_inchikey_connectivity_layer,
+    structure_inchikey_no_stereo = stereo_full$structure_inchikey_no_stereo,
+    structure_smiles_no_stereo = stereo_full$structure_smiles_no_stereo
+  )
+  cl_csr <- .build_csr_index(
+    stereo_full$structure_inchikey_connectivity_layer
+  )
+  sm_csr <- .build_csr_index(stereo_full$structure_smiles_no_stereo)
+
+  # Pre-normalize all lookup columns once so repeated batches skip text normalization
+  .normalize_lookup_cols(
+    met$lookup,
+    c(".lk_molecular_formula", ".lk_exact_mass")
+  )
+  .normalize_lookup_cols(nam_lookup_full, c(".lk_name", ".lk_tag", ".lk_xlogp"))
+  .normalize_lookup_cols(
+    tax_cla_lookup_full,
+    setdiff(names(tax_cla_lookup_full), "candidate_structure_inchikey")
+  )
+  .normalize_lookup_cols(
+    tax_npc_lookup_full,
+    setdiff(names(tax_npc_lookup_full), "candidate_structure_smiles")
+  )
+
+  # Pre-warm fastmatch hash tables in the cached lookup tables
+  .prewarm_fmatch(met$lookup$candidate_structure_inchikey_no_stereo)
+  .prewarm_fmatch(nam_lookup_full$candidate_structure_inchikey_no_stereo)
+  .prewarm_fmatch(tax_cla_lookup_full$candidate_structure_inchikey)
+  .prewarm_fmatch(tax_npc_lookup_full$candidate_structure_smiles)
+
+  list(
+    stereo_full = stereo_full,
+    cl_csr = cl_csr,
+    sm_csr = sm_csr,
+    met_selected_cols = met$selected_cols,
+    met_lookup_full = met$lookup,
+    nam_lookup_full = nam_lookup_full,
+    tax_cla_lookup_full = tax_cla_lookup_full,
+    tax_npc_lookup_full = tax_npc_lookup_full
+  )
+}
+
+#' Read the stereochemistry reference and fill missing no-stereo keys
+#'
+#' @description When `structure_inchikey_no_stereo` is entirely missing, it is
+#'     derived from the first 14 characters and the last character of each
+#'     full InChIKey (27 characters or more).
+#' @noRd
+.read_complement_stereo <- function(str_stereo) {
+  stereo_cols <- .schema_stereo_cols()
+  stereo_full <- .safe_fread_selected(
+    file = str_stereo,
+    file_type = "stereochemistry data",
+    selected_cols = stereo_cols
+  ) |>
+    .ensure_columns(cols = stereo_cols)
+
+  if (
+    all(is.na(stereo_full$structure_inchikey_no_stereo)) &&
+      nrow(stereo_full) > 0L
+  ) {
+    stereo_full <- stereo_full |>
+      tidytable::mutate(
+        structure_inchikey_no_stereo = tidytable::if_else(
+          !is.na(structure_inchikey) & nchar(structure_inchikey) >= 27L,
+          paste0(
+            stri_sub(str = structure_inchikey, from = 1L, to = 14L),
+            "-",
+            stri_sub(str = structure_inchikey, from = -1L, to = -1L)
+          ),
+          NA_character_
+        )
+      )
+  }
+  stereo_full
+}
+
+#' Read the structure metadata reference into a formula and mass lookup
+#'
+#' @description Keeps the first row per no-stereo InChIKey.
+#' @return A list with `lookup` (the lookup table) and `selected_cols` (the
+#'     columns that were present in the file).
+#' @noRd
+.read_complement_metadata_lookup <- function(str_met) {
+  met_cols <- .schema_metadata_cols()
+  met_full <- .safe_fread_selected(
+    file = str_met,
+    file_type = "structure metadata",
+    selected_cols = met_cols
+  )
+  met_selected_cols <- attr(met_full, "selected_cols")
+  met_full <- .ensure_columns(met_full, cols = met_cols)
+
+  keep_met <- which(
+    !is.na(met_full$structure_inchikey_no_stereo) &
+      !duplicated(met_full$structure_inchikey_no_stereo)
+  )
+  list(
+    lookup = tidytable::tidytable(
+      candidate_structure_inchikey_no_stereo = met_full$structure_inchikey_no_stereo[
+        keep_met
+      ],
+      .lk_molecular_formula = met_full$structure_molecular_formula[keep_met],
+      .lk_exact_mass = met_full$structure_exact_mass[keep_met]
+    ),
+    selected_cols = met_selected_cols
+  )
+}
+
+#' Read the ClassyFire taxonomy reference into a lookup by InChIKey
+#'
+#' @description Keeps the first row per InChIKey and normalizes ChemOnt ids.
+#' @noRd
+.read_complement_classyfire_lookup <- function(str_tax_cla) {
+  tax_cla_full <- safe_fread(
+    file = str_tax_cla,
+    file_type = "ClassyFire taxonomy",
+    na.strings = c("", "NA"),
+    colClasses = "character",
+    select = .schema_classyfire_cols()
+  ) |>
+    .ensure_columns(cols = .schema_classyfire_cols())
+
+  keep_cla <- which(!duplicated(tax_cla_full$structure_inchikey))
+  tidytable::tidytable(
+    candidate_structure_inchikey = tax_cla_full$structure_inchikey[keep_cla],
+    candidate_structure_tax_cla_chemontid_i = normalize_chemontid(
+      tax_cla_full$structure_tax_cla_chemontid[keep_cla]
+    ),
+    candidate_structure_tax_cla_01kin_i = tax_cla_full$structure_tax_cla_01kin[
+      keep_cla
+    ],
+    candidate_structure_tax_cla_02sup_i = tax_cla_full$structure_tax_cla_02sup[
+      keep_cla
+    ],
+    candidate_structure_tax_cla_03cla_i = tax_cla_full$structure_tax_cla_03cla[
+      keep_cla
+    ],
+    candidate_structure_tax_cla_04dirpar_i = tax_cla_full$structure_tax_cla_04dirpar[
+      keep_cla
+    ]
+  )
+}
+
+#' Read the NPClassifier taxonomy reference into a lookup by SMILES
+#'
+#' @description Keeps the first row per SMILES.
+#' @noRd
+.read_complement_npc_lookup <- function(str_tax_npc) {
+  tax_npc_full <- safe_fread(
+    file = str_tax_npc,
+    file_type = "NPClassifier taxonomy",
+    na.strings = c("", "NA"),
+    colClasses = "character",
+    select = .schema_npc_cols()
+  ) |>
+    .ensure_columns(cols = .schema_npc_cols())
+
+  keep_npc <- which(!duplicated(tax_npc_full$structure_smiles))
+  tidytable::tidytable(
+    candidate_structure_smiles = tax_npc_full$structure_smiles[keep_npc],
+    candidate_structure_tax_npc_01pat_s = tax_npc_full$structure_tax_npc_01pat[
+      keep_npc
+    ],
+    candidate_structure_tax_npc_02sup_s = tax_npc_full$structure_tax_npc_02sup[
+      keep_npc
+    ],
+    candidate_structure_tax_npc_03cla_s = tax_npc_full$structure_tax_npc_03cla[
+      keep_npc
+    ]
+  )
+}
+
+#' Abort when a non-empty stereochemistry reference lacks no-stereo SMILES
+#'
+#' @noRd
+.validate_complement_stereo <- function(stereo_full) {
+  if (
+    nrow(stereo_full) > 0L &&
+      (!"structure_smiles_no_stereo" %in% colnames(stereo_full) ||
+        all(is.na(stereo_full$structure_smiles_no_stereo)))
+  ) {
+    cli::cli_abort(
+      paste(
+        "stereochemistry data must contain",
+        "structure_inchikey_connectivity_layer and structure_smiles_no_stereo"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(stereo_full)
+}
+
+#' Normalize lookup columns in place and mark them as normalized
+#'
+#' @description Columns not present in `tbl` are ignored. Modifies `tbl` by
+#'     reference with [data.table::set()].
+#' @noRd
+.normalize_lookup_cols <- function(tbl, cols) {
+  cols <- intersect(cols, names(tbl))
+  data.table::set(
+    tbl,
+    j = cols,
+    value = lapply(cols, function(col) {
+      v <- .normalize_enrichment_text(tbl[[col]])
+      attr(v, "normalized") <- TRUE
+      v
+    })
+  )
+}
+
+#' Pre-warm the fastmatch hash table of a non-empty key vector
+#'
+#' @noRd
+.prewarm_fmatch <- function(keys) {
+  if (length(keys) > 0L) {
+    invisible(fastmatch::fmatch("", keys))
+  }
+  invisible(NULL)
+}
 
 
 .apply_structure_enrichment_fast <- function(
