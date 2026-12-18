@@ -266,20 +266,25 @@
   )
 }
 
-#' Build SME (Small Molecule Evidence) table – one row per evidence
-#' @keywords internal
-.mztab_build_sme <- function(
-  results,
-  smf_table,
-  xrefs_index = NULL,
-  ms_run_id_format = NULL
-) {
-  ann <- as.data.frame(results, stringsAsFactors = FALSE, check.names = FALSE)
-  n_rows <- nrow(ann)
-  if (n_rows == 0L) {
-    return(.mztab_empty_sme())
+#' Normalize a column to mzTab scalars, or all "null" when it is absent
+#'
+#' @description A NULL or zero-length `x` (a missing column) yields `n`
+#'   "null" strings; otherwise `x` goes through `.mztab_norm_scalar()`.
+#' @noRd
+.mztab_safe_scalar <- function(x, n) {
+  if (is.null(x) || length(x) == 0L) {
+    return(rep.int("null", n))
   }
+  .mztab_norm_scalar(x)
+}
 
+#' Keep only the SME source rows that carry an annotation signal
+#'
+#' @description A row is annotated when any `candidate_*` column or a rank,
+#'   score or note column holds a non-empty value. Returns NULL when no row is
+#'   annotated.
+#' @noRd
+.mztab_sme_annotated_rows <- function(ann) {
   ann_signal_cols <- unique(c(
     grep("^candidate_", colnames(ann), value = TRUE),
     intersect(
@@ -310,30 +315,26 @@
         }
       }
     ),
-    init = logical(n_rows)
+    init = logical(nrow(ann))
   )
 
   if (!any(has_annotation)) {
-    return(.mztab_empty_sme())
+    return(NULL)
   }
 
   if (!all(has_annotation)) {
     ann <- ann[has_annotation, , drop = FALSE]
   }
-  n_ann_rows <- nrow(ann)
+  ann
+}
 
-  .mztab_safe_scalar <- function(x, n = n_ann_rows) {
-    if (is.null(x) || length(x) == 0L) {
-      return(rep.int("null", n))
-    }
-    .mztab_norm_scalar(x)
-  }
-
-  exact_mass_raw <- .parse_numeric_vector(.mztab_safe_scalar(ann[[
-    "candidate_structure_exact_mass"
-  ]]))
-  adduct_raw <- .mztab_safe_scalar(ann[["candidate_adduct"]])
-  theo_mz <- rep.int("null", n_ann_rows)
+#' Theoretical m/z per SME row from exact mass and adduct
+#'
+#' @description Rows with a positive exact mass and a non-null adduct get the
+#'   m/z computed once per unique (mass, adduct) pair; all others stay "null".
+#' @noRd
+.mztab_sme_theoretical_mz <- function(exact_mass_raw, adduct_raw) {
+  theo_mz <- rep.int("null", length(adduct_raw))
   valid_idx <- which(
     !is.na(exact_mass_raw) &
       exact_mass_raw > 0 &
@@ -359,10 +360,12 @@
     u_theo_chr <- .mztab_format_decimal(u_theo, digits = 6L)
     theo_mz[valid_idx] <- u_theo_chr[fastmatch::fmatch(pair_key, u_keys)]
   }
+  theo_mz
+}
 
-  lib_col <- .mztab_safe_scalar(ann[["candidate_library"]])
-  adduct_norm <- .mztab_normalize_adduct(adduct_raw)
-  charge_from_adduct <- .mztab_charge_from_adduct(adduct_norm)
+#' MS level CV parameter per SME row from its candidate library
+#' @noRd
+.mztab_sme_ms_level <- function(lib_col) {
   # MS1-level evidence only comes from TIMA's mass-based annotation source
   # (candidate_library == "TIMA MS1"); external spectral libraries are MS2.
   # Match the canonical label case-insensitively rather than a loose "ms1"
@@ -373,20 +376,16 @@
     "[MS, MS:1000511, ms level, 1]",
     "[MS, MS:1000511, ms level, 2]"
   )
-  ms_level_val <- u_ms_level[fastmatch::fmatch(lib_col, u_lib)]
+  u_ms_level[fastmatch::fmatch(lib_col, u_lib)]
+}
 
-  feature_ids <- .mztab_safe_scalar(ann[["feature_id"]])
-  raw_spectra_ref <- .mztab_safe_scalar(ann[["candidate_spectrum_id"]])
-  spectra_ref_formatted <- .mztab_format_spectra_ref(
-    raw_spectra_ref = raw_spectra_ref,
-    feature_ids = feature_ids,
-    ms_run_id_format = ms_run_id_format
-  )
-
-  inchikey_col <- .mztab_safe_scalar(ann[[
-    "candidate_structure_inchikey_connectivity_layer"
-  ]])
-  uri_col <- .mztab_safe_scalar(ann[["candidate_structure_uri"]])
+#' Database identifier and URI per SME row
+#'
+#' @description Resolves InChIKeys through `xrefs_index` when one is given
+#'   (filling "null" URIs from it); otherwise prefixes the InChIKeys with
+#'   "IK:". Returns `list(database_identifier, uri)`.
+#' @noRd
+.mztab_sme_identifiers <- function(inchikey_col, uri_col, xrefs_index) {
   if (!is.null(xrefs_index) && length(xrefs_index) > 0L) {
     xref_resolved <- .mztab_resolve_xref_fields(
       inchikeys = inchikey_col,
@@ -409,59 +408,27 @@
       default_prefix = "IK"
     )
   }
+  list(database_identifier = database_identifier_col, uri = uri_col)
+}
 
+#' SMF_ID of each SME row's feature, "null" when the feature has no SMF row
+#' @noRd
+.mztab_sme_evidence_input_id <- function(feature_ids, smf_table) {
   smf_fids <- as.character(smf_table$feature_id)
   smf_ids <- as.character(smf_table$SMF_ID)
   m_smf <- fastmatch::fmatch(feature_ids, smf_fids)
   evidence_input_id <- smf_ids[m_smf]
   evidence_input_id[is.na(evidence_input_id)] <- "null"
+  evidence_input_id
+}
 
-  rank_parsed <- .parse_integer_vector(.mztab_safe_scalar(ann[["rank_final"]]))
-  rank_parsed[is.na(rank_parsed) | rank_parsed < 1L] <- 1L
-  rank_col <- as.character(rank_parsed)
-
-  sme <- list(
-    SME_ID = seq_len(n_ann_rows),
-    evidence_input_id = evidence_input_id,
-    database_identifier = database_identifier_col,
-    chemical_formula = .mztab_sanitize_formula(
-      .mztab_safe_scalar(ann[["candidate_structure_molecular_formula"]])
-    ),
-    smiles = .mztab_safe_scalar(ann[["candidate_structure_smiles_no_stereo"]]),
-    inchi = .mztab_safe_scalar(ann[["candidate_structure_inchi"]]),
-    chemical_name = .mztab_safe_scalar(ann[["candidate_structure_name"]]),
-    uri = uri_col,
-    derivatized_form = rep.int("null", n_ann_rows),
-    adduct_ion = adduct_norm,
-    exp_mass_to_charge = .mztab_format_decimal(
-      .mztab_safe_scalar(ann[["feature_mz"]])
-    ),
-    charge = charge_from_adduct,
-    theoretical_mass_to_charge = theo_mz,
-    spectra_ref = spectra_ref_formatted,
-    identification_method = .mztab_library_to_identification_method(lib_col),
-    ms_level = ms_level_val,
-    "id_confidence_measure[1]" = .mztab_format_decimal(
-      .mztab_safe_scalar(ann[["score_final"]])
-    ),
-    "id_confidence_measure[2]" = .mztab_format_decimal(
-      .mztab_safe_scalar(ann[["score_biological"]])
-    ),
-    "id_confidence_measure[3]" = .mztab_format_decimal(
-      .mztab_safe_scalar(ann[["score_chemical"]])
-    ),
-    "id_confidence_measure[4]" = .mztab_format_decimal(
-      .mztab_safe_scalar(ann[["candidate_score_similarity"]])
-    ),
-    rank = rank_col,
-    feature_id = feature_ids
-  )
-  sme <- as.data.frame(sme, stringsAsFactors = FALSE, check.names = FALSE)
-
-  if (all(sme[["id_confidence_measure[4]"]] == "null", na.rm = TRUE)) {
-    sme[["id_confidence_measure[4]"]] <- NULL
-  }
-
+#' Append the unconsumed source columns to the SME table as opt_ columns
+#'
+#' @description Source columns not mapped to an SME column (and not
+#'   feature-level) are appended under unique `opt_*` names. The InChIKey
+#'   column counts as consumed only when no `xrefs_index` was used.
+#' @noRd
+.mztab_sme_append_extra_cols <- function(sme, ann, xrefs_index) {
   consumed_cols <- c(
     "feature_id",
     "candidate_structure_molecular_formula",
@@ -502,8 +469,100 @@
     final_names <- make.unique(c(colnames(sme), base_names), sep = "_")[
       (length(colnames(sme)) + 1L):(length(colnames(sme)) + length(base_names))
     ]
-    sme[final_names] <- lapply(ann[extra_cols], .mztab_safe_scalar)
+    sme[final_names] <- lapply(
+      ann[extra_cols],
+      .mztab_safe_scalar,
+      n = nrow(ann)
+    )
   }
+  sme
+}
+
+#' Build SME (Small Molecule Evidence) table – one row per evidence
+#' @keywords internal
+.mztab_build_sme <- function(
+  results,
+  smf_table,
+  xrefs_index = NULL,
+  ms_run_id_format = NULL
+) {
+  ann <- as.data.frame(results, stringsAsFactors = FALSE, check.names = FALSE)
+  n_rows <- nrow(ann)
+  if (n_rows == 0L) {
+    return(.mztab_empty_sme())
+  }
+
+  ann <- .mztab_sme_annotated_rows(ann)
+  if (is.null(ann)) {
+    return(.mztab_empty_sme())
+  }
+  n_ann_rows <- nrow(ann)
+  col <- function(name) .mztab_safe_scalar(ann[[name]], n = n_ann_rows)
+
+  exact_mass_raw <- .parse_numeric_vector(col("candidate_structure_exact_mass"))
+  adduct_raw <- col("candidate_adduct")
+  theo_mz <- .mztab_sme_theoretical_mz(exact_mass_raw, adduct_raw)
+
+  lib_col <- col("candidate_library")
+  adduct_norm <- .mztab_normalize_adduct(adduct_raw)
+  charge_from_adduct <- .mztab_charge_from_adduct(adduct_norm)
+  ms_level_val <- .mztab_sme_ms_level(lib_col)
+
+  feature_ids <- col("feature_id")
+  raw_spectra_ref <- col("candidate_spectrum_id")
+  spectra_ref_formatted <- .mztab_format_spectra_ref(
+    raw_spectra_ref = raw_spectra_ref,
+    feature_ids = feature_ids,
+    ms_run_id_format = ms_run_id_format
+  )
+
+  ids <- .mztab_sme_identifiers(
+    inchikey_col = col("candidate_structure_inchikey_connectivity_layer"),
+    uri_col = col("candidate_structure_uri"),
+    xrefs_index = xrefs_index
+  )
+
+  evidence_input_id <- .mztab_sme_evidence_input_id(feature_ids, smf_table)
+
+  rank_parsed <- .parse_integer_vector(col("rank_final"))
+  rank_parsed[is.na(rank_parsed) | rank_parsed < 1L] <- 1L
+  rank_col <- as.character(rank_parsed)
+
+  sme <- list(
+    SME_ID = seq_len(n_ann_rows),
+    evidence_input_id = evidence_input_id,
+    database_identifier = ids$database_identifier,
+    chemical_formula = .mztab_sanitize_formula(
+      col("candidate_structure_molecular_formula")
+    ),
+    smiles = col("candidate_structure_smiles_no_stereo"),
+    inchi = col("candidate_structure_inchi"),
+    chemical_name = col("candidate_structure_name"),
+    uri = ids$uri,
+    derivatized_form = rep.int("null", n_ann_rows),
+    adduct_ion = adduct_norm,
+    exp_mass_to_charge = .mztab_format_decimal(col("feature_mz")),
+    charge = charge_from_adduct,
+    theoretical_mass_to_charge = theo_mz,
+    spectra_ref = spectra_ref_formatted,
+    identification_method = .mztab_library_to_identification_method(lib_col),
+    ms_level = ms_level_val,
+    "id_confidence_measure[1]" = .mztab_format_decimal(col("score_final")),
+    "id_confidence_measure[2]" = .mztab_format_decimal(col("score_biological")),
+    "id_confidence_measure[3]" = .mztab_format_decimal(col("score_chemical")),
+    "id_confidence_measure[4]" = .mztab_format_decimal(
+      col("candidate_score_similarity")
+    ),
+    rank = rank_col,
+    feature_id = feature_ids
+  )
+  sme <- as.data.frame(sme, stringsAsFactors = FALSE, check.names = FALSE)
+
+  if (all(sme[["id_confidence_measure[4]"]] == "null", na.rm = TRUE)) {
+    sme[["id_confidence_measure[4]"]] <- NULL
+  }
+
+  sme <- .mztab_sme_append_extra_cols(sme, ann, xrefs_index)
 
   tidytable::as_tidytable(sme)
 }
