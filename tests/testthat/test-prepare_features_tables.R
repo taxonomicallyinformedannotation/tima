@@ -694,3 +694,154 @@ test_that(".select_intensity_columns coerces factor columns and .filter_top_inte
   )
   expect_identical(res_null$sample, c("s2", "s1"))
 })
+
+## Stage helpers ----
+
+test_that(".filter_top_intensity_empty adds one empty list column per extra", {
+  res <- .filter_top_intensity_empty(c("rt", "adduct"))
+  expect_identical(names(res), c("feature_id", "sample", "rt", "adduct"))
+  expect_identical(nrow(res), 0L)
+  expect_identical(res$rt, list())
+
+  res_none <- .filter_top_intensity_empty(character(0))
+  expect_identical(names(res_none), c("feature_id", "sample"))
+  expect_identical(nrow(res_none), 0L)
+})
+
+test_that(".filter_top_intensity_add_meta copies and subsets metadata", {
+  out <- data.frame(feature_id = c("a", "b"))
+  src <- data.frame(RT = c(1, 2, 3), MZ = c(10, 20, 30))
+  meta <- c(rt = "RT", mz = "MZ", adduct = "ADD")
+  res <- .filter_top_intensity_add_meta(
+    out,
+    src = src,
+    extra_cols = c("rt", "mz"),
+    meta_names = meta,
+    idx = c(3L, 1L)
+  )
+  expect_identical(res$rt, c(3, 1))
+  expect_identical(res$mz, c(30, 10))
+
+  res_all <- .filter_top_intensity_add_meta(
+    data.frame(feature_id = c("a", "b", "c")),
+    src = src,
+    extra_cols = "rt",
+    meta_names = meta
+  )
+  expect_identical(res_all$rt, c(1, 2, 3))
+  expect_identical(
+    .filter_top_intensity_add_meta(out, src, character(0), meta),
+    out
+  )
+})
+
+test_that(".filter_top_intensity_finalize orders columns and resets rows", {
+  out <- data.frame(
+    sample = c("s1", "s2"),
+    junk = 1:2,
+    feature_id = c("b", "a"),
+    rt = c(2, 1),
+    row.names = c("x", "y")
+  )
+  res <- .filter_top_intensity_finalize(out)
+  expect_identical(names(res), c("feature_id", "rt", "sample"))
+  expect_identical(row.names(res), c("1", "2"))
+  expect_identical(res$feature_id, c("b", "a"))
+})
+
+test_that(".filter_top_intensity_matrix parses character intensities", {
+  tbl <- data.frame(s1 = c("1", "x"), s2 = c(2.5, 0))
+  res <- .filter_top_intensity_matrix(tbl, c("s1", "s2"))
+  expect_identical(dim(res), c(2L, 2L))
+  expect_identical(res[, 2L], c(2.5, 0))
+  expect_identical(res[1L, 1L], 1)
+  expect_true(is.na(res[2L, 1L]))
+})
+
+test_that(".filter_top_intensity_rank_matrix keeps top N per row in order", {
+  num_mat <- matrix(c(5, 0, 7, 3, NA, 9), nrow = 2L)
+  # row 1: s1 = 5, s2 = 7, s3 = NA -> ranks s2, s1
+  # row 2: s1 = 0, s2 = 3, s3 = 9 -> ranks s3, s2
+  features <- list(
+    ids = c("10", "2"),
+    order = c(10, 2),
+    order_is_numeric = TRUE
+  )
+  res <- .filter_top_intensity_rank_matrix(num_mat, 1L, features)
+  # numeric order puts feature "2" (row 2) first
+  expect_identical(res$r, c(2L, 1L))
+  expect_identical(res$c, c(3L, 2L))
+  expect_identical(res$v, c(9, 7))
+
+  features$order_is_numeric <- FALSE
+  res_chr <- .filter_top_intensity_rank_matrix(num_mat, 2L, features)
+  # character order: "10" < "2"
+  expect_identical(res_chr$r, c(1L, 1L, 2L, 2L))
+  expect_identical(res_chr$c, c(2L, 1L, 3L, 2L))
+
+  expect_null(
+    .filter_top_intensity_rank_matrix(matrix(c(0, NA), 1L), 1L, features)
+  )
+})
+
+test_that(".filter_top_intensity_row_lists sorts samples by name", {
+  num_mat <- matrix(c(1, 2, 3, 4), nrow = 2L)
+  res <- .filter_top_intensity_row_lists(num_mat, c(2L, 1L), c("sb", "sa"))
+  expect_identical(res, list(c(4, 2), c(3, 1)))
+  expect_identical(
+    .filter_top_intensity_row_lists(num_mat, integer(0), c("sb", "sa")),
+    list()
+  )
+})
+
+test_that(".filter_top_intensity_wide and _long agree on a simple table", {
+  tbl <- data.frame(
+    feature_id = c("2", "1"),
+    rt = c(0.2, 0.1),
+    s1 = c(5, 0),
+    s2 = c(1, 4),
+    stringsAsFactors = FALSE
+  )
+  features <- list(ids = c("2", "1"), order = c(2, 1), order_is_numeric = TRUE)
+  meta <- c(rt = "rt", mz = "mz", adduct = "adduct")
+  res_w <- .filter_top_intensity_wide(
+    tbl,
+    intensity_cols = c("s1", "s2"),
+    features = features,
+    extra_cols = "rt",
+    meta_names = meta,
+    max_keep = 1L
+  )
+  expect_identical(res_w$feature_id, c("1", "2"))
+  expect_identical(res_w$sample, c("s2", "s1"))
+  expect_identical(res_w$intensity, c(4, 5))
+  expect_identical(res_w$rt, c(0.1, 0.2))
+  expect_identical(res_w$intensity_all, list(c(0, 4), c(5, 1)))
+
+  res_l <- .filter_top_intensity_long(
+    tbl,
+    intensity_cols = c("s1", "s2"),
+    features = features,
+    extra_cols = "rt",
+    meta_names = meta,
+    name_features = "feature_id",
+    max_keep = 1L
+  )
+  expect_identical(res_l$feature_id, c("1", "2"))
+  expect_identical(res_l$sample, c("s2", "s1"))
+  expect_identical(res_l$intensity, c(4, 5))
+
+  tbl_zero <- tbl
+  tbl_zero$s1 <- 0
+  tbl_zero$s2 <- 0
+  res_empty <- .filter_top_intensity_wide(
+    tbl_zero,
+    intensity_cols = c("s1", "s2"),
+    features = features,
+    extra_cols = "rt",
+    meta_names = meta,
+    max_keep = 1L
+  )
+  expect_identical(names(res_empty), c("feature_id", "sample", "rt"))
+  expect_identical(nrow(res_empty), 0L)
+})
