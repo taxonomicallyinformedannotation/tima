@@ -349,3 +349,136 @@ test_that("import_spectra keeps uncharged and higher-charge spectra of the right
   expect_equal(pos$precursorMz, c(111.1, 222.2, 444.4))
   expect_equal(neg$precursorMz, c(111.1, 333.3, 444.4))
 })
+
+## Stage helpers ----
+
+test_that(".import_spectra_validate_args accepts valid input and checks in order", {
+  ok_file <- withr::local_tempfile(fileext = ".mgf")
+  writeLines("", con = ok_file)
+  expect_null(.import_spectra_validate_args(
+    file = ok_file,
+    cutoff = NULL,
+    dalton = 0.01,
+    polarity = NA,
+    ppm = 10
+  ))
+  # Tolerances are checked before the file
+  expect_error(
+    .import_spectra_validate_args(
+      file = 1,
+      cutoff = NULL,
+      dalton = 0.01,
+      polarity = NA,
+      ppm = -1
+    ),
+    "positive",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .import_spectra_validate_args(
+      file = ok_file,
+      cutoff = -1,
+      dalton = 0.01,
+      polarity = "pos",
+      ppm = 10
+    ),
+    "non-negative",
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".import_spectra_file_ext strips the MassBank suffix", {
+  expect_identical(.import_spectra_file_ext("a/b.c/spectra.mgf"), "mgf")
+  expect_identical(.import_spectra_file_ext("MassBank_NIST.msp_NIST"), "msp")
+  expect_identical(.import_spectra_file_ext("noext"), "noext")
+})
+
+test_that(".import_spectra_read dispatches by extension and wraps failures", {
+  spec <- Spectra::Spectra(data.frame(
+    precursorMz = 100,
+    mz = I(list(c(10, 20))),
+    intensity = I(list(c(1, 2)))
+  ))
+  rds <- withr::local_tempfile(fileext = ".rds")
+  base::saveRDS(spec, file = rds)
+  expect_identical(length(.import_spectra_read(rds, "rds")), 1L)
+
+  expect_error(
+    .import_spectra_read(rds, "txt"),
+    "unsupported file format",
+    class = "tima_validation_error"
+  )
+
+  bad <- withr::local_tempfile(fileext = ".rds")
+  writeLines("not rds", con = bad)
+  expect_error(
+    .import_spectra_read(bad, "rds"),
+    "failed to import spectra",
+    class = "tima_runtime_error"
+  )
+})
+
+test_that(".import_spectra_filter_ms_level keeps MS2 and counts removed", {
+  spec <- Spectra::Spectra(data.frame(
+    msLevel = c(1L, 2L, 2L),
+    mz = I(list(10, 20, 30)),
+    intensity = I(list(1, 2, 3))
+  ))
+  out <- .import_spectra_filter_ms_level(spec)
+  expect_identical(length(out$spectra), 2L)
+  expect_identical(out$n_ms1_skipped, 1L)
+
+  # msLevel all NA: nothing filtered, count stays 0
+  spec_na <- Spectra::Spectra(data.frame(
+    msLevel = c(NA_integer_, NA_integer_),
+    mz = I(list(10, 20)),
+    intensity = I(list(1, 2))
+  ))
+  out_na <- .import_spectra_filter_ms_level(spec_na)
+  expect_identical(length(out_na$spectra), 2L)
+  expect_identical(out_na$n_ms1_skipped, 0L)
+})
+
+test_that(".import_spectra_filter_massbank drops missing precursors and non-MS2 types", {
+  spec <- Spectra::Spectra(data.frame(
+    precursorMz = c(100, NA, 300, 400),
+    Spectrum_type = c("MS2", "MS2", "MS1", "MS2"),
+    mz = I(list(10, 20, 30, 40)),
+    intensity = I(list(1, 2, 3, 4))
+  ))
+  out <- .import_spectra_filter_massbank(spec)
+  expect_identical(out$precursorMz, c(100, 400))
+
+  spec_empty <- spec[integer(0)]
+  expect_identical(length(.import_spectra_filter_massbank(spec_empty)), 0L)
+})
+
+test_that(".import_spectra_combine groups by FEATURE_ID, else SLAW_ID, else no-op", {
+  make <- function(id_col) {
+    df <- data.frame(
+      precursorMz = c(150, 150, 250),
+      mz = I(list(c(50, 100), c(50, 100), c(60, 120))),
+      intensity = I(list(c(1, 2), c(1, 2), c(3, 4)))
+    )
+    if (!is.null(id_col)) {
+      df[[id_col]] <- c("A", "A", "B")
+    }
+    Spectra::Spectra(df)
+  }
+  expect_identical(
+    length(.import_spectra_combine(
+      make("FEATURE_ID"),
+      dalton = 0.01,
+      ppm = 10
+    )),
+    2L
+  )
+  expect_identical(
+    length(.import_spectra_combine(make("SLAW_ID"), dalton = 0.01, ppm = 10)),
+    2L
+  )
+  expect_identical(
+    length(.import_spectra_combine(make(NULL), dalton = 0.01, ppm = 10)),
+    3L
+  )
+})
