@@ -250,3 +250,145 @@ test_that(".mztab_meta_* helpers cover null-set, remove, empty/non-numeric next_
   txt_fac <- readLines(out_fac, warn = FALSE)
   expect_true(any(grepl("^SML\tA\tTRUE$", txt_fac)))
 })
+
+## Stage helpers ----
+
+mztab_meta_keys <- function(meta) unlist(meta$order, use.names = FALSE)
+
+test_that(".mztab_meta_add_spec adds entries in order and skips NULL/existing", {
+  m <- .mztab_meta_add(list(), "b", "old")
+  m <- .mztab_meta_add_spec(m, list(a = "1", b = "new", c = NULL, d = "4"))
+  expect_identical(mztab_meta_keys(m), c("b", "a", "d"))
+  expect_identical(m$env[["b"]], "old")
+  expect_identical(.mztab_meta_add_spec(list(), list()), list())
+})
+
+test_that(".mztab_meta_is_set and .mztab_meta_if_set treat NULL, empty and 'null' as unset", {
+  expect_false(.mztab_meta_is_set(NULL))
+  expect_false(.mztab_meta_is_set(""))
+  expect_false(.mztab_meta_is_set("null"))
+  expect_true(.mztab_meta_is_set("x"))
+  expect_identical(.mztab_meta_if_set("x"), "x")
+  expect_identical(.mztab_meta_if_set("x", "y", "z"), "y")
+  expect_identical(.mztab_meta_if_set("null", "y", "z"), "z")
+  expect_null(.mztab_meta_if_set("", stop("not evaluated")))
+})
+
+test_that(".mztab_meta_profile maps section flags to the mzTab-M profile", {
+  expect_identical(.mztab_meta_profile(TRUE, TRUE, TRUE), "M+S+F+E")
+  expect_identical(.mztab_meta_profile(TRUE, TRUE, FALSE), "M+S+F")
+  expect_identical(.mztab_meta_profile(FALSE, TRUE, TRUE), "M+F+E")
+  expect_identical(.mztab_meta_profile(FALSE, TRUE, FALSE), "M+F")
+  expect_identical(.mztab_meta_profile(TRUE, FALSE, TRUE), "M+S")
+  expect_identical(.mztab_meta_profile(FALSE, FALSE, TRUE), "M")
+  expect_identical(.mztab_meta_profile(FALSE, FALSE, FALSE), "M")
+})
+
+test_that(".mztab_meta_values_matching returns named values or character(0)", {
+  m <- .mztab_meta_add_spec(
+    list(),
+    list("cv[1]-label" = "MS", "cv[1]-uri" = "u", "cv[2]-label" = "UO")
+  )
+  expect_identical(
+    .mztab_meta_values_matching(m, "^cv\\[\\d+\\]-label$"),
+    c("cv[1]-label" = "MS", "cv[2]-label" = "UO")
+  )
+  expect_identical(.mztab_meta_values_matching(m, "^x$"), character(0))
+  expect_identical(.mztab_meta_values_matching(list(), "^x$"), character(0))
+})
+
+test_that(".mztab_meta_indexed_spec and .mztab_meta_cv_wanted", {
+  expect_identical(
+    .mztab_meta_indexed_spec("cv", 3L, list("-label" = "MS", "-uri" = NULL)),
+    list("cv[3]-label" = "MS", "cv[3]-uri" = NULL)
+  )
+  rules <- c(EDAM = FALSE, UO = TRUE)
+  expect_false(.mztab_meta_cv_wanted("EDAM", rules))
+  expect_true(.mztab_meta_cv_wanted("UO", rules))
+  expect_true(.mztab_meta_cv_wanted("MS", rules))
+  expect_true(.mztab_meta_cv_wanted("MS", logical(0)))
+})
+
+test_that(".mztab_meta_add_cv applies the registry rule table", {
+  registry <- lapply(c("MS", "EDAM", "TIMA", "UO", "STATO"), function(l) {
+    list(label = l, full_name = paste(l, "full"), version = "1", uri = "u")
+  })
+  m <- .mztab_meta_add_cv(list(), registry, has_sml = FALSE, has_smf = FALSE)
+  expect_identical(
+    .mztab_meta_values_matching(m, "-label$"),
+    c("cv[1]-label" = "MS", "cv[2]-label" = "STATO")
+  )
+  expect_identical(
+    mztab_meta_keys(m)[1:4],
+    c("cv[1]-label", "cv[1]-full_name", "cv[1]-version", "cv[1]-uri")
+  )
+  # existing MS label kept, svg without STATO drops STATO, UO needed for SMF
+  existing <- .mztab_meta_add_spec(
+    list(),
+    list("cv[4]-label" = "MS", "study_variable_group[1]" = "g")
+  )
+  m2 <- .mztab_meta_add_cv(existing, registry, has_sml = FALSE, has_smf = TRUE)
+  expect_identical(
+    .mztab_meta_values_matching(m2, "-label$"),
+    c("cv[4]-label" = "MS", "cv[5]-label" = "UO")
+  )
+  expect_identical(.mztab_meta_add_cv(list(), list(), TRUE, TRUE), list())
+})
+
+test_that(".mztab_meta_add_software registers TIMA once", {
+  defaults <- list("software[1]" = "SW", "software[1]-setting[1]" = "URL")
+  m <- .mztab_meta_add_software(list(), defaults)
+  expect_identical(
+    mztab_meta_keys(m),
+    c("software[1]", "software[1]-setting[1]")
+  )
+  m2 <- .mztab_meta_add_software(
+    .mztab_meta_add(list(), "software[2]", "other"),
+    defaults
+  )
+  expect_identical(
+    mztab_meta_keys(m2),
+    c("software[2]", "software[3]", "software[3]-setting[1]")
+  )
+  m3 <- .mztab_meta_add(list(), "software[1]", "[, , TIMA, 1]")
+  expect_identical(.mztab_meta_add_software(m3, defaults), m3)
+})
+
+test_that(".mztab_meta_add_header_and_cv writes publication and keeps key order", {
+  catalog <- .mztab_schema_catalog("1.0.0")
+  m <- .mztab_meta_add_header_and_cv(
+    meta = .mztab_meta_add(list(), "mzTab-mode", "Summary"),
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    publication = "doi:10.1/x",
+    catalog = catalog
+  )
+  keys <- mztab_meta_keys(m)
+  expect_false("mzTab-mode" %in% keys)
+  expect_identical(
+    keys[1:6],
+    c(
+      "mzTab-version",
+      "mzTab-profile",
+      "mzTab-ID",
+      "title",
+      "description",
+      "uri[1]"
+    )
+  )
+  expect_identical(m$env[["publication[1]"]], "doi:10.1/x")
+  expect_identical(
+    which(keys == "publication[1]") + 1L,
+    which(keys == "software[1]")
+  )
+  m_null <- .mztab_meta_add_header_and_cv(
+    meta = list(),
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    publication = "null",
+    catalog = catalog
+  )
+  expect_false("publication[1]" %in% mztab_meta_keys(m_null))
+})
