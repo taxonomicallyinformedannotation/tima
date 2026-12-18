@@ -129,63 +129,7 @@ annotate_masses <- function(
 ) {
   step_params <- .resolve_step_defaults(
     step = "annotate_masses",
-    paths = list(
-      features = c("files", "features", "prepared"),
-      output_annotations = c(
-        "files",
-        "annotations",
-        "prepared",
-        "structural",
-        "ms1"
-      ),
-      output_edges = c("files", "networks", "spectral", "edges", "raw", "ms1"),
-      name_source = c("names", "source"),
-      name_target = c("names", "target"),
-      library = c("files", "libraries", "sop", "merged", "keys"),
-      str_stereo = c(
-        "files",
-        "libraries",
-        "sop",
-        "merged",
-        "structures",
-        "stereo"
-      ),
-      str_met = c(
-        "files",
-        "libraries",
-        "sop",
-        "merged",
-        "structures",
-        "metadata"
-      ),
-      str_tax_cla = c(
-        "files",
-        "libraries",
-        "sop",
-        "merged",
-        "structures",
-        "taxonomies",
-        "cla"
-      ),
-      str_tax_npc = c(
-        "files",
-        "libraries",
-        "sop",
-        "merged",
-        "structures",
-        "taxonomies",
-        "npc"
-      ),
-      adducts_list = c("ms", "adducts"),
-      clusters_list = c("ms", "clusters"),
-      solvents_list = c("ms", "solvents"),
-      neutral_losses_list = c("ms", "neutral_losses"),
-      ms_mode = c("ms", "polarity"),
-      tolerance_ppm = c("ms", "tolerances", "mass", "ppm", "ms1"),
-      tolerance_dalton = c("ms", "tolerances", "mass", "dalton", "ms1"),
-      tolerance_rt = c("ms", "tolerances", "rt", "adducts"),
-      correlation_p_threshold = c("ms", "tolerances", "correlation", "p_value")
-    )
+    paths = .annotate_masses_param_paths()
   )
   ctx <- log_operation(
     "annotate_masses",
@@ -196,6 +140,159 @@ annotate_masses <- function(
   )
   log_info("Starting mass-based annotation (streaming network-first path)")
 
+  inputs <- .annotate_masses_load_inputs(
+    features = features,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt,
+    adducts_list = adducts_list,
+    clusters_list = clusters_list,
+    solvents_list = solvents_list,
+    library = library,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_nam = str_nam,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
+  )
+  if (is.null(inputs)) {
+    return(write_empty_annotate_masses_outputs(
+      output_annotations = output_annotations,
+      output_edges = output_edges
+    ))
+  }
+
+  network <- .annotate_masses_build_network(
+    inputs = inputs,
+    adducts_list = adducts_list,
+    clusters_list = clusters_list,
+    solvents_list = solvents_list,
+    neutral_losses_list = neutral_losses_list,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt,
+    correlation_p_threshold = correlation_p_threshold
+  )
+  result <- .annotate_masses_annotate(
+    network = network,
+    inputs = inputs,
+    neutral_losses_list = neutral_losses_list,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  rm(network)
+
+  .annotate_masses_finish(
+    result = result,
+    inputs = inputs,
+    ctx = ctx,
+    name_source = name_source,
+    name_target = name_target,
+    output_annotations = output_annotations,
+    output_edges = output_edges,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc,
+    step_params = step_params
+  )
+}
+
+#' Parameter paths used to resolve the annotate_masses defaults
+#'
+#' @description Maps each `annotate_masses()` argument to its path in the
+#'   step parameters, for `.resolve_step_defaults()`. `str_nam` has no default.
+#'
+#' @return Named list of character paths.
+#' @noRd
+.annotate_masses_param_paths <- function() {
+  list(
+    features = c("files", "features", "prepared"),
+    output_annotations = c(
+      "files",
+      "annotations",
+      "prepared",
+      "structural",
+      "ms1"
+    ),
+    output_edges = c("files", "networks", "spectral", "edges", "raw", "ms1"),
+    name_source = c("names", "source"),
+    name_target = c("names", "target"),
+    library = c("files", "libraries", "sop", "merged", "keys"),
+    str_stereo = c(
+      "files",
+      "libraries",
+      "sop",
+      "merged",
+      "structures",
+      "stereo"
+    ),
+    str_met = c(
+      "files",
+      "libraries",
+      "sop",
+      "merged",
+      "structures",
+      "metadata"
+    ),
+    str_tax_cla = c(
+      "files",
+      "libraries",
+      "sop",
+      "merged",
+      "structures",
+      "taxonomies",
+      "cla"
+    ),
+    str_tax_npc = c(
+      "files",
+      "libraries",
+      "sop",
+      "merged",
+      "structures",
+      "taxonomies",
+      "npc"
+    ),
+    adducts_list = c("ms", "adducts"),
+    clusters_list = c("ms", "clusters"),
+    solvents_list = c("ms", "solvents"),
+    neutral_losses_list = c("ms", "neutral_losses"),
+    ms_mode = c("ms", "polarity"),
+    tolerance_ppm = c("ms", "tolerances", "mass", "ppm", "ms1"),
+    tolerance_dalton = c("ms", "tolerances", "mass", "dalton", "ms1"),
+    tolerance_rt = c("ms", "tolerances", "rt", "adducts"),
+    correlation_p_threshold = c("ms", "tolerances", "correlation", "p_value")
+  )
+}
+
+#' Validate the annotate_masses inputs and load the features and library
+#'
+#' @description Validates the arguments, reads the features table and, when it
+#'   has rows, loads the runtime inputs (features, pre-assigned adducts and
+#'   library). Returns `NULL` after logging when the features table is empty.
+#'
+#' @return `NULL`, or a list with `features_table`, `already_assigned`, `lib`
+#'   and `baseline_adduct`.
+#' @noRd
+.annotate_masses_load_inputs <- function(
+  features,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt,
+  adducts_list,
+  clusters_list,
+  solvents_list,
+  library,
+  str_stereo,
+  str_met,
+  str_nam,
+  str_tax_cla,
+  str_tax_npc
+) {
   .validate_annotate_masses_inputs(
     features = features,
     ms_mode = ms_mode,
@@ -223,10 +320,7 @@ annotate_masses <- function(
   )
   if (nrow(features_table) == 0L) {
     log_info("Empty features table provided - no annotations to perform")
-    return(write_empty_annotate_masses_outputs(
-      output_annotations = output_annotations,
-      output_edges = output_edges
-    ))
+    return(NULL)
   }
   log_info("Processing %d features for annotation", nrow(features_table))
 
@@ -243,11 +337,33 @@ annotate_masses <- function(
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   )
-  features_table <- loaded_inputs$features_table
-  already_assigned <- loaded_inputs$already_assigned
-  lib <- loaded_inputs$lib
-  rm(loaded_inputs)
+  list(
+    features_table = loaded_inputs$features_table,
+    already_assigned = loaded_inputs$already_assigned,
+    lib = loaded_inputs$lib,
+    baseline_adduct = baseline_adduct
+  )
+}
 
+#' Build the RT-window pairs and the annotate_masses ion tables
+#'
+#' @description Pairs co-eluting features, builds the adduct, cluster and
+#'   neutral-loss tables, and aligns the carrier multiplicity of the
+#'   pre-assigned adducts to those tables.
+#'
+#' @return List with `pairs`, `ion_tables` and the aligned `already_assigned`.
+#' @noRd
+.annotate_masses_build_ions <- function(
+  features_table,
+  already_assigned,
+  adducts_list,
+  clusters_list,
+  solvents_list,
+  neutral_losses_list,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_dalton
+) {
   pairs <- build_feature_pairs_within_rt(
     df_rt_tol = features_table,
     df_fea_min = features_table,
@@ -264,14 +380,10 @@ annotate_masses <- function(
     neutral_losses_list = neutral_losses_list,
     ms_mode = ms_mode
   )
-  adducts <- ion_tables$adducts
-  clusters <- ion_tables$clusters
-  multi_adducts <- ion_tables$multi_adducts
-  baseline_adducts <- ion_tables$baseline_adducts
   if (nrow(already_assigned) > 0L && "adduct" %in% colnames(already_assigned)) {
     already_assigned$adduct <- align_carrier_multiplicity_adducts(
       already_assigned$adduct,
-      c(adducts, baseline_adducts)
+      c(ion_tables$adducts, ion_tables$baseline_adducts)
     )
   }
   log_debug(
@@ -283,44 +395,28 @@ annotate_masses <- function(
     nrow(ion_tables$cluster_transitions),
     nrow(ion_tables$loss_transitions)
   )
-
-  start_time_edges <- Sys.time()
-  edge_sets <- discover_annotate_masses_edge_sets(
+  list(
     pairs = pairs,
-    features_table = features_table,
-    transition_tables = list(
-      adduct_diffs = ion_tables$adduct_diffs,
-      cluster_transitions = ion_tables$cluster_transitions,
-      loss_transitions = ion_tables$loss_transitions
-    ),
-    adducts = adducts,
-    evidence_seed_adducts = ion_tables$evidence_seed_adducts,
-    clusters = clusters,
-    neutral_losses_list = neutral_losses_list,
-    ms_mode = ms_mode,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_rt = tolerance_rt,
-    tolerance_dalton = tolerance_dalton,
-    exact_masses = lib$em_windows$exact_mass,
-    correlation_p_threshold = correlation_p_threshold
+    ion_tables = ion_tables,
+    already_assigned = already_assigned
   )
-  elapsed_edges <- difftime(Sys.time(), start_time_edges, units = "secs")
-  adduct_edges_combined <- edge_sets$adduct_edges_combined
-  cluster_edges <- edge_sets$cluster_edges
-  loss_edges <- edge_sets$loss_edges
-  evidence_signal <- edge_sets$evidence_signal
-  covariance_edges <- edge_sets$covariance_edges
+}
 
-  rm(
-    edge_sets,
-    ion_tables,
-    pairs,
-    adducts,
-    solvents_list,
-    adducts_list
-  )
-
-  lookup_adducts <- unique(stats::na.omit(c(
+#' Collect every adduct the annotate_masses lookup must resolve
+#'
+#' @description Gathers the baseline, multi-charge, pre-assigned, edge and
+#'   evidence adducts, drops `NA` and keeps the first occurrence of each.
+#'
+#' @return Character vector of unique adduct strings.
+#' @noRd
+.annotate_masses_lookup_adducts <- function(
+  baseline_adducts,
+  multi_adducts,
+  already_assigned,
+  adduct_edges_combined,
+  evidence_signal
+) {
+  unique(stats::na.omit(c(
     baseline_adducts,
     multi_adducts$adduct,
     already_assigned$adduct,
@@ -330,8 +426,74 @@ annotate_masses <- function(
     evidence_signal$edges$adduct,
     evidence_signal$edges$adduct_dest
   )))
-  adduct_lookup <- build_adduct_lookup_from_strings(lookup_adducts)
-  rm(lookup_adducts)
+}
+
+#' Discover the annotate_masses edges and build the adduct lookup
+#'
+#' @description Builds the pairs and ion tables, classifies the pairs into
+#'   adduct, cluster, loss and covariance edges, builds the adduct lookup and
+#'   logs the edge counts.
+#'
+#' @return List with the edge tables, `evidence_signal`, `adduct_lookup`,
+#'   `already_assigned`, `baseline_adducts`, `multi_adducts` and `clusters`.
+#' @noRd
+.annotate_masses_build_network <- function(
+  inputs,
+  adducts_list,
+  clusters_list,
+  solvents_list,
+  neutral_losses_list,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt,
+  correlation_p_threshold
+) {
+  ions <- .annotate_masses_build_ions(
+    features_table = inputs$features_table,
+    already_assigned = inputs$already_assigned,
+    adducts_list = adducts_list,
+    clusters_list = clusters_list,
+    solvents_list = solvents_list,
+    neutral_losses_list = neutral_losses_list,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  ion_tables <- ions$ion_tables
+
+  start_time_edges <- Sys.time()
+  edge_sets <- discover_annotate_masses_edge_sets(
+    pairs = ions$pairs,
+    features_table = inputs$features_table,
+    transition_tables = list(
+      adduct_diffs = ion_tables$adduct_diffs,
+      cluster_transitions = ion_tables$cluster_transitions,
+      loss_transitions = ion_tables$loss_transitions
+    ),
+    adducts = ion_tables$adducts,
+    evidence_seed_adducts = ion_tables$evidence_seed_adducts,
+    clusters = ion_tables$clusters,
+    neutral_losses_list = neutral_losses_list,
+    ms_mode = ms_mode,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_rt = tolerance_rt,
+    tolerance_dalton = tolerance_dalton,
+    exact_masses = inputs$lib$em_windows$exact_mass,
+    correlation_p_threshold = correlation_p_threshold
+  )
+  elapsed_edges <- difftime(Sys.time(), start_time_edges, units = "secs")
+  adduct_edges_combined <- edge_sets$adduct_edges_combined
+
+  adduct_lookup <- build_adduct_lookup_from_strings(
+    .annotate_masses_lookup_adducts(
+      baseline_adducts = ion_tables$baseline_adducts,
+      multi_adducts = ion_tables$multi_adducts,
+      already_assigned = ions$already_assigned,
+      adduct_edges_combined = adduct_edges_combined,
+      evidence_signal = edge_sets$evidence_signal
+    )
+  )
 
   n_adduct_only <- nrow(
     adduct_edges_combined |>
@@ -341,42 +503,70 @@ annotate_masses <- function(
     "Edge classification complete in %.2f seconds: %d adduct edges, %d covariance edges, %d cluster edges, %d loss edges",
     as.numeric(elapsed_edges),
     n_adduct_only,
-    nrow(covariance_edges),
-    nrow(cluster_edges),
-    nrow(loss_edges)
+    nrow(edge_sets$covariance_edges),
+    nrow(edge_sets$cluster_edges),
+    nrow(edge_sets$loss_edges)
   )
 
-  hyp_res <- .refine_annotate_masses_hypotheses(
+  list(
     adduct_edges_combined = adduct_edges_combined,
-    cluster_edges = cluster_edges,
-    loss_edges = loss_edges,
-    evidence_hypotheses = evidence_signal$hypotheses,
-    already_assigned = already_assigned,
-    baseline_adducts = baseline_adducts,
-    features_table = features_table,
-    multi_adducts = multi_adducts,
+    cluster_edges = edge_sets$cluster_edges,
+    loss_edges = edge_sets$loss_edges,
+    evidence_signal = edge_sets$evidence_signal,
+    covariance_edges = edge_sets$covariance_edges,
     adduct_lookup = adduct_lookup,
+    already_assigned = ions$already_assigned,
+    baseline_adducts = ion_tables$baseline_adducts,
+    multi_adducts = ion_tables$multi_adducts,
+    clusters = ion_tables$clusters
+  )
+}
+
+#' Refine the annotate_masses hypotheses and match them to the library
+#'
+#' @description Builds the node hypotheses, matches them against the
+#'   structure library, ranks and propagates the annotations, keeps only the
+#'   supported single-M edges and logs the summary.
+#'
+#' @return List with `annotations`, `adduct_edges_combined`, `cluster_edges`,
+#'   `loss_edges` and `covariance_edges`.
+#' @noRd
+.annotate_masses_annotate <- function(
+  network,
+  inputs,
+  neutral_losses_list,
+  ms_mode,
+  tolerance_ppm,
+  tolerance_dalton
+) {
+  hyp_res <- .refine_annotate_masses_hypotheses(
+    adduct_edges_combined = network$adduct_edges_combined,
+    cluster_edges = network$cluster_edges,
+    loss_edges = network$loss_edges,
+    evidence_hypotheses = network$evidence_signal$hypotheses,
+    already_assigned = network$already_assigned,
+    baseline_adducts = network$baseline_adducts,
+    features_table = inputs$features_table,
+    multi_adducts = network$multi_adducts,
+    adduct_lookup = network$adduct_lookup,
     neutral_losses_list = neutral_losses_list,
-    clusters = clusters,
+    clusters = network$clusters,
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    covariance_edges = covariance_edges
+    covariance_edges = network$covariance_edges
   )
   node_hypotheses <- hyp_res$node_hypotheses
-  cluster_edges <- hyp_res$cluster_edges
-  loss_edges <- hyp_res$loss_edges
-  rm(hyp_res, multi_adducts, clusters, neutral_losses_list)
 
   start_time_lib <- Sys.time()
   annotations <- build_annotate_masses_annotations(
     node_hypotheses = node_hypotheses,
-    library_em = lib$em_windows,
-    structure_table = lib$structures,
+    library_em = inputs$lib$em_windows,
+    structure_table = inputs$lib$structures,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_edges = adduct_edges_combined,
-    baseline_adduct = baseline_adduct
+    adduct_edges = network$adduct_edges_combined,
+    baseline_adduct = inputs$baseline_adduct
   )
   coverage_audit <- attr(annotations, "coverage_audit")
   elapsed_lib <- difftime(Sys.time(), start_time_lib, units = "secs")
@@ -385,11 +575,10 @@ annotate_masses <- function(
     as.numeric(elapsed_lib),
     nrow(annotations)
   )
-  rm(lib, adduct_lookup, already_assigned)
 
   annotations <- derive_primary_secondary_annotations(
     annotations = annotations,
-    baseline_adducts = baseline_adducts
+    baseline_adducts = network$baseline_adducts
   )
   annotations <- propagate_annotations_across_m_cliques(
     annotations = annotations,
@@ -397,49 +586,62 @@ annotate_masses <- function(
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   )
-  rm(node_hypotheses)
 
   supported_graph <- retain_supported_single_m_edges(
-    adduct_edges = adduct_edges_combined,
-    cluster_edges = cluster_edges,
-    loss_edges = loss_edges,
+    adduct_edges = network$adduct_edges_combined,
+    cluster_edges = hyp_res$cluster_edges,
+    loss_edges = hyp_res$loss_edges,
     annotations = annotations,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   )
-  adduct_edges_combined <- supported_graph$adduct_edges
-  cluster_edges <- supported_graph$cluster_edges
-  loss_edges <- supported_graph$loss_edges
-  annotations <- supported_graph$annotations
-  rm(supported_graph, evidence_signal)
 
-  .log_annotate_masses_summary(annotations, coverage_audit)
+  .log_annotate_masses_summary(supported_graph$annotations, coverage_audit)
 
+  list(
+    annotations = supported_graph$annotations,
+    adduct_edges_combined = supported_graph$adduct_edges,
+    cluster_edges = supported_graph$cluster_edges,
+    loss_edges = supported_graph$loss_edges,
+    covariance_edges = network$covariance_edges
+  )
+}
+
+#' Export the annotate_masses outputs and log the step completion
+#'
+#' @return Named character of paths to the annotations and edges files.
+#' @noRd
+.annotate_masses_finish <- function(
+  result,
+  inputs,
+  ctx,
+  name_source,
+  name_target,
+  output_annotations,
+  output_edges,
+  str_stereo,
+  str_met,
+  str_tax_cla,
+  str_tax_npc,
+  step_params
+) {
   counts <- .export_annotate_masses_outputs(
-    annotations = annotations,
-    adduct_edges_combined = adduct_edges_combined,
-    cluster_edges = cluster_edges,
-    covariance_edges = covariance_edges,
-    loss_edges = loss_edges,
-    features_table = features_table,
+    annotations = result$annotations,
+    adduct_edges_combined = result$adduct_edges_combined,
+    cluster_edges = result$cluster_edges,
+    covariance_edges = result$covariance_edges,
+    loss_edges = result$loss_edges,
+    features_table = inputs$features_table,
     name_source = name_source,
     name_target = name_target,
     output_annotations = output_annotations,
     output_edges = output_edges,
-    baseline_adduct = baseline_adduct,
+    baseline_adduct = inputs$baseline_adduct,
     str_stereo = str_stereo,
     str_met = str_met,
     str_tax_cla = str_tax_cla,
     str_tax_npc = str_tax_npc,
     step_params = step_params
-  )
-  rm(
-    annotations,
-    adduct_edges_combined,
-    cluster_edges,
-    covariance_edges,
-    loss_edges,
-    features_table
   )
 
   log_complete(
