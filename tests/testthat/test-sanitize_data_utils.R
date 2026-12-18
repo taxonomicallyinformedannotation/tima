@@ -571,3 +571,127 @@ test_that("sanitize_sirius invalidates result when structure count read fails", 
   expect_equal(res_zv6$sirius_version, "6")
   expect_equal(res_zv6$n_features, 2L)
 })
+
+## Stage helpers ----
+
+test_that(".sanitize_metadata_result assembles defaults and validity", {
+  res <- .sanitize_metadata_result(issues = "boom")
+  expect_false(res$valid)
+  expect_identical(res$n_samples, 0L)
+  expect_false(res$filenames_match)
+  expect_identical(res$unmatched_files, character(0))
+  expect_identical(res$issues, "boom")
+
+  ok <- .sanitize_metadata_result(
+    issues = character(0),
+    n_samples = 3L,
+    filenames_match = NA
+  )
+  expect_true(ok$valid)
+  expect_identical(ok$n_samples, 3L)
+  expect_identical(ok$filenames_match, NA)
+})
+
+test_that(".sanitize_metadata_read reads characters and reports failures", {
+  meta <- withr::local_tempfile(fileext = ".tsv")
+  writeLines(c("filename\torganism", "001.mzML\tGentiana"), meta)
+  res <- .sanitize_metadata_read(meta)
+  expect_identical(res$issues, character(0))
+  expect_identical(nrow(res$data), 1L)
+  expect_identical(res$data$filename, "001.mzML")
+
+  local_mocked_bindings(safe_fread = function(...) stop("bad read"))
+  res_err <- .sanitize_metadata_read(meta)
+  expect_identical(nrow(res_err$data), 0L)
+  expect_identical(res_err$issues, "Failed to read metadata: bad read")
+})
+
+test_that(".sanitize_metadata_first_col returns the first present column", {
+  expect_identical(
+    .sanitize_metadata_first_col(c("a", "b", "c"), c("c", "b")),
+    "b"
+  )
+  expect_null(.sanitize_metadata_first_col(c("a", "b"), c("x", "y")))
+  expect_null(.sanitize_metadata_first_col(c("a", "b"), character(0)))
+})
+
+test_that(".sanitize_metadata_organism counts and flags organisms", {
+  meta <- tidytable::tidytable(
+    filename = c("a", "b", "c"),
+    species = c("Gentiana", NA, " ")
+  )
+  res <- .sanitize_metadata_organism(meta, "organism", n_samples = 3L)
+  expect_identical(res$n_with_organism, 1L)
+  expect_identical(res$issues, character(0))
+
+  empty <- tidytable::tidytable(filename = "a", organism = NA_character_)
+  res_empty <- .sanitize_metadata_organism(empty, "organism", n_samples = 1L)
+  expect_identical(res_empty$n_with_organism, 0L)
+  expect_identical(
+    res_empty$issues,
+    "No organism information in column 'organism' (all values empty or NA)"
+  )
+
+  none <- tidytable::tidytable(filename = "a")
+  res_none <- .sanitize_metadata_organism(none, "organism", n_samples = 1L)
+  expect_identical(res_none$n_with_organism, 0L)
+  expect_identical(res_none$issues, character(0))
+})
+
+test_that(".sanitize_metadata_match_basenames uses stripped and substring matches", {
+  cols <- c(
+    "row ID",
+    "datafile:s1.mzML Peak area",
+    "quant_s2",
+    "prefix_s3_suffix"
+  )
+  expect_identical(
+    unname(.sanitize_metadata_match_basenames(c("s1", "s2", "s3", "s4"), cols)),
+    c(TRUE, TRUE, TRUE, FALSE)
+  )
+  expect_identical(
+    .sanitize_metadata_match_basenames(character(0), cols),
+    logical(0)
+  )
+})
+
+test_that(".sanitize_metadata_report_matches classifies outcomes", {
+  none <- .sanitize_metadata_report_matches(c("a", "b"), 2L, 0L)
+  expect_false(none$filenames_match)
+  expect_identical(
+    none$issues,
+    paste(
+      "No metadata filenames (without extension)",
+      "found in features columns (checked 2 filenames)"
+    )
+  )
+
+  some <- .sanitize_metadata_report_matches(letters[1:7], 8L, 1L)
+  expect_true(some$filenames_match)
+  expect_identical(some$issues, character(0))
+
+  all <- .sanitize_metadata_report_matches(character(0), 2L, 2L)
+  expect_true(all$filenames_match)
+
+  empty <- .sanitize_metadata_report_matches(character(0), 0L, 0L)
+  expect_identical(empty$filenames_match, NA)
+  expect_identical(empty$issues, character(0))
+})
+
+test_that(".sanitize_metadata_features matches files and reports read errors", {
+  meta <- tidytable::tidytable(filename = c("s1.mzML", "s2.mzML", NA))
+  feat <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("row ID,s1.mzML Peak area", "1,10"), feat)
+  res <- .sanitize_metadata_features(meta, feat, "filename")
+  expect_true(res$filenames_match)
+  expect_identical(res$n_matched, 1L)
+  expect_identical(res$n_unmatched, 1L)
+  expect_identical(res$unmatched_files, "s2")
+  expect_identical(res$issues, character(0))
+
+  local_mocked_bindings(safe_fread = function(...) stop("no header"))
+  res_err <- .sanitize_metadata_features(meta, feat, "filename")
+  expect_identical(res_err$filenames_match, NA)
+  expect_identical(res_err$n_matched, 0L)
+  expect_identical(res_err$issues, "Failed to read features file: no header")
+})
