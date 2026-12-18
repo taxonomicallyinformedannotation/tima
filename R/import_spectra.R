@@ -52,6 +52,104 @@ import_spectra <- function(
   sanitize = TRUE,
   combine = TRUE
 ) {
+  .import_spectra_validate_args(
+    file = file,
+    cutoff = cutoff,
+    dalton = dalton,
+    polarity = polarity,
+    ppm = ppm
+  )
+
+  log_info("Importing spectra from: %s", file)
+  log_debug(
+    "Parameters: cutoff=%s, dalton=%.2f, ppm=%.2f, polarity=%s",
+    ifelse(
+      test = is.null(cutoff),
+      yes = "dynamic",
+      no = sprintf("%.2f", cutoff)
+    ),
+    dalton,
+    ppm,
+    ifelse(test = is.na(polarity), yes = "all", no = polarity)
+  )
+
+  file_ext <- .import_spectra_file_ext(file)
+  spectra <- .import_spectra_read(file = file, file_ext = file_ext)
+
+  n_initial <- length(spectra)
+  log_info("Loaded %d spectra from file", n_initial)
+
+  if (n_initial == 0L) {
+    log_warn("No spectra found in file")
+    return(spectra)
+  }
+
+  if (file_ext == "rds" && isFALSE(sanitize) && isFALSE(combine)) {
+    log_debug("Using fast RDS import path for already-processed spectra")
+    return(.prepare_rds_spectra_fast(spectra = spectra, polarity = polarity))
+  }
+
+  if (0L %in% spectra@backend@spectraData$precursorCharge) {
+    n_unknown <- sum(spectra@backend@spectraData$precursorCharge == 0L)
+    log_warn(
+      "Found %d spectra with precursorCharge = 0 (unknown polarity - should be avoided in practice)",
+      n_unknown
+    )
+  }
+
+  spectra <- .harmonize_legacy_spectra_metadata(spectra, log_title_ids = TRUE)
+
+  # Track how many MS1 (precursor-only) features were dropped during MS2
+  # filtering. The count is attached as an attribute on the returned Spectra
+  # so `annotate_spectra()` can emit a single warning when MS1 features are
+  # silently skipped (mixed input). Zero when no MS-level filtering applies.
+  ms2 <- .import_spectra_filter_ms_level(spectra)
+  n_ms1_skipped <- ms2$n_ms1_skipped
+  spectra <- .import_spectra_filter_massbank(ms2$spectra)
+
+  spectra <- .filter_spectra_polarity(spectra, polarity)
+
+  # Combine replicate spectra if requested
+  if (combine && length(spectra) > 0L) {
+    spectra <- .import_spectra_combine(spectra, dalton = dalton, ppm = ppm)
+  }
+
+  # Sanitize spectra if requested
+  if (sanitize) {
+    n_before <- length(spectra)
+    log_debug("Sanitizing spectra (cutoff=%.2f)", cutoff)
+    spectra <- sanitize_spectra(
+      spectra = spectra,
+      cutoff = cutoff,
+      dalton = dalton,
+      min_fragments = min_fragments,
+      ppm = ppm
+    )
+    n_after <- length(spectra)
+    log_debug("Sanitization complete: %d -> %d spectra", n_before, n_after)
+  }
+
+  log_info(
+    "Import complete: %d spectra ready for analysis",
+    length(spectra)
+  )
+
+  # Propagate the MS1-skip count as an attribute so callers (notably
+  # annotate_spectra()) can warn once about skipped MS1 features without
+  # re-parsing. Attributes survive subset/rename operations downstream.
+  attr(spectra, "tima_ms1_skipped") <- n_ms1_skipped
+
+  spectra
+}
+
+#' Validate the arguments of import_spectra
+#'
+#' @description Checks tolerances, polarity, the file argument, the cutoff and
+#'     that the file exists, in that order, and aborts with a
+#'     `tima_validation_error` on the first failure.
+#'
+#' @noRd
+.import_spectra_validate_args <- function(file, cutoff, dalton, polarity, ppm) {
   # Validate numeric parameters first (cheapest checks)
   if (!is.numeric(dalton) || dalton <= 0 || !is.numeric(ppm) || ppm <= 0) {
     cli::cli_abort(
@@ -97,21 +195,17 @@ import_spectra <- function(
     )
   }
 
-  log_info("Importing spectra from: %s", file)
-  log_debug(
-    "Parameters: cutoff=%s, dalton=%.2f, ppm=%.2f, polarity=%s",
-    ifelse(
-      test = is.null(cutoff),
-      yes = "dynamic",
-      no = sprintf("%.2f", cutoff)
-    ),
-    dalton,
-    ppm,
-    ifelse(test = is.na(polarity), yes = "all", no = polarity)
-  )
+  invisible(NULL)
+}
 
-  # Extract file extension (handle MassBank naming convention)
-  file_ext <- file |>
+#' Extract the spectra file extension
+#'
+#' @description Takes the text after the last dot and drops anything from the
+#'     first underscore on (MassBank naming convention, e.g. `msp_NIST`).
+#'
+#' @noRd
+.import_spectra_file_ext <- function(file) {
+  file |>
     stri_replace_all_regex(
       pattern = ".*\\.",
       replacement = "",
@@ -122,32 +216,49 @@ import_spectra <- function(
       replacement = "",
       vectorize_all = FALSE
     )
+}
 
-  # Import spectra based on file format
-  spectra <- tryCatch(
+#' Spectra readers by file extension
+#'
+#' @description Named list of functions taking a file path and returning a
+#'     Spectra object, one per supported extension.
+#'
+#' @noRd
+.import_spectra_readers <- list(
+  mgf = function(file) {
+    log_debug("Reading MGF file...")
+    read_mgf_opti(f = file) |>
+      Spectra::Spectra()
+  },
+  msp = function(file) {
+    log_debug("Reading MSP file...")
+    MsBackendMsp::readMsp(f = file) |>
+      Spectra::Spectra()
+  },
+  rds = function(file) {
+    log_debug("Reading RDS file...")
+    readRDS(file = file)
+  }
+)
+
+#' Read a spectra file with the reader for its extension
+#'
+#' @description Aborts with a `tima_validation_error` for an unsupported
+#'     extension and wraps any reader failure in a `tima_runtime_error`.
+#'
+#' @noRd
+.import_spectra_read <- function(file, file_ext) {
+  tryCatch(
     {
-      switch(
-        EXPR = file_ext,
-        "mgf" = {
-          log_debug("Reading MGF file...")
-          read_mgf_opti(f = file) |>
-            Spectra::Spectra()
-        },
-        "msp" = {
-          log_debug("Reading MSP file...")
-          MsBackendMsp::readMsp(f = file) |>
-            Spectra::Spectra()
-        },
-        "rds" = {
-          log_debug("Reading RDS file...")
-          readRDS(file = file)
-        },
+      reader <- .import_spectra_readers[[file_ext]]
+      if (is.null(reader)) {
         cli::cli_abort(
           "unsupported file format {.val {file_ext}}; supported formats: mgf, msp, rds",
           class = c("tima_validation_error", "tima_error"),
           call = NULL
         )
-      )
+      }
+      reader(file)
     },
     error = function(e) {
       if (inherits(e, "tima_error")) {
@@ -165,37 +276,17 @@ import_spectra <- function(
       )
     }
   )
+}
 
-  n_initial <- length(spectra)
-  log_info("Loaded %d spectra from file", n_initial)
-
-  if (n_initial == 0L) {
-    log_warn("No spectra found in file")
-    return(spectra)
-  }
-
-  if (file_ext == "rds" && isFALSE(sanitize) && isFALSE(combine)) {
-    log_debug("Using fast RDS import path for already-processed spectra")
-    return(.prepare_rds_spectra_fast(spectra = spectra, polarity = polarity))
-  }
-
-  if (0L %in% spectra@backend@spectraData$precursorCharge) {
-    n_unknown <- sum(spectra@backend@spectraData$precursorCharge == 0L)
-    log_warn(
-      "Found %d spectra with precursorCharge = 0 (unknown polarity - should be avoided in practice)",
-      n_unknown
-    )
-  }
-
-  spectra <- .harmonize_legacy_spectra_metadata(spectra, log_title_ids = TRUE)
-
-  # Track how many MS1 (precursor-only) features were dropped during MS2
-  # filtering. The count is attached as an attribute on the returned Spectra
-  # so `annotate_spectra()` can emit a single warning when MS1 features are
-  # silently skipped (mixed input). Zero when no MS-level filtering applies.
+#' Keep MS2 spectra when an msLevel column is filled
+#'
+#' @description Returns a list with the filtered `spectra` and
+#'     `n_ms1_skipped`, the number of spectra removed (0 when nothing was
+#'     filtered).
+#'
+#' @noRd
+.import_spectra_filter_ms_level <- function(spectra) {
   n_ms1_skipped <- 0L
-
-  # Filter to MS2 spectra only if msLevel available
   if (
     "msLevel" %in%
       colnames(spectra@backend@spectraData) &&
@@ -215,8 +306,17 @@ import_spectra <- function(
       )
     }
   }
+  list(spectra = spectra, n_ms1_skipped = n_ms1_skipped)
+}
 
-  # Handle MassBank-specific MS level field if present
+#' Keep MS2 spectra by the MassBank fields
+#'
+#' @description Drops spectra without a precursor m/z (when that column
+#'     exists) and spectra whose `Spectrum_type` is not "MS2" (when that column
+#'     exists).
+#'
+#' @noRd
+.import_spectra_filter_massbank <- function(spectra) {
   if ("precursorMz" %in% colnames(spectra@backend@spectraData)) {
     n_before <- length(spectra)
     spectra <- spectra[!is.na(spectra@backend@spectraData$precursorMz)]
@@ -239,62 +339,34 @@ import_spectra <- function(
       n_after
     )
   }
+  spectra
+}
 
-  spectra <- .filter_spectra_polarity(spectra, polarity)
-
-  # Combine replicate spectra if requested
-  if (combine && length(spectra) > 0L) {
-    n_before <- length(spectra)
-    if ("FEATURE_ID" %in% colnames(spectra@backend@spectraData)) {
-      log_info("Combining replicate spectra by FEATURE_ID")
-      spectra <- spectra |>
-        Spectra::combineSpectra(
-          f = spectra$FEATURE_ID,
-          tolerance = dalton,
-          ppm = ppm
-        ) |>
-        Spectra::combinePeaks(tolerance = dalton, ppm = ppm)
-      n_after <- length(spectra)
-      log_info("Combined replicates: %d -> %d spectra", n_before, n_after)
-    } else if ("SLAW_ID" %in% colnames(spectra@backend@spectraData)) {
-      log_info("Combining replicate spectra by SLAW_ID")
-      spectra <- spectra |>
-        Spectra::combineSpectra(
-          f = spectra$SLAW_ID,
-          tolerance = dalton,
-          ppm = ppm
-        ) |>
-        Spectra::combinePeaks(tolerance = dalton, ppm = ppm)
-      n_after <- length(spectra)
-      log_info("Combined replicates: %d -> %d spectra", n_before, n_after)
-    }
+#' Combine replicate spectra by feature ID
+#'
+#' @description Groups by `FEATURE_ID`, else by `SLAW_ID`, then combines
+#'     spectra and their peaks; returns the input unchanged when neither column
+#'     exists.
+#'
+#' @noRd
+.import_spectra_combine <- function(spectra, dalton, ppm) {
+  spec_cols <- colnames(spectra@backend@spectraData)
+  id_col <- intersect(c("FEATURE_ID", "SLAW_ID"), spec_cols)
+  if (length(id_col) == 0L) {
+    return(spectra)
   }
-
-  # Sanitize spectra if requested
-  if (sanitize) {
-    n_before <- length(spectra)
-    log_debug("Sanitizing spectra (cutoff=%.2f)", cutoff)
-    spectra <- sanitize_spectra(
-      spectra = spectra,
-      cutoff = cutoff,
-      dalton = dalton,
-      min_fragments = min_fragments,
+  id_col <- id_col[[1L]]
+  n_before <- length(spectra)
+  log_info("Combining replicate spectra by %s", id_col)
+  spectra <- spectra |>
+    Spectra::combineSpectra(
+      f = spectra[[id_col]],
+      tolerance = dalton,
       ppm = ppm
-    )
-    n_after <- length(spectra)
-    log_debug("Sanitization complete: %d -> %d spectra", n_before, n_after)
-  }
-
-  log_info(
-    "Import complete: %d spectra ready for analysis",
-    length(spectra)
-  )
-
-  # Propagate the MS1-skip count as an attribute so callers (notably
-  # annotate_spectra()) can warn once about skipped MS1 features without
-  # re-parsing. Attributes survive subset/rename operations downstream.
-  attr(spectra, "tima_ms1_skipped") <- n_ms1_skipped
-
+    ) |>
+    Spectra::combinePeaks(tolerance = dalton, ppm = ppm)
+  n_after <- length(spectra)
+  log_info("Combined replicates: %d -> %d spectra", n_before, n_after)
   spectra
 }
 
