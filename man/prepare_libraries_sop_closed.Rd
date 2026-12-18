@@ -4,12 +4,7 @@
 \alias{prepare_libraries_sop_closed}
 \title{Prepare libraries of structure organism pairs CLOSED}
 \usage{
-prepare_libraries_sop_closed(
-  input = get_params(step =
-    "prepare_libraries_sop_closed")$files$libraries$sop$raw$closed,
-  output = get_params(step =
-    "prepare_libraries_sop_closed")$files$libraries$sop$prepared$closed
-)
+prepare_libraries_sop_closed(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Path to input closed library file}

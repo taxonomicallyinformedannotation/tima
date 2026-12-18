@@ -5,33 +5,26 @@
 \title{Annotate masses}
 \usage{
 annotate_masses(
-  features = get_params(step = "annotate_masses")$files$features$prepared,
-  output_annotations = get_params(step =
-    "annotate_masses")$files$annotations$prepared$structural$ms1,
-  output_edges = get_params(step =
-    "annotate_masses")$files$networks$spectral$edges$raw$ms1,
-  name_source = get_params(step = "annotate_masses")$names$source,
-  name_target = get_params(step = "annotate_masses")$names$target,
-  library = get_params(step = "annotate_masses")$files$libraries$sop$merged$keys,
-  str_stereo = get_params(step =
-    "annotate_masses")$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(step =
-    "annotate_masses")$files$libraries$sop$merged$structures$metadata,
+  features = NULL,
+  output_annotations = NULL,
+  output_edges = NULL,
+  name_source = NULL,
+  name_target = NULL,
+  library = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
   str_nam = NULL,
-  str_tax_cla = get_params(step =
-    "annotate_masses")$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(step =
-    "annotate_masses")$files$libraries$sop$merged$structures$taxonomies$npc,
-  adducts_list = get_params(step = "annotate_masses")$ms$adducts,
-  clusters_list = get_params(step = "annotate_masses")$ms$clusters,
-  solvents_list = get_params(step = "annotate_masses")$ms$solvents,
-  neutral_losses_list = get_params(step = "annotate_masses")$ms$neutral_losses,
-  ms_mode = get_params(step = "annotate_masses")$ms$polarity,
-  tolerance_ppm = get_params(step = "annotate_masses")$ms$tolerances$mass$ppm$ms1,
-  tolerance_dalton = get_params(step = "annotate_masses")$ms$tolerances$mass$dalton$ms1,
-  tolerance_rt = get_params(step = "annotate_masses")$ms$tolerances$rt$adducts,
-  correlation_p_threshold = get_params(step =
-    "annotate_masses")$ms$tolerances$correlation$p_value
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
+  adducts_list = NULL,
+  clusters_list = NULL,
+  solvents_list = NULL,
+  neutral_losses_list = NULL,
+  ms_mode = NULL,
+  tolerance_ppm = NULL,
+  tolerance_dalton = NULL,
+  tolerance_rt = NULL,
+  correlation_p_threshold = NULL
 )
 }
 \arguments{
@@ -130,6 +123,7 @@ Other annotation:
 \code{\link[=annotate_spectra]{annotate_spectra()}},
 \code{\link[=filter_annotations]{filter_annotations()}},
 \code{\link[=weight_annotations]{weight_annotations()}},
+\code{\link[=weight_annotations_params]{weight_annotations_params()}},
 \code{\link[=write_mztab]{write_mztab()}}
 }
 \concept{EDAM:data_2536 Mass spectrometry data}

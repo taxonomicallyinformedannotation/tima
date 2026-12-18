@@ -119,13 +119,14 @@
   )
 
   if (!colname %in% names(metadata_table)) {
+    requested_colname <- colname
     fallback_taxon <- setdiff(c("ATTRIBUTE_species", "organism"), colname)
     fallback_taxon <- fallback_taxon[fallback_taxon %in% names(metadata_table)]
     if (length(fallback_taxon) > 0L) {
       colname <- fallback_taxon[[1L]]
       log_warn(
         "Metadata column '%s' not found; using '%s' instead",
-        get_params(step = "prepare_taxa")$names$taxon,
+        requested_colname,
         colname
       )
     } else {

@@ -4,12 +4,7 @@
 \alias{prepare_features_components}
 \title{Prepare features components}
 \usage{
-prepare_features_components(
-  input = get_params(step =
-    "prepare_features_components")$files$networks$spectral$components$raw,
-  output = get_params(step =
-    "prepare_features_components")$files$networks$spectral$components$prepared
-)
+prepare_features_components(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Vector of paths to input component files.

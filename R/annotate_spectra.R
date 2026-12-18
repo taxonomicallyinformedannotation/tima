@@ -112,25 +112,17 @@
 #' unlink("data", recursive = TRUE)
 #' }
 annotate_spectra <- function(
-  input = get_params(step = "annotate_spectra")$files$spectral$raw,
-  libraries = get_params(step = "annotate_spectra")$files$libraries$spectral,
-  polarity = get_params(step = "annotate_spectra")$ms$polarity,
-  output = get_params(
-    step = "annotate_spectra"
-  )$files$annotations$raw$spectral$spectral,
-  method = get_params(
-    step = "annotate_spectra"
-  )$similarities$methods$annotations,
-  threshold = get_params(
-    step = "annotate_spectra"
-  )$similarities$thresholds$annotations,
-  ppm = get_params(step = "annotate_spectra")$ms$tolerances$mass$ppm$ms2,
-  dalton = get_params(step = "annotate_spectra")$ms$tolerances$mass$dalton$ms2,
-  cutoff = get_params(step = "annotate_spectra")$ms$thresholds$ms2$intensity,
-  min_fragments = get_params(
-    step = "annotate_spectra"
-  )$ms$thresholds$ms2$min_fragments,
-  approx = get_params(step = "annotate_spectra")$annotations$ms2approx,
+  input = NULL,
+  libraries = NULL,
+  polarity = NULL,
+  output = NULL,
+  method = NULL,
+  threshold = NULL,
+  ppm = NULL,
+  dalton = NULL,
+  cutoff = NULL,
+  min_fragments = NULL,
+  approx = NULL,
   ms1_annotations = NULL,
   qutoff = deprecated()
 ) {
@@ -143,7 +135,23 @@ annotate_spectra <- function(
     cutoff <- qutoff
   }
 
-  params <- get_params(step = "annotate_spectra")
+  step_params <- .resolve_step_defaults(
+    step = "annotate_spectra",
+    paths = list(
+      input = c("files", "spectral", "raw"),
+      libraries = c("files", "libraries", "spectral"),
+      polarity = c("ms", "polarity"),
+      output = c("files", "annotations", "raw", "spectral", "spectral"),
+      method = c("similarities", "methods", "annotations"),
+      threshold = c("similarities", "thresholds", "annotations"),
+      ppm = c("ms", "tolerances", "mass", "ppm", "ms2"),
+      dalton = c("ms", "tolerances", "mass", "dalton", "ms2"),
+      cutoff = c("ms", "thresholds", "ms2", "intensity"),
+      min_fragments = c("ms", "thresholds", "ms2", "min_fragments"),
+      approx = c("annotations", "ms2approx")
+    )
+  )
+
   cfg <- .validate_annotate_spectra_inputs(
     input = input,
     libraries = libraries,
@@ -156,6 +164,7 @@ annotate_spectra <- function(
     cutoff = cutoff,
     approx = approx
   )
+  params <- step_params %||% get_params(step = "annotate_spectra")
   output_path <- cfg$output_path
   input_vec <- cfg$input_vec
   libs_vec <- cfg$libs_vec

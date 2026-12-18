@@ -62,7 +62,7 @@ stage_weight_annotations_fixtures <- function(
 }
 
 call_weight_annotations <- function(f, ..., include_scores = FALSE) {
-  args <- list(
+  files <- list(
     library = f$library,
     annotations = f$annotations,
     components = f$components,
@@ -74,40 +74,81 @@ call_weight_annotations <- function(f, ..., include_scores = FALSE) {
     output = f$output,
     pattern = "test"
   )
+  weights <- NULL
+  bio_scores <- NULL
+  chemo_scores <- NULL
+  candidates <- NULL
+  thresholds <- NULL
+  options <- NULL
+
   if (include_scores) {
-    args <- c(
-      args,
-      list(
-        candidates_neighbors = 3L,
-        candidates_final = 1L,
-        best_percentile = 0.9,
-        weight_spectral = 0.2,
-        weight_chemical = 0.3,
-        weight_biological = 0.5,
-        minimal_consistency = 0.6,
-        minimal_ms1_bio = 0.6,
-        minimal_ms1_chemo = 0.6,
-        minimal_ms1_condition = "AND",
-        ms1_only = FALSE,
-        compounds_names = FALSE,
-        high_evidence = FALSE,
-        remove_ties = TRUE,
-        summarize = FALSE,
-        force = FALSE
-      ),
-      default_bio_scores(),
-      default_chemo_scores()
+    bio_raw <- default_bio_scores()
+    names(bio_raw) <- sub("^score_biological_", "", names(bio_raw))
+    chemo_raw <- default_chemo_scores()
+    names(chemo_raw) <- sub("^score_chemical_", "", names(chemo_raw))
+    candidates <- list(
+      neighbors = 3L,
+      final = 1L,
+      best_percentile = 0.9
+    )
+    weights <- list(
+      spectral = 0.2,
+      chemical = 0.3,
+      biological = 0.5
+    )
+    bio_scores <- bio_raw
+    chemo_scores <- chemo_raw
+    thresholds <- list(
+      minimal_consistency = 0.6,
+      minimal_ms1_bio = 0.6,
+      minimal_ms1_chemo = 0.6,
+      minimal_ms1_condition = "AND"
+    )
+    options <- list(
+      ms1_only = FALSE,
+      compounds_names = FALSE,
+      high_evidence = FALSE,
+      remove_ties = TRUE,
+      summarize = FALSE,
+      force = FALSE
     )
   }
+
+  sections <- list(
+    files = files,
+    weights = weights,
+    bio_scores = bio_scores,
+    chemo_scores = chemo_scores,
+    candidates = candidates,
+    thresholds = thresholds,
+    options = options
+  )
+
   overrides <- list(...)
-  if (length(overrides) > 0L) {
-    args[names(overrides)] <- overrides
+  for (nm in names(overrides)) {
+    loc <- .WEIGHT_LEGACY_ARG_MAP[[nm]]
+    if (is.null(sections[[loc[[1L]]]])) {
+      sections[[loc[[1L]]]] <- list()
+    }
+    sections[[loc[[1L]]]][loc[[2L]]] <- list(overrides[[nm]])
   }
-  do.call(weight_annotations, args)
+
+  params <- weight_annotations_params(
+    files = sections$files,
+    weights = sections$weights,
+    bio_scores = sections$bio_scores,
+    chemo_scores = sections$chemo_scores,
+    candidates = sections$candidates,
+    thresholds = sections$thresholds,
+    options = sections$options,
+    defaults = f$base_params
+  )
+  weight_annotations(params = params)
 }
 
 setup_weight_annotations_env <- function(.local_envir = parent.frame()) {
   fixtures <- stage_weight_annotations_fixtures()
+  fixtures$base_params <- weight_annotations_params()
   withr::local_dir(new = fixtures$tmpdir, .local_envir = .local_envir)
   local_mocked_bindings(
     get_default_paths = function() {
@@ -133,8 +174,8 @@ setup_weight_annotations_env <- function(.local_envir = parent.frame()) {
 # Validation ----
 
 test_that("weight_annotations() validates required file existence", {
-  expect_error(
-    weight_annotations(
+  params <- weight_annotations_params(
+    files = list(
       library = "nonexistent.tsv",
       annotations = "fake.tsv",
       components = "fake.tsv",
@@ -144,7 +185,10 @@ test_that("weight_annotations() validates required file existence", {
       formula = tempfile(),
       output = tempfile(),
       pattern = "test"
-    ),
+    )
+  )
+  expect_error(
+    weight_annotations(params = params),
     "Required file.*not found",
     class = "tima_validation_error"
   )
@@ -1175,8 +1219,8 @@ test_that("weight_annotations forwards spectral_fusion and use_zodiac to weight_
     .package = "tima"
   )
 
-  expect_error(
-    weight_annotations(
+  base_params <- weight_annotations_params(
+    files = list(
       library = dummy,
       org_tax_ott = dummy,
       str_stereo = dummy,
@@ -1187,108 +1231,72 @@ test_that("weight_annotations forwards spectral_fusion and use_zodiac to weight_
       edges = dummy,
       taxa = dummy,
       output = file.path(td, "out.tsv"),
-      candidates_neighbors = 1L,
-      candidates_final = 1L,
-      best_percentile = 0,
-      weight_spectral = 0.4,
-      weight_chemical = 0.2,
-      weight_biological = 0.4,
-      score_biological_domain = 0.1,
-      score_biological_kingdom = 0.2,
-      score_biological_phylum = 0.3,
-      score_biological_class = 0.4,
-      score_biological_order = 0.5,
-      score_biological_infraorder = 0.55,
-      score_biological_family = 0.6,
-      score_biological_subfamily = 0.65,
-      score_biological_tribe = 0.7,
-      score_biological_subtribe = 0.75,
-      score_biological_genus = 0.8,
-      score_biological_subgenus = 0.85,
-      score_biological_species = 0.9,
-      score_biological_subspecies = 0.95,
-      score_biological_variety = 1.0,
-      score_biological_biota = 1.0,
-      score_chemical_cla_kingdom = 0.25,
-      score_chemical_cla_superclass = 0.5,
-      score_chemical_cla_class = 0.75,
-      score_chemical_cla_parent = 1.0,
-      score_chemical_npc_pathway = 0.333,
-      score_chemical_npc_superclass = 0.666,
-      score_chemical_npc_class = 1.0,
+      pattern = "p"
+    ),
+    candidates = list(
+      neighbors = 1L,
+      final = 1L,
+      best_percentile = 0
+    ),
+    weights = c(spectral = 0.4, chemical = 0.2, biological = 0.4),
+    bio_scores = c(
+      domain = 0.1,
+      kingdom = 0.2,
+      phylum = 0.3,
+      class = 0.4,
+      order = 0.5,
+      infraorder = 0.55,
+      family = 0.6,
+      subfamily = 0.65,
+      tribe = 0.7,
+      subtribe = 0.75,
+      genus = 0.8,
+      subgenus = 0.85,
+      species = 0.9,
+      subspecies = 0.95,
+      variety = 1.0,
+      biota = 1.0
+    ),
+    chemo_scores = c(
+      cla_kingdom = 0.25,
+      cla_superclass = 0.5,
+      cla_class = 0.75,
+      cla_parent = 1.0,
+      npc_pathway = 0.333,
+      npc_superclass = 0.666,
+      npc_class = 1.0
+    ),
+    thresholds = list(
       minimal_consistency = 0,
       minimal_ms1_bio = 0,
       minimal_ms1_chemo = 0,
-      minimal_ms1_condition = "OR",
+      minimal_ms1_condition = "OR"
+    ),
+    options = list(
       ms1_only = FALSE,
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = FALSE,
       summarize = FALSE,
-      pattern = "p",
       force = FALSE,
       spectral_fusion = "corroborated",
       use_zodiac = TRUE
-    ),
+    )
+  )
+
+  expect_error(
+    weight_annotations(params = base_params),
     class = "capture_stop"
   )
   expect_identical(seen$spectral_fusion, "corroborated")
   expect_true(isTRUE(seen$use_zodiac))
 
   expect_error(
-    weight_annotations(
-      library = dummy,
-      org_tax_ott = dummy,
-      str_stereo = dummy,
-      annotations = dummy,
-      canopus = dummy,
-      formula = dummy,
-      components = dummy,
-      edges = dummy,
-      taxa = dummy,
-      output = file.path(td, "out.tsv"),
-      candidates_neighbors = 1L,
-      candidates_final = 1L,
-      best_percentile = 0,
-      weight_spectral = 0.4,
-      weight_chemical = 0.2,
-      weight_biological = 0.4,
-      score_biological_domain = 0.1,
-      score_biological_kingdom = 0.2,
-      score_biological_phylum = 0.3,
-      score_biological_class = 0.4,
-      score_biological_order = 0.5,
-      score_biological_infraorder = 0.55,
-      score_biological_family = 0.6,
-      score_biological_subfamily = 0.65,
-      score_biological_tribe = 0.7,
-      score_biological_subtribe = 0.75,
-      score_biological_genus = 0.8,
-      score_biological_subgenus = 0.85,
-      score_biological_species = 0.9,
-      score_biological_subspecies = 0.95,
-      score_biological_variety = 1.0,
-      score_biological_biota = 1.0,
-      score_chemical_cla_kingdom = 0.25,
-      score_chemical_cla_superclass = 0.5,
-      score_chemical_cla_class = 0.75,
-      score_chemical_cla_parent = 1.0,
-      score_chemical_npc_pathway = 0.333,
-      score_chemical_npc_superclass = 0.666,
-      score_chemical_npc_class = 1.0,
-      minimal_consistency = 0,
-      minimal_ms1_bio = 0,
-      minimal_ms1_chemo = 0,
-      minimal_ms1_condition = "OR",
-      ms1_only = FALSE,
-      compounds_names = FALSE,
-      high_evidence = FALSE,
-      remove_ties = FALSE,
-      summarize = FALSE,
-      pattern = "p",
-      force = FALSE,
-      spectral_fusion = "invalid_method"
-    )
+    weight_annotations_params(
+      options = list(spectral_fusion = "invalid_method"),
+      defaults = base_params
+    ),
+    class = "tima_validation_error"
   )
 })
 
@@ -1383,7 +1391,8 @@ test_that("exported results TSVs never contain NA or empty feature_id rows when 
       canopus = fixtures$canopus,
       formula = fixtures$formula,
       org_tax_ott = fixtures$org_tax_ott,
-      output = file.path(td, "custom_results.tsv")
+      output = file.path(td, "custom_results.tsv"),
+      base_params = fixtures$base_params
     ),
     include_scores = TRUE,
     pattern = "custom"
@@ -1447,4 +1456,152 @@ test_that("export_results strips NA and blank feature_id rows before writing TSV
     tbl_int <- data.table::fread(p, sep = "\t")
     expect_type(tbl_int$feature_id, "integer")
   }
+})
+
+# Backward compatibility & params equivalence ----
+
+test_that("weight_annotations() legacy ... emits one deprecation warning and matches params object", {
+  withr::local_options(lifecycle_verbosity = "warning")
+  fixtures <- setup_weight_annotations_env()
+
+  params_obj <- weight_annotations_params(
+    files = list(
+      library = fixtures$library,
+      annotations = fixtures$annotations,
+      components = fixtures$components,
+      edges = fixtures$edges,
+      taxa = fixtures$taxa,
+      canopus = fixtures$canopus,
+      formula = fixtures$formula,
+      org_tax_ott = fixtures$org_tax_ott,
+      output = file.path(fixtures$tmpdir, "equiv_new.tsv"),
+      pattern = "equiv_new"
+    ),
+    candidates = list(neighbors = 3L, final = 1L, best_percentile = 0.9),
+    weights = c(spectral = 0.2, chemical = 0.3, biological = 0.5),
+    thresholds = list(
+      minimal_consistency = 0.6,
+      minimal_ms1_bio = 0.6,
+      minimal_ms1_chemo = 0.6,
+      minimal_ms1_condition = "AND"
+    ),
+    options = list(
+      ms1_only = FALSE,
+      compounds_names = FALSE,
+      high_evidence = FALSE,
+      remove_ties = TRUE,
+      summarize = FALSE,
+      force = FALSE
+    ),
+    defaults = fixtures$base_params
+  )
+
+  res_new <- weight_annotations(params = params_obj)
+
+  warnings_legacy <- testthat::capture_warnings({
+    res_legacy <- weight_annotations(
+      params = fixtures$base_params,
+      library = fixtures$library,
+      annotations = fixtures$annotations,
+      components = fixtures$components,
+      edges = fixtures$edges,
+      taxa = fixtures$taxa,
+      canopus = fixtures$canopus,
+      formula = fixtures$formula,
+      org_tax_ott = fixtures$org_tax_ott,
+      output = file.path(fixtures$tmpdir, "equiv_legacy.tsv"),
+      pattern = "equiv_legacy",
+      candidates_neighbors = 3L,
+      candidates_final = 1L,
+      best_percentile = 0.9,
+      weight_spectral = 0.2,
+      weight_chemical = 0.3,
+      weight_biological = 0.5,
+      minimal_consistency = 0.6,
+      minimal_ms1_bio = 0.6,
+      minimal_ms1_chemo = 0.6,
+      minimal_ms1_condition = "AND",
+      ms1_only = FALSE,
+      compounds_names = FALSE,
+      high_evidence = FALSE,
+      remove_ties = TRUE,
+      summarize = FALSE,
+      force = FALSE
+    )
+  })
+
+  dep_warnings <- grep("deprecated", warnings_legacy, value = TRUE)
+  expect_length(dep_warnings, 1L)
+
+  expect_equal(
+    data.table::fread(res_new[["full"]]),
+    data.table::fread(res_legacy[["full"]])
+  )
+  expect_equal(
+    data.table::fread(res_new[["filtered"]]),
+    data.table::fread(res_legacy[["filtered"]])
+  )
+})
+
+test_that("weight_annotations() accepts a raw YAML parameter list via params", {
+  fixtures <- stage_weight_annotations_fixtures()
+  withr::local_dir(new = fixtures$tmpdir)
+  raw_yaml <- get_params(step = "weight_annotations")
+  raw_yaml$files$libraries$sop$merged$keys <- fixtures$library
+  raw_yaml$files$libraries$sop$merged$organisms$taxonomies$ott <-
+    fixtures$org_tax_ott
+  raw_yaml$files$libraries$sop$merged$structures$stereo <- NULL
+  raw_yaml$files$annotations$filtered <- fixtures$annotations
+  raw_yaml$files$annotations$prepared$canopus <- fixtures$canopus
+  raw_yaml$files$annotations$prepared$formula <- fixtures$formula
+  raw_yaml$files$networks$spectral$components$prepared <- fixtures$components
+  raw_yaml$files$networks$spectral$edges$prepared <- fixtures$edges
+  raw_yaml$files$metadata$prepared <- fixtures$taxa
+  raw_yaml$files$annotations$processed <- file.path(
+    fixtures$tmpdir,
+    "raw_yaml.tsv"
+  )
+  raw_yaml$files$pattern <- "raw_yaml"
+
+  local_mocked_bindings(
+    get_default_paths = function() {
+      list(
+        data = list(
+          processed = list(path = file.path(fixtures$tmpdir, "processed"))
+        )
+      )
+    },
+    get_params = function(step) list(step = step),
+    export_params = function(...) invisible(NULL),
+    .package = "tima"
+  )
+  dir.create(
+    file.path(fixtures$tmpdir, "processed"),
+    recursive = TRUE,
+    showWarnings = FALSE
+  )
+
+  res <- weight_annotations(params = raw_yaml)
+  expect_true(all(file.exists(res)))
+})
+
+test_that("weight_annotations() rejects unnamed, unknown, and duplicate legacy args", {
+  expect_error(
+    weight_annotations(NULL, "unnamed_val"),
+    "Unnamed arguments",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    weight_annotations(not_a_real_param = 123),
+    "Unknown argument",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    do.call(
+      weight_annotations,
+      stats::setNames(list("a", "b"), c("pattern", "pattern"))
+    ),
+    "Duplicate argument",
+    class = "tima_validation_error"
+  )
 })

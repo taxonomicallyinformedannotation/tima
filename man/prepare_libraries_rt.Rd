@@ -5,21 +5,21 @@
 \title{Prepare libraries of retention times}
 \usage{
 prepare_libraries_rt(
-  mgf_exp = get_params(step = "prepare_libraries_rt")$files$libraries$temporal$exp$mgf,
-  mgf_is = get_params(step = "prepare_libraries_rt")$files$libraries$temporal$is$mgf,
-  temp_exp = get_params(step = "prepare_libraries_rt")$files$libraries$temporal$exp$csv,
-  temp_is = get_params(step = "prepare_libraries_rt")$files$libraries$temporal$is$csv,
-  output_rt = get_params(step = "prepare_libraries_rt")$files$libraries$temporal$prepared,
-  output_sop = get_params(step = "prepare_libraries_rt")$files$libraries$sop$prepared$rt,
-  col_ik = get_params(step = "prepare_libraries_rt")$names$mgf$inchikey,
-  col_na = get_params(step = "prepare_libraries_rt")$names$mgf$name,
-  col_rt = get_params(step = "prepare_libraries_rt")$names$mgf$retention_time,
-  col_sm = get_params(step = "prepare_libraries_rt")$names$mgf$smiles,
-  name_inchikey = get_params(step = "prepare_libraries_rt")$names$inchikey,
-  name_name = get_params(step = "prepare_libraries_rt")$names$compound_name,
-  name_rt = get_params(step = "prepare_libraries_rt")$names$rt$library,
-  name_smiles = get_params(step = "prepare_libraries_rt")$names$smiles,
-  unit_rt = get_params(step = "prepare_libraries_rt")$units$rt
+  mgf_exp = NULL,
+  mgf_is = NULL,
+  temp_exp = NULL,
+  temp_is = NULL,
+  output_rt = NULL,
+  output_sop = NULL,
+  col_ik = NULL,
+  col_na = NULL,
+  col_rt = NULL,
+  col_sm = NULL,
+  name_inchikey = NULL,
+  name_name = NULL,
+  name_rt = NULL,
+  name_smiles = NULL,
+  unit_rt = NULL
 )
 }
 \arguments{

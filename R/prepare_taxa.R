@@ -71,24 +71,43 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_taxa <- function(
-  input = get_params(step = "prepare_taxa")$files$features$prepared,
-  extension = get_params(step = "prepare_taxa")$names$extension,
-  name_filename = get_params(step = "prepare_taxa")$names$filename,
-  colname = get_params(step = "prepare_taxa")$names$taxon,
-  metadata = get_params(step = "prepare_taxa")$files$metadata$raw,
-  org_tax_ott = get_params(
-    step = "prepare_taxa"
-  )$files$libraries$sop$merged$organisms$taxonomies$ott,
-  output = get_params(step = "prepare_taxa")$files$metadata$prepared,
-  taxon = get_params(step = "prepare_taxa")$organisms$taxon,
+  input = NULL,
+  extension = NULL,
+  name_filename = NULL,
+  colname = NULL,
+  metadata = NULL,
+  org_tax_ott = NULL,
+  output = NULL,
+  taxon = NULL,
   min_rel_intensity = 0.01
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_taxa",
+    paths = list(
+      input = c("files", "features", "prepared"),
+      extension = c("names", "extension"),
+      name_filename = c("names", "filename"),
+      colname = c("names", "taxon"),
+      metadata = c("files", "metadata", "raw"),
+      org_tax_ott = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "organisms",
+        "taxonomies",
+        "ott"
+      ),
+      output = c("files", "metadata", "prepared"),
+      taxon = c("organisms", "taxon")
+    )
+  )
   ctx <- log_operation("prepare_taxa", taxon = taxon)
 
   export_and_return <- function(taxed_tbl) {
     log_complete(ctx, n_features = nrow(taxed_tbl))
     export_params(
-      parameters = get_params(step = "prepare_taxa"),
+      parameters = step_params %||% get_params(step = "prepare_taxa"),
       step = "prepare_taxa"
     )
     export_output(x = taxed_tbl, file = output)

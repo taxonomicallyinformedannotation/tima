@@ -4,11 +4,7 @@
 \alias{prepare_libraries_sop_ecmdb}
 \title{Prepare libraries of structure organism pairs ECMDB}
 \usage{
-prepare_libraries_sop_ecmdb(
-  input = get_params(step = "prepare_libraries_sop_ecmdb")$files$libraries$sop$raw$ecmdb,
-  output = get_params(step =
-    "prepare_libraries_sop_ecmdb")$files$libraries$sop$prepared$ecmdb
-)
+prepare_libraries_sop_ecmdb(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Path to ECMDB JSON zip file}

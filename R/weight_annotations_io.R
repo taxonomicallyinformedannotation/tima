@@ -11,6 +11,7 @@
 #' @include constants.R
 #' @include safe_fread.R
 #' @include validations_utils.R
+#' @include weight_annotations_params.R
 #'
 #' @param library Character, path to library file (required).
 #' @param components Character, path to components file (required).
@@ -120,73 +121,23 @@ validate_weight_annotations_inputs <- function(
     )
   })
 
-  assert_choice(minimal_ms1_condition, c("OR", "AND"), "minimal_ms1_condition")
-
-  weights <- c(
-    spectral = weight_spectral,
-    chemical = weight_chemical,
-    biological = weight_biological
+  .validate_weight_core_values(
+    minimal_ms1_condition = minimal_ms1_condition,
+    weight_spectral = weight_spectral,
+    weight_chemical = weight_chemical,
+    weight_biological = weight_biological,
+    minimal_consistency = minimal_consistency,
+    minimal_ms1_bio = minimal_ms1_bio,
+    minimal_ms1_chemo = minimal_ms1_chemo,
+    ms1_only = ms1_only,
+    compounds_names = compounds_names,
+    high_evidence = high_evidence,
+    remove_ties = remove_ties,
+    summarize = summarize,
+    force = force,
+    candidates_neighbors = candidates_neighbors,
+    candidates_final = candidates_final
   )
-  if (!all(is.numeric(weights)) || anyNA(weights)) {
-    cli::cli_abort(
-      "All weights (spectral, chemical, biological) must be numeric and non-NA",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  if (any(weights < 0)) {
-    cli::cli_abort(
-      c(
-        "All weights must be non-negative",
-        "x" = paste(names(weights), "=", weights, collapse = ", ")
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-  weight_sum <- sum(weights)
-  if (abs(weight_sum - 1) > WEIGHT_SUM_TOLERANCE) {
-    cli::cli_abort(
-      c(
-        "Weights must sum to 1",
-        "x" = paste0(
-          "tolerance=",
-          WEIGHT_SUM_TOLERANCE,
-          "; sum=",
-          signif(weight_sum, 6),
-          " (",
-          paste(names(weights), weights, sep = "=", collapse = ", "),
-          ")"
-        )
-      ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  assert_scalar_numeric(
-    minimal_consistency,
-    "minimal_consistency",
-    min = 0,
-    max = 1
-  )
-  assert_scalar_numeric(minimal_ms1_bio, "minimal_ms1_bio", min = 0, max = 1)
-  assert_scalar_numeric(
-    minimal_ms1_chemo,
-    "minimal_ms1_chemo",
-    min = 0,
-    max = 1
-  )
-
-  assert_flag(ms1_only, "ms1_only")
-  assert_flag(compounds_names, "compounds_names")
-  assert_flag(high_evidence, "high_evidence")
-  assert_flag(remove_ties, "remove_ties")
-  assert_flag(summarize, "summarize")
-  assert_flag(force, "force")
-
-  assert_positive_integer(candidates_neighbors, "candidates_neighbors")
-  assert_positive_integer(candidates_final, "candidates_final")
 
   invisible(NULL)
 }

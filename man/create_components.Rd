@@ -4,10 +4,7 @@
 \alias{create_components}
 \title{Create components}
 \usage{
-create_components(
-  input = get_params(step = "create_components")$files$networks$spectral$edges$prepared,
-  output = get_params(step = "create_components")$files$networks$spectral$components$raw
-)
+create_components(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{Character vector of file path(s) containing edge data.

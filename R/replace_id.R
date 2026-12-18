@@ -38,11 +38,25 @@
 #' }
 replace_id <- function(
   x,
-  user_filename = get_params(step = "prepare_params")$files$pattern,
-  user_gnps = get_params(step = "prepare_params")$gnps$id %||%
-    get_params(step = "prepare_params_advanced")$gnps$id,
+  user_filename = NULL,
+  user_gnps = NULL,
   example_gnps = get_default_paths()$gnps$example
 ) {
+  missing_filename <- missing(user_filename)
+  missing_gnps <- missing(user_gnps)
+  if (missing_filename || missing_gnps) {
+    prep_params <- get_params(step = "prepare_params")
+    if (missing_filename) {
+      user_filename <- .pluck_path(prep_params, c("files", "pattern"))
+    }
+    if (missing_gnps) {
+      user_gnps <- .pluck_path(prep_params, c("gnps", "id")) %||%
+        .pluck_path(
+          get_params(step = "prepare_params_advanced"),
+          c("gnps", "id")
+        )
+    }
+  }
   validate_character(x, param_name = "x", allow_empty = FALSE)
 
   # Convert empty or NA values to NULL for consistent handling

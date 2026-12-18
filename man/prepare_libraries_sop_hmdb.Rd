@@ -4,11 +4,7 @@
 \alias{prepare_libraries_sop_hmdb}
 \title{Prepare libraries of structure organism pairs HMDB}
 \usage{
-prepare_libraries_sop_hmdb(
-  input = get_params(step = "prepare_libraries_sop_hmdb")$files$libraries$sop$raw$hmdb,
-  output = get_params(step =
-    "prepare_libraries_sop_hmdb")$files$libraries$sop$prepared$hmdb
-)
+prepare_libraries_sop_hmdb(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Path to HMDB SDF zip file}

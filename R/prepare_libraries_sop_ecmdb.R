@@ -31,13 +31,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_ecmdb <- function(
-  input = get_params(
-    step = "prepare_libraries_sop_ecmdb"
-  )$files$libraries$sop$raw$ecmdb,
-  output = get_params(
-    step = "prepare_libraries_sop_ecmdb"
-  )$files$libraries$sop$prepared$ecmdb
+  input = NULL,
+  output = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_libraries_sop_ecmdb",
+    paths = list(
+      input = c("files", "libraries", "sop", "raw", "ecmdb"),
+      output = c("files", "libraries", "sop", "prepared", "ecmdb")
+    )
+  )
   .assert_single_char(input, "input")
   .assert_single_char(output, "output")
 
@@ -98,7 +101,8 @@ prepare_libraries_sop_ecmdb <- function(
     }
 
     export_params(
-      parameters = get_params(step = "prepare_libraries_sop_ecmdb"),
+      parameters = step_params %||%
+        get_params(step = "prepare_libraries_sop_ecmdb"),
       step = "prepare_libraries_sop_ecmdb"
     )
     export_output(x = ecmdb_prepared, file = output)

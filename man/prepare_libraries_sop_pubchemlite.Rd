@@ -4,12 +4,7 @@
 \alias{prepare_libraries_sop_pubchemlite}
 \title{Prepare libraries of structure organism pairs PubChem Lite}
 \usage{
-prepare_libraries_sop_pubchemlite(
-  input = get_params(step =
-    "prepare_libraries_sop_pubchemlite")$files$libraries$sop$raw$pubchemlite,
-  output = get_params(step =
-    "prepare_libraries_sop_pubchemlite")$files$libraries$sop$prepared$pubchemlite
-)
+prepare_libraries_sop_pubchemlite(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Path to PubChem Lite CSV file}

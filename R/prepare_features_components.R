@@ -41,13 +41,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_features_components <- function(
-  input = get_params(
-    step = "prepare_features_components"
-  )$files$networks$spectral$components$raw,
-  output = get_params(
-    step = "prepare_features_components"
-  )$files$networks$spectral$components$prepared
+  input = NULL,
+  output = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_features_components",
+    paths = list(
+      input = c("files", "networks", "spectral", "components", "raw"),
+      output = c("files", "networks", "spectral", "components", "prepared")
+    )
+  )
   if (!is.character(input) || length(input) == 0L) {
     cli::cli_abort(
       "input must be a non-empty character vector",
@@ -137,7 +140,8 @@ prepare_features_components <- function(
   }
 
   export_params(
-    parameters = get_params(step = "prepare_features_components"),
+    parameters = step_params %||%
+      get_params(step = "prepare_features_components"),
     step = "prepare_features_components"
   )
   export_output(x = table, file = output)

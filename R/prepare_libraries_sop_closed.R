@@ -33,13 +33,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_closed <- function(
-  input = get_params(
-    step = "prepare_libraries_sop_closed"
-  )$files$libraries$sop$raw$closed,
-  output = get_params(
-    step = "prepare_libraries_sop_closed"
-  )$files$libraries$sop$prepared$closed
+  input = NULL,
+  output = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_libraries_sop_closed",
+    paths = list(
+      input = c("files", "libraries", "sop", "raw", "closed"),
+      output = c("files", "libraries", "sop", "prepared", "closed")
+    )
+  )
   .assert_single_char(input, "input")
   .assert_single_char(output, "output")
 
@@ -76,7 +79,8 @@ prepare_libraries_sop_closed <- function(
   }
 
   export_params(
-    parameters = get_params(step = "prepare_libraries_sop_closed"),
+    parameters = step_params %||%
+      get_params(step = "prepare_libraries_sop_closed"),
     step = "prepare_libraries_sop_closed"
   )
   export_output(x = closed_prepared, file = output)

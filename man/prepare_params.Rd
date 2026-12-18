@@ -4,11 +4,7 @@
 \alias{prepare_params}
 \title{Prepare workflow parameters}
 \usage{
-prepare_params(
-  params_small = get_params(step = "prepare_params"),
-  params_advanced = get_params(step = "prepare_params_advanced"),
-  step = NA
-)
+prepare_params(params_small = NULL, params_advanced = NULL, step = NA)
 }
 \arguments{
 \item{params_small}{\link{list} List of basic parameters for the workflow}

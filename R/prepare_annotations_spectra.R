@@ -63,25 +63,54 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_annotations_spectra <- function(
-  input = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$annotations$raw$spectral$spectral,
-  output = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$annotations$prepared$structural$spectral,
-  str_stereo = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$libraries$sop$merged$structures$metadata,
-  str_tax_cla = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(
-    step = "prepare_annotations_spectra"
-  )$files$libraries$sop$merged$structures$taxonomies$npc
+  input = NULL,
+  output = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_annotations_spectra",
+    paths = list(
+      input = c("files", "annotations", "raw", "spectral", "spectral"),
+      output = c("files", "annotations", "prepared", "structural", "spectral"),
+      str_stereo = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "stereo"
+      ),
+      str_met = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "metadata"
+      ),
+      str_tax_cla = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "cla"
+      ),
+      str_tax_npc = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "npc"
+      )
+    )
+  )
   # Validate input files
   if (!is.character(input) || length(input) == 0L) {
     cli::cli_abort(
@@ -183,7 +212,8 @@ prepare_annotations_spectra <- function(
   .export_prepared_annotations(
     table = table,
     output = output,
-    step = "prepare_annotations_spectra"
+    step = "prepare_annotations_spectra",
+    params = step_params
   )
 }
 

@@ -5,20 +5,17 @@
 \title{Create edges spectra}
 \usage{
 create_edges_spectra(
-  input = get_params(step = "create_edges_spectra")$files$spectral$raw,
-  output = get_params(step =
-    "create_edges_spectra")$files$networks$spectral$edges$raw$spectral,
-  name_source = get_params(step = "create_edges_spectra")$names$source,
-  name_target = get_params(step = "create_edges_spectra")$names$target,
-  method = get_params(step = "create_edges_spectra")$similarities$methods$edges,
-  threshold = get_params(step = "create_edges_spectra")$similarities$thresholds$edges,
-  matched_peaks = get_params(step =
-    "create_edges_spectra")$similarities$thresholds$matched_peaks,
-  ppm = get_params(step = "create_edges_spectra")$ms$tolerances$mass$ppm$ms2,
-  dalton = get_params(step = "create_edges_spectra")$ms$tolerances$mass$dalton$ms2,
-  cutoff = get_params(step = "create_edges_spectra")$ms$thresholds$ms2$intensity,
-  min_fragments = get_params(step =
-    "create_edges_spectra")$ms$thresholds$ms2$min_fragments,
+  input = NULL,
+  output = NULL,
+  name_source = NULL,
+  name_target = NULL,
+  method = NULL,
+  threshold = NULL,
+  matched_peaks = NULL,
+  ppm = NULL,
+  dalton = NULL,
+  cutoff = NULL,
+  min_fragments = NULL,
   resolution = 1,
   n_iterations = 2L,
   seed = 42L

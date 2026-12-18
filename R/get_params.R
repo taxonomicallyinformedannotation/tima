@@ -203,3 +203,55 @@ get_params <- function(step) {
 
   params
 }
+
+#' Pluck a nested value from a list by character key path
+#'
+#' @param x A nested list (or `NULL`).
+#' @param path Character vector of keys to traverse sequentially.
+#'
+#' @return The nested value, or `NULL` if any intermediate element is missing
+#'   or not a list.
+#' @noRd
+.pluck_path <- function(x, path) {
+  cur <- x
+  for (key in path) {
+    if (is.null(cur) || !is.list(cur)) {
+      return(NULL)
+    }
+    cur <- cur[[key]]
+  }
+  cur
+}
+
+#' Resolve missing formal arguments from a single `get_params()` read
+#'
+#' Checks which named arguments in `paths` were omitted by the caller in `env`.
+#' If none were omitted, returns `NULL` without calling `get_params()`.
+#' Otherwise calls `get_params(step = step)` once, assigns each omitted argument
+#' in `env`, and returns the loaded parameter list for optional reuse (for
+#' example by `export_params()`). Explicitly passed `NULL` values are preserved.
+#'
+#' @param step Character scalar workflow step name passed to `get_params()`.
+#' @param paths Named list mapping argument names to character key paths inside
+#'   the step parameter list.
+#' @param env Calling function evaluation frame (default: `parent.frame()`).
+#'
+#' @return The loaded parameter list if at least one argument was missing, or
+#'   `NULL` if all arguments were supplied by the caller.
+#' @noRd
+.resolve_step_defaults <- function(step, paths, env = parent.frame()) {
+  arg_names <- names(paths)
+  is_missing <- vapply(
+    arg_names,
+    function(nm) eval(call("missing", as.symbol(nm)), envir = env),
+    logical(1L)
+  )
+  if (!any(is_missing)) {
+    return(NULL)
+  }
+  params <- get_params(step = step)
+  for (nm in arg_names[is_missing]) {
+    assign(nm, .pluck_path(params, paths[[nm]]), envir = env)
+  }
+  params
+}

@@ -46,19 +46,28 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_features_tables <- function(
-  features = get_params(step = "prepare_features_tables")$files$features$raw,
-  output = get_params(
-    step = "prepare_features_tables"
-  )$files$features$prepared,
-  candidates = get_params(
-    step = "prepare_features_tables"
-  )$annotations$candidates$samples,
-  name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
-  name_features = get_params(step = "prepare_features_tables")$names$features,
-  name_rt = get_params(step = "prepare_features_tables")$names$rt$features,
-  name_mz = get_params(step = "prepare_features_tables")$names$precursor,
-  rt_unit = get_params(step = "prepare_features_tables")$options$rt_unit
+  features = NULL,
+  output = NULL,
+  candidates = NULL,
+  name_adduct = NULL,
+  name_features = NULL,
+  name_rt = NULL,
+  name_mz = NULL,
+  rt_unit = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_features_tables",
+    paths = list(
+      features = c("files", "features", "raw"),
+      output = c("files", "features", "prepared"),
+      candidates = c("annotations", "candidates", "samples"),
+      name_adduct = c("names", "adduct"),
+      name_features = c("names", "features"),
+      name_rt = c("names", "rt", "features"),
+      name_mz = c("names", "precursor"),
+      rt_unit = c("options", "rt_unit")
+    )
+  )
   rt_unit <- rt_unit %||% "auto"
   ctx <- log_operation(
     "prepare_features_tables",
@@ -127,7 +136,7 @@ prepare_features_tables <- function(
   log_complete(ctx, n_features = nrow(features_prepared))
 
   export_params(
-    parameters = get_params(step = "prepare_features_tables"),
+    parameters = step_params %||% get_params(step = "prepare_features_tables"),
     step = "prepare_features_tables"
   )
   export_output(x = features_prepared, file = output)

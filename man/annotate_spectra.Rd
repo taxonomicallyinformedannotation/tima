@@ -5,17 +5,17 @@
 \title{Annotate spectra}
 \usage{
 annotate_spectra(
-  input = get_params(step = "annotate_spectra")$files$spectral$raw,
-  libraries = get_params(step = "annotate_spectra")$files$libraries$spectral,
-  polarity = get_params(step = "annotate_spectra")$ms$polarity,
-  output = get_params(step = "annotate_spectra")$files$annotations$raw$spectral$spectral,
-  method = get_params(step = "annotate_spectra")$similarities$methods$annotations,
-  threshold = get_params(step = "annotate_spectra")$similarities$thresholds$annotations,
-  ppm = get_params(step = "annotate_spectra")$ms$tolerances$mass$ppm$ms2,
-  dalton = get_params(step = "annotate_spectra")$ms$tolerances$mass$dalton$ms2,
-  cutoff = get_params(step = "annotate_spectra")$ms$thresholds$ms2$intensity,
-  min_fragments = get_params(step = "annotate_spectra")$ms$thresholds$ms2$min_fragments,
-  approx = get_params(step = "annotate_spectra")$annotations$ms2approx,
+  input = NULL,
+  libraries = NULL,
+  polarity = NULL,
+  output = NULL,
+  method = NULL,
+  threshold = NULL,
+  ppm = NULL,
+  dalton = NULL,
+  cutoff = NULL,
+  min_fragments = NULL,
+  approx = NULL,
   ms1_annotations = NULL,
   qutoff = deprecated()
 )
@@ -127,6 +127,7 @@ Other annotation:
 \code{\link[=annotate_masses]{annotate_masses()}},
 \code{\link[=filter_annotations]{filter_annotations()}},
 \code{\link[=weight_annotations]{weight_annotations()}},
+\code{\link[=weight_annotations_params]{weight_annotations_params()}},
 \code{\link[=write_mztab]{write_mztab()}}
 }
 \concept{EDAM:data_0943 Mass spectrum}

@@ -206,40 +206,46 @@ create_empty_sop_library <- function() {
 #' }
 prepare_libraries_spectra <-
   function(
-    input = get_params(
-      step = "prepare_libraries_spectra"
-    )$files$libraries$spectral$raw,
-    min_fragments = get_params(
-      step = "prepare_libraries_spectra"
-    )$ms$thresholds$ms2$min_fragments,
-    nam_lib = get_params(step = "prepare_libraries_spectra")$names$libraries,
-    col_ad = get_params(step = "prepare_libraries_spectra")$names$mgf$adduct,
-    col_ce = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$collision_energy,
-    col_ci = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$compound_id,
-    col_in = get_params(step = "prepare_libraries_spectra")$names$mgf$inchi,
-    col_io = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$inchi_no_stereo,
-    col_ik = get_params(step = "prepare_libraries_spectra")$names$mgf$inchikey,
-    col_il = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$inchikey_connectivity_layer,
-    col_na = get_params(step = "prepare_libraries_spectra")$names$mgf$name,
-    col_po = get_params(step = "prepare_libraries_spectra")$names$mgf$polarity,
-    col_sm = get_params(step = "prepare_libraries_spectra")$names$mgf$smiles,
-    col_sn = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$smiles_no_stereo,
-    col_si = get_params(
-      step = "prepare_libraries_spectra"
-    )$names$mgf$spectrum_id,
-    col_sp = get_params(step = "prepare_libraries_spectra")$names$mgf$splash,
-    col_sy = get_params(step = "prepare_libraries_spectra")$names$mgf$synonyms
+    input = NULL,
+    min_fragments = NULL,
+    nam_lib = NULL,
+    col_ad = NULL,
+    col_ce = NULL,
+    col_ci = NULL,
+    col_in = NULL,
+    col_io = NULL,
+    col_ik = NULL,
+    col_il = NULL,
+    col_na = NULL,
+    col_po = NULL,
+    col_sm = NULL,
+    col_sn = NULL,
+    col_si = NULL,
+    col_sp = NULL,
+    col_sy = NULL
   ) {
+    step_params <- .resolve_step_defaults(
+      step = "prepare_libraries_spectra",
+      paths = list(
+        input = c("files", "libraries", "spectral", "raw"),
+        min_fragments = c("ms", "thresholds", "ms2", "min_fragments"),
+        nam_lib = c("names", "libraries"),
+        col_ad = c("names", "mgf", "adduct"),
+        col_ce = c("names", "mgf", "collision_energy"),
+        col_ci = c("names", "mgf", "compound_id"),
+        col_in = c("names", "mgf", "inchi"),
+        col_io = c("names", "mgf", "inchi_no_stereo"),
+        col_ik = c("names", "mgf", "inchikey"),
+        col_il = c("names", "mgf", "inchikey_connectivity_layer"),
+        col_na = c("names", "mgf", "name"),
+        col_po = c("names", "mgf", "polarity"),
+        col_sm = c("names", "mgf", "smiles"),
+        col_sn = c("names", "mgf", "smiles_no_stereo"),
+        col_si = c("names", "mgf", "spectrum_id"),
+        col_sp = c("names", "mgf", "splash"),
+        col_sy = c("names", "mgf", "synonyms")
+      )
+    )
     ctx <- log_operation(
       "prepare_libraries_spectra",
       library_name = nam_lib,
@@ -266,7 +272,8 @@ prepare_libraries_spectra <-
         note = "Library already prepared, skipping"
       )
       export_params(
-        parameters = get_params(step = "prepare_libraries_spectra"),
+        parameters = step_params %||%
+          get_params(step = "prepare_libraries_spectra"),
         step = "prepare_libraries_spectra"
       )
       return(invisible(c(
@@ -389,7 +396,8 @@ prepare_libraries_spectra <-
     length_spectra_neg <- length(spectra_neg)
     rm(sop, spectra_pos, spectra_neg)
     export_params(
-      parameters = get_params(step = "prepare_libraries_spectra"),
+      parameters = step_params %||%
+        get_params(step = "prepare_libraries_spectra"),
       step = "prepare_libraries_spectra"
     )
 

@@ -496,13 +496,16 @@ build_components_from_edges <- function(
 #' unlink("data", recursive = TRUE)
 #' }
 create_components <- function(
-  input = get_params(
-    step = "create_components"
-  )$files$networks$spectral$edges$prepared,
-  output = get_params(
-    step = "create_components"
-  )$files$networks$spectral$components$raw
+  input = NULL,
+  output = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "create_components",
+    paths = list(
+      input = c("files", "networks", "spectral", "edges", "prepared"),
+      output = c("files", "networks", "spectral", "components", "raw")
+    )
+  )
   ctx <- log_operation("create_components", n_input_files = length(input))
 
   input_exists <- vapply(
@@ -614,7 +617,7 @@ create_components <- function(
   )
 
   export_params(
-    parameters = get_params(step = "create_components"),
+    parameters = step_params %||% get_params(step = "create_components"),
     step = "create_components"
   )
 

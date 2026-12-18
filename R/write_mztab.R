@@ -145,8 +145,8 @@
 #' )
 #' }
 write_mztab <- function(
-  input = get_params(step = "write_mztab")$files$annotations$processed,
-  output = get_params(step = "write_mztab")$files$output$mztab,
+  input = NULL,
+  output = NULL,
   ms_run_location = "null",
   ms_run_format = "null",
   ms_run_id_format = "null",
@@ -165,6 +165,13 @@ write_mztab <- function(
   edges_file = NULL,
   base_mztab = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "write_mztab",
+    paths = list(
+      input = c("files", "annotations", "processed"),
+      output = c("files", "output", "mztab")
+    )
+  )
   # Some parameter files may accidentally provide character vectors for fields
   # that are semantically scalar. Coerce deterministically to a length-1 value.
   .mztab_scalar_chr <- function(x, param_name, allow_null = TRUE) {
@@ -265,13 +272,17 @@ write_mztab <- function(
   }
 
   if (is.null(base_mztab)) {
-    base_mztab <- tryCatch(
-      get_params(step = "write_mztab")$files$mztab$raw,
-      error = function(e) {
-        rm(e)
-        NULL
-      }
-    )
+    base_mztab <- if (!is.null(step_params)) {
+      .pluck_path(step_params, c("files", "mztab", "raw"))
+    } else {
+      tryCatch(
+        get_params(step = "write_mztab")$files$mztab$raw,
+        error = function(e) {
+          rm(e)
+          NULL
+        }
+      )
+    }
   }
   if (!is.null(base_mztab)) {
     validate_character(base_mztab, param_name = "base_mztab")

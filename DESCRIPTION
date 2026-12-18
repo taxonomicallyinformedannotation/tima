@@ -229,6 +229,7 @@ Collate:
     'tima-package.R'
     'validate_inputs.R'
     'weight_annotations_utils.R'
+    'weight_annotations_params.R'
     'weight_annotations_io.R'
     'weight_annotations.R'
     'write_mztab.R'
