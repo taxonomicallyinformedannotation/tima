@@ -591,3 +591,100 @@ test_that("weight_chemo sparse key path matches dense LUT when n_uc * n_uf > 1e6
   expect_equal(res_big$score_chemical[1L], 0.1)
   expect_equal(res_big$score_chemical[n_rows], 0)
 })
+
+## Stage helpers ----
+
+test_that(".weight_chemo_levels maps level weights to ordered outputs", {
+  scores <- list(
+    score_chemical_cla_kingdom = 0.1,
+    score_chemical_cla_superclass = 0.2,
+    score_chemical_cla_class = 0.3,
+    score_chemical_cla_parent = 0.4,
+    score_chemical_npc_pathway = 0.5,
+    score_chemical_npc_superclass = 0.6,
+    score_chemical_npc_class = 0.7
+  )
+  lvls <- .weight_chemo_levels(scores)
+  expect_length(lvls, 7L)
+  expect_identical(
+    vapply(lvls, `[[`, character(1L), "out"),
+    paste0("score_chemical_", 1:7)
+  )
+  expect_identical(
+    vapply(lvls, `[[`, numeric(1L), "weight"),
+    c(0.1, 0.5, 0.2, 0.6, 0.3, 0.7, 0.4)
+  )
+  expect_identical(lvls[[7L]]$cand, "candidate_structure_tax_cla_04dirpar")
+  expect_identical(lvls[[2L]]$fscore, "feature_pred_tax_npc_01pat_score")
+})
+
+test_that(".weight_chemo_level_hits matches whole $-delimited tokens", {
+  cand <- c("A", "B", NA, "notClassified", "C", "A")
+  fval <- c("A $ X", "X$Y", "A", "notClassified", "C", "AB")
+  expect_identical(.weight_chemo_level_hits(cand, fval), c(1L, 5L))
+  expect_identical(
+    .weight_chemo_level_hits(character(0L), character(0L)),
+    integer(0L)
+  )
+  expect_identical(
+    .weight_chemo_level_hits(c(NA, "notClassified"), c("A", "B")),
+    integer(0L)
+  )
+  expect_identical(.weight_chemo_level_hits("A", "B"), integer(0L))
+})
+
+test_that(".weight_chemo_level_column assigns and scales level weights", {
+  tbl <- data.table::data.table(
+    cand = c("A", "A", "A", "B"),
+    fval = c("A", "A", "A", "A"),
+    fscore = c(0.4, NA, -1, 0.9)
+  )
+  lvl <- list(cand = "cand", fval = "fval", fscore = "fscore", weight = 0.5)
+  expect_identical(
+    .weight_chemo_level_column(tbl, lvl, 4L, FALSE, names(tbl)),
+    c(0.5, 0.5, 0.5, NA)
+  )
+  expect_equal(
+    .weight_chemo_level_column(tbl, lvl, 4L, TRUE, names(tbl)),
+    c(0.2, 0.5, 0, NA)
+  )
+  lvl_missing <- list(cand = "nope", fval = "fval", fscore = "x", weight = 1)
+  expect_identical(
+    .weight_chemo_level_column(tbl, lvl_missing, 4L, TRUE, names(tbl)),
+    rep(NA_real_, 4L)
+  )
+})
+
+test_that(".weight_chemo_max_score takes the row-wise max ignoring NA", {
+  expect_identical(
+    .weight_chemo_max_score(
+      list(c(NA, 0.2, 0.1, NA), c(0.3, NA, 0.05, NA)),
+      4L
+    ),
+    c(0.3, 0.2, 0.1, 0)
+  )
+  expect_identical(.weight_chemo_max_score(list(), 2L), c(0, 0))
+})
+
+test_that(".weight_chemo_add_level_scores adds level and max columns", {
+  tbl <- data.table::data.table(
+    candidate_structure_tax_cla_01kin = c("K", "K", NA),
+    feature_pred_tax_cla_01kin_val = c("K", "Z", "K"),
+    candidate_structure_tax_npc_01pat = c("P", NA, NA),
+    feature_pred_tax_npc_01pat_val = c("P$Q", NA, NA)
+  )
+  lvls <- .weight_chemo_levels(list(
+    score_chemical_cla_kingdom = 0.1,
+    score_chemical_cla_superclass = 0.2,
+    score_chemical_cla_class = 0.3,
+    score_chemical_cla_parent = 0.4,
+    score_chemical_npc_pathway = 0.5,
+    score_chemical_npc_superclass = 0.6,
+    score_chemical_npc_class = 0.7
+  ))
+  res <- .weight_chemo_add_level_scores(tbl, lvls, 3L, FALSE)
+  expect_identical(res$score_chemical_1, c(0.1, NA, NA))
+  expect_identical(res$score_chemical_2, c(0.5, NA, NA))
+  expect_identical(res$score_chemical_7, rep(NA_real_, 3L))
+  expect_identical(res$score_chemical, c(0.5, 0, 0))
+})
