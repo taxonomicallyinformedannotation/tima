@@ -54,6 +54,83 @@ process_smiles <- function(
 ) {
   ctx <- log_operation("process_smiles", n_structures = nrow(df))
 
+  .process_smiles_validate(df, smiles_colname)
+
+  log_info("Processing SMILES with RDKit")
+
+  table_smiles <- extract_unique_smiles(df, smiles_colname)
+
+  if (nrow(table_smiles) == 0L) {
+    log_warn("No valid SMILES to process")
+    return(df)
+  }
+
+  log_debug("Processing %d unique SMILES", nrow(table_smiles))
+
+  matched <- .process_smiles_match_cache(
+    table_smiles,
+    load_smiles_cache(cache, smiles_colname),
+    smiles_colname
+  )
+  table_processed_1 <- matched$cached
+  extra_parts <- matched$extra_parts
+  table_smiles_to_process <- matched$to_process
+
+  if (nrow(table_smiles_to_process) == 0L) {
+    log_info("All SMILES already in cache, no processing needed")
+    out_cached <- .process_smiles_assemble_cached(
+      table_processed_1,
+      extra_parts,
+      table_smiles,
+      smiles_colname
+    )
+    log_complete(ctx, n_processed = nrow(out_cached))
+    return(out_cached)
+  }
+
+  if (length(extra_parts) > 0L) {
+    table_processed_1 <- tidytable::bind_rows(c(
+      list(table_processed_1),
+      extra_parts
+    ))
+  }
+
+  table_processed_2 <- .process_smiles_run_rdkit(
+    table_smiles_to_process,
+    smiles_colname
+  )
+
+  # Combine cached and new results
+  combined_processed <- tidytable::bind_rows(
+    table_processed_1,
+    table_processed_2
+  )
+  cp_sc <- combined_processed[[smiles_colname]]
+  keep_cp <- which(!is.na(cp_sc) & !duplicated(cp_sc))
+  combined_processed <- combined_processed[keep_cp, ]
+
+  .process_smiles_write_cache(combined_processed, cache)
+
+  keep_final <- which(
+    !is.na(fastmatch::fmatch(
+      combined_processed[[smiles_colname]],
+      table_smiles[[smiles_colname]]
+    ))
+  )
+  table_final <- .process_smiles_add_inchikey_layers(
+    combined_processed[keep_final, ]
+  )
+
+  log_complete(ctx, n_processed = nrow(table_final))
+
+  table_final
+}
+
+#' Validate the inputs of process_smiles
+#' @description Checks that `df` is a data frame, that `smiles_colname` is a
+#'     non-empty string and that the column exists in `df`.
+#' @noRd
+.process_smiles_validate <- function(df, smiles_colname) {
   validate_dataframe(df, param_name = "df")
   validate_character(
     smiles_colname,
@@ -71,21 +148,20 @@ process_smiles <- function(
       call = NULL
     )
   }
+  invisible(NULL)
+}
 
-  log_info("Processing SMILES with RDKit")
-
-  table_smiles <- extract_unique_smiles(df, smiles_colname)
-
-  if (nrow(table_smiles) == 0L) {
-    log_warn("No valid SMILES to process")
-    return(df)
-  }
-
-  log_debug("Processing %d unique SMILES", nrow(table_smiles))
-
-  table_processed_1 <- load_smiles_cache(cache, smiles_colname)
-  extra_parts <- list()
-
+#' Split unique SMILES into cache hits and SMILES still to process
+#' @description Returns a list with `cached` (the cache table, with fastmatch
+#'     hashes dropped), `extra_parts` (cache rows reused through a canonical
+#'     or 2D SMILES match, relabelled to the input SMILES) and `to_process`
+#'     (a one-column table of SMILES that need RDKit).
+#' @noRd
+.process_smiles_match_cache <- function(
+  table_smiles,
+  table_processed_1,
+  smiles_colname
+) {
   # Reuse cached entries when the input SMILES is already a canonical stereo
   # or 2D (no-stereo) SMILES present in the cache.
   if (
@@ -102,108 +178,160 @@ process_smiles <- function(
           names(table_processed_1)
       )
   ) {
-    unmatched <- table_smiles[[smiles_colname]][
-      is.na(fastmatch::fmatch(
-        table_smiles[[smiles_colname]],
-        table_processed_1[[smiles_colname]]
-      ))
-    ]
-    attr(table_processed_1[[smiles_colname]], ".match.hash") <- NULL
-    if (length(unmatched) > 0L) {
-      # 1. Exact match against canonical stereo SMILES
-      m_can <- fastmatch::fmatch(
-        unmatched,
-        table_processed_1$structure_smiles
-      )
-      attr(table_processed_1$structure_smiles, ".match.hash") <- NULL
-      hit_can <- !is.na(m_can)
-      if (any(hit_can)) {
-        extra_can <- table_processed_1[m_can[hit_can], ]
-        extra_can[[smiles_colname]] <- unmatched[hit_can]
-        extra_parts[[length(extra_parts) + 1L]] <- extra_can
-        unmatched <- unmatched[!hit_can]
-      }
-    }
-    if (length(unmatched) > 0L) {
-      # 2. Exact match against standardized 2D (no-stereo) SMILES
-      m_2d <- fastmatch::fmatch(
-        unmatched,
-        table_processed_1$structure_smiles_no_stereo
-      )
-      attr(table_processed_1$structure_smiles_no_stereo, ".match.hash") <- NULL
-      hit_2d <- !is.na(m_2d)
-      if (any(hit_2d)) {
-        extra_2d <- table_processed_1[m_2d[hit_2d], ]
-        extra_2d[[smiles_colname]] <- unmatched[hit_2d]
-        extra_2d$structure_smiles <- extra_2d$structure_smiles_no_stereo
-        ik <- extra_2d$structure_inchikey
-        valid_ik <- !is.na(ik) & nchar(ik) >= 27L
-        if (any(valid_ik)) {
-          extra_2d$structure_inchikey[valid_ik] <- paste0(
-            stri_sub(str = ik[valid_ik], from = 1L, to = 14L),
-            "-UHFFFAOYSA-",
-            stri_sub(str = ik[valid_ik], from = -1L, to = -1L)
-          )
-        }
-        extra_parts[[length(extra_parts) + 1L]] <- extra_2d
-        unmatched <- unmatched[!hit_2d]
-      }
-    }
-    table_smiles_to_process <- if (length(unmatched) == 0L) {
-      table_smiles[0L, ]
-    } else {
-      out_unm <- tidytable::tidytable(tmp__ = unmatched)
-      names(out_unm) <- smiles_colname
-      out_unm
-    }
-  } else {
-    # Identify SMILES not yet in cache
-    in_cache <- !is.na(fastmatch::fmatch(
+    return(.process_smiles_reuse_cached(
+      table_smiles,
+      table_processed_1,
+      smiles_colname
+    ))
+  }
+  # Identify SMILES not yet in cache
+  in_cache <- !is.na(fastmatch::fmatch(
+    table_smiles[[smiles_colname]],
+    table_processed_1[[smiles_colname]]
+  ))
+  attr(table_processed_1[[smiles_colname]], ".match.hash") <- NULL
+  list(
+    cached = table_processed_1,
+    extra_parts = list(),
+    to_process = table_smiles[!in_cache, ]
+  )
+}
+
+#' Match unique SMILES against a complete SMILES cache
+#' @description Looks up each SMILES as an initial SMILES, then as a
+#'     canonical stereo SMILES, then as a 2D (no-stereo) SMILES. 2D hits get
+#'     the 2D SMILES and a stereo-free InChIKey. Same list as
+#'     `.process_smiles_match_cache()`.
+#' @noRd
+.process_smiles_reuse_cached <- function(
+  table_smiles,
+  table_processed_1,
+  smiles_colname
+) {
+  extra_parts <- list()
+  unmatched <- table_smiles[[smiles_colname]][
+    is.na(fastmatch::fmatch(
       table_smiles[[smiles_colname]],
       table_processed_1[[smiles_colname]]
     ))
-    attr(table_processed_1[[smiles_colname]], ".match.hash") <- NULL
-    table_smiles_to_process <- table_smiles[!in_cache, ]
-  }
-
-  n_to_process <- nrow(table_smiles_to_process)
-
-  if (n_to_process == 0L) {
-    log_info("All SMILES already in cache, no processing needed")
-    keep_1 <- which(
-      !is.na(fastmatch::fmatch(
-        table_processed_1[[smiles_colname]],
-        table_smiles[[smiles_colname]]
-      ))
+  ]
+  attr(table_processed_1[[smiles_colname]], ".match.hash") <- NULL
+  if (length(unmatched) > 0L) {
+    # 1. Exact match against canonical stereo SMILES
+    m_can <- fastmatch::fmatch(
+      unmatched,
+      table_processed_1$structure_smiles
     )
-    out_cached <- if (length(extra_parts) > 0L) {
-      tidytable::bind_rows(c(list(table_processed_1[keep_1, ]), extra_parts))
-    } else {
-      table_processed_1[keep_1, ]
+    attr(table_processed_1$structure_smiles, ".match.hash") <- NULL
+    hit_can <- !is.na(m_can)
+    if (any(hit_can)) {
+      extra_can <- table_processed_1[m_can[hit_can], ]
+      extra_can[[smiles_colname]] <- unmatched[hit_can]
+      extra_parts[[length(extra_parts) + 1L]] <- extra_can
+      unmatched <- unmatched[!hit_can]
     }
-    sc_vec <- out_cached[[smiles_colname]]
-    if (anyDuplicated(sc_vec) > 0L) {
-      out_cached <- out_cached[!duplicated(sc_vec), ]
-    }
-    ik_c <- out_cached$structure_inchikey
-    cl_c <- stri_sub(str = ik_c, from = 1L, to = 14L)
-    out_cached$structure_inchikey_connectivity_layer <- cl_c
-    out_cached$structure_inchikey_no_stereo <- ifelse(
-      is.na(ik_c),
-      NA_character_,
-      paste0(cl_c, "-", stri_sub(str = ik_c, from = -1L, to = -1L))
-    )
-    log_complete(ctx, n_processed = nrow(out_cached))
-    return(out_cached)
   }
+  if (length(unmatched) > 0L) {
+    # 2. Exact match against standardized 2D (no-stereo) SMILES
+    m_2d <- fastmatch::fmatch(
+      unmatched,
+      table_processed_1$structure_smiles_no_stereo
+    )
+    attr(table_processed_1$structure_smiles_no_stereo, ".match.hash") <- NULL
+    hit_2d <- !is.na(m_2d)
+    if (any(hit_2d)) {
+      extra_2d <- table_processed_1[m_2d[hit_2d], ]
+      extra_2d[[smiles_colname]] <- unmatched[hit_2d]
+      extra_2d$structure_smiles <- extra_2d$structure_smiles_no_stereo
+      extra_2d$structure_inchikey <- .process_smiles_inchikey_2d(
+        extra_2d$structure_inchikey
+      )
+      extra_parts[[length(extra_parts) + 1L]] <- extra_2d
+      unmatched <- unmatched[!hit_2d]
+    }
+  }
+  to_process <- if (length(unmatched) == 0L) {
+    table_smiles[0L, ]
+  } else {
+    out_unm <- tidytable::tidytable(tmp__ = unmatched)
+    names(out_unm) <- smiles_colname
+    out_unm
+  }
+  list(
+    cached = table_processed_1,
+    extra_parts = extra_parts,
+    to_process = to_process
+  )
+}
 
-  if (length(extra_parts) > 0L) {
-    table_processed_1 <- tidytable::bind_rows(c(
-      list(table_processed_1),
-      extra_parts
+#' Replace the stereo layer of full InChIKeys with UHFFFAOYSA
+#' @description InChIKeys that are NA or shorter than 27 characters are
+#'     returned unchanged.
+#' @noRd
+.process_smiles_inchikey_2d <- function(ik) {
+  valid_ik <- !is.na(ik) & nchar(ik) >= 27L
+  if (any(valid_ik)) {
+    ik[valid_ik] <- paste0(
+      stri_sub(str = ik[valid_ik], from = 1L, to = 14L),
+      "-UHFFFAOYSA-",
+      stri_sub(str = ik[valid_ik], from = -1L, to = -1L)
+    )
+  }
+  ik
+}
+
+#' Add InChIKey connectivity layer and no-stereo columns
+#' @description Adds `structure_inchikey_connectivity_layer` (first 14
+#'     characters) and `structure_inchikey_no_stereo` (connectivity layer,
+#'     dash, protonation character; NA when the InChIKey is NA).
+#' @noRd
+.process_smiles_add_inchikey_layers <- function(tbl) {
+  ik <- tbl$structure_inchikey
+  cl <- stri_sub(str = ik, from = 1L, to = 14L)
+  tbl$structure_inchikey_connectivity_layer <- cl
+  tbl$structure_inchikey_no_stereo <- ifelse(
+    is.na(ik),
+    NA_character_,
+    paste0(cl, "-", stri_sub(str = ik, from = -1L, to = -1L))
+  )
+  tbl
+}
+
+#' Assemble the result when every SMILES was found in the cache
+#' @description Keeps the cache rows whose SMILES was requested, appends the
+#'     reused canonical/2D rows, drops duplicate SMILES and adds the InChIKey
+#'     layer columns.
+#' @noRd
+.process_smiles_assemble_cached <- function(
+  table_processed_1,
+  extra_parts,
+  table_smiles,
+  smiles_colname
+) {
+  keep_1 <- which(
+    !is.na(fastmatch::fmatch(
+      table_processed_1[[smiles_colname]],
+      table_smiles[[smiles_colname]]
     ))
+  )
+  out_cached <- if (length(extra_parts) > 0L) {
+    tidytable::bind_rows(c(list(table_processed_1[keep_1, ]), extra_parts))
+  } else {
+    table_processed_1[keep_1, ]
   }
+  sc_vec <- out_cached[[smiles_colname]]
+  if (anyDuplicated(sc_vec) > 0L) {
+    out_cached <- out_cached[!duplicated(sc_vec), ]
+  }
+  .process_smiles_add_inchikey_layers(out_cached)
+}
 
+#' Run the RDKit SMILES processor on SMILES missing from the cache
+#' @description Loads the Python processor, writes the SMILES to a temporary
+#'     file, runs RDKit and reads the results back with the initial SMILES
+#'     column renamed to `smiles_colname`.
+#' @noRd
+.process_smiles_run_rdkit <- function(table_smiles_to_process, smiles_colname) {
   # Load Python Processor only when new SMILES actually require RDKit.
   # This avoids repeated expensive Python startup for cached-only calls.
   load_python_smiles_processor()
@@ -254,15 +382,16 @@ process_smiles <- function(
     nrow(table_processed_2)
   )
 
-  # Combine cached and new results
-  combined_processed <- tidytable::bind_rows(
-    table_processed_1,
-    table_processed_2
-  )
-  cp_sc <- combined_processed[[smiles_colname]]
-  keep_cp <- which(!is.na(cp_sc) & !duplicated(cp_sc))
-  combined_processed <- combined_processed[keep_cp, ]
+  table_processed_2
+}
 
+#' Persist the updated SMILES cache
+#' @description Writes `combined_processed` to `cache` (gzip when the path
+#'     ends in .gz) when `cache` is a single non-empty path in an existing
+#'     directory, and invalidates the in-memory cache. Write failures are
+#'     logged as warnings, not raised.
+#' @noRd
+.process_smiles_write_cache <- function(combined_processed, cache) {
   # Persist updated SMILES cache to disk when a valid cache path is provided
   if (
     !is.null(cache) &&
@@ -291,26 +420,7 @@ process_smiles <- function(
       }
     )
   }
-
-  keep_final <- which(
-    !is.na(fastmatch::fmatch(
-      combined_processed[[smiles_colname]],
-      table_smiles[[smiles_colname]]
-    ))
-  )
-  table_final <- combined_processed[keep_final, ]
-  ik_f <- table_final$structure_inchikey
-  cl_f <- stri_sub(str = ik_f, from = 1L, to = 14L)
-  table_final$structure_inchikey_connectivity_layer <- cl_f
-  table_final$structure_inchikey_no_stereo <- ifelse(
-    is.na(ik_f),
-    NA_character_,
-    paste0(cl_f, "-", stri_sub(str = ik_f, from = -1L, to = -1L))
-  )
-
-  log_complete(ctx, n_processed = nrow(table_final))
-
-  table_final
+  invisible(NULL)
 }
 
 
