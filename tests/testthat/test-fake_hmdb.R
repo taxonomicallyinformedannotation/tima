@@ -102,8 +102,8 @@ test_that("fake_hmdb errors when temporary archive cannot be moved", {
 
   expect_error(
     with_mocked_bindings(
-      .fake_hmdb_zip_cmd = function(export, fake_export) 0L,
-      .fake_hmdb_archive_exists = function(export) TRUE,
+      .fake_zip_cmd = function(export, fake_export) 0L,
+      .fake_archive_exists = function(export) TRUE,
       move_file_safely = function(from, to) FALSE,
       log_warn = function(...) invisible(NULL),
       fake_hmdb(export = temp_file)
@@ -117,8 +117,8 @@ test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
   sdf_path <- file.path(tmp_dir, "lvl1", "lvl2", "compounds.sdf")
 
   res <- with_mocked_bindings(
-    .fake_hmdb_zip_cmd = function(...) stop("zip should not be called"),
-    .fake_hmdb_zip_fallback = function(...) {
+    .fake_zip_cmd = function(...) stop("zip should not be called"),
+    .fake_zip_fallback = function(...) {
       stop("fallback zip should not be called")
     },
     log_warn = function(...) invisible(NULL),
@@ -146,7 +146,7 @@ test_that("fake_hmdb detects uppercase .ZIP case-insensitively and creates targe
   state$zip_called <- FALSE
 
   res <- with_mocked_bindings(
-    .fake_hmdb_zip_cmd = function(export, fake_export) {
+    .fake_zip_cmd = function(export, fake_export) {
       state$zip_called <- TRUE
       expect_true(file.exists(fake_export))
       file.create(basename(export))

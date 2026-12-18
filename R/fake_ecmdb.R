@@ -21,10 +21,10 @@
   export,
   fake_export,
   content,
-  zip_cmd,
-  zip_fallback,
-  archive_exists,
-  label
+  label,
+  zip_cmd = .fake_zip_cmd,
+  zip_fallback = .fake_zip_fallback,
+  archive_exists = .fake_archive_exists
 ) {
   writeLines(content, fake_export)
   on.exit(unlink(fake_export), add = TRUE)
@@ -103,9 +103,6 @@ fake_ecmdb <- function(export) {
     export = export,
     fake_export = fake_export,
     content = fake_json,
-    zip_cmd = .fake_zip_cmd,
-    zip_fallback = .fake_zip_fallback,
-    archive_exists = .fake_archive_exists,
     label = "ECMDB"
   )
 }

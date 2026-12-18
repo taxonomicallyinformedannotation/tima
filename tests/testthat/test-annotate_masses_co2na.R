@@ -41,11 +41,12 @@ test_that("cluster expansion yields a state equivalent to [M+CO2Na]-", {
   )
 
   # Propagate [M-H2+Na]- + CH2O2 from source f1 to destination f2.
-  out <- propagate_modifier_src_to_dest(
+  out <- propagate_modifier(
     base_hyps = base_hyps,
     edges = cluster_edges,
     mod_col = "cluster",
-    mod_sign = "+"
+    mod_sign = "+",
+    direction = "src_to_dest"
   )
 
   # String notation can differ, but the physical state key must match CO2Na.
@@ -88,11 +89,12 @@ test_that("cluster propagation keeps carrier and cluster terms distinct in notat
     cluster = "CH2O2"
   )
 
-  out <- propagate_modifier_src_to_dest(
+  out <- propagate_modifier(
     base_hyps = base_hyps,
     edges = cluster_edges,
     mod_col = "cluster",
-    mod_sign = "+"
+    mod_sign = "+",
+    direction = "src_to_dest"
   )
 
   expect_true("[M-H2+CH2O2+Na]-" %in% out$adduct)
@@ -104,7 +106,7 @@ test_that("cluster-edge path covers ~67.99 Da delta via two-step cluster pipelin
   # delta. It is found via the two-step cluster pipeline:
   #   step 1: adduct-pair edge  [M-H]-  ↔ [M-H2+Na]-  (delta ≈ 21.98 Da)
   #   step 2: cluster edge      [M-H2+Na]- ↔ feature_C (delta ≈ 46.01 Da = CH2O2)
-  #   result: propagate_modifier_src_to_dest propagates [M-H2+Na]- + CH2O2
+  #   result: propagate_modifier propagates [M-H2+Na]- + CH2O2
   #           to feature_C → [M+CO2+Na]-, whose state key equals [M+CO2Na]-.
   #
   # This path does NOT pollute the adduct-pair graph with virtual states.
@@ -128,7 +130,7 @@ test_that("cluster-edge path covers ~67.99 Da delta via two-step cluster pipelin
   expect_gt(delta_step1 + delta_step2, 67.9834)
   expect_lte(delta_step1 + delta_step2, 67.9925)
 
-  # Verify propagate_modifier_src_to_dest yields the correct state key for dest
+  # Verify propagate_modifier yields the correct state key for dest
   # feature_sod has [M-H2+Na]- (source); a cluster edge connects it to feature_c
   base_hyps <- tidytable::tidytable(
     feature_id = "feature_sod",
@@ -142,11 +144,12 @@ test_that("cluster-edge path covers ~67.99 Da delta via two-step cluster pipelin
     feature_id_dest = "feature_c",
     cluster = "CH2O2"
   )
-  out <- propagate_modifier_src_to_dest(
+  out <- propagate_modifier(
     base_hyps = base_hyps,
     edges = cluster_edges,
     mod_col = "cluster",
-    mod_sign = "+"
+    mod_sign = "+",
+    direction = "src_to_dest"
   )
 
   expect_equal(out$feature_id, "feature_c")

@@ -328,75 +328,40 @@ ensure_logging_initialized <- function() {
 #' @name logging_wrappers
 NULL
 
-#' @rdname logging_wrappers
-log_trace <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
+#' Factory for lgr logging wrappers
+#' @noRd
+.log_at <- function(level) {
+  force(level)
+  function(msg, ...) {
+    ensure_logging_initialized()
+    if (...length() > 0L) {
+      msg <- sprintf(msg, ...)
+    }
+    lgr::lgr[[level]](msg)
+    invisible(NULL)
   }
-  lgr::lgr$trace(msg)
-  invisible(NULL)
 }
 
 #' @rdname logging_wrappers
-log_debug <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$debug(msg)
-  invisible(NULL)
-}
+log_trace <- .log_at("trace")
 
 #' @rdname logging_wrappers
-log_info <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$info(msg)
-  invisible(NULL)
-}
+log_debug <- .log_at("debug")
 
 #' @rdname logging_wrappers
-log_warn <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$warn(msg)
-  invisible(NULL)
-}
+log_info <- .log_at("info")
 
 #' @rdname logging_wrappers
-log_error <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$error(msg)
-  invisible(NULL)
-}
+log_warn <- .log_at("warn")
 
 #' @rdname logging_wrappers
-log_fatal <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$fatal(msg)
-  invisible(NULL)
-}
+log_error <- .log_at("error")
 
 #' @rdname logging_wrappers
-log_success <- function(msg, ...) {
-  ensure_logging_initialized()
-  if (...length() > 0) {
-    msg <- sprintf(msg, ...)
-  }
-  lgr::lgr$info(msg)
-  invisible(NULL)
-}
+log_fatal <- .log_at("fatal")
+
+#' @rdname logging_wrappers
+log_success <- log_info
 
 #' @keywords internal
 #' @title Logging helpers

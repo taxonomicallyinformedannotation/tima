@@ -1,26 +1,10 @@
-.fake_hmdb_zip_cmd <- function(export, fake_export) {
-  system2(
-    "zip",
-    args = c(basename(export), fake_export),
-    stdout = FALSE,
-    stderr = FALSE
-  )
-}
-
-.fake_hmdb_zip_fallback <- function(export, fake_export) {
-  utils::zip(zipfile = basename(export), files = fake_export)
-}
-
-.fake_hmdb_archive_exists <- function(export) {
-  file.exists(basename(export))
-}
-
 #' @title Fake HMDB
 #'
 #' @description This function creates a minimal fake HMDB SDF file when the
 #'     real download fails. Used as a fallback to prevent pipeline failures
 #'     during testing or when external resources are unavailable.
 #'
+#' @include fake_ecmdb.R
 #' @include logs_utils.R
 #' @include move_file_safely.R
 #' @param export Character string path where the fake HMDB zip file should be
@@ -80,9 +64,6 @@ fake_hmdb <- function(export) {
     export = export,
     fake_export = fake_export,
     content = fake_sdf,
-    zip_cmd = .fake_hmdb_zip_cmd,
-    zip_fallback = .fake_hmdb_zip_fallback,
-    archive_exists = .fake_hmdb_archive_exists,
     label = "HMDB"
   )
 }

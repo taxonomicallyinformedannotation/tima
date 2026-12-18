@@ -767,40 +767,44 @@ collect_node_adduct_hypotheses <- function(
 
   tidytable::bind_rows(
     tidytable::bind_rows(
-      propagate_modifier_dest_to_src(
+      propagate_modifier(
         base_hyps = support_base,
         edges = edges,
         mod_col = mod_col,
         mod_sign = "-",
+        direction = "dest_to_src",
         strip_label = is_loss,
         source_label = source_label
       ),
-      propagate_modifier_src_to_dest(
+      propagate_modifier(
         base_hyps = support_base,
         edges = edges,
         mod_col = mod_col,
         mod_sign = "+",
+        direction = "src_to_dest",
         strip_label = is_loss,
         source_label = source_label
       )
     ) |>
       tidytable::mutate(candidate_adduct_origin = "supported"),
     if (is_loss) {
-      propagate_modifier_dest_to_src(
+      propagate_modifier(
         base_hyps = baseline_plain,
         edges = edges,
         mod_col = mod_col,
         mod_sign = base_sign,
+        direction = "dest_to_src",
         strip_label = TRUE,
         source_label = source_label
       ) |>
         tidytable::mutate(candidate_adduct_origin = "baseline")
     } else {
-      propagate_modifier_src_to_dest(
+      propagate_modifier(
         base_hyps = baseline_plain,
         edges = edges,
         mod_col = mod_col,
-        mod_sign = base_sign
+        mod_sign = base_sign,
+        direction = "src_to_dest"
       ) |>
         tidytable::mutate(candidate_adduct_origin = "baseline")
     }
