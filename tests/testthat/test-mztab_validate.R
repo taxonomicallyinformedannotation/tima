@@ -433,3 +433,145 @@ test_that(".mztab_missing_ref_ids handles all-null vectors and reference integri
     )
   )
 })
+
+## Stage helpers ----
+
+test_that(".mztab_reference_issue bundles message and fix", {
+  issue_fn <- get(".mztab_reference_issue", envir = asNamespace("tima"))
+  expect_identical(issue_fn("m", "f"), list(msg = "m", fix = "f"))
+})
+
+test_that(".mztab_report_reference_issue ignores NULL, warns or aborts", {
+  report <- get(".mztab_report_reference_issue", envir = asNamespace("tima"))
+  expect_false(report(NULL, strict = TRUE))
+  issue <- list(msg = "Broken refs", fix = "Fix refs")
+  expect_true(report(issue, strict = FALSE))
+  expect_error(
+    report(issue, strict = TRUE),
+    "Broken refs",
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".mztab_check_id_refs reports unknown IDs and skips missing inputs", {
+  check <- get(".mztab_check_id_refs", envir = asNamespace("tima"))
+  from <- tidytable::tidytable(SMF_ID_REFS = c("1|7", "9"))
+  to <- tidytable::tidytable(SMF_ID = c("1", "2"))
+
+  issue <- check(from, to, "SML", "SMF", "SMF_ID_REFS", "SMF_ID")
+  expect_identical(issue$msg, "SML references unknown SMF_ID(s): 9, 7")
+  expect_identical(
+    issue$fix,
+    "Ensure SML SMF_ID_REFS only contains SMF_ID values present in SMF"
+  )
+
+  ok_from <- tidytable::tidytable(SMF_ID_REFS = "1|2")
+  expect_null(check(ok_from, to, "SML", "SMF", "SMF_ID_REFS", "SMF_ID"))
+  expect_null(
+    check(tidytable::tidytable(), to, "SML", "SMF", "SMF_ID_REFS", "SMF_ID")
+  )
+  expect_null(
+    check(to, to, "SML", "SMF", "SMF_ID_REFS", "SMF_ID")
+  )
+})
+
+test_that(".mztab_count_pipe_parts counts parts per value", {
+  count <- get(".mztab_count_pipe_parts", envir = asNamespace("tima"))
+  expect_identical(
+    count(c("a|b|c", "a", NA_character_, "a|b"), 4L),
+    c(3L, 1L, 1L, 2L)
+  )
+  expect_identical(count(c(1.5, 2), 2L), c(1L, 1L))
+  expect_identical(count(character(0), 0L), integer(0))
+})
+
+test_that(".mztab_check_sml_alignment flags misaligned pipe fields", {
+  check <- get(".mztab_check_sml_alignment", envir = asNamespace("tima"))
+  sml <- tidytable::tidytable(
+    database_identifier = "A|B",
+    chemical_formula = "CH4|C2H6",
+    smiles = "C|CC",
+    inchi = "null",
+    chemical_name = "x|y",
+    uri = "u1|u2"
+  )
+  issue <- check(sml)
+  expect_identical(
+    issue$msg,
+    paste0(
+      "Invalid SML multi-candidate ambiguity alignment: ",
+      "pipe-separated identifier fields must be cardinality-aligned"
+    )
+  )
+  expect_identical(
+    issue$fix,
+    paste0(
+      "Align pipe-separated counts across database_identifier, ",
+      "chemical_formula, smiles, inchi, chemical_name, uri"
+    )
+  )
+
+  sml$inchi <- "i1|i2"
+  expect_null(check(sml))
+  expect_null(check(tidytable::tidytable(database_identifier = "A")))
+  expect_null(check(tidytable::tidytable()))
+})
+
+test_that(".mztab_count_sme_refs counts distinct references per row", {
+  count <- get(".mztab_count_sme_refs", envir = asNamespace("tima"))
+  expect_identical(
+    count(c("1|2", "1, 1", "3", "null", NA_character_, "", " | null")),
+    c(2L, 1L, 1L, 0L, 0L, 0L, 0L)
+  )
+  expect_identical(count(character(0)), integer(0))
+})
+
+test_that(".mztab_check_sme_ambiguity enforces code semantics", {
+  check <- get(".mztab_check_sme_ambiguity", envir = asNamespace("tima"))
+  ok <- tidytable::tidytable(
+    SME_ID_REFS = c("1|2", "3"),
+    SME_ID_REF_ambiguity_code = c("2", "null")
+  )
+  expect_null(check(ok))
+
+  bad <- ok
+  bad$SME_ID_REF_ambiguity_code <- c("null", "1")
+  issue <- check(bad)
+  expect_identical(
+    issue$fix,
+    "Set SME_ID_REF_ambiguity_code according to SME_ID_REFS cardinality"
+  )
+  expect_match(issue$msg, "multi-ref rows must use 1/2/3", fixed = TRUE)
+
+  expect_null(check(tidytable::tidytable(SME_ID_REFS = "1|2")))
+  expect_null(check(tidytable::tidytable()))
+})
+
+test_that(".mztab_validate_reference_integrity aborts on the first issue in order", {
+  fn <- get(".mztab_validate_reference_integrity", envir = asNamespace("tima"))
+  tabs <- list(
+    sml = tidytable::tidytable(SMF_ID_REFS = "9", SME_ID_REFS = "8"),
+    smf = tidytable::tidytable(SMF_ID = "1", SME_ID_REFS = "7"),
+    sme = tidytable::tidytable(SME_ID = "1")
+  )
+  expect_error(
+    fn(tabs, strict = TRUE),
+    "SML references unknown SMF_ID(s): 9",
+    fixed = TRUE,
+    class = "tima_validation_error"
+  )
+  tabs$sml$SMF_ID_REFS <- "1"
+  expect_error(
+    fn(tabs, strict = TRUE),
+    "SML references unknown SME_ID(s): 8",
+    fixed = TRUE,
+    class = "tima_validation_error"
+  )
+  tabs$sml$SME_ID_REFS <- "1"
+  expect_error(
+    fn(tabs, strict = TRUE),
+    "SMF references unknown SME_ID(s): 7",
+    fixed = TRUE,
+    class = "tima_validation_error"
+  )
+})

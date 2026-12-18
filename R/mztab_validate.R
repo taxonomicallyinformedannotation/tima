@@ -192,66 +192,106 @@ NULL
   split_refs[is.na(fastmatch::fmatch(split_refs, u_known))]
 }
 
-#' @keywords internal
-.mztab_validate_reference_integrity <- function(mztab_tables, strict) {
-  sml <- .mztab_table_or_empty(mztab_tables$sml)
-  smf <- .mztab_table_or_empty(mztab_tables$smf)
-  sme <- .mztab_table_or_empty(mztab_tables$sme)
+#' Build an mzTab reference-integrity issue
+#'
+#' @description Bundles the problem message and the fix hint of one failed
+#'   reference check so it can be reported by
+#'   `.mztab_report_reference_issue()`.
+#'
+#' @noRd
+.mztab_reference_issue <- function(msg, fix) {
+  list(msg = msg, fix = fix)
+}
 
-  if (nrow(sml) > 0L && nrow(smf) > 0L && "SMF_ID_REFS" %in% names(sml)) {
-    bad <- .mztab_missing_ref_ids(sml$SMF_ID_REFS, smf$SMF_ID)
-    if (length(bad) > 0L) {
-      msg <- paste(
-        "SML references unknown SMF_ID(s):",
-        paste(bad, collapse = ", ")
-      )
-      if (isTRUE(strict)) {
-        tima_abort(
-          problem = msg,
-          fix = "Ensure SML SMF_ID_REFS only contains SMF_ID values present in SMF",
-          class = c("tima_validation_error", "tima_error")
-        )
-      }
-      log_warn("%s", msg)
-    }
+#' Report an mzTab reference-integrity issue
+#'
+#' @description Aborts with a `tima_validation_error` in strict mode,
+#'   otherwise logs the message as a warning. `NULL` issues are ignored.
+#'
+#' @noRd
+.mztab_report_reference_issue <- function(issue, strict) {
+  if (is.null(issue)) {
+    return(invisible(FALSE))
   }
-
-  if (nrow(sml) > 0L && nrow(sme) > 0L && "SME_ID_REFS" %in% names(sml)) {
-    bad <- .mztab_missing_ref_ids(sml$SME_ID_REFS, sme$SME_ID)
-    if (length(bad) > 0L) {
-      msg <- paste(
-        "SML references unknown SME_ID(s):",
-        paste(bad, collapse = ", ")
-      )
-      if (isTRUE(strict)) {
-        tima_abort(
-          problem = msg,
-          fix = "Ensure SML SME_ID_REFS only contains SME_ID values present in SME",
-          class = c("tima_validation_error", "tima_error")
-        )
-      }
-      log_warn("%s", msg)
-    }
+  if (isTRUE(strict)) {
+    tima_abort(
+      problem = issue$msg,
+      fix = issue$fix,
+      class = c("tima_validation_error", "tima_error")
+    )
   }
+  log_warn("%s", issue$msg)
+  invisible(TRUE)
+}
 
-  if (nrow(smf) > 0L && nrow(sme) > 0L && "SME_ID_REFS" %in% names(smf)) {
-    bad <- .mztab_missing_ref_ids(smf$SME_ID_REFS, sme$SME_ID)
-    if (length(bad) > 0L) {
-      msg <- paste(
-        "SMF references unknown SME_ID(s):",
-        paste(bad, collapse = ", ")
-      )
-      if (isTRUE(strict)) {
-        tima_abort(
-          problem = msg,
-          fix = "Ensure SMF SME_ID_REFS only contains SME_ID values present in SME",
-          class = c("tima_validation_error", "tima_error")
-        )
-      }
-      log_warn("%s", msg)
-    }
+#' Check one mzTab cross-section ID reference
+#'
+#' @description Returns an issue when `from[[ref_col]]` lists IDs absent from
+#'   `to[[id_col]]`, `NULL` otherwise (or when a section or column is missing).
+#'
+#' @noRd
+.mztab_check_id_refs <- function(
+  from,
+  to,
+  from_name,
+  to_name,
+  ref_col,
+  id_col
+) {
+  if (nrow(from) == 0L || nrow(to) == 0L || !ref_col %in% names(from)) {
+    return(NULL)
   }
+  ## `$` (not `[[`) keeps the original partial matching of the ID column.
+  known_ids <- do.call(`$`, list(to, id_col))
+  bad <- .mztab_missing_ref_ids(from[[ref_col]], known_ids)
+  if (length(bad) == 0L) {
+    return(NULL)
+  }
+  .mztab_reference_issue(
+    msg = paste(
+      paste0(from_name, " references unknown ", id_col, "(s):"),
+      paste(bad, collapse = ", ")
+    ),
+    fix = paste0(
+      "Ensure ",
+      from_name,
+      " ",
+      ref_col,
+      " only contains ",
+      id_col,
+      " values present in ",
+      to_name
+    )
+  )
+}
 
+#' Count pipe-separated parts per mzTab value
+#'
+#' @description Returns, for each of the `n` values, the number of
+#'   `|`-separated parts (1 for `NA` and values without a pipe).
+#'
+#' @noRd
+.mztab_count_pipe_parts <- function(v, n) {
+  v_chr <- if (is.character(v)) v else as.character(v)
+  out <- rep.int(1L, n)
+  has_p <- which(!is.na(v_chr) & grepl("|", v_chr, fixed = TRUE))
+  if (length(has_p) > 0L) {
+    v_sub <- v_chr[has_p]
+    u_sub <- unique(v_sub)
+    u_lens <- lengths(strsplit(u_sub, "|", fixed = TRUE))
+    u_lens[u_lens < 1L] <- 1L
+    out[has_p] <- u_lens[fastmatch::fmatch(v_sub, u_sub)]
+  }
+  out
+}
+
+#' Check SML multi-candidate pipe alignment
+#'
+#' @description Returns an issue when the pipe-separated identifier fields of
+#'   SML rows do not have the same number of parts, `NULL` otherwise.
+#'
+#' @noRd
+.mztab_check_sml_alignment <- function(sml) {
   base_aligned_cols <- c(
     "database_identifier",
     "chemical_formula",
@@ -264,100 +304,122 @@ NULL
     base_aligned_cols,
     intersect("theoretical_neutral_mass", names(sml))
   )
-  if (nrow(sml) > 0L && all(base_aligned_cols %in% names(sml))) {
-    n_sml_rows <- nrow(sml)
-    count_pipe_parts <- function(v) {
-      v_chr <- if (is.character(v)) v else as.character(v)
-      out <- rep.int(1L, n_sml_rows)
-      has_p <- which(!is.na(v_chr) & grepl("|", v_chr, fixed = TRUE))
-      if (length(has_p) > 0L) {
-        v_sub <- v_chr[has_p]
-        u_sub <- unique(v_sub)
-        u_lens <- lengths(strsplit(u_sub, "|", fixed = TRUE))
-        u_lens[u_lens < 1L] <- 1L
-        out[has_p] <- u_lens[fastmatch::fmatch(v_sub, u_sub)]
-      }
-      out
-    }
-
-    p1 <- count_pipe_parts(sml[[aligned_cols[[1L]]]])
-    has_mismatch <- any(vapply(
-      aligned_cols[-1L],
-      function(col) any(count_pipe_parts(sml[[col]]) != p1),
-      logical(1L)
-    ))
-
-    if (has_mismatch) {
-      msg <- paste0(
-        "Invalid SML multi-candidate ambiguity alignment: ",
-        "pipe-separated identifier fields must be cardinality-aligned"
-      )
-      if (isTRUE(strict)) {
-        tima_abort(
-          problem = msg,
-          fix = paste0(
-            "Align pipe-separated counts across ",
-            paste(aligned_cols, collapse = ", ")
-          ),
-          class = c("tima_validation_error", "tima_error")
-        )
-      }
-      log_warn("%s", msg)
-    }
+  if (nrow(sml) == 0L || !all(base_aligned_cols %in% names(sml))) {
+    return(NULL)
   }
-
-  if (
-    nrow(smf) > 0L &&
-      "SME_ID_REFS" %in% names(smf) &&
-      "SME_ID_REF_ambiguity_code" %in% names(smf)
-  ) {
-    refs <- as.character(smf$SME_ID_REFS)
-    amb <- as.character(smf$SME_ID_REF_ambiguity_code)
-    n_refs <- integer(length(refs))
-    valid_r <- which(!is.na(refs) & nzchar(refs) & refs != "null")
-    if (length(valid_r) > 0L) {
-      r_sub <- refs[valid_r]
-      u_r <- unique(r_sub)
-      u_n <- integer(length(u_r))
-      has_d <- grepl("[|,]", u_r, perl = TRUE)
-      if (!all(has_d)) {
-        tr_nd <- trimws(u_r[!has_d])
-        u_n[!has_d] <- as.integer(nzchar(tr_nd) & tr_nd != "null")
-      }
-      if (any(has_d)) {
-        sp_d <- strsplit(u_r[has_d], "[|,]", perl = TRUE)
-        u_n[has_d] <- vapply(
-          sp_d,
-          function(rr) {
-            rr <- trimws(rr)
-            rr <- rr[nzchar(rr) & rr != "null"]
-            length(unique(rr))
-          },
-          integer(1L)
-        )
-      }
-      n_refs[valid_r] <- u_n[fastmatch::fmatch(r_sub, u_r)]
-    }
-
-    bad_multi <- any(n_refs > 1L & !(amb %in% c("1", "2", "3")))
-    bad_single <- any(
-      n_refs <= 1L & !(is.na(amb) | amb == "null" | amb == "NA" | !nzchar(amb))
+  n_sml_rows <- nrow(sml)
+  p1 <- .mztab_count_pipe_parts(sml[[aligned_cols[[1L]]]], n_sml_rows)
+  has_mismatch <- any(vapply(
+    aligned_cols[-1L],
+    function(col) any(.mztab_count_pipe_parts(sml[[col]], n_sml_rows) != p1),
+    logical(1L)
+  ))
+  if (!has_mismatch) {
+    return(NULL)
+  }
+  .mztab_reference_issue(
+    msg = paste0(
+      "Invalid SML multi-candidate ambiguity alignment: ",
+      "pipe-separated identifier fields must be cardinality-aligned"
+    ),
+    fix = paste0(
+      "Align pipe-separated counts across ",
+      paste(aligned_cols, collapse = ", ")
     )
+  )
+}
 
-    if (bad_multi || bad_single) {
-      msg <- paste0(
-        "Invalid SME_ID_REF_ambiguity_code semantics in SMF: ",
-        "multi-ref rows must use 1/2/3; single/no-ref rows must be null"
-      )
-      if (isTRUE(strict)) {
-        tima_abort(
-          problem = msg,
-          fix = "Set SME_ID_REF_ambiguity_code according to SME_ID_REFS cardinality",
-          class = c("tima_validation_error", "tima_error")
-        )
-      }
-      log_warn("%s", msg)
-    }
+#' Count distinct SME references per SMF row
+#'
+#' @description Splits each `SME_ID_REFS` value on `|` or `,` and counts the
+#'   distinct non-empty, non-`"null"` references (0 for missing values).
+#'
+#' @noRd
+.mztab_count_sme_refs <- function(refs) {
+  n_refs <- integer(length(refs))
+  valid_r <- which(!is.na(refs) & nzchar(refs) & refs != "null")
+  if (length(valid_r) == 0L) {
+    return(n_refs)
+  }
+  r_sub <- refs[valid_r]
+  u_r <- unique(r_sub)
+  u_n <- integer(length(u_r))
+  has_d <- grepl("[|,]", u_r, perl = TRUE)
+  if (!all(has_d)) {
+    tr_nd <- trimws(u_r[!has_d])
+    u_n[!has_d] <- as.integer(nzchar(tr_nd) & tr_nd != "null")
+  }
+  if (any(has_d)) {
+    sp_d <- strsplit(u_r[has_d], "[|,]", perl = TRUE)
+    u_n[has_d] <- vapply(
+      sp_d,
+      function(rr) {
+        rr <- trimws(rr)
+        rr <- rr[nzchar(rr) & rr != "null"]
+        length(unique(rr))
+      },
+      integer(1L)
+    )
+  }
+  n_refs[valid_r] <- u_n[fastmatch::fmatch(r_sub, u_r)]
+  n_refs
+}
+
+#' Check SMF SME_ID_REF ambiguity codes
+#'
+#' @description Returns an issue when multi-reference SMF rows lack a 1/2/3
+#'   ambiguity code or single/no-reference rows carry one, `NULL` otherwise.
+#'
+#' @noRd
+.mztab_check_sme_ambiguity <- function(smf) {
+  if (
+    nrow(smf) == 0L ||
+      !"SME_ID_REFS" %in% names(smf) ||
+      !"SME_ID_REF_ambiguity_code" %in% names(smf)
+  ) {
+    return(NULL)
+  }
+  n_refs <- .mztab_count_sme_refs(as.character(smf$SME_ID_REFS))
+  amb <- as.character(smf$SME_ID_REF_ambiguity_code)
+  bad_multi <- any(n_refs > 1L & !(amb %in% c("1", "2", "3")))
+  bad_single <- any(
+    n_refs <= 1L & !(is.na(amb) | amb == "null" | amb == "NA" | !nzchar(amb))
+  )
+  if (!bad_multi && !bad_single) {
+    return(NULL)
+  }
+  .mztab_reference_issue(
+    msg = paste0(
+      "Invalid SME_ID_REF_ambiguity_code semantics in SMF: ",
+      "multi-ref rows must use 1/2/3; single/no-ref rows must be null"
+    ),
+    fix = "Set SME_ID_REF_ambiguity_code according to SME_ID_REFS cardinality"
+  )
+}
+
+#' @keywords internal
+.mztab_validate_reference_integrity <- function(mztab_tables, strict) {
+  sml <- .mztab_table_or_empty(mztab_tables$sml)
+  smf <- .mztab_table_or_empty(mztab_tables$smf)
+  sme <- .mztab_table_or_empty(mztab_tables$sme)
+
+  ## Each check runs and is reported before the next one, so strict mode
+  ## aborts on the first issue in the original order.
+  checks <- list(
+    function() {
+      .mztab_check_id_refs(sml, smf, "SML", "SMF", "SMF_ID_REFS", "SMF_ID")
+    },
+    function() {
+      .mztab_check_id_refs(sml, sme, "SML", "SME", "SME_ID_REFS", "SME_ID")
+    },
+    function() {
+      .mztab_check_id_refs(smf, sme, "SMF", "SME", "SME_ID_REFS", "SME_ID")
+    },
+    function() .mztab_check_sml_alignment(sml),
+    function() .mztab_check_sme_ambiguity(smf)
+  )
+  for (check in checks) {
+    .mztab_report_reference_issue(check(), strict)
   }
 
   invisible(TRUE)
