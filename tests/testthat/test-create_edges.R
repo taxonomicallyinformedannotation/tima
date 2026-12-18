@@ -741,3 +741,196 @@ test_that("create_edges enforces shifted gnps vs cosine dispatch, 1-peak entropy
   )
   expect_gte(rec$counts[[1L]], 1)
 })
+
+## Stage helpers ----
+
+test_that(".create_edges_validate_threshold accepts NULL and [0, 1] only", {
+  expect_null(.create_edges_validate_threshold(NULL))
+  expect_null(.create_edges_validate_threshold(0))
+  expect_null(.create_edges_validate_threshold(1))
+  expect_error(
+    .create_edges_validate_threshold(1.5),
+    "threshold must be NULL",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .create_edges_validate_threshold(c(0.1, 0.2)),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .create_edges_validate_threshold("a"),
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".create_edges_validate_matched_peaks rejects negatives", {
+  expect_null(.create_edges_validate_matched_peaks(NULL))
+  expect_null(.create_edges_validate_matched_peaks(0L))
+  expect_error(
+    .create_edges_validate_matched_peaks(-1L),
+    "matched_peaks must be NULL",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .create_edges_validate_matched_peaks(Inf),
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".create_edges_validate_lengths reports the three lengths", {
+  expect_null(.create_edges_validate_lengths(list(1, 2), c(1, 2), 2L))
+  expect_error(
+    .create_edges_validate_lengths(list(1, 2), 1, 2L),
+    "length mismatch",
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".create_edges_sanitize_frags only touches unsanitized matrices", {
+  clean <- cbind(mz = c(100, 200), intensity = c(1, 1))
+  messy <- cbind(mz = c(200, 100), intensity = c(1, 1))
+  out <- .create_edges_sanitize_frags(
+    frags = list(clean, messy, NULL),
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10
+  )
+  expect_identical(out$sanitized, c(FALSE, TRUE, FALSE))
+  expect_identical(out$frags[[1L]], clean)
+  expect_null(out$frags[[3L]])
+  expect_identical(unname(out$frags[[2L]][, 1L]), c(100, 200))
+
+  empty <- .create_edges_sanitize_frags(list(), 0.01, 10)
+  expect_identical(empty$sanitized, logical(0L))
+  expect_identical(empty$frags, list())
+})
+
+test_that(".create_edges_bin_scores uses floor(10 * score) with 1 in bin 10", {
+  expect_identical(
+    .create_edges_bin_scores(c(0, 0.05, 0.1, 0.55, 0.99, 1, NA, Inf)),
+    c(2L, 1L, 0L, 0L, 0L, 1L, 0L, 0L, 0L, 2L)
+  )
+  expect_identical(.create_edges_bin_scores(numeric(0L)), integer(10L))
+})
+
+test_that(".create_edges_filter_query applies threshold then matched peaks", {
+  sp <- cbind(mz = 100, intensity = 100)
+  frags <- list(sp, sp, sp)
+  out <- .create_edges_filter_query(
+    i = 1L,
+    targets = 2:3,
+    sc_vec = c(0.9, 0.2),
+    frags = frags,
+    na_precs = rep(NA_real_, 3L),
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L
+  )
+  expect_identical(out, list(f = 1L, t = 2L, s = 0.9, m = 1L))
+
+  # Peaks filter removes everything
+  none <- .create_edges_filter_query(
+    i = 1L,
+    targets = 2:3,
+    sc_vec = c(0.9, 0.2),
+    frags = frags,
+    na_precs = rep(NA_real_, 3L),
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = NULL,
+    matched_peaks = 2L
+  )
+  expect_identical(none, list(f = NULL, t = NULL, s = NULL, m = NULL))
+
+  # Non-matrix query: zero matched peaks, kept when no peak filter
+  out0 <- .create_edges_filter_query(
+    i = 1L,
+    targets = 2L,
+    sc_vec = 0,
+    frags = list(NULL, sp),
+    na_precs = rep(NA_real_, 2L),
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = NULL,
+    matched_peaks = NULL
+  )
+  expect_identical(out0, list(f = 1L, t = 2L, s = 0, m = 0L))
+})
+
+test_that(".create_edges_query_scores scores identical spectra as 1", {
+  sp <- cbind(mz = c(100, 200), intensity = c(50, 100))
+  sc <- .create_edges_query_scores(
+    i = 1L,
+    targets = 2L,
+    frags = list(sp, sp),
+    precs = c(300, 300),
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10
+  )
+  expect_equal(sc, 1, tolerance = 1e-12)
+  expect_identical(
+    .create_edges_query_scores(
+      1L,
+      integer(0L),
+      list(sp),
+      300,
+      "entropy",
+      0.01,
+      10
+    ),
+    numeric(0L)
+  )
+})
+
+test_that(".create_edges_score_pairs_r assembles edges and bin counts", {
+  sp <- cbind(mz = 100, intensity = 100)
+  far <- cbind(mz = 900, intensity = 100)
+  out <- .create_edges_score_pairs_r(
+    frags = list(sp, sp, far),
+    precs = c(200, 200, 200),
+    nspecs = 3L,
+    method = "entropy",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L
+  )
+  expect_identical(out$bin_counts, c(2, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+  expect_identical(out$f, 1L)
+  expect_identical(out$t, 2L)
+  expect_equal(out$s, 1, tolerance = 1e-12)
+  expect_identical(out$m, 1L)
+})
+
+test_that(".create_edges_score_pairs_c returns the C kernel edges", {
+  sp <- cbind(mz = c(100, 200), intensity = c(50, 100))
+  out <- .create_edges_score_pairs_c(
+    frags = list(sp, sp),
+    precs = c(300, 300),
+    method = "cosine",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 10,
+    threshold = 0.5,
+    matched_peaks = 1L
+  )
+  expect_identical(out$bin_counts[[10L]], 1)
+  expect_identical(sum(out$bin_counts), 1)
+  expect_identical(as.integer(out$f), 1L)
+  expect_identical(as.integer(out$t), 2L)
+  expect_equal(out$s, 1, tolerance = 1e-12)
+  expect_identical(as.integer(out$m), 2L)
+})
+
+test_that(".create_edges_log_bins names the ten bins", {
+  rec <- new.env(parent = emptyenv())
+  with_mocked_bindings(
+    log_similarity_distribution_counts = function(counts, title) {
+      rec$counts <- counts
+      invisible(NULL)
+    },
+    .create_edges_log_bins(c(1, rep(0, 9)))
+  )
+  expect_identical(names(rec$counts)[c(1L, 10L)], c("[0,0.1)", "[0.9,1]"))
+  expect_identical(unname(rec$counts), c(1, rep(0, 9)))
+})
