@@ -1491,3 +1491,284 @@ test_that(".log_top_pair_deltas falls back to 12 digits for ultra-narrow delta c
   expect_null(suppressWarnings(.log_top_pair_deltas(pairs)))
   expect_true(any(grepl("(100,100]", rec$logs, fixed = TRUE)))
 })
+
+## Stage helpers ----
+
+# Two co-eluting ions of M = 200: F1 is [M+H]+ and F2 is [M+Na]+ (F2 - F1 is
+# Na - H = 21.98194 Da).
+stage_adducts <- list(pos = c("[M+H]+", "[M+Na]+"), neg = "[M-H]-")
+stage_clusters <- list(pos = "[M]", neg = "[M]")
+stage_solvents <- list(pos = character(), neg = character())
+
+stage_load_inputs <- function(dir, rows, ms_mode = "pos") {
+  features <- file.path(dir, "features.csv")
+  writeLines(c("feature_id,mz,rt,sample", rows), features)
+  .annotate_masses_load_inputs(
+    features = features,
+    ms_mode = ms_mode,
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025,
+    tolerance_rt = 0.02,
+    adducts_list = stage_adducts,
+    clusters_list = stage_clusters,
+    solvents_list = stage_solvents,
+    library = resolve_fixture_path("library_minimal.csv"),
+    str_stereo = resolve_fixture_path("structures_stereo.csv"),
+    str_met = resolve_fixture_path("structures_metadata_minimal.csv"),
+    str_nam = NULL,
+    str_tax_cla = resolve_fixture_path("structures_taxonomy_cla_minimal.csv"),
+    str_tax_npc = resolve_fixture_path("structures_taxonomy_npc_minimal.csv")
+  )
+}
+
+stage_rows <- c("F1,201.007276,5.0,S1", "F2,222.989218,5.0,S1")
+
+stage_build_network <- function(inputs) {
+  .annotate_masses_build_network(
+    inputs = inputs,
+    adducts_list = stage_adducts,
+    clusters_list = stage_clusters,
+    solvents_list = stage_solvents,
+    neutral_losses_list = "H2O",
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025,
+    tolerance_rt = 0.02,
+    correlation_p_threshold = 0.05
+  )
+}
+
+test_that(".annotate_masses_param_paths maps every defaulted argument", {
+  paths <- .annotate_masses_param_paths()
+
+  expect_length(paths, 19L)
+  expect_false("str_nam" %in% names(paths))
+  expect_identical(
+    names(paths),
+    c(
+      "features",
+      "output_annotations",
+      "output_edges",
+      "name_source",
+      "name_target",
+      "library",
+      "str_stereo",
+      "str_met",
+      "str_tax_cla",
+      "str_tax_npc",
+      "adducts_list",
+      "clusters_list",
+      "solvents_list",
+      "neutral_losses_list",
+      "ms_mode",
+      "tolerance_ppm",
+      "tolerance_dalton",
+      "tolerance_rt",
+      "correlation_p_threshold"
+    )
+  )
+  expect_identical(paths$ms_mode, c("ms", "polarity"))
+  expect_identical(
+    paths$tolerance_dalton,
+    c("ms", "tolerances", "mass", "dalton", "ms1")
+  )
+})
+
+test_that(".annotate_masses_lookup_adducts keeps unique non-NA adducts in order", {
+  out <- .annotate_masses_lookup_adducts(
+    baseline_adducts = c("[M+H]+", "[M+Na]+"),
+    multi_adducts = tidytable::tidytable(adduct = "[2M+H]+"),
+    already_assigned = tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      adduct = c(NA, "[M+Na]+")
+    ),
+    adduct_edges_combined = tidytable::tidytable(
+      adduct = "[M+K]+",
+      adduct_dest = "[M+H]+"
+    ),
+    evidence_signal = list(
+      hypotheses = tidytable::tidytable(adduct = "[M+H4N]+"),
+      edges = tidytable::tidytable(adduct = NA_character_, adduct_dest = NA)
+    )
+  )
+  expect_identical(
+    as.vector(out),
+    c("[M+H]+", "[M+Na]+", "[2M+H]+", "[M+K]+", "[M+H4N]+")
+  )
+
+  empty <- .annotate_masses_lookup_adducts(
+    baseline_adducts = character(),
+    multi_adducts = tidytable::tidytable(adduct = character()),
+    already_assigned = tidytable::tidytable(adduct = character()),
+    adduct_edges_combined = tidytable::tidytable(
+      adduct = character(),
+      adduct_dest = character()
+    ),
+    evidence_signal = list(hypotheses = NULL, edges = NULL)
+  )
+  expect_length(empty, 0L)
+})
+
+test_that(".annotate_masses_load_inputs loads features, library and baseline", {
+  local_quiet_logging()
+  dir <- withr::local_tempdir()
+
+  inputs <- stage_load_inputs(dir, stage_rows)
+
+  expect_named(
+    inputs,
+    c("features_table", "already_assigned", "lib", "baseline_adduct")
+  )
+  expect_identical(inputs$baseline_adduct, "[M+H]+")
+  expect_identical(inputs$features_table$feature_id, c("F1", "F2"))
+  expect_equal(inputs$features_table$rt_min, c(4.98, 4.98))
+  expect_equal(nrow(inputs$already_assigned), 0L)
+  expect_equal(inputs$lib$em_windows$exact_mass, 200)
+
+  neg <- stage_load_inputs(dir, stage_rows, ms_mode = "neg")
+  expect_identical(neg$baseline_adduct, "[M-H]-")
+})
+
+test_that(".annotate_masses_load_inputs validates first, NULL when empty", {
+  local_quiet_logging()
+  dir <- withr::local_tempdir()
+
+  expect_error(
+    stage_load_inputs(dir, stage_rows, ms_mode = "zwitterion"),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    stage_load_inputs(dir, character()),
+    class = "tima_validation_error"
+  )
+
+  # Past validation, a header-only table yields NULL (no outputs to build)
+  local_mocked_bindings(.validate_annotate_masses_inputs = function(...) NULL)
+  expect_null(stage_load_inputs(dir, character()))
+})
+
+test_that(".annotate_masses_build_ions pairs features and aligns adducts", {
+  local_quiet_logging()
+  inputs <- stage_load_inputs(withr::local_tempdir(), stage_rows)
+
+  build <- function(already_assigned) {
+    .annotate_masses_build_ions(
+      features_table = inputs$features_table,
+      already_assigned = already_assigned,
+      adducts_list = stage_adducts,
+      clusters_list = stage_clusters,
+      solvents_list = stage_solvents,
+      neutral_losses_list = "H2O",
+      ms_mode = "pos",
+      tolerance_ppm = 10,
+      tolerance_dalton = 0.0025
+    )
+  }
+
+  ions <- build(inputs$already_assigned)
+  expect_named(ions, c("pairs", "ion_tables", "already_assigned"))
+  expect_equal(nrow(ions$pairs), 1L)
+  expect_identical(ions$pairs$feature_id, "F1")
+  expect_identical(ions$pairs$feature_id_dest, "F2")
+  expect_equal(ions$pairs$delta, 21.981942, tolerance = 1e-6)
+  expect_identical(ions$ion_tables$adducts, c("[M+H]+", "[M+Na]+"))
+  expect_equal(nrow(ions$already_assigned), 0L)
+
+  assigned <- build(tidytable::tidytable(feature_id = "F1", adduct = "[M+H]+"))
+  expect_identical(assigned$already_assigned$adduct, "[M+H]+")
+})
+
+test_that(".annotate_masses_build_network finds the Na/H adduct edge", {
+  local_quiet_logging()
+  network <- stage_build_network(
+    stage_load_inputs(withr::local_tempdir(), stage_rows)
+  )
+
+  edge <- network$adduct_edges_combined
+  expect_equal(nrow(edge), 1L)
+  expect_identical(edge$feature_id, "F1")
+  expect_identical(edge$adduct, "[M+H]+")
+  expect_identical(edge$feature_id_dest, "F2")
+  expect_identical(edge$adduct_dest, "[M+Na]+")
+  expect_equal(nrow(network$covariance_edges), 0L)
+  expect_equal(nrow(network$cluster_edges), 0L)
+  expect_true(all(c("[M+H]+", "[M+Na]+") %in% network$adduct_lookup$adduct))
+
+  far <- stage_build_network(
+    stage_load_inputs(
+      withr::local_tempdir(),
+      c("F1,201.007276,5.0,S1", "F2,222.989218,9.0,S1")
+    )
+  )
+  expect_equal(nrow(far$adduct_edges_combined), 0L)
+})
+
+test_that(".annotate_masses_annotate assigns M = 200 to both ions", {
+  local_quiet_logging()
+  inputs <- stage_load_inputs(withr::local_tempdir(), stage_rows)
+  network <- stage_build_network(inputs)
+
+  result <- .annotate_masses_annotate(
+    network = network,
+    inputs = inputs,
+    neutral_losses_list = "H2O",
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025
+  )
+
+  expect_named(
+    result,
+    c(
+      "annotations",
+      "adduct_edges_combined",
+      "cluster_edges",
+      "loss_edges",
+      "covariance_edges"
+    )
+  )
+  ann <- result$annotations[order(result$annotations$feature_id), ]
+  expect_identical(ann$feature_id, c("F1", "F2"))
+  expect_identical(ann$adduct, c("[M+H]+", "[M+Na]+"))
+  expect_equal(ann$mass, c(200, 200), tolerance = 1e-5)
+  expect_equal(nrow(result$adduct_edges_combined), 1L)
+})
+
+test_that(".annotate_masses_finish exports outputs and returns their paths", {
+  local_quiet_logging()
+  dir <- withr::local_tempdir()
+  withr::local_dir(dir)
+  inputs <- stage_load_inputs(dir, stage_rows)
+  result <- .annotate_masses_annotate(
+    network = stage_build_network(inputs),
+    inputs = inputs,
+    neutral_losses_list = "H2O",
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025
+  )
+  out_ann <- file.path(dir, "annotations.tsv")
+  out_edges <- file.path(dir, "edges.tsv")
+
+  # Minimal taxonomy fixtures lack some optional columns: fread warns
+  paths <- suppressWarnings(.annotate_masses_finish(
+    result = result,
+    inputs = inputs,
+    ctx = log_operation("annotate_masses"),
+    name_source = "CLUSTERID1",
+    name_target = "CLUSTERID2",
+    output_annotations = out_ann,
+    output_edges = out_edges,
+    str_stereo = resolve_fixture_path("structures_stereo.csv"),
+    str_met = resolve_fixture_path("structures_metadata_minimal.csv"),
+    str_tax_cla = resolve_fixture_path("structures_taxonomy_cla_minimal.csv"),
+    str_tax_npc = resolve_fixture_path("structures_taxonomy_npc_minimal.csv"),
+    step_params = list(step = "annotate_masses")
+  ))
+
+  expect_identical(paths, c(annotations = out_ann, edges = out_edges))
+  ann <- tidytable::fread(out_ann, colClasses = "character")
+  expect_identical(sort(ann$feature_id), c("F1", "F2"))
+  edges <- tidytable::fread(out_edges, colClasses = "character")
+  expect_equal(nrow(edges), 1L)
+})
