@@ -44,7 +44,7 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
 
 ## Repo Map
 
-- `R/` (162 files): package logic; entry points `R/run_tima.R`, `R/run_app.R`; C
+- `R/` (163 files): package logic; entry points `R/run_tima.R`, `R/run_app.R`; C
   `.Call()` wrappers in `R/c_wrappers.R`; matrix sanitization in
   `R/sanitize_spectrum_matrix.R`; rank column maps in `R/columns_utils.R`.
 - `src/`: C extensions (`gnps.c`, `gnps_portable.h`, `hungarian.c`,
@@ -53,9 +53,9 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
   (`_targets.R`, `targets/*.R`), CLI (`scripts/*.R`, `scripts/docopt/*.txt`),
   config (`params/`, `paths.yaml`), mzTab schemas (`contracts/`), Python helpers
   (`python/`).
-- `tests/testthat/`: 164 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
+- `tests/testthat/`: 171 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
   guardrails in `test-repo_integrity.R`.
-- `man/` (515 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
+- `man/` (518 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
   `.github/workflows/`.
 
 ## Non-Negotiable Invariants
