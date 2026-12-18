@@ -13,7 +13,7 @@
   Because `inst/tests/testthat/` is installed into the package library for
   `shinytest2`, `test_package("tima")` resolves
   `system.file("tests", "testthat", package = "tima")` to `inst/tests/testthat/`
-  and skips all 163 files in `tests/testthat/`.
+  and skips all 164 files in `tests/testthat/`.
 - Trailing CLI argument collision: `Rscript --vanilla -e '...' file.R` passes
   `file.R` into `commandArgs(trailingOnly = TRUE)`, which `get_params()` reads
   via `docopt`. Keep filenames inside the `-e` expression.
@@ -32,7 +32,7 @@
   favor of `!all(x)` or `all(...)`.
 - `.lintr`: delegates formatting, object naming, and `object_usage` rules
   (handled separately by `air`, `jarl`, and `codetools::checkUsagePackage()`)
-  while enforcing `commented_code_linter`, `cyclocomp_linter` (ratchet at 70),
+  while enforcing `commented_code_linter`, `cyclocomp_linter` (ratchet at 62),
   and semantic lints on `R/` with zero findings.
 
 ## Pre-Commit Hooks and Docs Parity

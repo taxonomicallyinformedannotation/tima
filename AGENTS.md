@@ -53,7 +53,7 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
   (`_targets.R`, `targets/*.R`), CLI (`scripts/*.R`, `scripts/docopt/*.txt`),
   config (`params/`, `paths.yaml`), mzTab schemas (`contracts/`), Python helpers
   (`python/`).
-- `tests/testthat/`: 163 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
+- `tests/testthat/`: 164 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
   guardrails in `test-repo_integrity.R`.
 - `man/` (515 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
   `.github/workflows/`.

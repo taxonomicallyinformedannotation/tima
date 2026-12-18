@@ -293,23 +293,10 @@ normalize_modifier_terms <- function(x) {
 ) {
   adduct <- as.character(adduct)
   modifier_formula <- trimws(sub(" .*", "", as.character(modifier_formula)))
-  if (
-    is.na(adduct) ||
-      !nzchar(adduct) ||
-      is.na(modifier_formula) ||
-      !nzchar(modifier_formula)
-  ) {
+  if (.is_blank_string(adduct) || .is_blank_string(modifier_formula)) {
     return(FALSE)
   }
-  inner <- sub("^\\[(.*)\\][0-9]*[+-]+$", "\\1", adduct, perl = TRUE)
-  if (!nzchar(inner) || identical(inner, adduct)) {
-    return(FALSE)
-  }
-  mods <- sub("^[0-9]*M[0-9]*", "", inner, perl = TRUE)
-  if (!nzchar(mods)) {
-    return(FALSE)
-  }
-  tokens <- regmatches(mods, gregexpr("[+-][^+-]+", mods, perl = TRUE))[[1L]]
+  tokens <- .adduct_modifier_tokens(adduct)
   if (length(tokens) == 0L) {
     return(FALSE)
   }
@@ -317,33 +304,73 @@ normalize_modifier_terms <- function(x) {
   mod_parsed <- parse_atomic_formula(mod_norm)
   any(vapply(
     X = tokens,
-    FUN = function(tok) {
-      if (!startsWith(tok, token_prefix)) {
-        return(FALSE)
-      }
-      body <- substr(tok, 2L, nchar(tok))
-      formula <- sub("^[0-9]+", "", body, perl = TRUE)
-      formula_norm <- normalize_modifier_formula_term(formula)
-      if (identical(formula_norm, mod_norm)) {
-        return(TRUE)
-      }
-      token_parsed <- parse_atomic_formula(formula_norm)
-      if (
-        is.null(mod_parsed) ||
-          length(mod_parsed) == 0L ||
-          is.null(token_parsed) ||
-          !setequal(names(mod_parsed), names(token_parsed))
-      ) {
-        return(FALSE)
-      }
-      ratios <- as.numeric(token_parsed[names(mod_parsed)]) /
-        as.numeric(mod_parsed)
-      all(abs(ratios - round(ratios)) < 1e-8) &&
-        length(unique(round(ratios))) == 1L &&
-        unique(round(ratios)) >= 1L
-    },
-    FUN.VALUE = logical(1L)
+    FUN = .modifier_token_matches,
+    FUN.VALUE = logical(1L),
+    token_prefix = token_prefix,
+    mod_norm = mod_norm,
+    mod_parsed = mod_parsed
   ))
+}
+
+#' TRUE when a scalar string is NA or empty
+#' @noRd
+.is_blank_string <- function(x) {
+  is.na(x) || !nzchar(x)
+}
+
+#' Signed modification tokens of a bracketed adduct
+#'
+#' `"[2M-H2O+H]+"` gives `c("-H2O", "+H")`. Returns `character()` when the
+#' adduct is not bracketed or carries no modifications.
+#' @noRd
+.adduct_modifier_tokens <- function(adduct) {
+  inner <- sub("^\\[(.*)\\][0-9]*[+-]+$", "\\1", adduct, perl = TRUE)
+  if (!nzchar(inner) || identical(inner, adduct)) {
+    return(character())
+  }
+  mods <- sub("^[0-9]*M[0-9]*", "", inner, perl = TRUE)
+  if (!nzchar(mods)) {
+    return(character())
+  }
+  regmatches(mods, gregexpr("[+-][^+-]+", mods, perl = TRUE))[[1L]]
+}
+
+#' TRUE when one signed token is the modifier or a positive integer multiple
+#' @noRd
+.modifier_token_matches <- function(tok, token_prefix, mod_norm, mod_parsed) {
+  if (!startsWith(tok, token_prefix)) {
+    return(FALSE)
+  }
+  body <- substr(tok, 2L, nchar(tok))
+  formula <- sub("^[0-9]+", "", body, perl = TRUE)
+  formula_norm <- normalize_modifier_formula_term(formula)
+  if (identical(formula_norm, mod_norm)) {
+    return(TRUE)
+  }
+  token_parsed <- parse_atomic_formula(formula_norm)
+  if (!.has_same_formula_elements(mod_parsed, token_parsed)) {
+    return(FALSE)
+  }
+  .is_positive_integer_multiple(
+    as.numeric(token_parsed[names(mod_parsed)]) / as.numeric(mod_parsed)
+  )
+}
+
+#' TRUE when both parsed formulas are non-empty and share the same elements
+#' @noRd
+.has_same_formula_elements <- function(mod_parsed, token_parsed) {
+  !is.null(mod_parsed) &&
+    length(mod_parsed) > 0L &&
+    !is.null(token_parsed) &&
+    setequal(names(mod_parsed), names(token_parsed))
+}
+
+#' TRUE when all element ratios are the same integer, at least 1
+#' @noRd
+.is_positive_integer_multiple <- function(ratios) {
+  all(abs(ratios - round(ratios)) < 1e-8) &&
+    length(unique(round(ratios))) == 1L &&
+    unique(round(ratios)) >= 1L
 }
 
 #' Return TRUE when an adduct string explicitly carries a given neutral loss term

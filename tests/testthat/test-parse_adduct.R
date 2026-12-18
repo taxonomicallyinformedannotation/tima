@@ -942,3 +942,114 @@ test_that("parse_adduct distinguishes isotope mass numbers from counts", {
     tolerance = 1e-9
   )
 })
+
+## Parse core helpers (P2.3 split) ----
+
+test_that(".is_nonempty_scalar_string accepts one non-empty string only", {
+  expect_true(.is_nonempty_scalar_string("[M+H]+"))
+  expect_false(.is_nonempty_scalar_string(""))
+  expect_false(.is_nonempty_scalar_string(NA_character_))
+  expect_false(.is_nonempty_scalar_string(NA))
+  expect_false(.is_nonempty_scalar_string(character()))
+  expect_false(.is_nonempty_scalar_string(c("a", "b")))
+  expect_false(.is_nonempty_scalar_string(1))
+  expect_false(.is_nonempty_scalar_string(NULL))
+})
+
+test_that(".parse_adduct_input_failed rejects unusable input", {
+  expect_true(.parse_adduct_input_failed(NULL))
+  expect_true(.parse_adduct_input_failed(character()))
+  expect_true(.parse_adduct_input_failed(NA_character_))
+  expect_false(.parse_adduct_input_failed("[M+H]+"))
+  # Garbage strings pass this stage; they fail later, in the regex match.
+  expect_false(.parse_adduct_input_failed("garbage"))
+  expect_warning(
+    expect_true(.parse_adduct_input_failed(1)),
+    "must be character type"
+  )
+  # Empty and vector input fail silently.
+  expect_no_warning(expect_true(.parse_adduct_input_failed("")))
+  expect_no_warning(
+    expect_true(.parse_adduct_input_failed(c("[M+H]+", "[M+Na]+")))
+  )
+  expect_no_warning(
+    expect_true(.with_quiet_adduct_parse(.parse_adduct_input_failed(1)))
+  )
+})
+
+test_that(".parse_adduct_alternatives returns the first parseable alternative", {
+  failed <- create_failed_parse_result()
+  expect_identical(
+    .parse_adduct_alternatives(
+      "garbage/[M+Na]+",
+      adduct_string = "garbage/[M+Na]+",
+      regex = ADDUCT_REGEX_PATTERN,
+      failed_parse = failed
+    ),
+    parse_adduct("[M+Na]+")
+  )
+  expect_identical(
+    .parse_adduct_alternatives(
+      "garbage|nope",
+      adduct_string = "garbage|nope",
+      regex = ADDUCT_REGEX_PATTERN,
+      failed_parse = failed
+    ),
+    failed
+  )
+  expect_identical(
+    .parse_adduct_alternatives(
+      "/",
+      adduct_string = "/",
+      regex = ADDUCT_REGEX_PATTERN,
+      failed_parse = failed
+    ),
+    failed
+  )
+})
+
+test_that("parse_adduct caches successes only and only for the default regex", {
+  key <- "[M+H]+/[M+K]+"
+  rm(
+    list = intersect(c(key, "garbage"), ls(.PARSE_ADDUCT_CACHE)),
+    envir = .PARSE_ADDUCT_CACHE
+  )
+  res <- parse_adduct(key)
+  expect_identical(res, parse_adduct("[M+H]+"))
+  expect_identical(.PARSE_ADDUCT_CACHE[[key]], res)
+
+  parse_adduct("garbage")
+  expect_null(.PARSE_ADDUCT_CACHE[["garbage"]])
+
+  custom <- "[M+K]+ "
+  rm(
+    list = intersect(custom, ls(.PARSE_ADDUCT_CACHE)),
+    envir = .PARSE_ADDUCT_CACHE
+  )
+  res_custom <- parse_adduct(
+    custom,
+    regex = paste0("(?:)", ADDUCT_REGEX_PATTERN)
+  )
+  expect_identical(res_custom, parse_adduct("[M+K]+"))
+  expect_null(.PARSE_ADDUCT_CACHE[[custom]])
+})
+
+test_that(".store_parsed_adduct skips failed parses", {
+  key <- "__p23_store_test__"
+  on.exit(
+    rm(
+      list = intersect(key, ls(.PARSE_ADDUCT_CACHE)),
+      envir = .PARSE_ADDUCT_CACHE
+    ),
+    add = TRUE
+  )
+  .store_parsed_adduct(key, create_failed_parse_result())
+  expect_null(.PARSE_ADDUCT_CACHE[[key]])
+  .store_parsed_adduct(key, parse_adduct("[M+H]+"))
+  expect_identical(.PARSE_ADDUCT_CACHE[[key]], parse_adduct("[M+H]+"))
+})
+
+test_that("parse_adduct returns the failed result for missing input", {
+  expect_identical(parse_adduct(), create_failed_parse_result())
+  expect_identical(parse_adduct(NULL), create_failed_parse_result())
+})

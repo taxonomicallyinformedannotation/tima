@@ -73,103 +73,84 @@ calculate_mass_of_m <- function(
     )
   }
 
-  # Fast-path for common scalar case: when adduct_string is a single
-  # non-empty string and mz is a single finite positive numeric value.
-  if (
-    is.character(adduct_string) &&
-      length(adduct_string) == 1L &&
-      !is.na(adduct_string) &&
-      nzchar(adduct_string) &&
-      is.numeric(mz) &&
-      length(mz) == 1L &&
-      is.finite(mz) &&
-      mz > 0 &&
-      identical(electron_mass, ELECTRON_MASS_DALTONS)
-  ) {
-    parsed_adduct <- parse_adduct(adduct_string)
-    if (is.null(parsed_adduct) || all(parsed_adduct == 0L)) {
-      return(.warn_unparsed_adduct(adduct_string))
-    }
-
-    n_mer <- parsed_adduct[[1L]]
-    n_iso <- parsed_adduct[[2L]]
-    mass_modifications <- parsed_adduct[[3L]]
-    n_charges <- parsed_adduct[[4L]]
-    charge_sign <- parsed_adduct[[5L]]
-
-    if (n_mer == 0L || n_charges == 0L) {
-      log_error(
-        "Invalid adduct components for '%s'. Cannot calculate neutral mass.",
-        adduct_string
-      )
-      return(0)
-    }
-
-    isotope_shift <- n_iso * ISOTOPE_MASS_SHIFT_DALTONS
-    z_signed <- n_charges * charge_sign
-    neutral_mass <- (n_charges *
-      mz -
-      isotope_shift -
-      mass_modifications +
-      z_signed * electron_mass) /
-      n_mer
-    if (!is.finite(neutral_mass)) {
-      log_error(
-        "Calculated neutral mass is not finite for adduct '%s' and m/z %s",
-        adduct_string,
-        mz
-      )
-      return(0)
-    }
-    if (neutral_mass < 0) {
-      return(NA_real_)
-    }
-    return(neutral_mass)
+  # Fast path for the common scalar case skips argument validation (and with
+  # it the high-m/z log). It must stay behavior-identical otherwise.
+  fast_path <- .is_scalar_mass_fast_path(mz, adduct_string, electron_mass)
+  if (!fast_path) {
+    validate_mz(mz)
+    validate_electron_mass(electron_mass)
   }
-
-  validate_mz(mz)
-  validate_electron_mass(electron_mass)
   parsed_adduct <- parse_adduct(adduct_string)
 
   if (is_parse_failed(parsed_adduct)) {
     return(.warn_unparsed_adduct(adduct_string))
   }
 
-  n_charges <- parsed_adduct["n_charges"][[1L]]
-  charge_sign <- parsed_adduct["charge"][[1L]]
-  n_mer <- parsed_adduct["n_mer"][[1L]]
-  n_iso <- parsed_adduct["n_iso"][[1L]]
-  mass_modifications <- parsed_adduct["los_add_clu"][[1L]]
-
-  if (n_mer == 0L) {
-    log_error(
-      "Invalid multimer count (n_mer = 0) in adduct '%s'. %s",
-      adduct_string,
-      "Cannot calculate neutral mass."
-    )
-    return(0)
-  }
-
-  if (n_charges == 0L) {
-    log_error(
-      "Invalid charge count (n_charges = 0) in adduct '%s'. %s",
-      adduct_string,
-      "Cannot calculate neutral mass."
-    )
+  if (!.has_valid_mass_components(parsed_adduct, adduct_string, fast_path)) {
     return(0)
   }
 
   neutral_mass <- calculate_neutral_mass_formula(
     mz = mz,
-    n_charges = n_charges,
-    charge_sign = charge_sign,
-    n_iso = n_iso,
-    mass_modifications = mass_modifications,
-    n_mer = n_mer,
+    n_charges = parsed_adduct[["n_charges"]],
+    charge_sign = parsed_adduct[["charge"]],
+    n_iso = parsed_adduct[["n_iso"]],
+    mass_modifications = parsed_adduct[["los_add_clu"]],
+    n_mer = parsed_adduct[["n_mer"]],
     electron_mass = electron_mass
   )
 
   .finalize_neutral_mass(neutral_mass, adduct_string, mz)
+}
+
+#' TRUE when calculate_mass_of_m() may skip argument validation
+#' @noRd
+.is_scalar_mass_fast_path <- function(mz, adduct_string, electron_mass) {
+  .is_nonempty_scalar_string(adduct_string) &&
+    .is_positive_finite_scalar(mz) &&
+    identical(electron_mass, ELECTRON_MASS_DALTONS)
+}
+
+#' TRUE for a single finite numeric value greater than zero
+#' @noRd
+.is_positive_finite_scalar <- function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0
+}
+
+#' Check that multimer and charge counts allow a neutral-mass division
+#'
+#' Logs and returns FALSE otherwise. The fast and validated paths
+#' historically log different texts; both are kept.
+#' @noRd
+.has_valid_mass_components <- function(
+  parsed_adduct,
+  adduct_string,
+  fast_path
+) {
+  zero_mer <- parsed_adduct[["n_mer"]] == 0L
+  zero_charges <- parsed_adduct[["n_charges"]] == 0L
+  if (!zero_mer && !zero_charges) {
+    return(TRUE)
+  }
+  if (fast_path) {
+    log_error(
+      "Invalid adduct components for '%s'. Cannot calculate neutral mass.",
+      adduct_string
+    )
+  } else if (zero_mer) {
+    log_error(
+      "Invalid multimer count (n_mer = 0) in adduct '%s'. %s",
+      adduct_string,
+      "Cannot calculate neutral mass."
+    )
+  } else {
+    log_error(
+      "Invalid charge count (n_charges = 0) in adduct '%s'. %s",
+      adduct_string,
+      "Cannot calculate neutral mass."
+    )
+  }
+  FALSE
 }
 
 #' @noRd
@@ -211,35 +192,52 @@ calculate_mass_of_m <- function(
 ) {
   vapply(
     adducts,
-    function(a) {
-      p <- if (is.character(a) && length(a) == 1L && !is.na(a) && nzchar(a)) {
-        if (isTRUE(suppress_warn)) {
-          .with_quiet_adduct_parse(parse_adduct(a))
-        } else {
-          parse_adduct(a)
-        }
-      } else {
-        NULL
-      }
-      if (
-        is.null(p) ||
-          all(p == 0L) ||
-          (require_mer && p[["n_mer"]] == 0L) ||
-          p[["n_charges"]] == 0L
-      ) {
-        c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
-      } else {
-        c(
-          as.numeric(p[["n_charges"]]),
-          as.numeric(p[["n_mer"]]),
-          as.numeric(p[["n_iso"]]) * ISOTOPE_MASS_SHIFT_DALTONS,
-          as.numeric(p[["los_add_clu"]]),
-          as.numeric(p[["n_charges"]] * (p[["charge"]] %||% 0)) * electron_mass
-        )
-      }
-    },
-    numeric(5L)
+    .adduct_batch_row,
+    numeric(5L),
+    electron_mass = electron_mass,
+    require_mer = require_mer,
+    suppress_warn = suppress_warn
   )
+}
+
+#' Coefficient column of .parse_adduct_batch_matrix() for one adduct
+#'
+#' Rows: n_charges, n_mer, isotope shift, modification mass, signed electron
+#' correction. All NA when the adduct cannot be used.
+#' @noRd
+.adduct_batch_row <- function(a, electron_mass, require_mer, suppress_warn) {
+  p <- .parse_batch_adduct(a, suppress_warn)
+  if (.is_unusable_batch_parse(p, require_mer)) {
+    return(c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_))
+  }
+  c(
+    as.numeric(p[["n_charges"]]),
+    as.numeric(p[["n_mer"]]),
+    as.numeric(p[["n_iso"]]) * ISOTOPE_MASS_SHIFT_DALTONS,
+    as.numeric(p[["los_add_clu"]]),
+    as.numeric(p[["n_charges"]] * (p[["charge"]] %||% 0)) * electron_mass
+  )
+}
+
+#' Parse one batch adduct, optionally quietly; NULL for non-string input
+#' @noRd
+.parse_batch_adduct <- function(a, suppress_warn) {
+  if (!.is_nonempty_scalar_string(a)) {
+    return(NULL)
+  }
+  if (isTRUE(suppress_warn)) {
+    return(.with_quiet_adduct_parse(parse_adduct(a)))
+  }
+  parse_adduct(a)
+}
+
+#' TRUE when a batch parse result cannot produce a coefficient column
+#' @noRd
+.is_unusable_batch_parse <- function(p, require_mer) {
+  is.null(p) ||
+    all(p == 0L) ||
+    (require_mer && p[["n_mer"]] == 0L) ||
+    p[["n_charges"]] == 0L
 }
 
 #' @title Batch-calculate neutral mass from adduct + m/z vectors
