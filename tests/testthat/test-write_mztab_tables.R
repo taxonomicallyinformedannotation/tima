@@ -349,3 +349,126 @@ test_that(".mztab_build_sml falls back to name+formula exact mass lookup and .mz
     c("ms_run[1]:index=42", "ms_run[1]:index=1")
   )
 })
+
+## Stage helpers ----
+
+test_that(".mztab_safe_scalar fills absent columns and normalizes present ones", {
+  safe_scalar <- get(".mztab_safe_scalar", envir = ns)
+  expect_identical(safe_scalar(NULL, n = 3L), rep("null", 3L))
+  expect_identical(safe_scalar(character(0), n = 2L), c("null", "null"))
+  expect_identical(safe_scalar(c("a", NA, ""), n = 99L), c("a", "null", "null"))
+  expect_identical(safe_scalar(c(1.5, NA), n = 2L), c("1.5", "null"))
+})
+
+test_that(".mztab_sme_annotated_rows keeps rows with an annotation signal", {
+  annotated_rows <- get(".mztab_sme_annotated_rows", envir = ns)
+  ann <- data.frame(
+    feature_id = c("F1", "F2", "F3"),
+    candidate_structure_name = c("A", "NA", ""),
+    score_final = c(NA, NA, 0.4),
+    stringsAsFactors = FALSE
+  )
+  out <- annotated_rows(ann)
+  expect_identical(out$feature_id, c("F1", "F3"))
+
+  all_kept <- annotated_rows(ann[c(1L, 3L), ])
+  expect_identical(all_kept, ann[c(1L, 3L), ])
+
+  none <- data.frame(
+    feature_id = c("F1", "F2"),
+    candidate_adduct = c("null", NA),
+    stringsAsFactors = FALSE
+  )
+  expect_null(annotated_rows(none))
+  expect_null(annotated_rows(data.frame(feature_id = "F1")))
+})
+
+test_that(".mztab_sme_theoretical_mz computes m/z only for valid mass-adduct pairs", {
+  theoretical_mz <- get(".mztab_sme_theoretical_mz", envir = ns)
+  # [M+H]+ of 100: 100 + 1.007276 (proton) = 101.007276
+  out <- theoretical_mz(
+    exact_mass_raw = c(100, 100, NA, 0, 100),
+    adduct_raw = c("[M+H]+", "[M+H]+", "[M+H]+", "[M+H]+", "null")
+  )
+  expect_identical(out, c("101.007276", "101.007276", "null", "null", "null"))
+  expect_identical(theoretical_mz(numeric(0), character(0)), character(0))
+})
+
+test_that(".mztab_sme_ms_level maps only the TIMA MS1 library to ms level 1", {
+  ms_level <- get(".mztab_sme_ms_level", envir = ns)
+  expect_identical(
+    ms_level(c("TIMA MS1", "MS1QuantDB", "tima ms1", "null")),
+    c(
+      "[MS, MS:1000511, ms level, 1]",
+      "[MS, MS:1000511, ms level, 2]",
+      "[MS, MS:1000511, ms level, 1]",
+      "[MS, MS:1000511, ms level, 2]"
+    )
+  )
+  # ifelse() on zero-length input yields logical(0); callers never pass it.
+  expect_length(ms_level(character(0)), 0L)
+})
+
+test_that(".mztab_sme_identifiers prefixes InChIKeys or resolves via xrefs", {
+  identifiers <- get(".mztab_sme_identifiers", envir = ns)
+  no_xrefs <- identifiers(
+    inchikey_col = c("AAAA", "null", "CHEBI:1"),
+    uri_col = c("u1", "null", "null"),
+    xrefs_index = NULL
+  )
+  expect_identical(
+    no_xrefs$database_identifier,
+    c("IK:AAAA", "null", "CHEBI:1")
+  )
+  expect_identical(no_xrefs$uri, c("u1", "null", "null"))
+
+  # Non-empty index without a hit: identifiers become "null", URIs keep
+  # their own value and "null" URIs take the (null) xref URI.
+  unmatched <- identifiers(
+    inchikey_col = c("AAAA", "BBBB"),
+    uri_col = c("null", "u2"),
+    xrefs_index = list(ZZZZ = data.frame())
+  )
+  expect_identical(unmatched$database_identifier, c("null", "null"))
+  expect_identical(unmatched$uri, c("null", "u2"))
+})
+
+test_that(".mztab_sme_evidence_input_id maps features to SMF_IDs", {
+  evidence_input_id <- get(".mztab_sme_evidence_input_id", envir = ns)
+  smf <- data.frame(SMF_ID = c("1", "2"), feature_id = c("F1", "F2"))
+  expect_identical(
+    evidence_input_id(c("F2", "F9", "F1"), smf),
+    c("2", "null", "1")
+  )
+  expect_identical(evidence_input_id(character(0), smf), character(0))
+})
+
+test_that(".mztab_sme_append_extra_cols appends unconsumed columns as opt_", {
+  append_extra <- get(".mztab_sme_append_extra_cols", envir = ns)
+  sme <- data.frame(SME_ID = 1:2, rank = c("1", "2"))
+  ann <- data.frame(
+    feature_id = c("F1", "F1"),
+    feature_rt = c("1", "1"),
+    candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
+    "My Note" = c("x", NA),
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+  )
+  out <- append_extra(sme, ann, xrefs_index = NULL)
+  expect_identical(colnames(out), c("SME_ID", "rank", "opt_global_my_note"))
+  expect_identical(out$opt_global_my_note, c("x", "null"))
+
+  with_xrefs <- append_extra(sme, ann, xrefs_index = list(IK1 = NULL))
+  expect_identical(
+    colnames(with_xrefs),
+    c(
+      "SME_ID",
+      "rank",
+      "opt_global_candidate_structure_inchikey_connectivity_layer",
+      "opt_global_my_note"
+    )
+  )
+
+  nothing_extra <- append_extra(sme, ann[, 1:2], xrefs_index = NULL)
+  expect_identical(nothing_extra, sme)
+})
