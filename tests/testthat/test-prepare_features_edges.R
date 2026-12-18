@@ -474,3 +474,133 @@ test_that("prepare_features_edges merges shared (source, target) edges and retai
     )
   )
 })
+
+## Stage helpers ----
+
+test_that(".prepare_features_edges_check_input requires ms1 and spectral", {
+  expect_null(
+    .prepare_features_edges_check_input(list(ms1 = "a", spectral = "b"))
+  )
+  expect_error(
+    .prepare_features_edges_check_input(list("a", "b")),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .prepare_features_edges_check_input(list(ms1 = "a")),
+    regexp = "input must contain 'ms1' and 'spectral' elements"
+  )
+})
+
+test_that(".prepare_features_edges_check_files lists missing files", {
+  tmp <- withr::local_tempfile(fileext = ".tsv")
+  writeLines("a", tmp)
+  expect_null(.prepare_features_edges_check_files(list(ms1 = tmp)))
+  expect_error(
+    .prepare_features_edges_check_files(
+      list(ms1 = tmp, spectral = "does_not_exist.tsv")
+    ),
+    regexp = "does_not_exist.tsv",
+    class = "tima_validation_error"
+  )
+})
+
+test_that(".prepare_features_edges_load reads character tables", {
+  tmp_ms1 <- withr::local_tempfile(fileext = ".tsv")
+  tmp_ms2 <- withr::local_tempfile(fileext = ".tsv")
+  writeLines("ID1\tID2\n1\t2", tmp_ms1)
+  writeLines("ID1\tID2\n3\t4\n5\t", tmp_ms2)
+  res <- .prepare_features_edges_load(list(ms1 = tmp_ms1, spectral = tmp_ms2))
+  expect_identical(names(res), c("ms1", "spectral"))
+  expect_identical(res$ms1$ID1, "1")
+  expect_identical(res$spectral$ID2, c("4", NA))
+})
+
+test_that(".prepare_features_edges_standardize_spectral maps legacy columns", {
+  dt <- tidytable::tidytable(score = c("0.5", "1"), matched_peaks = c("3", "4"))
+  res <- .prepare_features_edges_standardize_spectral(dt)
+  expect_identical(res$candidate_score_similarity, c(0.5, 1))
+  expect_identical(res$candidate_count_similarity_peaks_matched, c(3L, 4L))
+
+  kept <- tidytable::tidytable(score = "0.5", candidate_score_similarity = 9)
+  res2 <- .prepare_features_edges_standardize_spectral(kept)
+  expect_identical(res2$candidate_score_similarity, 9)
+  expect_false("candidate_count_similarity_peaks_matched" %in% names(res2))
+})
+
+test_that(".prepare_features_edges_drop_legacy removes score columns", {
+  dt <- tidytable::tidytable(a = 1, score = 2, matched_peaks = 3)
+  expect_identical(names(.prepare_features_edges_drop_legacy(dt)), "a")
+  dt0 <- tidytable::tidytable(a = 1)
+  expect_identical(.prepare_features_edges_drop_legacy(dt0), dt0)
+})
+
+test_that(".prepare_features_edges_entropy keeps distinct entropy rows", {
+  ms2 <- tidytable::tidytable(
+    ID1 = c("A", "A", "B"),
+    ID2 = c("X", "Y", "Z"),
+    feature_spectrum_entropy = c("0.1", "0.1", "0.2")
+  )
+  res <- .prepare_features_edges_entropy(
+    ms2,
+    c("ID1", "feature_spectrum_entropy"),
+    "ID1"
+  )
+  expect_identical(nrow(res), 2L)
+  expect_identical(res$feature_spectrum_entropy, c("0.1", "0.2"))
+  expect_identical(
+    nrow(.prepare_features_edges_entropy(ms2, character(0), "ID1")),
+    0L
+  )
+})
+
+test_that(".prepare_features_edges_merge_entropy attaches entropy by key", {
+  ms1 <- tidytable::tidytable(ID1 = c("A", "C"), ID2 = c("B", "D"))
+  ent <- tidytable::tidytable(
+    ID1 = c("A", "E"),
+    feature_spectrum_entropy = c("0.1", "0.5")
+  )
+  cols <- c("ID1", "feature_spectrum_entropy")
+  res <- .prepare_features_edges_merge_entropy(ms1, ent, cols, "ID1")
+  expect_identical(as.character(res$ID1), c("A", "C", "E"))
+  expect_identical(res$feature_spectrum_entropy, c("0.1", NA, "0.5"))
+  # ms1 is not modified by reference
+  expect_identical(names(ms1), c("ID1", "ID2"))
+
+  empty <- .prepare_features_edges_merge_entropy(
+    ms1,
+    tidytable::tidytable(),
+    character(0),
+    "ID1"
+  )
+  expect_identical(empty, ms1)
+})
+
+test_that(".prepare_features_edges_merge_spectral fills matched rows", {
+  step2 <- tidytable::tidytable(ID1 = c("A", "C"), ID2 = c("B", "D"))
+  ms2 <- tidytable::tidytable(
+    ID1 = c("A", "E"),
+    ID2 = c("B", "F"),
+    Cosine = c("0.9", "0.8")
+  )
+  res <- .prepare_features_edges_merge_spectral(step2, ms2)
+  expect_identical(as.character(res$ID1), c("A", "C", "E"))
+  expect_identical(res$Cosine, c("0.9", NA, "0.8"))
+
+  none <- .prepare_features_edges_merge_spectral(
+    tidytable::tidytable(ID1 = character(0), ID2 = character(0)),
+    ms2
+  )
+  expect_identical(nrow(none), 2L)
+})
+
+test_that(".prepare_features_edges_finalize renames, fills and dedups", {
+  dt <- data.table::data.table(
+    ID1 = c("A", "A", "B"),
+    ID2 = c("X", "X", NA),
+    score = c("1", "1", "2")
+  )
+  res <- .prepare_features_edges_finalize(dt, "ID1", "ID2")
+  expect_identical(names(res), c("feature_source", "feature_target"))
+  expect_identical(res$feature_source, c("A", "B"))
+  expect_identical(res$feature_target, c("X", "B"))
+})
