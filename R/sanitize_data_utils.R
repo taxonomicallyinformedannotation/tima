@@ -322,28 +322,123 @@ sanitize_metadata <- function(
   filename_col = "filename",
   organism_col = "organism"
 ) {
-  issues <- character(0)
-  n_samples <- 0L
-  n_with_organism <- 0L
-  filenames_match <- NA
-  n_matched <- 0L
-  n_unmatched <- 0L
-  unmatched_files <- character(0)
-
   if (!file.exists(metadata_file)) {
-    return(list(
-      valid = FALSE,
-      n_samples = 0L,
-      n_with_organism = 0L,
-      filenames_match = FALSE,
-      n_matched = 0L,
-      n_unmatched = 0L,
-      unmatched_files = character(0),
+    return(.sanitize_metadata_result(
       issues = paste0("Metadata file not found: ", metadata_file)
     ))
   }
 
   # Read metadata
+  metadata_result <- .sanitize_metadata_read(metadata_file)
+  metadata <- metadata_result$data
+  issues <- metadata_result$issues
+
+  n_samples <- nrow(metadata)
+
+  # If we couldn't read the file, return early
+  if (n_samples == 0L && length(issues) > 0L) {
+    return(.sanitize_metadata_result(issues = issues))
+  }
+
+  meta_cols <- names(metadata)
+
+  # Check for filename column (try common variants)
+  possible_filename_cols <- c(
+    filename_col,
+    "file",
+    "sample",
+    "sample_id",
+    "sampleID"
+  )
+  filename_col_actual <- .sanitize_metadata_first_col(
+    candidates = possible_filename_cols,
+    cols = meta_cols
+  )
+
+  if (is.null(filename_col_actual)) {
+    issues <- c(
+      issues,
+      sprintf(
+        "Filename column not found (tried: %s)",
+        paste(possible_filename_cols, collapse = ", ")
+      )
+    )
+  }
+
+  # Check organism information
+  organism_result <- .sanitize_metadata_organism(
+    metadata = metadata,
+    organism_col = organism_col,
+    n_samples = n_samples
+  )
+  issues <- c(issues, organism_result$issues)
+
+  # If features file provided, check filename consistency
+  features_result <- list(
+    filenames_match = NA,
+    n_matched = 0L,
+    n_unmatched = 0L,
+    unmatched_files = character(0),
+    issues = character(0)
+  )
+  if (
+    !is.null(features_file) &&
+      file.exists(features_file) &&
+      !is.null(filename_col_actual)
+  ) {
+    features_result <- .sanitize_metadata_features(
+      metadata = metadata,
+      features_file = features_file,
+      filename_col_actual = filename_col_actual
+    )
+  }
+  issues <- c(issues, features_result$issues)
+
+  .sanitize_metadata_result(
+    issues = issues,
+    n_samples = n_samples,
+    n_with_organism = organism_result$n_with_organism,
+    filenames_match = features_result$filenames_match,
+    n_matched = features_result$n_matched,
+    n_unmatched = features_result$n_unmatched,
+    unmatched_files = features_result$unmatched_files
+  )
+}
+
+#' Assemble the sanitize_metadata result list
+#'
+#' @description Builds the result list; `valid` is TRUE when no issues were
+#'     found. Defaults describe an early failure.
+#'
+#' @noRd
+.sanitize_metadata_result <- function(
+  issues,
+  n_samples = 0L,
+  n_with_organism = 0L,
+  filenames_match = FALSE,
+  n_matched = 0L,
+  n_unmatched = 0L,
+  unmatched_files = character(0)
+) {
+  list(
+    valid = length(issues) == 0L,
+    n_samples = n_samples,
+    n_with_organism = n_with_organism,
+    filenames_match = filenames_match,
+    n_matched = n_matched,
+    n_unmatched = n_unmatched,
+    unmatched_files = unmatched_files,
+    issues = issues
+  )
+}
+
+#' Read the metadata file for sanitize_metadata
+#'
+#' @description Reads all columns as character. On error, returns an empty
+#'     table and the read failure as an issue.
+#'
+#' @noRd
+.sanitize_metadata_read <- function(metadata_file) {
   metadata_result <- tryCatch(
     {
       list(
@@ -360,58 +455,38 @@ sanitize_metadata <- function(
       list(data = tidytable::tidytable(), error = conditionMessage(e))
     }
   )
-  metadata <- metadata_result$data
+  issues <- character(0)
   if (!is.null(metadata_result$error)) {
-    issues <- c(
-      issues,
-      paste0("Failed to read metadata: ", metadata_result$error)
-    )
+    issues <- paste0("Failed to read metadata: ", metadata_result$error)
   }
+  list(data = metadata_result$data, issues = issues)
+}
 
-  n_samples <- nrow(metadata)
-
-  # If we couldn't read the file, return early
-  if (n_samples == 0L && length(issues) > 0L) {
-    return(list(
-      valid = FALSE,
-      n_samples = 0L,
-      n_with_organism = 0L,
-      filenames_match = FALSE,
-      n_matched = 0L,
-      n_unmatched = 0L,
-      unmatched_files = character(0),
-      issues = issues
-    ))
-  }
-
-  meta_cols <- names(metadata)
-
-  # Check for filename column (try common variants)
-  possible_filename_cols <- c(
-    filename_col,
-    "file",
-    "sample",
-    "sample_id",
-    "sampleID"
-  )
-  filename_matches <- possible_filename_cols[
-    possible_filename_cols %in% meta_cols
-  ]
-  filename_col_actual <- if (length(filename_matches) > 0L) {
-    filename_matches[[1L]]
+#' Pick the first candidate column present in a table
+#'
+#' @description Returns the first element of `candidates` found in `cols`,
+#'     or NULL when none is present.
+#'
+#' @noRd
+.sanitize_metadata_first_col <- function(candidates, cols) {
+  matches <- candidates[candidates %in% cols]
+  if (length(matches) > 0L) {
+    matches[[1L]]
   } else {
     NULL
   }
+}
 
-  if (is.null(filename_col_actual)) {
-    issues <- c(
-      issues,
-      sprintf(
-        "Filename column not found (tried: %s)",
-        paste(possible_filename_cols, collapse = ", ")
-      )
-    )
-  }
+#' Check organism information in metadata
+#'
+#' @description Looks up the organism column (provided name first, then
+#'     common variants), counts samples with a non-empty organism and logs or
+#'     flags missing information.
+#'
+#' @noRd
+.sanitize_metadata_organism <- function(metadata, organism_col, n_samples) {
+  issues <- character(0)
+  n_with_organism <- 0L
 
   # Check for organism column (try common variants, starting with the provided
   # one)
@@ -424,14 +499,10 @@ sanitize_metadata <- function(
     "taxon",
     "taxonomy"
   ))
-  organism_matches <- possible_organism_cols[
-    possible_organism_cols %in% meta_cols
-  ]
-  organism_col_actual <- if (length(organism_matches) > 0L) {
-    organism_matches[[1L]]
-  } else {
-    NULL
-  }
+  organism_col_actual <- .sanitize_metadata_first_col(
+    candidates = possible_organism_cols,
+    cols = names(metadata)
+  )
 
   if (is.null(organism_col_actual)) {
     # Organism column not required, just note it
@@ -447,12 +518,9 @@ sanitize_metadata <- function(
     )
 
     if (n_with_organism == 0L) {
-      issues <- c(
-        issues,
-        sprintf(
-          "No organism information in column '%s' (all values empty or NA)",
-          organism_col_actual
-        )
+      issues <- sprintf(
+        "No organism information in column '%s' (all values empty or NA)",
+        organism_col_actual
       )
     } else if (n_with_organism < n_samples) {
       log_debug(
@@ -464,124 +532,173 @@ sanitize_metadata <- function(
     }
   }
 
-  # If features file provided, check filename consistency
-  if (
-    !is.null(features_file) &&
-      file.exists(features_file) &&
-      !is.null(filename_col_actual)
-  ) {
-    features_error <- tryCatch(
-      {
-        features <- safe_fread(
-          file = features_file,
-          file_type = "features table",
-          nrows = 0L
-        )
+  list(n_with_organism = n_with_organism, issues = issues)
+}
 
-        feature_cols <- names(features)
+#' Check metadata filenames against the features table columns
+#'
+#' @description Reads the features header, matches metadata filenames
+#'     (without extension) to its columns and reports the outcome. A read or
+#'     matching failure becomes an issue.
+#'
+#' @noRd
+.sanitize_metadata_features <- function(
+  metadata,
+  features_file,
+  filename_col_actual
+) {
+  filenames_match <- NA
+  n_matched <- 0L
+  n_unmatched <- 0L
+  unmatched_files <- character(0)
+  issues <- character(0)
 
-        metadata_filenames <- unique(metadata[[filename_col_actual]])
-        metadata_filenames <- metadata_filenames[!is.na(metadata_filenames)]
-        metadata_filenames <- as.character(metadata_filenames)
-
-        # Remove file extensions from metadata filenames for matching
-        metadata_basenames <- gsub("\\.[^.]*$", "", metadata_filenames)
-
-        # Check if metadata filenames (without extension) are PART OF feature
-        # column names; fast-path common stripped sample column patterns first
-        stripped_cols <- sub(
-          "(\\.mzML|\\.mzXML|\\.raw)?([ :_-]*(Peak area|Peak height|area|height))?$",
-          "",
-          sub("^(quant_|datafile:)", "", feature_cols, ignore.case = TRUE),
-          ignore.case = TRUE
-        )
-        basename_found <- !is.na(
-          fastmatch::fmatch(metadata_basenames, stripped_cols)
-        )
-        if (!all(basename_found)) {
-          rem_idx <- which(!basename_found)
-          basename_found[rem_idx] <- vapply(
-            X = metadata_basenames[rem_idx],
-            FUN = function(basename) {
-              any(grepl(basename, feature_cols, fixed = TRUE))
-            },
-            FUN.VALUE = logical(1L)
-          )
-        }
-
-        matched_files <- metadata_basenames[basename_found]
-        missing_files <- metadata_basenames[!basename_found]
-
-        n_matched <- length(matched_files)
-        n_unmatched <- length(missing_files)
-        unmatched_files <- missing_files
-
-        if (n_matched == 0L && length(metadata_basenames) > 0L) {
-          # ERROR: None matched
-          issues <- c(
-            issues,
-            sprintf(
-              paste(
-                "No metadata filenames (without extension)",
-                "found in features columns",
-                "(checked %d filenames)"
-              ),
-              length(metadata_basenames)
-            )
-          )
-          filenames_match <- FALSE
-        } else if (length(missing_files) > 0L) {
-          # WARNING: Some matched, some didn't
-          log_warn(
-            "Metadata filenames not found in features columns: %d/%d missing",
-            length(missing_files),
-            length(metadata_basenames)
-          )
-          if (length(missing_files) <= 5L) {
-            log_warn("  Missing: %s", paste(missing_files, collapse = ", "))
-          } else {
-            log_warn(
-              "  Missing: %s, ... and %d more",
-              paste(utils::head(missing_files, 5), collapse = ", "),
-              length(missing_files) - 5L
-            )
-          }
-          filenames_match <- TRUE # Still valid, just a warning
-        } else if (length(metadata_basenames) > 0L) {
-          filenames_match <- TRUE
-          log_debug(
-            paste(
-              "All %d metadata filenames",
-              "(without extension) found in features columns"
-            ),
-            n_matched
-          )
-        }
-
-        NULL
-      },
-      error = function(e) {
-        conditionMessage(e)
-      }
-    )
-    if (!is.null(features_error)) {
-      issues <- c(
-        issues,
-        paste0("Failed to read features file: ", features_error)
+  features_error <- tryCatch(
+    {
+      features <- safe_fread(
+        file = features_file,
+        file_type = "features table",
+        nrows = 0L
       )
+
+      feature_cols <- names(features)
+
+      metadata_filenames <- unique(metadata[[filename_col_actual]])
+      metadata_filenames <- metadata_filenames[!is.na(metadata_filenames)]
+      metadata_filenames <- as.character(metadata_filenames)
+
+      # Remove file extensions from metadata filenames for matching
+      metadata_basenames <- gsub("\\.[^.]*$", "", metadata_filenames)
+
+      basename_found <- .sanitize_metadata_match_basenames(
+        metadata_basenames = metadata_basenames,
+        feature_cols = feature_cols
+      )
+
+      matched_files <- metadata_basenames[basename_found]
+      missing_files <- metadata_basenames[!basename_found]
+
+      n_matched <- length(matched_files)
+      n_unmatched <- length(missing_files)
+      unmatched_files <- missing_files
+
+      report <- .sanitize_metadata_report_matches(
+        missing_files = missing_files,
+        n_basenames = length(metadata_basenames),
+        n_matched = n_matched
+      )
+      issues <- report$issues
+      filenames_match <- report$filenames_match
+
+      NULL
+    },
+    error = function(e) {
+      conditionMessage(e)
     }
+  )
+  if (!is.null(features_error)) {
+    issues <- c(
+      issues,
+      paste0("Failed to read features file: ", features_error)
+    )
   }
 
   list(
-    valid = length(issues) == 0L,
-    n_samples = n_samples,
-    n_with_organism = n_with_organism,
     filenames_match = filenames_match,
     n_matched = n_matched,
     n_unmatched = n_unmatched,
     unmatched_files = unmatched_files,
     issues = issues
   )
+}
+
+#' Find which metadata basenames appear in the feature columns
+#'
+#' @description Fast path: exact match against feature columns stripped of
+#'     common prefixes and suffixes. Remaining basenames are then searched as
+#'     fixed substrings of the raw column names.
+#'
+#' @noRd
+.sanitize_metadata_match_basenames <- function(
+  metadata_basenames,
+  feature_cols
+) {
+  # Check if metadata filenames (without extension) are PART OF feature
+  # column names; fast-path common stripped sample column patterns first
+  stripped_cols <- sub(
+    "(\\.mzML|\\.mzXML|\\.raw)?([ :_-]*(Peak area|Peak height|area|height))?$",
+    "",
+    sub("^(quant_|datafile:)", "", feature_cols, ignore.case = TRUE),
+    ignore.case = TRUE
+  )
+  basename_found <- !is.na(
+    fastmatch::fmatch(metadata_basenames, stripped_cols)
+  )
+  if (!all(basename_found)) {
+    rem_idx <- which(!basename_found)
+    basename_found[rem_idx] <- vapply(
+      X = metadata_basenames[rem_idx],
+      FUN = function(basename) {
+        any(grepl(basename, feature_cols, fixed = TRUE))
+      },
+      FUN.VALUE = logical(1L)
+    )
+  }
+  basename_found
+}
+
+#' Report the outcome of the filename matching
+#'
+#' @description No match is an issue; partial matches are logged as
+#'     warnings; a full match is logged at debug level.
+#'
+#' @noRd
+.sanitize_metadata_report_matches <- function(
+  missing_files,
+  n_basenames,
+  n_matched
+) {
+  issues <- character(0)
+  filenames_match <- NA
+  if (n_matched == 0L && n_basenames > 0L) {
+    # ERROR: None matched
+    issues <- sprintf(
+      paste(
+        "No metadata filenames (without extension)",
+        "found in features columns",
+        "(checked %d filenames)"
+      ),
+      n_basenames
+    )
+    filenames_match <- FALSE
+  } else if (length(missing_files) > 0L) {
+    # WARNING: Some matched, some didn't
+    log_warn(
+      "Metadata filenames not found in features columns: %d/%d missing",
+      length(missing_files),
+      n_basenames
+    )
+    if (length(missing_files) <= 5L) {
+      log_warn("  Missing: %s", paste(missing_files, collapse = ", "))
+    } else {
+      log_warn(
+        "  Missing: %s, ... and %d more",
+        paste(utils::head(missing_files, 5), collapse = ", "),
+        length(missing_files) - 5L
+      )
+    }
+    filenames_match <- TRUE # Still valid, just a warning
+  } else if (n_basenames > 0L) {
+    filenames_match <- TRUE
+    log_debug(
+      paste(
+        "All %d metadata filenames",
+        "(without extension) found in features columns"
+      ),
+      n_matched
+    )
+  }
+  list(filenames_match = filenames_match, issues = issues)
 }
 
 #' Sanitize and Validate SIRIUS Output
