@@ -864,3 +864,78 @@ test_that("change_params_small resets non-list or NULL spectral and mztab contai
   expect_null(cleared$files$annotations$raw$spectral$mzmine)
   expect_null(cleared$files$mztab$raw)
 })
+
+## Working-directory contract ----
+
+expect_same_dir <- function(actual, expected) {
+  expect_identical(normalizePath(actual), normalizePath(expected))
+}
+
+test_that("change_params_small restores the working directory with an explicit cache_dir", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  tmpdir <- make_small_cache_dir()
+  change_params_small(ms_pol = "pos", cache_dir = tmpdir)
+  expect_same_dir(getwd(), start)
+})
+
+test_that("change_params_small restores the working directory after entering the default cache", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  tmp <- withr::local_tempdir()
+  entered <- new.env(parent = emptyenv())
+  captured <- setup_go_to_cache_mocks(
+    tmp = tmp,
+    prepare_params = list(files = list()),
+    go_to_cache_fn = function() {
+      entered$wd <- tmp
+      setwd(tmp)
+      invisible(tmp)
+    }
+  )
+  change_params_small(fil_pat = "job")
+  expect_identical(entered$wd, tmp)
+  expect_identical(captured$yaml$files$pattern, "job")
+  expect_same_dir(getwd(), start)
+})
+
+test_that("change_params_small restores the working directory when it errors", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  tmpdir <- make_small_cache_dir()
+  expect_error(
+    change_params_small(
+      fil_fea_raw = "nonexistent_features.csv",
+      cache_dir = tmpdir
+    ),
+    "Features file does not exist"
+  )
+  expect_same_dir(getwd(), start)
+})
+
+test_that("change_params_small resolves relative input paths against the cache", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  tmpdir <- make_small_cache_dir()
+  writeLines("a\n1", file.path(tmpdir, "only_in_cache.csv"))
+  expect_no_error(change_params_small(
+    fil_fea_raw = "only_in_cache.csv",
+    cache_dir = tmpdir
+  ))
+  expect_true(file.exists(file.path(tmpdir, "data/source/only_in_cache.csv")))
+  expect_same_dir(getwd(), start)
+})
+
+test_that("nested change_params_small calls each restore their own caller directory", {
+  outer <- withr::local_tempdir()
+  inner <- withr::local_tempdir()
+  withr::local_dir(outer)
+  tmpdir <- make_small_cache_dir()
+  change_params_small(ms_pol = "neg", cache_dir = tmpdir)
+  expect_same_dir(getwd(), outer)
+  withr::with_dir(inner, {
+    change_params_small(ms_pol = "pos", cache_dir = tmpdir)
+    expect_same_dir(getwd(), inner)
+  })
+  expect_same_dir(getwd(), outer)
+})

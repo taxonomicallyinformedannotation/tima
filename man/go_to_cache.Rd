@@ -13,7 +13,7 @@ Created in user's home directory. Must be non-empty.}
 }
 \value{
 Path to cache directory (invisibly). Changes working directory
-as side effect.
+as side effect, and does not restore it.
 }
 \description{
 Creates and navigates to a cache directory in the user's home
@@ -31,6 +31,18 @@ The function:
 
 Cache directory persists across R sessions until explicitly deleted.
 }
+\section{Working-directory contract}{
+
+\code{go_to_cache()} is the one exported function whose purpose is to move the
+R session into the cache, and the session stays there after it returns.
+The pipeline entry points \code{\link[=run_tima]{run_tima()}} and \code{\link[=run_app]{run_app()}} also move into the
+cache on purpose, because the \code{targets} pipeline runs from it. Every other
+exported function that needs the cache, such as \code{\link[=change_params_small]{change_params_small()}} and
+\code{\link[=get_example_files]{get_example_files()}}, works inside it and restores the caller's working
+directory when it returns, also on error. Call \code{go_to_cache()} first when
+later code uses paths relative to the cache.
+}
+
 \examples{
 \dontrun{
 # Default cache (~/.tima)

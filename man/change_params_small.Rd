@@ -67,6 +67,14 @@ This function:
 \item Handles NA values properly for YAML null representation
 }
 }
+\section{Working directory}{
+
+The function works inside the cache (\code{cache_dir}, or the default cache
+entered through \code{\link[=go_to_cache]{go_to_cache()}}), so relative file paths resolve against
+the cache. It restores the caller's working directory when it returns,
+also on error. See \code{\link[=go_to_cache]{go_to_cache()}} for the contract.
+}
+
 \examples{
 \dontrun{
 # Setup complete workflow parameters

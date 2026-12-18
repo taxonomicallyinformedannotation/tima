@@ -16,6 +16,12 @@
 #' @param in_cache Logical whether to store files in the cache directory
 #'     (default: TRUE)
 #'
+#' @section Working directory:
+#' With `in_cache = TRUE`, files are downloaded inside the cache and the
+#' caller's working directory is restored when the function returns, also on
+#' error. Call [go_to_cache()] afterwards to work with the downloaded files
+#' through relative paths. See [go_to_cache()] for the contract.
+#'
 #' @return NULL (invisibly). Downloads files as a side effect.
 #'
 #' @family data-retrieval
@@ -79,6 +85,10 @@ get_example_files <- function(
 
   paths <- get_default_paths()
 
+  if (in_cache) {
+    old_wd <- getwd()
+    on.exit(.leave_cache_dir(old_wd), add = TRUE)
+  }
   download_example_files_impl(
     example = example,
     in_cache = in_cache,

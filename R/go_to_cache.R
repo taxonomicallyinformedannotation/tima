@@ -14,6 +14,16 @@
 #'
 #' Cache directory persists across R sessions until explicitly deleted.
 #'
+#' @section Working-directory contract:
+#' `go_to_cache()` is the one exported function whose purpose is to move the
+#' R session into the cache, and the session stays there after it returns.
+#' The pipeline entry points [run_tima()] and [run_app()] also move into the
+#' cache on purpose, because the `targets` pipeline runs from it. Every other
+#' exported function that needs the cache, such as [change_params_small()] and
+#' [get_example_files()], works inside it and restores the caller's working
+#' directory when it returns, also on error. Call `go_to_cache()` first when
+#' later code uses paths relative to the cache.
+#'
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include validations_params.R
@@ -23,7 +33,7 @@
 #'     Created in user's home directory. Must be non-empty.
 #'
 #' @return Path to cache directory (invisibly). Changes working directory
-#'     as side effect.
+#'     as side effect, and does not restore it.
 #'
 #' @family workflow
 #'
@@ -110,4 +120,44 @@ change_to_cache <- function(cache) {
       )
     }
   )
+}
+
+#' Enter a cache directory and return the previous working directory
+#'
+#' @description With `cache_dir = NULL`, enters the default cache through
+#'     [go_to_cache()] (same validation, logs and errors); otherwise calls
+#'     [setwd()] on `cache_dir`. The caller restores the returned directory
+#'     with `on.exit(.leave_cache_dir(old_wd), add = TRUE)`. When entering
+#'     fails, the session has not moved.
+#' @noRd
+.enter_cache_dir <- function(cache_dir = NULL) {
+  old_wd <- getwd()
+  if (is.null(cache_dir)) {
+    go_to_cache()
+  } else {
+    setwd(cache_dir)
+  }
+  old_wd
+}
+
+#' Return to the working directory saved by `.enter_cache_dir()`
+#'
+#' @description Warns instead of failing when the saved directory no longer
+#'     exists, so an exit handler never masks the caller's result or error.
+#' @noRd
+.leave_cache_dir <- function(old_wd) {
+  if (is.null(old_wd)) {
+    return(invisible(NULL))
+  }
+  tryCatch(
+    setwd(old_wd),
+    error = function(e) {
+      log_warn(
+        "Could not restore working directory %s: %s",
+        old_wd,
+        conditionMessage(e)
+      )
+    }
+  )
+  invisible(old_wd)
 }
