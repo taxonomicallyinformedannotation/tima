@@ -132,14 +132,57 @@ prepare_annotations_mztab <- function(
   tabs <- read_mztab_tables(input)
   validate_mztab_tables(tabs, strict = strict)
 
-  src <- if (nrow(tabs$sme) > 0L) {
+  src <- .prepare_annotations_mztab_source(tabs)
+  mapped <- .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src)
+  ann <- .prepare_annotations_mztab_candidates(src = src, mapped = mapped)
+
+  ann <- select_annotations_columns(
+    df = ann,
+    str_stereo = str_stereo,
+    str_met = str_met,
+    str_tax_cla = str_tax_cla,
+    str_tax_npc = str_tax_npc
+  )
+
+  export_output(
+    x = ann,
+    file = output
+  )
+  output
+}
+
+#' Pick the mzTab annotation source table
+#'
+#' @description Returns the SME table when it has rows, else the SML table
+#'     when it has rows, else the SMF table.
+#'
+#' @param tabs List of mzTab tables from [read_mztab_tables()].
+#'
+#' @return The source table.
+#' @noRd
+.prepare_annotations_mztab_source <- function(tabs) {
+  if (nrow(tabs$sme) > 0L) {
     tabs$sme
   } else if (nrow(tabs$sml) > 0L) {
     tabs$sml
   } else {
     tabs$smf
   }
+}
 
+#' Resolve the feature identifier of each mzTab source row
+#'
+#' @description Uses `SML_ID`, else `evidence_input_id`, else `SMF_ID`. SME
+#'     evidence rows are mapped back to SML IDs through `SML$SME_ID_REFS`
+#'     (matched on `SME_ID`) or `SML$SMF_ID_REFS` (matched on
+#'     `evidence_input_id`) when an SML section is present.
+#'
+#' @param tabs List of mzTab tables from [read_mztab_tables()].
+#' @param src Source table from `.prepare_annotations_mztab_source()`.
+#'
+#' @return Character vector of feature identifiers, one per row of `src`.
+#' @noRd
+.prepare_annotations_mztab_feature_ids <- function(tabs, src) {
   id_col <- if ("SML_ID" %in% names(src)) {
     "SML_ID"
   } else if ("evidence_input_id" %in% names(src)) {
@@ -148,110 +191,103 @@ prepare_annotations_mztab <- function(
     "SMF_ID"
   }
 
-  # Map SME evidence rows back to SML IDs when summary rows are present.
-  if (
-    identical(id_col, "evidence_input_id") &&
-      nrow(tabs$sml) > 0L &&
-      "SME_ID_REFS" %in% names(tabs$sml) &&
-      "SME_ID" %in% names(src)
-  ) {
-    s_refs <- as.character(tabs$sml$SME_ID_REFS)
-    s_ids <- as.character(tabs$sml$SML_ID)
-    has_pipe <- !is.na(s_refs) & grepl("|", s_refs, fixed = TRUE)
-    if (!any(has_pipe)) {
-      refs_flat <- s_refs
-      sml_flat <- s_ids
-    } else {
-      refs_split <- strsplit(s_refs, "|", fixed = TRUE)
-      ref_lengths <- lengths(refs_split)
-      refs_flat <- unlist(refs_split, use.names = FALSE)
-      sml_flat <- rep.int(s_ids, ref_lengths)
-    }
-
-    keep <- !is.na(refs_flat) & nzchar(refs_flat) & refs_flat != "null"
-    refs_flat <- refs_flat[keep]
-    sml_flat <- sml_flat[keep]
-
-    if (length(refs_flat) > 0L) {
-      first_ref <- !duplicated(refs_flat)
-      sme_keys <- refs_flat[first_ref]
-      sml_vals <- sml_flat[first_ref]
-      mapped <- sml_vals[fastmatch::fmatch(as.character(src$SME_ID), sme_keys)]
-    } else {
-      mapped <- rep.int(NA_character_, nrow(src))
-    }
-
-    if (anyNA(mapped)) {
-      na_m <- is.na(mapped)
-      fallback <- as.character(src[[id_col]][na_m])
-      bad_fb <- fastmatch::fmatch(
-        fallback,
-        c("", "null", "NA"),
-        nomatch = 0L
-      ) >
-        0L
-      if (any(bad_fb)) {
-        fallback[bad_fb] <- NA_character_
-      }
-      mapped[na_m] <- fallback
-    }
-  } else if (
-    identical(id_col, "evidence_input_id") &&
-      nrow(tabs$sml) > 0L &&
-      "SMF_ID_REFS" %in% names(tabs$sml)
-  ) {
-    smf_refs <- as.character(tabs$sml$SMF_ID_REFS)
-    s_ids <- as.character(tabs$sml$SML_ID)
-    has_pipe <- !is.na(smf_refs) & grepl("|", smf_refs, fixed = TRUE)
-    if (!any(has_pipe)) {
-      refs_flat <- smf_refs
-      sml_flat <- s_ids
-    } else {
-      refs_split <- strsplit(smf_refs, "|", fixed = TRUE)
-      refs_flat <- unlist(refs_split, use.names = FALSE)
-      sml_flat <- rep.int(s_ids, lengths(refs_split))
-    }
-    keep <- !is.na(refs_flat) & nzchar(refs_flat) & refs_flat != "null"
-    refs_flat <- refs_flat[keep]
-    sml_flat <- sml_flat[keep]
-    if (length(refs_flat) > 0L) {
-      first_ref <- !duplicated(refs_flat)
-      smf_keys <- refs_flat[first_ref]
-      sml_vals <- sml_flat[first_ref]
-      mapped <- sml_vals[fastmatch::fmatch(
-        as.character(src$evidence_input_id),
-        smf_keys
-      )]
-    } else {
-      mapped <- rep.int(NA_character_, nrow(src))
-    }
-    if (anyNA(mapped)) {
-      na_m <- is.na(mapped)
-      fallback <- as.character(src[[id_col]][na_m])
-      bad_fb <- fastmatch::fmatch(fallback, c("", "null", "NA"), nomatch = 0L) >
-        0L
-      if (any(bad_fb)) {
-        fallback[bad_fb] <- NA_character_
-      }
-      mapped[na_m] <- fallback
-    }
+  if (!identical(id_col, "evidence_input_id") || nrow(tabs$sml) == 0L) {
+    return(as.character(src[[id_col]]))
+  }
+  if ("SME_ID_REFS" %in% names(tabs$sml) && "SME_ID" %in% names(src)) {
+    refs <- tabs$sml$SME_ID_REFS
+    query <- src$SME_ID
+  } else if ("SMF_ID_REFS" %in% names(tabs$sml)) {
+    refs <- tabs$sml$SMF_ID_REFS
+    query <- src$evidence_input_id
   } else {
-    mapped <- as.character(src[[id_col]])
+    return(as.character(src[[id_col]]))
+  }
+  .prepare_annotations_mztab_map_refs(
+    refs = as.character(refs),
+    sml_ids = as.character(tabs$sml$SML_ID),
+    query = as.character(query),
+    fallback = as.character(src[[id_col]])
+  )
+}
+
+#' Map evidence references back to SML identifiers
+#'
+#' @description Splits pipe-separated `refs` (one entry per SML row), drops
+#'     missing, empty and `"null"` references, keeps the first SML ID per
+#'     reference and looks `query` up in it. Unmapped rows take their
+#'     `fallback` value, with `""`, `"null"` and `"NA"` turned into `NA`.
+#'
+#' @param refs Character vector of reference lists, one per SML row.
+#' @param sml_ids Character vector of SML identifiers, parallel to `refs`.
+#' @param query Character vector of references to look up.
+#' @param fallback Character vector of fallback identifiers, parallel to
+#'     `query`.
+#'
+#' @return Character vector of identifiers, parallel to `query`.
+#' @noRd
+.prepare_annotations_mztab_map_refs <- function(
+  refs,
+  sml_ids,
+  query,
+  fallback
+) {
+  has_pipe <- !is.na(refs) & grepl("|", refs, fixed = TRUE)
+  if (!any(has_pipe)) {
+    refs_flat <- refs
+    sml_flat <- sml_ids
+  } else {
+    refs_split <- strsplit(refs, "|", fixed = TRUE)
+    refs_flat <- unlist(refs_split, use.names = FALSE)
+    sml_flat <- rep.int(sml_ids, lengths(refs_split))
   }
 
-  lib_col <- .mztab_pick_col(
-    src,
-    c("identification_method", "candidate_library")
-  )
+  keep <- !is.na(refs_flat) & nzchar(refs_flat) & refs_flat != "null"
+  refs_flat <- refs_flat[keep]
+  sml_flat <- sml_flat[keep]
 
-  # Spectral similarity is only meaningful for MS2 / spectral-library evidence.
-  # TIMA writes its spectral similarity to id_confidence_measure[4] (present
-  # only for spectral evidence); standard mzTab exposes it via
-  # best_id_confidence_value. MS1 evidence (exact-mass database search) carries
-  # no spectral match, so the similarity is left NA — this also keeps the
-  # downstream ms1_only weighting filter correct. The combined confidence
-  # (id_confidence_measure[1] / best_id_evidence_value / reliability) is NOT a
-  # spectral similarity and must not masquerade as one.
+  if (length(refs_flat) > 0L) {
+    first_ref <- !duplicated(refs_flat)
+    keys <- refs_flat[first_ref]
+    sml_vals <- sml_flat[first_ref]
+    mapped <- sml_vals[fastmatch::fmatch(query, keys)]
+  } else {
+    mapped <- rep.int(NA_character_, length(query))
+  }
+
+  if (anyNA(mapped)) {
+    na_m <- is.na(mapped)
+    fb <- fallback[na_m]
+    bad_fb <- fastmatch::fmatch(fb, c("", "null", "NA"), nomatch = 0L) > 0L
+    if (any(bad_fb)) {
+      fb[bad_fb] <- NA_character_
+    }
+    mapped[na_m] <- fb
+  }
+  mapped
+}
+
+#' Parse the spectral similarity of mzTab source rows
+#'
+#' @description Spectral similarity is only meaningful for MS2 /
+#'     spectral-library evidence.
+#'
+#' @details TIMA writes its spectral similarity to id_confidence_measure[4]
+#'     (present only for spectral evidence); standard mzTab exposes it via
+#'     best_id_confidence_value. MS1 evidence (exact-mass database search)
+#'     carries no spectral match, so the similarity is left NA — this also
+#'     keeps the downstream ms1_only weighting filter correct. The combined
+#'     confidence (id_confidence_measure[1] / best_id_evidence_value /
+#'     reliability) is NOT a spectral similarity and must not masquerade as
+#'     one.
+#'
+#' @param src Source table.
+#' @param lib_col Character vector of identification methods, one per row.
+#'
+#' @return Numeric vector of similarities (`NA` when missing, non-finite or
+#'     MS1 evidence).
+#' @noRd
+.prepare_annotations_mztab_similarity <- function(src, lib_col) {
   spectral_sources <- c(
     "id_confidence_measure[4]",
     "candidate_score_similarity",
@@ -272,6 +308,25 @@ prepare_annotations_mztab <- function(
     is_ms1 <- fastmatch::fmatch(lib_col, ms1_libs, nomatch = 0L) > 0L
     candidate_score_similarity[is_ms1] <- NA_real_
   }
+  candidate_score_similarity
+}
+
+#' Map mzTab source columns onto the TIMA candidate columns
+#'
+#' @param src Source table.
+#' @param mapped Character vector of feature identifiers, one per row.
+#'
+#' @return Annotation table with the TIMA candidate columns.
+#' @noRd
+.prepare_annotations_mztab_candidates <- function(src, mapped) {
+  lib_col <- .mztab_pick_col(
+    src,
+    c("identification_method", "candidate_library")
+  )
+  candidate_score_similarity <- .prepare_annotations_mztab_similarity(
+    src = src,
+    lib_col = lib_col
+  )
 
   cand_lib <- lib_col
   bad_lib <- is.na(cand_lib) | !nzchar(cand_lib)
@@ -281,7 +336,7 @@ prepare_annotations_mztab <- function(
 
   n_r <- nrow(src)
   na_chr <- rep.int(NA_character_, n_r)
-  ann <- tidytable::tidytable(
+  tidytable::tidytable(
     feature_id = mapped,
     candidate_library = cand_lib,
     candidate_structure_name = .mztab_pick_col(
@@ -322,20 +377,6 @@ prepare_annotations_mztab <- function(
     candidate_structure_tax_cla_03cla = na_chr,
     candidate_structure_tax_cla_04dirpar = na_chr
   )
-
-  ann <- select_annotations_columns(
-    df = ann,
-    str_stereo = str_stereo,
-    str_met = str_met,
-    str_tax_cla = str_tax_cla,
-    str_tax_npc = str_tax_npc
-  )
-
-  export_output(
-    x = ann,
-    file = output
-  )
-  output
 }
 
 #' Extract an InChIKey connectivity layer from mzTab database identifiers
