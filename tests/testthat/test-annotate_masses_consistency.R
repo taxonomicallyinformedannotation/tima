@@ -465,3 +465,217 @@ test_that("adduct_to_state_key separates opposite polarities", {
   ))
   expect_match(adduct_to_state_key("[M-H]-"), "^z:-1\\|")
 })
+
+## Stage helpers ----
+
+.eg_test_ix <- function() {
+  # Features A(1), B(2), C(3); states 1..3 all of length 3.
+  # Edge 1: A(state 1) - B(state 2), score 2; edge 2: A(state 3) - C(state 2), score 5.
+  list(
+    f1_chr = c("A", "A"),
+    f2_chr = c("B", "C"),
+    u_f = c("A", "B", "C"),
+    n_f = 3L,
+    n_a = 3L,
+    f1_id = c(1L, 1L),
+    f2_id = c(2L, 3L),
+    a1_id = c(1L, 3L),
+    a2_id = c(2L, 2L),
+    edge_score = c(2, 5),
+    edge_complexity = c(6L, 6L),
+    u_state_nchar = c(3L, 3L, 3L),
+    n_s = 3L,
+    s1_id = c(1L, 3L),
+    s2_id = c(2L, 2L)
+  )
+}
+
+test_that(".enforce_graph_index_edges maps features, adducts and states to IDs", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("A", "A"),
+    adduct = c("[M+H]+", "[M+H]+"),
+    adduct_dest = c("[M+Na]+", "[M+K]+"),
+    feature_id_dest = c("B", "C")
+  )
+  ix <- .enforce_graph_index_edges(df_add)
+  expect_identical(as.vector(ix$u_f), c("A", "B", "C"))
+  expect_identical(ix$n_f, 3L)
+  expect_identical(ix$n_a, 3L)
+  expect_identical(ix$f1_id, c(1L, 1L))
+  expect_identical(ix$f2_id, c(2L, 3L))
+  expect_identical(ix$a1_id, c(1L, 1L))
+  expect_identical(ix$a2_id, c(2L, 3L))
+  # nchar("[M+H]+") + nchar("[M+Na]+") / nchar("[M+K]+")
+  expect_identical(ix$edge_complexity, c(13L, 12L))
+  expect_identical(ix$n_s, 3L)
+  expect_identical(ix$s1_id, c(1L, 1L))
+  expect_identical(ix$s2_id, c(2L, 3L))
+  expect_length(ix$edge_score, 2L)
+
+  # Same adduct on both sides of one edge: one adduct, one state
+  one <- .enforce_graph_index_edges(tidytable::tidytable(
+    feature_id = "A",
+    adduct = "[M+H]+",
+    adduct_dest = "[M+H]+",
+    feature_id_dest = "B"
+  ))
+  expect_identical(one$n_a, 1L)
+  expect_identical(one$n_s, 1L)
+  expect_identical(one$s1_id, one$s2_id)
+})
+
+test_that(".enforce_graph_initial_states sums priors and picks the best state", {
+  init <- .enforce_graph_initial_states(.eg_test_ix())
+  expect_identical(init$np_f_id, c(1L, 1L, 2L, 3L))
+  expect_identical(init$np_s_id, c(1L, 3L, 2L, 2L))
+  expect_identical(init$np_prior, c(2, 5, 2, 5))
+  expect_identical(init$f_rank, c(1L, 2L, 3L))
+  # A takes state 3 (prior 5 > 2)
+  expect_identical(init$assign_state_id, c(3L, 2L, 2L))
+
+  # Equal priors: the shorter state key wins
+  ix <- .eg_test_ix()
+  ix$edge_score <- c(2, 2)
+  ix$u_state_nchar <- c(5L, 3L, 3L)
+  expect_identical(
+    .enforce_graph_initial_states(ix)$assign_state_id,
+    c(3L, 2L, 2L)
+  )
+})
+
+test_that(".enforce_graph_incidence collects candidates and incident edges", {
+  ix <- .eg_test_ix()
+  init <- .enforce_graph_initial_states(ix)
+  inc <- .enforce_graph_incidence(
+    ix,
+    init,
+    is_ambig_f = c(TRUE, FALSE, FALSE),
+    in_ambig_comp = c(1L, 2L),
+    edge_comp_id = c(1L, 1L)
+  )
+  expect_identical(as.vector(inc$multi_nodes), 1L)
+  expect_identical(as.vector(inc$cand_list[[1L]]), c(1L, 3L))
+  expect_equal(inc$prior_list[[1L]], c(0.02, 0.05))
+  expect_null(inc$cand_list[[2L]])
+  expect_identical(unname(inc$inc_nb_list[[1L]]), c(2L, 3L))
+  expect_identical(unname(inc$inc_nbs_list[[1L]]), c(2L, 2L))
+  expect_identical(unname(inc$inc_sc_list[[1L]]), c(2, 5))
+  expect_identical(unname(inc$inc_ck_list[[1L]]), c(1L, 2L))
+})
+
+test_that(".enforce_graph_coordinate_ascent flips to the best supported state", {
+  inc <- list(
+    n_f = 2L,
+    multi_nodes = 1L,
+    cand_list = list(c(1L, 2L), NULL),
+    prior_list = list(c(0.05, 0.02), NULL),
+    inc_nb_list = list(2L),
+    inc_nbs_list = list(2L),
+    inc_sc_list = list(3),
+    inc_ck_list = list(2L)
+  )
+  # Candidate 2 gets 0.02 + 3 (active edge) > 0.05
+  expect_identical(
+    .enforce_graph_coordinate_ascent(inc, c(1L, 2L), c(3L, 3L)),
+    c(2L, 2L)
+  )
+
+  # No active edge (neighbour state mismatch), tied priors: shortest key wins
+  inc$prior_list <- list(c(1, 1), NULL)
+  expect_identical(
+    .enforce_graph_coordinate_ascent(inc, c(1L, 1L), c(5L, 3L)),
+    c(2L, 1L)
+  )
+})
+
+test_that(".enforce_graph_refine_states keeps or refines assignments", {
+  ix <- .eg_test_ix()
+  init <- .enforce_graph_initial_states(ix)
+  comp <- c(A = 1, B = 1, C = 1)
+  expect_identical(
+    .enforce_graph_refine_states(ix, init, comp),
+    c(3L, 2L, 2L)
+  )
+
+  # No ambiguous node: initial assignment returned unchanged
+  ix1 <- ix
+  ix1$f1_id <- 1L
+  ix1$f2_id <- 2L
+  ix1$s1_id <- 1L
+  ix1$s2_id <- 2L
+  ix1$edge_score <- 2
+  init1 <- .enforce_graph_initial_states(ix1)
+  init1$assign_state_id[[3L]] <- 7L
+  expect_identical(
+    .enforce_graph_refine_states(ix1, init1, comp),
+    c(1L, 2L, 7L)
+  )
+})
+
+test_that(".enforce_graph_select_edges keeps one consistent edge per pair", {
+  df_add <- tidytable::tidytable(
+    feature_id = c("X1", "X1", "X1"),
+    adduct = c("a", "c", "a"),
+    adduct_dest = c("b", "d", "b"),
+    feature_id_dest = c("X2", "X2", "X2")
+  )
+  ix <- list(
+    n_f = 2L,
+    n_a = 4L,
+    f1_id = c(1L, 1L, 1L),
+    f2_id = c(2L, 2L, 2L),
+    a1_id = c(1L, 3L, 1L),
+    a2_id = c(2L, 4L, 2L),
+    s1_id = c(1L, 3L, 1L),
+    s2_id = c(2L, 4L, 2L),
+    edge_score = c(4, 1, 4),
+    edge_complexity = c(2L, 2L, 2L)
+  )
+  kept <- .enforce_graph_select_edges(df_add, ix, c(1L, 2L), c(1L, 2L))
+  expect_identical(kept$adduct, "a")
+  expect_identical(kept$adduct_dest, "b")
+  audit <- attr(kept, "consistency_audit")
+  expect_identical(audit$n_input, 2L)
+  expect_identical(audit$n_kept, 1L)
+  expect_identical(audit$n_dropped, 1L)
+  expect_identical(
+    audit$dropped_reason_counts$drop_reason,
+    "pair_dedup_or_conflict"
+  )
+
+  # No state-consistent edge: nothing kept, both unique edges dropped
+  none <- .enforce_graph_select_edges(df_add, ix, c(1L, 2L), c(9L, 9L))
+  expect_identical(nrow(none), 0L)
+  expect_identical(attr(none, "consistency_audit")$n_dropped, 2L)
+})
+
+test_that(".enforce_graph_drop_reasons classifies and sorts dropped edges", {
+  # Pair 1: edges 1-3 (best = edge 1); pair 2: edge 4 (best = edge 4).
+  # Only edge 1 kept: edges 2, 3 are pair_dedup_or_conflict, edge 4 node_state_conflict.
+  out <- .enforce_graph_drop_reasons(
+    p_u = c(1L, 1L, 1L, 2L),
+    a1_u = c(1L, 3L, 5L, 1L),
+    a2_u = c(2L, 4L, 6L, 2L),
+    ord_u = 1:4,
+    win_kept = 1L,
+    n_pairs = 2L
+  )
+  expect_identical(
+    out$drop_reason,
+    c("pair_dedup_or_conflict", "node_state_conflict")
+  )
+  expect_identical(out$n, c(2L, 1L))
+
+  # Nothing dropped: empty typed table
+  empty <- .enforce_graph_drop_reasons(
+    p_u = c(1L, 2L),
+    a1_u = c(1L, 1L),
+    a2_u = c(2L, 2L),
+    ord_u = 1:2,
+    win_kept = 1:2,
+    n_pairs = 2L
+  )
+  expect_identical(nrow(empty), 0L)
+  expect_identical(empty$drop_reason, character())
+  expect_identical(empty$n, integer())
+})
