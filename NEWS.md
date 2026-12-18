@@ -174,6 +174,10 @@
 
 ## Internal / performance
 
+- Split the mass and adduct parsing core (`calculate_mass_of_m()`,
+  `parse_adduct()`, and the explicit loss and cluster checks) into small
+  helpers with no change in results, warnings, or log messages, and
+  lowered the code complexity limit from 70 to 62
 - Eliminated cartesian join explosions and intermediate table copies in
   `clean_chemo()`, `summarize_results()`, and `annotate_masses()`, reducing peak
   memory ~9x on large feature tables

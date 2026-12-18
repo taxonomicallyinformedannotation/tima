@@ -65,12 +65,11 @@ parse_adduct <- function(
   adduct_string,
   regex = ADDUCT_REGEX_PATTERN
 ) {
-  use_cache <- !missing(adduct_string) &&
-    identical(regex, ADDUCT_REGEX_PATTERN) &&
-    is.character(adduct_string) &&
-    length(adduct_string) == 1L &&
-    !is.na(adduct_string) &&
-    nzchar(adduct_string)
+  if (missing(adduct_string)) {
+    return(create_failed_parse_result())
+  }
+  use_cache <- .is_nonempty_scalar_string(adduct_string) &&
+    identical(regex, ADDUCT_REGEX_PATTERN)
   if (use_cache) {
     cached <- .PARSE_ADDUCT_CACHE[[adduct_string]]
     if (!is.null(cached)) {
@@ -78,75 +77,115 @@ parse_adduct <- function(
     }
   }
 
+  parsed <- .parse_adduct_uncached(adduct_string, regex)
+  if (use_cache) {
+    .store_parsed_adduct(adduct_string, parsed)
+  }
+  parsed
+}
+
+#' Parse an adduct string without touching the cache
+#' @noRd
+.parse_adduct_uncached <- function(adduct_string, regex) {
   failed_parse <- create_failed_parse_result()
-
-  if (
-    missing(adduct_string) ||
-      is.null(adduct_string) ||
-      length(adduct_string) == 0L
-  ) {
-    return(failed_parse)
-  }
-
-  if (length(adduct_string) == 1L && is.na(adduct_string)) {
-    return(failed_parse)
-  }
-
-  validation_result <- validate_adduct_string(adduct_string)
-  if (!validation_result$valid) {
-    if (
-      !isTRUE(.PARSE_ADDUCT_STATE$quiet) &&
-        length(adduct_string) == 1L &&
-        !is.na(adduct_string) &&
-        nchar(adduct_string) > 0L
-    ) {
-      warning(validation_result$message, call. = FALSE)
-      log_warn(validation_result$message)
-    }
+  if (.parse_adduct_input_failed(adduct_string)) {
     return(failed_parse)
   }
 
   # Strip parenthetical notes first so '/' inside e.g. "(methylpentose/desoxyhexose)"
   # is not mistaken for an alternative-adduct separator.
   adduct_no_comments <- remove_comments(adduct_string)
-
   if (grepl("[/|]", adduct_no_comments)) {
-    alternatives <- strsplit(adduct_no_comments, "[/|]")[[1L]]
-    alternatives <- trimws(alternatives)
-    alternatives <- alternatives[nchar(alternatives) > 0L]
+    return(.parse_adduct_alternatives(
+      adduct_no_comments,
+      adduct_string = adduct_string,
+      regex = regex,
+      failed_parse = failed_parse
+    ))
+  }
+  parse_single_adduct(adduct_string, regex, failed_parse)
+}
 
-    result <- Find(
-      f = function(alt) {
-        .is_parseable_adduct(
-          alt,
-          regex = regex,
-          failed_parse = failed_parse,
-          adduct_string = adduct_string
-        )
-      },
-      x = alternatives
-    )
+#' TRUE for a single, non-missing, non-empty character string
+#' @noRd
+.is_nonempty_scalar_string <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+}
 
-    if (!is.null(result)) {
-      parsed_alt <- parse_single_adduct(result, regex, failed_parse)
-      if (use_cache && !all(parsed_alt == 0)) {
-        .PARSE_ADDUCT_CACHE[[adduct_string]] <- parsed_alt
-      }
-      return(parsed_alt)
-    }
+#' TRUE when the parse_adduct() input cannot be parsed at all
+#'
+#' Emits the validation warning through .warn_invalid_adduct_input().
+#' @noRd
+.parse_adduct_input_failed <- function(adduct_string) {
+  if (is.null(adduct_string) || length(adduct_string) == 0L) {
+    return(TRUE)
+  }
+  if (length(adduct_string) == 1L && is.na(adduct_string)) {
+    return(TRUE)
+  }
+  validation_result <- validate_adduct_string(adduct_string)
+  if (validation_result$valid) {
+    return(FALSE)
+  }
+  .warn_invalid_adduct_input(adduct_string, validation_result$message)
+  TRUE
+}
 
-    log_debug(
-      "Could not parse any alternative from: %s",
-      adduct_string
-    )
-    return(failed_parse)
+#' Warn about an invalid adduct unless quiet, missing, empty, or not scalar
+#' @noRd
+.warn_invalid_adduct_input <- function(adduct_string, message) {
+  if (
+    !isTRUE(.PARSE_ADDUCT_STATE$quiet) &&
+      length(adduct_string) == 1L &&
+      !is.na(adduct_string) &&
+      nchar(adduct_string) > 0L
+  ) {
+    warning(message, call. = FALSE)
+    log_warn(message)
+  }
+  invisible(NULL)
+}
+
+#' Parse the first parseable alternative of a composite ("/" or "|") adduct
+#' @noRd
+.parse_adduct_alternatives <- function(
+  adduct_no_comments,
+  adduct_string,
+  regex,
+  failed_parse
+) {
+  alternatives <- trimws(strsplit(adduct_no_comments, "[/|]")[[1L]])
+  alternatives <- alternatives[nchar(alternatives) > 0L]
+
+  result <- Find(
+    f = function(alt) {
+      .is_parseable_adduct(
+        alt,
+        regex = regex,
+        failed_parse = failed_parse,
+        adduct_string = adduct_string
+      )
+    },
+    x = alternatives
+  )
+  if (!is.null(result)) {
+    return(parse_single_adduct(result, regex, failed_parse))
   }
 
-  parsed_res <- parse_single_adduct(adduct_string, regex, failed_parse)
-  if (use_cache && !all(parsed_res == 0)) {
-    .PARSE_ADDUCT_CACHE[[adduct_string]] <- parsed_res
+  log_debug(
+    "Could not parse any alternative from: %s",
+    adduct_string
+  )
+  failed_parse
+}
+
+#' Cache a successful parse result (failed parses are never cached)
+#' @noRd
+.store_parsed_adduct <- function(adduct_string, parsed) {
+  if (!all(parsed == 0)) {
+    .PARSE_ADDUCT_CACHE[[adduct_string]] <- parsed
   }
-  parsed_res
+  invisible(parsed)
 }
 
 #' Parse a single adduct (internal helper)

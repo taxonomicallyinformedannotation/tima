@@ -13,6 +13,6 @@ linters: lintr::linters_with_defaults(
     object_length_linter = NULL,
     object_usage_linter = NULL,
     return_linter = NULL,
-    cyclocomp_linter = lintr::cyclocomp_linter(complexity_limit = 70L)
+    cyclocomp_linter = lintr::cyclocomp_linter(complexity_limit = 62L)
   )
 encoding: "UTF-8"

@@ -1180,3 +1180,159 @@ test_that("calculate_mass_of_m returns exact zero (not NA) when neutral mass is 
     tolerance = 1e-15
   )
 })
+
+## Mass core helpers (P2.3 split) ----
+
+test_that(".is_positive_finite_scalar accepts only one finite positive number", {
+  expect_true(.is_positive_finite_scalar(1e-9))
+  expect_true(.is_positive_finite_scalar(5000L))
+  expect_false(.is_positive_finite_scalar(0))
+  expect_false(.is_positive_finite_scalar(-1))
+  expect_false(.is_positive_finite_scalar(NA_real_))
+  expect_false(.is_positive_finite_scalar(Inf))
+  expect_false(.is_positive_finite_scalar(c(1, 2)))
+  expect_false(.is_positive_finite_scalar(numeric()))
+  expect_false(.is_positive_finite_scalar("100"))
+})
+
+test_that(".is_scalar_mass_fast_path requires default electron mass and scalars", {
+  expect_true(.is_scalar_mass_fast_path(100, "[M+H]+", ELECTRON_MASS_DALTONS))
+  expect_false(.is_scalar_mass_fast_path(100, "[M+H]+", 0.0006))
+  expect_false(.is_scalar_mass_fast_path(100, "", ELECTRON_MASS_DALTONS))
+  expect_false(.is_scalar_mass_fast_path(
+    100,
+    c("[M+H]+", "[M+Na]+"),
+    ELECTRON_MASS_DALTONS
+  ))
+  expect_false(.is_scalar_mass_fast_path(0, "[M+H]+", ELECTRON_MASS_DALTONS))
+})
+
+test_that(".has_valid_mass_components logs path-specific texts", {
+  log_env <- new.env(parent = emptyenv())
+  log_env$msgs <- character()
+  local_mocked_bindings(log_error = function(msg, ...) {
+    log_env$msgs <- c(log_env$msgs, sprintf(msg, ...))
+    invisible(NULL)
+  })
+  ok <- parse_adduct("[M+H]+")
+  zero_mer <- replace(ok, "n_mer", 0)
+  zero_z <- replace(ok, "n_charges", 0)
+
+  expect_true(.has_valid_mass_components(ok, "[M+H]+", fast_path = TRUE))
+  expect_length(log_env$msgs, 0L)
+
+  expect_false(.has_valid_mass_components(zero_mer, "a", fast_path = TRUE))
+  expect_false(.has_valid_mass_components(zero_z, "b", fast_path = TRUE))
+  expect_false(.has_valid_mass_components(zero_mer, "c", fast_path = FALSE))
+  expect_false(.has_valid_mass_components(zero_z, "d", fast_path = FALSE))
+  expect_match(
+    log_env$msgs[[1L]],
+    "Invalid adduct components for 'a'",
+    fixed = TRUE
+  )
+  expect_match(
+    log_env$msgs[[2L]],
+    "Invalid adduct components for 'b'",
+    fixed = TRUE
+  )
+  expect_match(log_env$msgs[[3L]], "n_mer = 0) in adduct 'c'", fixed = TRUE)
+  expect_match(log_env$msgs[[4L]], "n_charges = 0) in adduct 'd'", fixed = TRUE)
+})
+
+test_that("calculate_mass_of_m gives identical values on fast and validated paths", {
+  for (adduct in c("[M+H]+", "[M-H]-", "[2M+Na]+", "[M1-H2O+2H]2+")) {
+    fast <- calculate_mass_of_m(300.1, adduct)
+    # A numerically equal but non-identical electron mass forces validation.
+    slow <- calculate_mass_of_m(
+      300.1,
+      adduct,
+      electron_mass = ELECTRON_MASS_DALTONS + 0
+    )
+    expect_identical(fast, slow)
+    expect_identical(
+      slow,
+      calculate_neutral_mass_formula(
+        mz = 300.1,
+        n_charges = parse_adduct(adduct)[["n_charges"]],
+        charge_sign = parse_adduct(adduct)[["charge"]],
+        n_iso = parse_adduct(adduct)[["n_iso"]],
+        mass_modifications = parse_adduct(adduct)[["los_add_clu"]],
+        n_mer = parse_adduct(adduct)[["n_mer"]],
+        electron_mass = ELECTRON_MASS_DALTONS
+      )
+    )
+  }
+})
+
+test_that("calculate_mass_of_m returns 0 for zero multimer or zero charge", {
+  expect_identical(calculate_mass_of_m(100, "[0M+H]+"), 0)
+  expect_identical(
+    calculate_mass_of_m(100, "[0M+H]+", electron_mass = 0.0005),
+    0
+  )
+})
+
+test_that("calculate_mass_of_m validates inputs outside the fast path", {
+  expect_error(calculate_mass_of_m(-1, "[M+H]+"), class = "tima_error")
+  expect_error(calculate_mass_of_m(NA_real_, "[M+H]+"))
+  expect_error(calculate_mass_of_m(c(100, 200), "[M+H]+"))
+  expect_error(
+    calculate_mass_of_m(100, "[M+H]+", electron_mass = 0.002),
+    class = "tima_error"
+  )
+  expect_warning(
+    res <- calculate_mass_of_m(100, "not an adduct"),
+    "Failed to parse adduct 'not an adduct'"
+  )
+  expect_identical(res, 0)
+})
+
+test_that(".parse_batch_adduct parses strings and skips non-strings", {
+  expect_null(.parse_batch_adduct(NA_character_, FALSE))
+  expect_null(.parse_batch_adduct("", FALSE))
+  expect_null(.parse_batch_adduct(1, FALSE))
+  expect_null(.parse_batch_adduct(c("[M+H]+", "[M+Na]+"), FALSE))
+  expect_identical(
+    .parse_batch_adduct("[M+H]+", TRUE),
+    parse_adduct("[M+H]+")
+  )
+  expect_no_warning(.parse_batch_adduct("Na", suppress_warn = TRUE))
+})
+
+test_that(".is_unusable_batch_parse honors require_mer", {
+  ok <- parse_adduct("[M+H]+")
+  zero_mer <- replace(ok, "n_mer", 0)
+  expect_true(.is_unusable_batch_parse(NULL, TRUE))
+  expect_true(.is_unusable_batch_parse(create_failed_parse_result(), FALSE))
+  expect_true(.is_unusable_batch_parse(zero_mer, TRUE))
+  expect_false(.is_unusable_batch_parse(zero_mer, FALSE))
+  expect_true(.is_unusable_batch_parse(replace(ok, "n_charges", 0), FALSE))
+  expect_false(.is_unusable_batch_parse(ok, TRUE))
+})
+
+test_that(".adduct_batch_row builds the coefficient column", {
+  p <- parse_adduct("[2M1-H]-")
+  row <- .adduct_batch_row(
+    "[2M1-H]-",
+    electron_mass = ELECTRON_MASS_DALTONS,
+    require_mer = TRUE,
+    suppress_warn = FALSE
+  )
+  expect_identical(
+    row,
+    c(
+      p[["n_charges"]],
+      p[["n_mer"]],
+      p[["n_iso"]] * ISOTOPE_MASS_SHIFT_DALTONS,
+      p[["los_add_clu"]],
+      -ELECTRON_MASS_DALTONS
+    )
+  )
+  expect_identical(
+    .adduct_batch_row("[0M+H]+", ELECTRON_MASS_DALTONS, TRUE, FALSE),
+    rep(NA_real_, 5L)
+  )
+  expect_false(anyNA(
+    .adduct_batch_row("[0M+H]+", ELECTRON_MASS_DALTONS, FALSE, FALSE)
+  ))
+})
