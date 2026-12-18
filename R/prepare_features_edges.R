@@ -66,19 +66,7 @@ prepare_features_edges <- function(
       name_target = c("names", "target")
     )
   )
-  # Validate input structure (must have ms1 and spectral)
-  input_names <- names(input)
-  if (
-    is.null(input_names) ||
-      !"ms1" %in% input_names ||
-      !"spectral" %in% input_names
-  ) {
-    cli::cli_abort(
-      "input must contain 'ms1' and 'spectral' elements",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  .prepare_features_edges_check_input(input)
 
   # Validate output and column names
   .assert_single_char(output, "output")
@@ -96,7 +84,88 @@ prepare_features_edges <- function(
     allow_empty = FALSE
   )
 
-  # File existence check
+  .prepare_features_edges_check_files(input)
+
+  edges_tables <- .prepare_features_edges_load(input)
+  edges_ms1 <- edges_tables[["ms1"]]
+  edges_ms2 <- .prepare_features_edges_standardize_spectral(
+    edges_tables[["spectral"]]
+  )
+  rm(edges_tables)
+
+  entropy_columns <- c(
+    name_source,
+    "feature_spectrum_entropy",
+    "feature_spectrum_peaks"
+  )
+  entropy_columns <- entropy_columns[entropy_columns %in% names(edges_ms2)]
+  features_entropy <- .prepare_features_edges_entropy(
+    edges_ms2,
+    entropy_columns,
+    name_source
+  )
+
+  step2 <- .prepare_features_edges_merge_entropy(
+    edges_ms1,
+    features_entropy,
+    entropy_columns,
+    name_source
+  )
+  edges_table_treated <- .prepare_features_edges_merge_spectral(
+    step2,
+    edges_ms2
+  )
+  rm(step2)
+
+  edges_table_treated <- .prepare_features_edges_finalize(
+    edges_table_treated,
+    name_source,
+    name_target
+  )
+
+  # Retain p_value from MS1 intensity covariance edges (intensity covariance edges only)
+  # p_value column is automatically preserved in full_join and kept through processing
+
+  log_complete(ctx, n_edges = nrow(edges_table_treated))
+
+  # Explicit memory cleanup
+  rm(edges_ms1, edges_ms2, features_entropy)
+
+  export_params(
+    parameters = step_params %||% get_params(step = "prepare_features_edges"),
+    step = "prepare_features_edges"
+  )
+  export_output(x = edges_table_treated, file = output)
+
+  output
+}
+
+#' @title Check that the edges input names the ms1 and spectral files
+#' @param input [list] Named list of edge file paths.
+#' @return `NULL` invisibly; aborts with a `tima_validation_error` otherwise.
+#' @noRd
+.prepare_features_edges_check_input <- function(input) {
+  input_names <- names(input)
+  if (
+    is.null(input_names) ||
+      !"ms1" %in% input_names ||
+      !"spectral" %in% input_names
+  ) {
+    cli::cli_abort(
+      "input must contain 'ms1' and 'spectral' elements",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(NULL)
+}
+
+#' @title Check that every edge file exists
+#' @param input [list] Named list of edge file paths.
+#' @return `NULL` invisibly; aborts with a `tima_validation_error` listing
+#'     the missing files otherwise.
+#' @noRd
+.prepare_features_edges_check_files <- function(input) {
   all_files <- unlist(input)
   missing_files <- all_files[!file.exists(all_files)]
   if (length(missing_files) > 0L) {
@@ -115,11 +184,20 @@ prepare_features_edges <- function(
       call = NULL
     )
   }
+  invisible(NULL)
+}
 
+#' @title Read the edge tables as character columns
+#' @description Logs the paths and row counts, and wraps read errors in a
+#'     `tima_runtime_error`.
+#' @param input [list] Named list of edge file paths (with "ms1" and
+#'     "spectral").
+#' @return Named list of edge tables, one per element of `input`.
+#' @noRd
+.prepare_features_edges_load <- function(input) {
   log_debug("MS1 edges: %s", input[["ms1"]])
   log_debug("Spectral edges: %s", input[["spectral"]])
 
-  # Load edges tables
   edges_tables <- tryCatch(
     {
       stats::setNames(
@@ -150,151 +228,204 @@ prepare_features_edges <- function(
     }
   )
 
-  edges_ms1 <- edges_tables[["ms1"]]
-  edges_ms2 <- edges_tables[["spectral"]]
-  rm(edges_tables)
+  log_debug("MS1 edges: %d rows", nrow(edges_tables[["ms1"]]))
+  log_debug("Spectral edges: %d rows", nrow(edges_tables[["spectral"]]))
+  edges_tables
+}
 
-  log_debug("MS1 edges: %d rows", nrow(edges_ms1))
-  log_debug("Spectral edges: %d rows", nrow(edges_ms2))
-
-  drop_legacy_similarity_columns <- function(edge_table) {
-    legacy_columns <- intersect(c("score", "matched_peaks"), names(edge_table))
-    if (length(legacy_columns) > 0L) {
-      edge_table <- edge_table |>
-        tidytable::select(-tidyselect::any_of(legacy_columns))
-    }
-    edge_table
+#' @title Derive candidate similarity columns from legacy spectral columns
+#' @description Adds `candidate_score_similarity` from `score` and
+#'     `candidate_count_similarity_peaks_matched` from `matched_peaks` when
+#'     the new column is absent and the legacy one is present.
+#' @param edge_table [data.frame] Spectral edges.
+#' @return The edge table, possibly with the two columns added.
+#' @noRd
+.prepare_features_edges_standardize_spectral <- function(edge_table) {
+  if (
+    !"candidate_score_similarity" %in% names(edge_table) &&
+      "score" %in% names(edge_table)
+  ) {
+    edge_table <- edge_table |>
+      tidytable::mutate(candidate_score_similarity = as.numeric(score))
   }
 
-  standardize_spectral_similarity_columns <- function(edge_table) {
-    if (
-      !"candidate_score_similarity" %in% names(edge_table) &&
-        "score" %in% names(edge_table)
-    ) {
-      edge_table <- edge_table |>
-        tidytable::mutate(candidate_score_similarity = as.numeric(score))
-    }
-
-    if (
-      !"candidate_count_similarity_peaks_matched" %in% names(edge_table) &&
-        "matched_peaks" %in% names(edge_table)
-    ) {
-      edge_table <- edge_table |>
-        tidytable::mutate(
-          candidate_count_similarity_peaks_matched = as.integer(matched_peaks)
-        )
-    }
-
-    edge_table
+  if (
+    !"candidate_count_similarity_peaks_matched" %in% names(edge_table) &&
+      "matched_peaks" %in% names(edge_table)
+  ) {
+    edge_table <- edge_table |>
+      tidytable::mutate(
+        candidate_count_similarity_peaks_matched = as.integer(matched_peaks)
+      )
   }
 
-  edges_ms2 <- standardize_spectral_similarity_columns(edges_ms2)
+  edge_table
+}
 
-  entropy_columns <- c(
-    name_source,
-    "feature_spectrum_entropy",
-    "feature_spectrum_peaks"
-  )
-  entropy_columns <- entropy_columns[entropy_columns %in% names(edges_ms2)]
+#' @title Drop the legacy score and matched_peaks columns
+#' @param edge_table [data.frame] Edges.
+#' @return The edge table without `score` and `matched_peaks`.
+#' @noRd
+.prepare_features_edges_drop_legacy <- function(edge_table) {
+  legacy_columns <- intersect(c("score", "matched_peaks"), names(edge_table))
+  if (length(legacy_columns) > 0L) {
+    edge_table <- edge_table |>
+      tidytable::select(-tidyselect::any_of(legacy_columns))
+  }
+  edge_table
+}
 
-  # Extract entropy information from spectral edges
+#' @title Extract the distinct per-feature entropy table
+#' @param edges_ms2 [data.frame] Spectral edges.
+#' @param entropy_columns [character] Entropy columns present in `edges_ms2`
+#'     (may include `name_source`).
+#' @param name_source [character] Source feature column.
+#' @return A tidytable of distinct entropy rows, or an empty tidytable when
+#'     no entropy column is present.
+#' @noRd
+.prepare_features_edges_entropy <- function(
+  edges_ms2,
+  entropy_columns,
+  name_source
+) {
   if (length(entropy_columns) > 0L) {
-    features_entropy <- .fast_distinct_with_key_guard(
+    .fast_distinct_with_key_guard(
       tidytable::as_tidytable(as.list(edges_ms2)[entropy_columns]),
       name_source
     )
   } else {
-    features_entropy <- tidytable::tidytable()
+    tidytable::tidytable()
   }
+}
 
+#' @title Attach the entropy columns to the MS1 edges
+#' @description Uses a keyed lookup when the source key is unique and the
+#'     entropy columns are new, appending unmatched entropy rows; otherwise
+#'     falls back to a full join.
+#' @param edges_ms1 [data.frame] MS1 edges.
+#' @param features_entropy [data.frame] Entropy table.
+#' @param entropy_columns [character] Entropy columns present in the
+#'     spectral edges.
+#' @param name_source [character] Source feature column.
+#' @return The MS1 edges with entropy information.
+#' @noRd
+.prepare_features_edges_merge_entropy <- function(
+  edges_ms1,
+  features_entropy,
+  entropy_columns,
+  name_source
+) {
   extra_ent_cols <- setdiff(entropy_columns, name_source)
   if (length(entropy_columns) == 0L || nrow(features_entropy) == 0L) {
-    step2 <- data.table::copy(edges_ms1)
-  } else if (
-    name_source %in%
+    return(data.table::copy(edges_ms1))
+  }
+  if (
+    !(name_source %in%
       names(edges_ms1) &&
       name_source %in% names(features_entropy) &&
       !any(extra_ent_cols %in% names(edges_ms1)) &&
-      !anyDuplicated(features_entropy[[name_source]])
+      !anyDuplicated(features_entropy[[name_source]]))
   ) {
-    step2 <- data.table::copy(edges_ms1)
-    src_ms1 <- step2[[name_source]]
-    src_ent <- features_entropy[[name_source]]
-    m_ent <- fastmatch::fmatch(src_ms1, src_ent)
-    if (length(extra_ent_cols) > 0L) {
-      data.table::set(
-        step2,
-        j = extra_ent_cols,
-        value = lapply(as.list(features_entropy)[extra_ent_cols], `[`, m_ent)
-      )
-    }
-    unmatched_ent <- is.na(fastmatch::fmatch(src_ent, src_ms1))
-    if (any(unmatched_ent)) {
-      step2 <- tidytable::bind_rows(
-        step2,
-        features_entropy[which(unmatched_ent), ]
-      )
-    }
-  } else {
-    step2 <- edges_ms1 |>
-      tidytable::full_join(y = features_entropy)
+    return(
+      edges_ms1 |>
+        tidytable::full_join(y = features_entropy)
+    )
   }
+  step2 <- data.table::copy(edges_ms1)
+  src_ms1 <- step2[[name_source]]
+  src_ent <- features_entropy[[name_source]]
+  m_ent <- fastmatch::fmatch(src_ms1, src_ent)
+  if (length(extra_ent_cols) > 0L) {
+    data.table::set(
+      step2,
+      j = extra_ent_cols,
+      value = lapply(as.list(features_entropy)[extra_ent_cols], `[`, m_ent)
+    )
+  }
+  unmatched_ent <- is.na(fastmatch::fmatch(src_ent, src_ms1))
+  if (any(unmatched_ent)) {
+    step2 <- tidytable::bind_rows(
+      step2,
+      features_entropy[which(unmatched_ent), ]
+    )
+  }
+  step2
+}
 
+#' @title Merge the spectral edges into the entropy-enriched MS1 edges
+#' @description Matches rows on the shared columns; a one-to-one match fills
+#'     the spectral-only columns in place and appends unmatched spectral
+#'     rows, no match binds rows, and anything else falls back to a full join.
+#' @param step2 [data.table] MS1 edges with entropy (may be modified by
+#'     reference).
+#' @param edges_ms2 [data.frame] Spectral edges.
+#' @return The combined edges table.
+#' @noRd
+.prepare_features_edges_merge_spectral <- function(step2, edges_ms2) {
   common_cols <- intersect(names(step2), names(edges_ms2))
   if (
-    nrow(step2) > 0L &&
-      nrow(edges_ms2) > 0L &&
-      length(common_cols) > 0L
+    nrow(step2) == 0L ||
+      nrow(edges_ms2) == 0L ||
+      length(common_cols) == 0L
   ) {
-    m12 <- .fast_match_rows(step2, edges_ms2, common_cols)
-    has_match <- !is.na(m12)
-    if (!any(has_match)) {
-      edges_table_treated <- tidytable::bind_rows(step2, edges_ms2)
-    } else {
-      m21 <- .fast_match_rows(edges_ms2, step2, common_cols)
-      idx1_matched <- which(has_match)
-      idx2_matched <- which(!is.na(m21))
-      if (
-        length(idx1_matched) == length(idx2_matched) &&
-          !anyDuplicated(m12[idx1_matched]) &&
-          !anyDuplicated(m21[idx2_matched])
-      ) {
-        ms2_extra_cols <- setdiff(names(edges_ms2), common_cols)
-        y_matched_rows <- m12[idx1_matched]
-        if (length(ms2_extra_cols) > 0L) {
-          n_step2 <- nrow(step2)
-          data.table::set(
-            step2,
-            j = ms2_extra_cols,
-            value = lapply(
-              as.list(edges_ms2)[ms2_extra_cols],
-              function(col_v) {
-                col_val <- rep(NA_character_, n_step2)
-                col_val[idx1_matched] <- as.character(col_v[y_matched_rows])
-                col_val
-              }
-            )
-          )
-        }
-        unmatched_ms2 <- which(is.na(m21))
-        if (length(unmatched_ms2) > 0L) {
-          edges_table_treated <- tidytable::bind_rows(
-            step2,
-            edges_ms2[unmatched_ms2, ]
-          )
-        } else {
-          edges_table_treated <- step2
-        }
-      } else {
-        edges_table_treated <- step2 |>
-          tidytable::full_join(y = edges_ms2)
-      }
-    }
-  } else {
-    edges_table_treated <- tidytable::bind_rows(step2, edges_ms2)
+    return(tidytable::bind_rows(step2, edges_ms2))
   }
-  rm(step2)
+  m12 <- .fast_match_rows(step2, edges_ms2, common_cols)
+  has_match <- !is.na(m12)
+  if (!any(has_match)) {
+    return(tidytable::bind_rows(step2, edges_ms2))
+  }
+  m21 <- .fast_match_rows(edges_ms2, step2, common_cols)
+  idx1_matched <- which(has_match)
+  idx2_matched <- which(!is.na(m21))
+  if (
+    length(idx1_matched) != length(idx2_matched) ||
+      anyDuplicated(m12[idx1_matched]) ||
+      anyDuplicated(m21[idx2_matched])
+  ) {
+    return(
+      step2 |>
+        tidytable::full_join(y = edges_ms2)
+    )
+  }
+  ms2_extra_cols <- setdiff(names(edges_ms2), common_cols)
+  y_matched_rows <- m12[idx1_matched]
+  if (length(ms2_extra_cols) > 0L) {
+    n_step2 <- nrow(step2)
+    data.table::set(
+      step2,
+      j = ms2_extra_cols,
+      value = lapply(
+        as.list(edges_ms2)[ms2_extra_cols],
+        function(col_v) {
+          col_val <- rep(NA_character_, n_step2)
+          col_val[idx1_matched] <- as.character(col_v[y_matched_rows])
+          col_val
+        }
+      )
+    )
+  }
+  unmatched_ms2 <- which(is.na(m21))
+  if (length(unmatched_ms2) > 0L) {
+    return(tidytable::bind_rows(step2, edges_ms2[unmatched_ms2, ]))
+  }
+  step2
+}
 
+#' @title Standardize the edge column names and deduplicate
+#' @description Renames the source and target columns to `feature_source` and
+#'     `feature_target`, fills a missing target with its source, removes
+#'     duplicate pairs and drops the legacy similarity columns.
+#' @param edges_table_treated [data.table] Combined edges.
+#' @param name_source [character] Source feature column.
+#' @param name_target [character] Target feature column.
+#' @return The final edges table.
+#' @noRd
+.prepare_features_edges_finalize <- function(
+  edges_table_treated,
+  name_source,
+  name_target
+) {
   if (name_source != "feature_source" || name_target != "feature_target") {
     edges_table_treated <- edges_table_treated |>
       tidytable::rename(
@@ -308,23 +439,7 @@ prepare_features_edges <- function(
     ft_vec[na_ft] <- edges_table_treated$feature_source[na_ft]
     data.table::set(edges_table_treated, j = "feature_target", value = ft_vec)
   }
-  edges_table_treated <- edges_table_treated |>
+  edges_table_treated |>
     .fast_distinct_with_key_guard(c("feature_source", "feature_target")) |>
-    drop_legacy_similarity_columns()
-
-  # Retain p_value from MS1 intensity covariance edges (intensity covariance edges only)
-  # p_value column is automatically preserved in full_join and kept through processing
-
-  log_complete(ctx, n_edges = nrow(edges_table_treated))
-
-  # Explicit memory cleanup
-  rm(edges_ms1, edges_ms2, features_entropy)
-
-  export_params(
-    parameters = step_params %||% get_params(step = "prepare_features_edges"),
-    step = "prepare_features_edges"
-  )
-  export_output(x = edges_table_treated, file = output)
-
-  output
+    .prepare_features_edges_drop_legacy()
 }
