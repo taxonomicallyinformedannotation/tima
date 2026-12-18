@@ -377,3 +377,193 @@ test_that("resolve_cross_rt_duplicate_candidates leaves rankings untouched when 
     df_no_alt$candidate_structure_inchikey_connectivity_layer
   )
 })
+
+## Stage helpers ----
+
+# Two features 6 min apart share IK_A at rank 1; the optimal assignment gives
+# IK_B to feature "1" (cluster 1) and IK_A to feature "2" (cluster 2).
+cross_rt_stage_df <- function() {
+  tidytable::tidytable(
+    feature_id = c("1", "1", "2", "2"),
+    rt = c(2, 2, 8, 8),
+    rank_final = c(1L, 2L, 1L, 2L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_A",
+      "IK_B"
+    ),
+    score_weighted_chemo = c(0.90, 0.89, 0.88, 0.20)
+  )
+}
+
+cross_rt_stage_resolve_state <- function() {
+  inp <- list(
+    n = 4L,
+    fids = c("1", "1", "2", "2"),
+    rt_cid = c(1L, 1L, 2L, 2L),
+    iks = c("IK_A", "IK_B", "IK_A", "IK_B"),
+    valid_ik = rep(TRUE, 4L),
+    col_rk = c(1L, 2L, 1L, 2L),
+    row_rt = c(2, 2, 8, 8),
+    row_prio_rank = 1:4,
+    row_weights = c(101, 101, 101, 100)
+  )
+  opt <- list(
+    rt_cid = c(1L, 1L, 2L, 2L),
+    active_cids = 1:2,
+    active_fids = c("1", "2"),
+    act_iks = c("IK_A", "IK_B"),
+    opt_cid_pos = 1:2,
+    opt_ik_id = c(2L, 1L),
+    opt_holder_fid = c("1", "2")
+  )
+  list(inp = inp, opt = opt, lkp = .build_cross_rt_lookup(opt))
+}
+
+test_that(".resolve_cross_rt_inputs prepares rows or signals a no-op", {
+  df <- cross_rt_stage_df()
+  inp <- .resolve_cross_rt_inputs(df, 0.05)
+  expect_identical(inp$n, 4L)
+  expect_identical(inp$fids, c("1", "1", "2", "2"))
+  expect_identical(inp$rt_cid, c(1L, 1L, 2L, 2L))
+  expect_identical(inp$col_rk, c(1L, 2L, 1L, 2L))
+  expect_identical(inp$valid_ik, rep(TRUE, 4L))
+  expect_identical(inp$row_rt, c(2, 2, 8, 8))
+  expect_length(inp$row_weights, 4L)
+
+  expect_null(.resolve_cross_rt_inputs(df[0L], 0.05))
+  expect_null(.resolve_cross_rt_inputs(df[, -"rank_final"], 0.05))
+  expect_null(.resolve_cross_rt_inputs(df[, -"rt"], 0.05))
+  # Distinct rank-1 InChIKeys: nothing to disambiguate
+  df_distinct <- df
+  df_distinct$candidate_structure_inchikey_connectivity_layer[3L] <- "IK_C"
+  expect_null(.resolve_cross_rt_inputs(df_distinct, 0.05))
+})
+
+test_that(".resolve_cross_rt_active_rows flags rows taken by another cluster", {
+  st <- cross_rt_stage_resolve_state()
+  act <- .resolve_cross_rt_active_rows(st$inp, st$opt, st$lkp)
+  expect_identical(act$in_act_fid, 1:4)
+  expect_identical(act$a_ik_id, c(1L, 2L, 1L, 2L))
+  expect_identical(act$a_cid_pos, c(1L, 1L, 2L, 2L))
+  # IK_A belongs to cluster 2 and IK_B to cluster 1
+  expect_identical(act$a_taken, c(TRUE, FALSE, FALSE, TRUE))
+  expect_identical(act$fid_pos_a, c(1L, 1L, 2L, 2L))
+  expect_identical(act$need_feat, 1:2)
+
+  # No row in an active cluster: no feature needs re-ranking
+  opt_none <- st$opt
+  opt_none$rt_cid <- rep(NA_integer_, 4L)
+  act_none <- .resolve_cross_rt_active_rows(st$inp, opt_none, st$lkp)
+  expect_identical(act_none$in_act_fid, integer(0L))
+  expect_length(act_none$need_feat, 0L)
+})
+
+test_that(".resolve_cross_rt_feature_update re-ranks the losing feature", {
+  st <- cross_rt_stage_resolve_state()
+  act <- .resolve_cross_rt_active_rows(st$inp, st$opt, st$lkp)
+
+  up <- .resolve_cross_rt_feature_update(
+    1:2,
+    st$inp,
+    act,
+    st$lkp,
+    st$opt$act_iks
+  )
+  expect_identical(up$f_rows_s, c(2L, 1L))
+  expect_identical(up$new_rk_f, c(1L, 2L))
+  expect_true(up$reordered)
+  expect_identical(up$f_rows, 1:2)
+  expect_identical(up$r1_promoted, 2L)
+  expect_identical(
+    up$note_str,
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_A assigned to feature 2"
+  )
+
+  # The winning feature keeps its rank-1 InChIKey: ranks only, no promotion
+  up_win <- .resolve_cross_rt_feature_update(
+    3:4,
+    st$inp,
+    act,
+    st$lkp,
+    st$opt$act_iks
+  )
+  expect_identical(up_win$f_rows_s, 3:4)
+  expect_identical(up_win$new_rk_f, 1:2)
+  expect_false(up_win$reordered)
+  expect_identical(up_win$r1_promoted, integer(0L))
+  expect_identical(up_win$note_str, NA_character_)
+
+  # Nothing taken and rank-1 already optimal: no update at all
+  act_clean <- act
+  act_clean$a_taken[4L] <- FALSE
+  expect_null(
+    .resolve_cross_rt_feature_update(
+      3:4,
+      st$inp,
+      act_clean,
+      st$lkp,
+      st$opt$act_iks
+    )
+  )
+})
+
+test_that(".resolve_cross_rt_promotion_note names the holder or the tie", {
+  lkp <- list(
+    holders_by_ik = list(c("F1", "F2"), c("F1", "F3")),
+    holder_cids_by_ik = list(c(1L, 2L), c(1L, 3L))
+  )
+  expect_identical(
+    .resolve_cross_rt_promotion_note(
+      lkp = lkp,
+      orig_iks = c("IK_X", "IK_Y"),
+      orig_ik_ids = 1:2,
+      disp_idx = 2L,
+      cid_pos = 1L,
+      tied_idx = integer(0L)
+    ),
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_Y assigned to feature F3"
+  )
+  expect_identical(
+    .resolve_cross_rt_promotion_note(
+      lkp = lkp,
+      orig_iks = c("IK_X", "IK_Y"),
+      orig_ik_ids = 1:2,
+      disp_idx = integer(0L),
+      cid_pos = 2L,
+      tied_idx = 1L
+    ),
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_X tied with feature F1"
+  )
+})
+
+test_that(".resolve_cross_rt_write_output sets ranks, flags and notes", {
+  df <- cross_rt_stage_df()
+  reord_up <- list(list(f_rows = 1:2, r1_promoted = 2L, note_str = "moved"))
+  out <- .resolve_cross_rt_write_output(df, 4L, c(2L, 1L, 1L, 2L), reord_up)
+  expect_identical(out$rank_final, c(2L, 1L, 1L, 2L))
+  expect_identical(
+    out$cluster_consensus_promoted_from_anchor,
+    c(FALSE, TRUE, FALSE, FALSE)
+  )
+  expect_identical(out$annotation_note, c(NA, "moved", NA, NA))
+  # The input is not modified
+  expect_false("annotation_note" %in% names(df))
+
+  # Existing columns: NA flags become FALSE, re-ranked rows are reset
+  df_cols <- df
+  df_cols$cluster_consensus_promoted_from_anchor <- c(TRUE, NA, TRUE, NA)
+  df_cols$annotation_note <- c("old", NA, "keep", NA)
+  out_cols <- .resolve_cross_rt_write_output(
+    df_cols,
+    4L,
+    df$rank_final,
+    list(list(f_rows = 1:2, r1_promoted = integer(0L), note_str = "x"))
+  )
+  expect_identical(
+    out_cols$cluster_consensus_promoted_from_anchor,
+    c(FALSE, FALSE, TRUE, FALSE)
+  )
+  expect_identical(out_cols$annotation_note, c("old", NA, "keep", NA))
+})
