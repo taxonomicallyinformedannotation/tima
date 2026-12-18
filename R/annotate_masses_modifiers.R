@@ -396,17 +396,25 @@ is_plain_monomer_ion <- function(adduct) {
   u_simp[fastmatch::fmatch(pair_code, u_code)]
 }
 
-#' Shared modifier propagation over edges (forward src->dest or reverse dest->src)
-#' @noRd
-.propagate_modifier <- function(
+#' Propagate a modifier along edges in either direction
+#'
+#' Propagates a modifier from the source feature's hypothesis to the
+#' destination feature (`direction = "src_to_dest"`) or from the destination
+#' feature's hypothesis back to the source feature (`direction = "dest_to_src"`),
+#' creating new hypotheses on the target feature.
+#'
+#' @keywords internal
+propagate_modifier <- function(
   base_hyps,
   edges,
   mod_col,
   mod_sign,
+  direction = c("src_to_dest", "dest_to_src"),
   strip_label = FALSE,
-  source_label = NULL,
-  reverse = FALSE
+  source_label = NULL
 ) {
+  direction <- match.arg(direction)
+  reverse <- identical(direction, "dest_to_src")
   if (nrow(edges) == 0L || nrow(base_hyps) == 0L) {
     return(base_hyps[0L, ])
   }
@@ -489,60 +497,4 @@ is_plain_monomer_ion <- function(adduct) {
   data.table::set(joined, j = mod_col, value = NULL)
 
   harmonize_adducts(joined, adducts_translations = adducts_translations)
-}
-
-#' Propagate a modifier from the SOURCE feature's hypothesis to the DESTINATION
-#' feature, creating a new hypothesis for the destination.
-#'
-#' Unlike appending the modifier to the destination feature's EXISTING hypothesis,
-#' this function takes the SOURCE feature's hypothesis, appends the modifier,
-#' and assigns the result to the DESTINATION.
-#'
-#' This handles multi-hop cases such as:
-#'   source \[M-H2+Na\]-  + cluster CH2O2  →  destination gets \[M+CO2+Na\]-
-#'
-#' @keywords internal
-propagate_modifier_src_to_dest <- function(
-  base_hyps,
-  edges,
-  mod_col,
-  mod_sign,
-  strip_label = FALSE,
-  source_label = NULL
-) {
-  .propagate_modifier(
-    base_hyps = base_hyps,
-    edges = edges,
-    mod_col = mod_col,
-    mod_sign = mod_sign,
-    strip_label = strip_label,
-    source_label = source_label,
-    reverse = FALSE
-  )
-}
-
-#' Propagate a modifier from the DESTINATION feature's hypothesis back to the
-#' SOURCE feature.
-#'
-#' This is the natural complement of `propagate_modifier_src_to_dest()` for
-#' edge types whose chemically informative endpoint sits in `feature_id_dest`,
-#' such as neutral-loss edges where the precursor is the higher-m/z node.
-#' @keywords internal
-propagate_modifier_dest_to_src <- function(
-  base_hyps,
-  edges,
-  mod_col,
-  mod_sign,
-  strip_label = FALSE,
-  source_label = NULL
-) {
-  .propagate_modifier(
-    base_hyps = base_hyps,
-    edges = edges,
-    mod_col = mod_col,
-    mod_sign = mod_sign,
-    strip_label = strip_label,
-    source_label = source_label,
-    reverse = TRUE
-  )
 }

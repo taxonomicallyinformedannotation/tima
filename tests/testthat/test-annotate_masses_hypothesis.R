@@ -605,7 +605,7 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   )
   expect_true(nrow(hyps_unlabeled) >= 3L)
 
-  # 4. .simplify_adduct_after_modifier, .apply_modifier_column_fast, propagate_modifier_*
+  # 4. .simplify_adduct_after_modifier, .apply_modifier_column_fast, propagate_modifier
   expect_identical(.simplify_adduct_after_modifier(character(0)), character(0))
   expect_identical(
     .simplify_adduct_after_modifier(NA_character_),
@@ -642,7 +642,7 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
     adduct_support = c(1L, 1L)
   )
   expect_true(
-    nrow(propagate_modifier_src_to_dest(
+    nrow(propagate_modifier(
       base_hyps = base_h,
       edges = tidytable::tidytable(
         feature_id = "F1",
@@ -651,13 +651,14 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
       ),
       mod_col = "loss",
       mod_sign = "+",
+      direction = "src_to_dest",
       strip_label = TRUE,
       source_label = NULL
     )) >=
       1L
   )
   expect_true(
-    nrow(propagate_modifier_dest_to_src(
+    nrow(propagate_modifier(
       base_hyps = base_h,
       edges = tidytable::tidytable(
         feature_id = "F1",
@@ -666,10 +667,24 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
       ),
       mod_col = "cluster",
       mod_sign = "-",
+      direction = "dest_to_src",
       strip_label = TRUE,
       source_label = NULL
     )) >=
       1L
+  )
+  expect_error(
+    propagate_modifier(
+      base_hyps = base_h,
+      edges = tidytable::tidytable(
+        feature_id = "F1",
+        feature_id_dest = "F2",
+        cluster = "H2O"
+      ),
+      mod_col = "cluster",
+      mod_sign = "+",
+      direction = "invalid"
+    )
   )
 
   # 5. dedupe_node_hypotheses with missing is_preassigned and supported_weak duplicates

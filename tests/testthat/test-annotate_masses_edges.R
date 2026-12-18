@@ -129,7 +129,7 @@ test_that("canonicalize_adduct_notation keeps carrier terms last", {
   expect_equal(out, "[M+H2O+H]+")
 })
 
-test_that("propagate_modifier_dest_to_src transfers precursor loss hypotheses to product", {
+test_that("propagate_modifier dest_to_src transfers precursor loss hypotheses to product", {
   base_hyps <- tidytable::tidytable(
     feature_id = "PREC",
     adduct = "[M+H]+",
@@ -143,11 +143,12 @@ test_that("propagate_modifier_dest_to_src transfers precursor loss hypotheses to
     loss = "H2O"
   )
 
-  out <- propagate_modifier_dest_to_src(
+  out <- propagate_modifier(
     base_hyps = base_hyps,
     edges = loss_edges,
     mod_col = "loss",
     mod_sign = "-",
+    direction = "dest_to_src",
     strip_label = TRUE,
     source_label = "loss"
   )
@@ -157,7 +158,7 @@ test_that("propagate_modifier_dest_to_src transfers precursor loss hypotheses to
   expect_equal(out$source[[1L]], "loss")
 })
 
-test_that("propagate_modifier_src_to_dest can recover precursor from product-side loss hypothesis", {
+test_that("propagate_modifier src_to_dest can recover precursor from product-side loss hypothesis", {
   base_hyps <- tidytable::tidytable(
     feature_id = "PROD",
     adduct = "[M-H2O+H]+",
@@ -171,11 +172,12 @@ test_that("propagate_modifier_src_to_dest can recover precursor from product-sid
     loss = "H2O"
   )
 
-  out <- propagate_modifier_src_to_dest(
+  out <- propagate_modifier(
     base_hyps = base_hyps,
     edges = loss_edges,
     mod_col = "loss",
     mod_sign = "+",
+    direction = "src_to_dest",
     strip_label = TRUE,
     source_label = "loss"
   )
