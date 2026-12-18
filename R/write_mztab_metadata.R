@@ -193,6 +193,155 @@
   if (length(nums) == 0L) 1L else max(nums) + 1L
 }
 
+#' Add every key/value pair of a metadata spec in order
+#'
+#' @description Generic loop behind the declarative metadata blocks: each
+#'   entry of the named list `spec` goes through `.mztab_meta_add()` in list
+#'   order, so `NULL` values are skipped and already present keys are kept.
+#' @noRd
+.mztab_meta_add_spec <- function(meta, spec) {
+  keys <- names(spec)
+  for (i in seq_along(spec)) {
+    meta <- .mztab_meta_add(meta, keys[[i]], spec[[i]])
+  }
+  meta
+}
+
+#' Test whether an optional metadata argument carries a real value
+#'
+#' @description TRUE when `x` is not `NULL`, not empty and not the literal
+#'   `"null"` placeholder.
+#' @noRd
+.mztab_meta_is_set <- function(x) {
+  !is.null(x) && nzchar(x) && x != "null"
+}
+
+#' Pick a metadata value only when an optional argument is set
+#'
+#' @description Returns `value` (lazily evaluated, defaults to `x`) when
+#'   `.mztab_meta_is_set(x)`, otherwise `otherwise`; a `NULL` result makes
+#'   `.mztab_meta_add_spec()` skip the key.
+#' @noRd
+.mztab_meta_if_set <- function(x, value = x, otherwise = NULL) {
+  if (.mztab_meta_is_set(x)) value else otherwise
+}
+
+#' Choose the mzTab-M profile from the sections present
+#'
+#' @description Lookup table keyed by `has_sml has_smf has_sme`; the evidence
+#'   section (`E`) is only advertised together with features (`F`).
+#' @noRd
+.mztab_meta_profile <- function(has_sml, has_smf, has_sme) {
+  profiles <- c(
+    "TRUE TRUE TRUE" = "M+S+F+E",
+    "TRUE TRUE FALSE" = "M+S+F",
+    "FALSE TRUE TRUE" = "M+F+E",
+    "FALSE TRUE FALSE" = "M+F",
+    "TRUE FALSE TRUE" = "M+S",
+    "TRUE FALSE FALSE" = "M+S",
+    "FALSE FALSE TRUE" = "M",
+    "FALSE FALSE FALSE" = "M"
+  )
+  profiles[[paste(has_sml, has_smf, has_sme)]]
+}
+
+#' Collect the values of the metadata keys matching a pattern
+#'
+#' @description Returns a character vector named by key, in metadata order,
+#'   or `character(0)` when no key matches.
+#' @noRd
+.mztab_meta_values_matching <- function(meta, pattern) {
+  ord <- unlist(meta$order, use.names = FALSE)
+  keys <- grep(pattern, ord, value = TRUE, perl = TRUE)
+  if (length(keys) == 0L) {
+    return(character(0))
+  }
+  vapply(keys, function(k) as.character(meta$env[[k]]), character(1L))
+}
+
+#' Build the spec of one indexed metadata block
+#'
+#' @description Names each entry of `fields` as `prefix[n]<suffix>`, where
+#'   the suffix is the entry name (e.g. `"-label"`, or `""` for the bare key).
+#' @noRd
+.mztab_meta_indexed_spec <- function(prefix, n, fields) {
+  stats::setNames(fields, paste0(prefix, "[", n, "]", names(fields)))
+}
+
+#' Decide whether a CV registry entry is wanted
+#'
+#' @description `rules` is a named logical rule table (label -> keep); labels
+#'   without a rule are always kept.
+#' @noRd
+.mztab_meta_cv_wanted <- function(label, rules) {
+  if (label %in% names(rules)) rules[[label]] else TRUE
+}
+
+#' Register the controlled vocabularies used by the file
+#'
+#' @description Filters the catalog CV registry through a rule table (EDAM
+#'   and TIMA never; UO only with SML/SMF; STATO unless a study variable group
+#'   exists without it) and appends a `cv[n]` block for each label not yet
+#'   declared.
+#' @noRd
+.mztab_meta_add_cv <- function(meta, cv_registry, has_sml, has_smf) {
+  ord <- unlist(meta$order, use.names = FALSE)
+  existing_cv_labels <- .mztab_meta_values_matching(
+    meta,
+    "^cv\\[\\d+\\]-label$"
+  )
+  has_svg <- any(grepl("^study_variable_group\\[", ord, perl = TRUE))
+  rules <- c(
+    EDAM = FALSE,
+    TIMA = FALSE,
+    UO = isTRUE(has_sml) || isTRUE(has_smf),
+    STATO = !has_svg || ("STATO" %in% existing_cv_labels)
+  )
+  cv_registry <- Filter(
+    function(entry) .mztab_meta_cv_wanted(entry$label, rules),
+    cv_registry
+  )
+  next_cv <- .mztab_meta_next_index(meta, "^cv\\[(\\d+)\\]-label$")
+  for (entry in cv_registry) {
+    if (entry$label %in% existing_cv_labels) {
+      next
+    }
+    fields <- list(
+      "-label" = entry$label,
+      "-full_name" = entry$full_name,
+      "-version" = entry$version,
+      "-uri" = entry$uri
+    )
+    meta <- .mztab_meta_add_spec(
+      meta,
+      .mztab_meta_indexed_spec("cv", next_cv, fields)
+    )
+    next_cv <- next_cv + 1L
+  }
+  meta
+}
+
+#' Register TIMA as software unless already declared
+#'
+#' @description Adds `software[n]` and `software[n]-setting[1]` from the
+#'   catalog defaults when no existing `software[n]` value mentions TIMA.
+#' @noRd
+.mztab_meta_add_software <- function(meta, defaults) {
+  existing_sw <- .mztab_meta_values_matching(meta, "^software\\[(\\d+)\\]$")
+  if (any(grepl("TIMA", existing_sw, fixed = TRUE))) {
+    return(meta)
+  }
+  next_sw <- .mztab_meta_next_index(meta, "^software\\[(\\d+)\\]$")
+  fields <- stats::setNames(
+    list(defaults[["software[1]"]], defaults[["software[1]-setting[1]"]]),
+    c("", "-setting[1]")
+  )
+  .mztab_meta_add_spec(
+    meta,
+    .mztab_meta_indexed_spec("software", next_sw, fields)
+  )
+}
+
 #' @noRd
 .mztab_meta_add_header_and_cv <- function(
   meta,
@@ -206,107 +355,30 @@
   has_sme = TRUE
 ) {
   defaults <- catalog$terms$metadata_defaults
-  profile <- if (has_sml && has_smf && has_sme) {
-    "M+S+F+E"
-  } else if (has_sml && has_smf) {
-    "M+S+F"
-  } else if (!has_sml && has_smf && has_sme) {
-    "M+F+E"
-  } else if (!has_sml && has_smf) {
-    "M+F"
-  } else if (has_sml) {
-    "M+S"
-  } else {
-    "M"
-  }
+  profile <- .mztab_meta_profile(has_sml, has_smf, has_sme)
   meta <- .mztab_meta_remove(meta, c("mzTab-mode", "mzTab-type"))
   meta <- .mztab_meta_set(meta, "mzTab-version", defaults[["mzTab-version"]])
   meta <- .mztab_meta_set(meta, "mzTab-profile", profile)
-  meta <- .mztab_meta_add(meta, "mzTab-ID", .mztab_escape(mztab_id))
-  meta <- .mztab_meta_add(meta, "title", .mztab_escape(title))
-  meta <- .mztab_meta_add(meta, "description", .mztab_escape(description))
-  meta <- .mztab_meta_add(meta, "uri[1]", defaults[["uri[1]"]])
-
-  ord <- unlist(meta$order, use.names = FALSE)
-  cv_label_keys <- grep("^cv\\[\\d+\\]-label$", ord, value = TRUE, perl = TRUE)
-  existing_cv_labels <- if (length(cv_label_keys) > 0L) {
-    vapply(
-      cv_label_keys,
-      function(k) as.character(meta$env[[k]]),
-      character(1L)
+  meta <- .mztab_meta_add_spec(
+    meta,
+    list(
+      "mzTab-ID" = .mztab_escape(mztab_id),
+      "title" = .mztab_escape(title),
+      "description" = .mztab_escape(description),
+      "uri[1]" = defaults[["uri[1]"]]
     )
-  } else {
-    character(0)
-  }
-
-  needs_uo <- isTRUE(has_sml) || isTRUE(has_smf)
-  has_svg <- any(grepl("^study_variable_group\\[", ord, perl = TRUE))
-  needs_stato <- !has_svg || ("STATO" %in% existing_cv_labels)
-  cv_registry <- Filter(
-    function(entry) {
-      lbl <- entry$label
-      if (identical(lbl, "EDAM") || identical(lbl, "TIMA")) {
-        return(FALSE)
-      }
-      if (identical(lbl, "UO") && !needs_uo) {
-        return(FALSE)
-      }
-      if (identical(lbl, "STATO") && !needs_stato) {
-        return(FALSE)
-      }
-      TRUE
-    },
-    catalog$terms$cv_registry
   )
-  next_cv <- .mztab_meta_next_index(meta, "^cv\\[(\\d+)\\]-label$")
-  for (entry in cv_registry) {
-    if (entry$label %in% existing_cv_labels) {
-      next
-    }
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("cv[", next_cv, "]-label"),
-      entry$label
+  meta <- .mztab_meta_add_cv(meta, catalog$terms$cv_registry, has_sml, has_smf)
+  meta <- .mztab_meta_add_spec(
+    meta,
+    list(
+      "publication[1]" = .mztab_meta_if_set(
+        publication,
+        .mztab_escape(publication)
+      )
     )
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("cv[", next_cv, "]-full_name"),
-      entry$full_name
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("cv[", next_cv, "]-version"),
-      entry$version
-    )
-    meta <- .mztab_meta_add(meta, paste0("cv[", next_cv, "]-uri"), entry$uri)
-    next_cv <- next_cv + 1L
-  }
-
-  if (!is.null(publication) && nzchar(publication) && publication != "null") {
-    meta <- .mztab_meta_add(meta, "publication[1]", .mztab_escape(publication))
-  }
-
-  ord2 <- unlist(meta$order, use.names = FALSE)
-  sw_keys <- grep("^software\\[(\\d+)\\]$", ord2, value = TRUE, perl = TRUE)
-  existing_sw <- if (length(sw_keys) > 0L) {
-    vapply(sw_keys, function(k) as.character(meta$env[[k]]), character(1L))
-  } else {
-    character(0)
-  }
-  if (!any(grepl("TIMA", existing_sw, fixed = TRUE))) {
-    next_sw <- .mztab_meta_next_index(meta, "^software\\[(\\d+)\\]$")
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("software[", next_sw, "]"),
-      defaults[["software[1]"]]
-    )
-    meta <- .mztab_meta_add(
-      meta,
-      paste0("software[", next_sw, "]-setting[1]"),
-      defaults[["software[1]-setting[1]"]]
-    )
-  }
-  meta
+  )
+  .mztab_meta_add_software(meta, defaults)
 }
 
 #' @noRd
