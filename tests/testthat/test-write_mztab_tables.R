@@ -472,3 +472,110 @@ test_that(".mztab_sme_append_extra_cols appends unconsumed columns as opt_", {
   nothing_extra <- append_extra(sme, ann[, 1:2], xrefs_index = NULL)
   expect_identical(nothing_extra, sme)
 })
+
+test_that(".mztab_sml_skeleton builds all-null rows or the empty schema", {
+  skeleton <- get(".mztab_sml_skeleton", envir = ns)
+  sk <- skeleton(n_sk = 2L, smf_id_refs = c("1", "2"))
+  expect_identical(sk$SML_ID, c("1", "2"))
+  expect_identical(sk$SMF_ID_REFS, c("1", "2"))
+  expect_identical(sk$reliability, c("null", "null"))
+  expect_identical(ncol(sk), 16L)
+
+  empty <- skeleton(n_sk = 0L, smf_id_refs = character(0))
+  expect_identical(nrow(empty), 0L)
+  expect_identical(colnames(empty), colnames(sk))
+})
+
+test_that(".mztab_sml_sme_columns normalizes the SME vectors", {
+  sme_columns <- get(".mztab_sml_sme_columns", envir = ns)
+  sme_src <- data.frame(
+    database_identifier = c("IK:A", NA),
+    chemical_formula = c("C6H12O6", ""),
+    smiles = c("C", "null"),
+    inchi = c(NA, "InChI=1S"),
+    chemical_name = c("glucose", NA),
+    uri = c("u", NA),
+    adduct_ion = c("[M+H]+", "junk"),
+    identification_method = c("m1", NA),
+    "id_confidence_measure[1]" = c("0.5", "null"),
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+  )
+  cols <- sme_columns(sme_src)
+  expect_identical(cols$db, c("IK:A", "null"))
+  expect_identical(cols$cf, c("C6H12O6", "null"))
+  expect_identical(cols$inchi, c("null", "InChI=1S"))
+  expect_identical(cols$cn, c("glucose", "null"))
+  expect_identical(cols$ad, c("[M+H]1+", "null"))
+  expect_identical(cols$method, c("m1", "null"))
+  expect_identical(cols$score_raw, c(0.5, NA_real_))
+})
+
+test_that(".mztab_sml_sme_neutral_mass matches by InChIKey, then name+formula, then feature", {
+  sme_neutral_mass <- get(".mztab_sml_sme_neutral_mass", envir = ns)
+  results_src <- data.frame(
+    feature_id = c("F1", "F2"),
+    candidate_structure_exact_mass = c("180.0634", "120"),
+    candidate_structure_inchikey_connectivity_layer = c("AAAA", NA),
+    candidate_structure_name = c("glc", "x"),
+    candidate_structure_molecular_formula = c("C6H12O6", "C8H8"),
+    stringsAsFactors = FALSE
+  )
+  cols <- list(
+    db = c("IK:AAAA", "null", "null"),
+    cn = c("null", "x", "other"),
+    cf = c("null", "C8H8", "C1")
+  )
+  # Row 1: InChIKey hit; row 2: name+formula hit; row 3: feature fallback.
+  out <- sme_neutral_mass(
+    results_src = results_src,
+    sme_fids_chr = c("F1", "F2", "F3"),
+    cols = cols,
+    fid_idx = 1:3,
+    theoretical_neutral_mass = c("180.0634", "120", "99")
+  )
+  expect_identical(out, c("180.0634", "120", "99"))
+
+  # Without exact masses in the results, every row takes its feature's mass.
+  no_mass <- sme_neutral_mass(
+    results_src = data.frame(feature_id = "F1"),
+    sme_fids_chr = c("F1", "F1"),
+    cols = cols,
+    fid_idx = c(1L, 1L),
+    theoretical_neutral_mass = "50"
+  )
+  expect_identical(no_mass, c("50", "50"))
+})
+
+test_that(".mztab_sml_single_rows orders one SME row per feature", {
+  single_rows <- get(".mztab_sml_single_rows", envir = ns)
+  cols <- list(
+    db = c("IK:B", "IK:A"),
+    cf = c("C2", "C1"),
+    sm = c("CC", "C"),
+    inchi = c("null", "null"),
+    cn = c("b", "a"),
+    ur = c("null", "null"),
+    ad = c("[M+H]1+", "null"),
+    method = c("spectral", "TIMA MS1"),
+    score_raw = c(0.9, NA)
+  )
+  # SME rows are (F2, F1): fid_idx = c(2, 1) puts row 2 first.
+  out <- single_rows(
+    fid_idx = c(2L, 1L),
+    n_fids = 2L,
+    smf_id_refs = c("10", "20"),
+    sme_em_vec = c("2", "1"),
+    cols = cols,
+    best_icm_param = "ICM"
+  )
+  expect_identical(out$SML_ID, c("1", "2"))
+  expect_identical(out$SMF_ID_REFS, c("10", "20"))
+  expect_identical(out$database_identifier, c("IK:A", "IK:B"))
+  expect_identical(out$theoretical_neutral_mass, c("1", "2"))
+  expect_identical(out$best_id_confidence_value, c("null", "0.9"))
+  expect_identical(out$best_id_confidence_measure, c("null", "ICM"))
+  # NA score, non-spectral -> 4; spectral with 0.9 -> 1
+  expect_identical(out$reliability, c("4", "1"))
+  expect_identical(out[["abundance_assay[1]"]], c("null", "null"))
+})
