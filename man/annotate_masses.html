@@ -574,6 +574,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -644,33 +650,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">annotate_masses(
-  features = get_params(step = "annotate_masses")\$files\$features\$prepared,
-  output_annotations = get_params(step =
-    "annotate_masses")\$files\$annotations\$prepared\$structural\$ms1,
-  output_edges = get_params(step =
-    "annotate_masses")\$files\$networks\$spectral\$edges\$raw\$ms1,
-  name_source = get_params(step = "annotate_masses")\$names\$source,
-  name_target = get_params(step = "annotate_masses")\$names\$target,
-  library = get_params(step = "annotate_masses")\$files\$libraries\$sop\$merged\$keys,
-  str_stereo = get_params(step =
-    "annotate_masses")\$files\$libraries\$sop\$merged\$structures\$stereo,
-  str_met = get_params(step =
-    "annotate_masses")\$files\$libraries\$sop\$merged\$structures\$metadata,
+  features = NULL,
+  output_annotations = NULL,
+  output_edges = NULL,
+  name_source = NULL,
+  name_target = NULL,
+  library = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
   str_nam = NULL,
-  str_tax_cla = get_params(step =
-    "annotate_masses")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$cla,
-  str_tax_npc = get_params(step =
-    "annotate_masses")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$npc,
-  adducts_list = get_params(step = "annotate_masses")\$ms\$adducts,
-  clusters_list = get_params(step = "annotate_masses")\$ms\$clusters,
-  solvents_list = get_params(step = "annotate_masses")\$ms\$solvents,
-  neutral_losses_list = get_params(step = "annotate_masses")\$ms\$neutral_losses,
-  ms_mode = get_params(step = "annotate_masses")\$ms\$polarity,
-  tolerance_ppm = get_params(step = "annotate_masses")\$ms\$tolerances\$mass\$ppm\$ms1,
-  tolerance_dalton = get_params(step = "annotate_masses")\$ms\$tolerances\$mass\$dalton\$ms1,
-  tolerance_rt = get_params(step = "annotate_masses")\$ms\$tolerances\$rt\$adducts,
-  correlation_p_threshold = get_params(step =
-    "annotate_masses")\$ms\$tolerances\$correlation\$p_value
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
+  adducts_list = NULL,
+  clusters_list = NULL,
+  solvents_list = NULL,
+  neutral_losses_list = NULL,
+  ms_mode = NULL,
+  tolerance_ppm = NULL,
+  tolerance_dalton = NULL,
+  tolerance_rt = NULL,
+  correlation_p_threshold = NULL
 )
 </code></pre>
 </section>
@@ -845,7 +844,7 @@ False discovery rate threshold for the Pearson correlation of feature intensitie
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
-<p>Other annotation: <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code>, <code>write_mztab()</code></p>
+<p>Other annotation: <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code>, <code>weight_annotations_params()</code>, <code>write_mztab()</code></p>
 </section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>

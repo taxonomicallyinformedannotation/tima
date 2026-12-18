@@ -573,6 +573,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -629,8 +635,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">write_mztab(
-  input = get_params(step = "write_mztab")\$files\$annotations\$processed,
-  output = get_params(step = "write_mztab")\$files\$output\$mztab,
+  input = NULL,
+  output = NULL,
   ms_run_location = "null",
   ms_run_format = "null",
   ms_run_id_format = "null",
@@ -872,7 +878,7 @@ Ontology alignment
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
-<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code></p>
+<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code>, <code>weight_annotations_params()</code></p>
 </section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>

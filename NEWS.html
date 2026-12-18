@@ -538,6 +538,12 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -712,6 +718,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="internal-performance" class="level2">
 <h2 class="anchored" data-anchor-id="internal-performance">Internal / performance</h2>
 <ul>
+<li>Split the mass and adduct parsing core (<code>calculate_mass_of_m()</code>, <code>parse_adduct()</code>, and the explicit loss and cluster checks) into small helpers with no change in results, warnings, or log messages, and lowered the code complexity limit from 70 to 62</li>
 <li>Eliminated cartesian join explosions and intermediate table copies in <code>clean_chemo()</code>, <code>summarize_results()</code>, and <code>annotate_masses()</code>, reducing peak memory ~9x on large feature tables</li>
 <li>Keyed <code>complement_metadata_structures()</code> reference cache on both file path and modification time</li>
 <li>Raised minimum CRAN dependency versions (<code>data.table</code>, <code>igraph</code>, <code>reticulate</code>, <code>targets</code>, and several suggested packages); Bioconductor minimums stay at the 3.22 release so R oldrel keeps working</li>

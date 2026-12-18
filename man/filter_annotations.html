@@ -575,6 +575,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -616,12 +622,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">filter_annotations(
-  annotations = get_params(step =
-    "filter_annotations")\$files\$annotations\$prepared\$structural,
-  features = get_params(step = "filter_annotations")\$files\$features\$prepared,
-  rts = get_params(step = "filter_annotations")\$files\$libraries\$temporal\$prepared,
-  output = get_params(step = "filter_annotations")\$files\$annotations\$filtered,
-  tolerance_rt = get_params(step = "filter_annotations")\$ms\$tolerances\$rt\$library
+  annotations = NULL,
+  features = NULL,
+  rts = NULL,
+  output = NULL,
+  tolerance_rt = NULL
 )
 </code></pre>
 </section>
@@ -676,7 +681,7 @@ Numeric RT tolerance in minutes (used for deduplication of multiple RT library m
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
-<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>weight_annotations()</code>, <code>write_mztab()</code></p>
+<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>weight_annotations()</code>, <code>weight_annotations_params()</code>, <code>write_mztab()</code></p>
 </section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>

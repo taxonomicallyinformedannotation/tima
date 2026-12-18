@@ -71,6 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
+<link href="../man/weight_annotations_params.html" rel="next">
 <link href="../man/validate_inputs.html" rel="prev">
 <link href="../man/figures/logo.svg" rel="icon" type="image/svg+xml">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
@@ -574,6 +575,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -614,93 +621,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
-<pre><code class="language-R">weight_annotations(
-  library = get_params(step = "weight_annotations")\$files\$libraries\$sop\$merged\$keys,
-  org_tax_ott = get_params(step =
-    "weight_annotations")\$files\$libraries\$sop\$merged\$organisms\$taxonomies\$ott,
-  str_stereo = get_params(step =
-    "weight_annotations")\$files\$libraries\$sop\$merged\$structures\$stereo,
-  annotations = get_params(step = "weight_annotations")\$files\$annotations\$filtered,
-  canopus = get_params(step = "weight_annotations")\$files\$annotations\$prepared\$canopus,
-  formula = get_params(step = "weight_annotations")\$files\$annotations\$prepared\$formula,
-  components = get_params(step =
-    "weight_annotations")\$files\$networks\$spectral\$components\$prepared,
-  edges = get_params(step = "weight_annotations")\$files\$networks\$spectral\$edges\$prepared,
-  taxa = get_params(step = "weight_annotations")\$files\$metadata\$prepared,
-  output = get_params(step = "weight_annotations")\$files\$annotations\$processed,
-  candidates_neighbors = get_params(step =
-    "weight_annotations")\$annotations\$candidates\$neighbors,
-  candidates_final = get_params(step = "weight_annotations")\$annotations\$candidates\$final,
-  best_percentile = get_params(step =
-    "weight_annotations")\$annotations\$candidates\$best_percentile,
-  weight_spectral = get_params(step = "weight_annotations")\$weights\$global\$spectral,
-  weight_chemical = get_params(step = "weight_annotations")\$weights\$global\$chemical,
-  weight_biological = get_params(step = "weight_annotations")\$weights\$global\$biological,
-  score_biological_domain = get_params(step =
-    "weight_annotations")\$weights\$biological\$domain,
-  score_biological_kingdom = get_params(step =
-    "weight_annotations")\$weights\$biological\$kingdom,
-  score_biological_phylum = get_params(step =
-    "weight_annotations")\$weights\$biological\$phylum,
-  score_biological_class = get_params(step =
-    "weight_annotations")\$weights\$biological\$class,
-  score_biological_order = get_params(step =
-    "weight_annotations")\$weights\$biological\$order,
-  score_biological_infraorder = get_params(step =
-    "weight_annotations")\$weights\$biological\$infraorder,
-  score_biological_family = get_params(step =
-    "weight_annotations")\$weights\$biological\$family,
-  score_biological_subfamily = get_params(step =
-    "weight_annotations")\$weights\$biological\$subfamily,
-  score_biological_tribe = get_params(step =
-    "weight_annotations")\$weights\$biological\$tribe,
-  score_biological_subtribe = get_params(step =
-    "weight_annotations")\$weights\$biological\$subtribe,
-  score_biological_genus = get_params(step =
-    "weight_annotations")\$weights\$biological\$genus,
-  score_biological_subgenus = get_params(step =
-    "weight_annotations")\$weights\$biological\$subgenus,
-  score_biological_species = get_params(step =
-    "weight_annotations")\$weights\$biological\$species,
-  score_biological_subspecies = get_params(step =
-    "weight_annotations")\$weights\$biological\$subspecies,
-  score_biological_variety = get_params(step =
-    "weight_annotations")\$weights\$biological\$variety,
-  score_biological_biota = get_params(step =
-    "weight_annotations")\$weights\$biological\$biota,
-  score_chemical_cla_kingdom = get_params(step =
-    "weight_annotations")\$weights\$chemical\$cla\$kingdom,
-  score_chemical_cla_superclass = get_params(step =
-    "weight_annotations")\$weights\$chemical\$cla\$superclass,
-  score_chemical_cla_class = get_params(step =
-    "weight_annotations")\$weights\$chemical\$cla\$class,
-  score_chemical_cla_parent = get_params(step =
-    "weight_annotations")\$weights\$chemical\$cla\$parent,
-  score_chemical_npc_pathway = get_params(step =
-    "weight_annotations")\$weights\$chemical\$npc\$pathway,
-  score_chemical_npc_superclass = get_params(step =
-    "weight_annotations")\$weights\$chemical\$npc\$superclass,
-  score_chemical_npc_class = get_params(step =
-    "weight_annotations")\$weights\$chemical\$npc\$class,
-  minimal_consistency = get_params(step =
-    "weight_annotations")\$annotations\$thresholds\$consistency,
-  minimal_ms1_bio = get_params(step =
-    "weight_annotations")\$annotations\$thresholds\$ms1\$biological,
-  minimal_ms1_chemo = get_params(step =
-    "weight_annotations")\$annotations\$thresholds\$ms1\$chemical,
-  minimal_ms1_condition = get_params(step =
-    "weight_annotations")\$annotations\$thresholds\$ms1\$condition,
-  ms1_only = get_params(step = "weight_annotations")\$annotations\$ms1only,
-  compounds_names = get_params(step = "weight_annotations")\$options\$compounds_names,
-  high_evidence = get_params(step = "weight_annotations")\$options\$high_evidence,
-  remove_ties = get_params(step = "weight_annotations")\$options\$remove_ties,
-  summarize = get_params(step = "weight_annotations")\$options\$summarize,
-  pattern = get_params(step = "weight_annotations")\$files\$pattern,
-  force = get_params(step = "weight_annotations")\$options\$force,
-  xrefs_file = NULL,
-  spectral_fusion = get_params(step = "weight_annotations")\$options\$spectral_fusion,
-  use_zodiac = get_params(step = "weight_annotations")\$options\$use_zodiac
-)
+<pre><code class="language-R">weight_annotations(params = NULL, ...)
 </code></pre>
 </section>
 <section id="arguments" class="level3">
@@ -708,426 +629,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <table role="presentation">
 <tbody><tr>
 <td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="library">library</code>
+<code id="params">params</code>
 </td>
 <td>
-Library containing the keys
+A <code>“tima_weight_params”</code> parameter object created by <code>weight_annotations_params()</code>, a raw YAML parameter list as returned by <code>get_params(step = “weight_annotations”)</code>, or <code>NULL</code> (default) to load active step defaults once via <code>get_params(step = “weight_annotations”)</code>.
 </td>
 </tr>
 <tr>
 <td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="org_tax_ott">org_tax_ott</code>
+<code id="...">…</code>
 </td>
 <td>
-File containing organisms taxonomy (OTT)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="str_stereo">str_stereo</code>
-</td>
-<td>
-File containing structures stereo
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="annotations">annotations</code>
-</td>
-<td>
-Prepared annotations file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="canopus">canopus</code>
-</td>
-<td>
-Prepared canopus file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="formula">formula</code>
-</td>
-<td>
-Prepared formula file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="components">components</code>
-</td>
-<td>
-Prepared components file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="edges">edges</code>
-</td>
-<td>
-Prepared edges file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="taxa">taxa</code>
-</td>
-<td>
-Prepared taxed features file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="output">output</code>
-</td>
-<td>
-Output file
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="candidates_neighbors">candidates_neighbors</code>
-</td>
-<td>
-Number of neighbors candidates to keep
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="candidates_final">candidates_final</code>
-</td>
-<td>
-Number of final candidates to keep
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="best_percentile">best_percentile</code>
-</td>
-<td>
-Numeric percentile threshold (0-1) for selecting top candidates within each feature (default: 0.9). Used for consistent filtering between mini and filtered outputs.
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="weight_spectral">weight_spectral</code>
-</td>
-<td>
-Weight for the spectral score
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="weight_chemical">weight_chemical</code>
-</td>
-<td>
-Weight for the chemical consistency score
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="weight_biological">weight_biological</code>
-</td>
-<td>
-Weight for the biological score
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_domain">score_biological_domain</code>
-</td>
-<td>
-Score for a <code>domain</code> match (should be lower than <code>kingdom</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_kingdom">score_biological_kingdom</code>
-</td>
-<td>
-Score for a <code>kingdom</code> match (should be lower than <code>phylum</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_phylum">score_biological_phylum</code>
-</td>
-<td>
-Score for a <code>phylum</code> match (should be lower than <code>class</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_class">score_biological_class</code>
-</td>
-<td>
-Score for a <code>class</code> match (should be lower than <code>order</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_order">score_biological_order</code>
-</td>
-<td>
-Score for a <code>order</code> match (should be lower than <code>infraorder</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_infraorder">score_biological_infraorder</code>
-</td>
-<td>
-Score for a <code>infraorder</code> match (should be lower than <code>family</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_family">score_biological_family</code>
-</td>
-<td>
-Score for a <code>family</code> match (should be lower than <code>subfamily</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_subfamily">score_biological_subfamily</code>
-</td>
-<td>
-Score for a <code>subfamily</code> match (should be lower than <code>tribe</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_tribe">score_biological_tribe</code>
-</td>
-<td>
-Score for a <code>tribe</code> match (should be lower than <code>subtribe</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_subtribe">score_biological_subtribe</code>
-</td>
-<td>
-Score for a <code>subtribe</code> match (should be lower than <code>genus</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_genus">score_biological_genus</code>
-</td>
-<td>
-Score for a <code>genus</code> match (should be lower than <code>subgenus</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_subgenus">score_biological_subgenus</code>
-</td>
-<td>
-Score for a <code>subgenus</code> match (should be lower than <code>species</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_species">score_biological_species</code>
-</td>
-<td>
-Score for a <code>species</code> match (should be lower than <code>subspecies</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_subspecies">score_biological_subspecies</code>
-</td>
-<td>
-Score for a <code>subspecies</code> match (should be lower than <code>variety</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_variety">score_biological_variety</code>
-</td>
-<td>
-Score for a <code>variety</code> match (should be the highest)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_biological_biota">score_biological_biota</code>
-</td>
-<td>
-Score for a <code>Biota</code> match (should be the highest, special)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_cla_kingdom">score_chemical_cla_kingdom</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">Classyfire kingdom</code> match (should be lower than <code style="white-space: pre;"> Classyfire superclass</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_cla_superclass">score_chemical_cla_superclass</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">Classyfire superclass</code> match (should be lower than <code style="white-space: pre;">Classyfire class</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_cla_class">score_chemical_cla_class</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">Classyfire class</code> match (should be lower than <code style="white-space: pre;">Classyfire parent</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_cla_parent">score_chemical_cla_parent</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">Classyfire parent</code> match (should be the highest)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_npc_pathway">score_chemical_npc_pathway</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">NPC pathway</code> match (should be lower than <code style="white-space: pre;"> NPC superclass</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_npc_superclass">score_chemical_npc_superclass</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">NPC superclass</code> match (should be lower than <code style="white-space: pre;">NPC class</code>)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="score_chemical_npc_class">score_chemical_npc_class</code>
-</td>
-<td>
-Score for a <code style="white-space: pre;">NPC class</code> match (should be the highest)
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="minimal_consistency">minimal_consistency</code>
-</td>
-<td>
-Minimal consistency score for a class. FLOAT
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="minimal_ms1_bio">minimal_ms1_bio</code>
-</td>
-<td>
-Minimal biological score to keep MS1 based annotation
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="minimal_ms1_chemo">minimal_ms1_chemo</code>
-</td>
-<td>
-Minimal chemical score to keep MS1 based annotation
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="minimal_ms1_condition">minimal_ms1_condition</code>
-</td>
-<td>
-Condition to be used. Must be "OR" or "AND".
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="ms1_only">ms1_only</code>
-</td>
-<td>
-Keep only MS1 annotations. BOOLEAN
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="compounds_names">compounds_names</code>
-</td>
-<td>
-Report compounds names. Can be very large. BOOLEAN
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="high_evidence">high_evidence</code>
-</td>
-<td>
-Also restrict the full results table to high-evidence candidates. The filtered and mini tables always are. BOOLEAN
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="remove_ties">remove_ties</code>
-</td>
-<td>
-Remove ties. BOOLEAN
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="summarize">summarize</code>
-</td>
-<td>
-Summarize results (1 row per feature). BOOLEAN
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="pattern">pattern</code>
-</td>
-<td>
-Pattern to identify your job. STRING
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="force">force</code>
-</td>
-<td>
-Force parameters. Use it at your own risk
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="xrefs_file">xrefs_file</code>
-</td>
-<td>
-Optional character path to xrefs file from <code>get_compounds_xrefs()</code>. If provided, external database identifiers will be added to results.
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="spectral_fusion">spectral_fusion</code>
-</td>
-<td>
-character Method to combine library MS2 similarity and SIRIUS score (<code>“mean”</code>, <code>“corroborated”</code>, or <code>“noisy_or”</code>).
-</td>
-</tr>
-<tr>
-<td style="white-space: collapse; font-family: monospace; vertical-align: top">
-<code id="use_zodiac">use_zodiac</code>
-</td>
-<td>
-logical If <code>TRUE</code> and <code>candidate_score_sirius_zodiac</code> is present, weight SIRIUS score by ZODIAC score.
+<a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated"><img src="../help/figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Backward-compatible named legacy arguments (such as <code>library</code>, <code>annotations</code>, <code>weight_spectral</code>, <code>score_biological_species</code>, <code>ms1_only</code>, etc.). Supplying legacy arguments emits a deprecation warning; construct a parameter object with <code>weight_annotations_params()</code> and pass it to <code>params</code> instead.
 </td>
 </tr>
 </tbody></table>
@@ -1138,8 +651,8 @@ logical If <code>TRUE</code> and <code>candidate_score_sirius_zodiac</code> is p
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
-<p>annotate_masses weight_bio weight_chemo</p>
-<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>write_mztab()</code></p>
+<p>weight_annotations_params annotate_masses weight_bio weight_chemo</p>
+<p>Other annotation: <code>annotate_masses()</code>, <code>annotate_spectra()</code>, <code>filter_annotations()</code>, <code>weight_annotations_params()</code>, <code>write_mztab()</code></p>
 </section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>
@@ -1152,67 +665,69 @@ logical If <code>TRUE</code> and <code>candidate_score_sirius_zodiac</code> is p
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>repo <span class="ot">&lt;-</span> <span class="st">"taxonomicallyinformedannotation/tima-example-files/main/"</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>dir <span class="ot">&lt;-</span> <span class="fu">paste0</span>(github, repo)</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>library <span class="ot">&lt;-</span> <span class="fu">get_params</span>(</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"weight_annotations"</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>)<span class="sc">$</span>files<span class="sc">$</span>libraries<span class="sc">$</span>sop<span class="sc">$</span>merged<span class="sc">$</span>keys <span class="sc">|&gt;</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gsub</span>(</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">pattern =</span> <span class="st">".gz"</span>,</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">replacement =</span> <span class="st">""</span>,</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">fixed =</span> <span class="cn">TRUE</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>org_tax_ott <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/libraries/"</span>,</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">"sop/merged/organisms/taxonomies/ott.tsv"</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>str_stereo <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/libraries/"</span>,</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  <span class="st">"sop/merged/structures/stereo.tsv"</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>annotations <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_annotationsFiltered.tsv"</span></span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>canopus <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_canopusPrepared.tsv"</span></span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>formula <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_formulaPrepared.tsv"</span></span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>components <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/features/"</span>,</span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_componentsPrepared.tsv"</span></span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>edges <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/features/"</span>,</span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_edges.tsv"</span></span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>taxa <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/taxa/"</span>,</span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_taxed.tsv"</span></span>
-<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, library), <span class="at">export =</span> library)</span>
-<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, org_tax_ott), <span class="at">export =</span> org_tax_ott)</span>
-<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, str_stereo), <span class="at">export =</span> str_stereo)</span>
-<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, annotations), <span class="at">export =</span> annotations)</span>
-<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, canopus), <span class="at">export =</span> canopus)</span>
-<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, formula), <span class="at">export =</span> formula)</span>
-<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, components), <span class="at">export =</span> components)</span>
-<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, edges), <span class="at">export =</span> edges)</span>
-<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, taxa), <span class="at">export =</span> taxa)</span>
-<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="fu">weight_annotations</span>(</span>
-<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a>  <span class="at">library =</span> library,</span>
-<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>  <span class="at">org_tax_ott =</span> org_tax_ott,</span>
-<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>  <span class="at">str_stereo =</span> str_stereo,</span>
-<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a>  <span class="at">annotations =</span> annotations,</span>
-<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>  <span class="at">canopus =</span> canopus,</span>
-<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a>  <span class="at">formula =</span> formula,</span>
-<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>  <span class="at">components =</span> components,</span>
-<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>  <span class="at">edges =</span> edges,</span>
-<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>  <span class="at">taxa =</span> taxa</span>
-<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(<span class="st">"data"</span>, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">step =</span> <span class="st">"weight_annotations"</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>)<span class="sc">$</span>files<span class="sc">$</span>libraries<span class="sc">$</span>sop<span class="sc">$</span>merged<span class="sc">$</span>keys <span class="sc">|&gt;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gsub</span>(</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">pattern =</span> <span class="st">".gz"</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">replacement =</span> <span class="st">""</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">fixed =</span> <span class="cn">TRUE</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>org_tax_ott <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/libraries/"</span>,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"sop/merged/organisms/taxonomies/ott.tsv"</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>str_stereo <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/libraries/"</span>,</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="st">"sop/merged/structures/stereo.tsv"</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>annotations <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_annotationsFiltered.tsv"</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>canopus <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_canopusPrepared.tsv"</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>formula <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/annotations/"</span>,</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_formulaPrepared.tsv"</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>components <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/features/"</span>,</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_componentsPrepared.tsv"</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>edges <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/features/"</span>,</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_edges.tsv"</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>taxa <span class="ot">&lt;-</span> <span class="fu">paste0</span>(</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>  <span class="st">"data/interim/taxa/"</span>,</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>  <span class="st">"example_taxed.tsv"</span></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, library), <span class="at">export =</span> library)</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, org_tax_ott), <span class="at">export =</span> org_tax_ott)</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, str_stereo), <span class="at">export =</span> str_stereo)</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, annotations), <span class="at">export =</span> annotations)</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, canopus), <span class="at">export =</span> canopus)</span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, formula), <span class="at">export =</span> formula)</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, components), <span class="at">export =</span> components)</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, edges), <span class="at">export =</span> edges)</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="fu">get_file</span>(<span class="at">url =</span> <span class="fu">paste0</span>(dir, taxa), <span class="at">export =</span> taxa)</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a>params <span class="ot">&lt;-</span> <span class="fu">weight_annotations_params</span>(</span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a>  <span class="at">files =</span> <span class="fu">list</span>(</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a>    <span class="at">library =</span> library,</span>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">org_tax_ott =</span> org_tax_ott,</span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>    <span class="at">str_stereo =</span> str_stereo,</span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a>    <span class="at">annotations =</span> annotations,</span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>    <span class="at">canopus =</span> canopus,</span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a>    <span class="at">formula =</span> formula,</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>    <span class="at">components =</span> components,</span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>    <span class="at">edges =</span> edges,</span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>    <span class="at">taxa =</span> taxa</span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a><span class="fu">weight_annotations</span>(<span class="at">params =</span> params)</span>
+<span id="cb1-71"><a href="#cb1-71" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(<span class="st">"data"</span>, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 
 
@@ -1703,6 +1218,9 @@ logical If <code>TRUE</code> and <code>candidate_score_sirius_zodiac</code> is p
       </a>          
   </div>
   <div class="nav-page nav-page-next">
+      <a href="../man/weight_annotations_params.html" class="pagination-link" aria-label="weight_annotations_params">
+        <span class="nav-page-text">weight_annotations_params</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
   </div>
 </nav>
 </div> <!-- /content -->

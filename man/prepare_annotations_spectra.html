@@ -575,6 +575,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -616,18 +622,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">prepare_annotations_spectra(
-  input = get_params(step =
-    "prepare_annotations_spectra")\$files\$annotations\$raw\$spectral\$spectral,
-  output = get_params(step =
-    "prepare_annotations_spectra")\$files\$annotations\$prepared\$structural\$spectral,
-  str_stereo = get_params(step =
-    "prepare_annotations_spectra")\$files\$libraries\$sop\$merged\$structures\$stereo,
-  str_met = get_params(step =
-    "prepare_annotations_spectra")\$files\$libraries\$sop\$merged\$structures\$metadata,
-  str_tax_cla = get_params(step =
-    "prepare_annotations_spectra")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$cla,
-  str_tax_npc = get_params(step =
-    "prepare_annotations_spectra")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$npc
+  input = NULL,
+  output = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL
 )
 </code></pre>
 </section>

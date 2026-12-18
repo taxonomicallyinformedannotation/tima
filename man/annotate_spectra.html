@@ -575,6 +575,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -619,17 +625,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">annotate_spectra(
-  input = get_params(step = "annotate_spectra")\$files\$spectral\$raw,
-  libraries = get_params(step = "annotate_spectra")\$files\$libraries\$spectral,
-  polarity = get_params(step = "annotate_spectra")\$ms\$polarity,
-  output = get_params(step = "annotate_spectra")\$files\$annotations\$raw\$spectral\$spectral,
-  method = get_params(step = "annotate_spectra")\$similarities\$methods\$annotations,
-  threshold = get_params(step = "annotate_spectra")\$similarities\$thresholds\$annotations,
-  ppm = get_params(step = "annotate_spectra")\$ms\$tolerances\$mass\$ppm\$ms2,
-  dalton = get_params(step = "annotate_spectra")\$ms\$tolerances\$mass\$dalton\$ms2,
-  cutoff = get_params(step = "annotate_spectra")\$ms\$thresholds\$ms2\$intensity,
-  min_fragments = get_params(step = "annotate_spectra")\$ms\$thresholds\$ms2\$min_fragments,
-  approx = get_params(step = "annotate_spectra")\$annotations\$ms2approx,
+  input = NULL,
+  libraries = NULL,
+  polarity = NULL,
+  output = NULL,
+  method = NULL,
+  threshold = NULL,
+  ppm = NULL,
+  dalton = NULL,
+  cutoff = NULL,
+  min_fragments = NULL,
+  approx = NULL,
   ms1_annotations = NULL,
   qutoff = deprecated()
 )
@@ -786,7 +792,7 @@ Optional path or data frame containing <code>annotate_masses()</code> output. Wh
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
-<p>Other annotation: <code>annotate_masses()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code>, <code>write_mztab()</code></p>
+<p>Other annotation: <code>annotate_masses()</code>, <code>filter_annotations()</code>, <code>weight_annotations()</code>, <code>weight_annotations_params()</code>, <code>write_mztab()</code></p>
 </section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>

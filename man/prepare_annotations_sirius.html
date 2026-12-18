@@ -575,6 +575,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">weight_annotations</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/weight_annotations_params.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">weight_annotations_params</span></a>
+  </div>
+</li>
       </ul>
   </li>
       </ul>
@@ -617,25 +623,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
 <pre><code class="language-R">prepare_annotations_sirius(
-  input_directory = get_params(step =
-    "prepare_annotations_sirius")\$files\$annotations\$raw\$sirius,
-  output_ann = get_params(step =
-    "prepare_annotations_sirius")\$files\$annotations\$prepared\$structural\$sirius,
-  output_can = get_params(step =
-    "prepare_annotations_sirius")\$files\$annotations\$prepared\$canopus,
-  output_for = get_params(step =
-    "prepare_annotations_sirius")\$files\$annotations\$prepared\$formula,
-  sirius_version = get_params(step = "prepare_annotations_sirius")\$tools\$sirius\$version,
-  str_stereo = get_params(step =
-    "prepare_annotations_sirius")\$files\$libraries\$sop\$merged\$structures\$stereo,
-  str_met = get_params(step =
-    "prepare_annotations_sirius")\$files\$libraries\$sop\$merged\$structures\$metadata,
-  str_tax_cla = get_params(step =
-    "prepare_annotations_sirius")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$cla,
-  str_tax_npc = get_params(step =
-    "prepare_annotations_sirius")\$files\$libraries\$sop\$merged\$structures\$taxonomies\$npc,
-  max_analog_abs_mz_error = get_params(step =
-    "prepare_annotations_sirius")\$tools\$sirius\$max_analog_abs_mz_error
+  input_directory = NULL,
+  output_ann = NULL,
+  output_can = NULL,
+  output_for = NULL,
+  sirius_version = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
+  max_analog_abs_mz_error = NULL
 )
 </code></pre>
 </section>
