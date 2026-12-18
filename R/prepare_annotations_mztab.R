@@ -156,7 +156,7 @@ prepare_annotations_mztab <- function(
 #' @description Returns the SME table when it has rows, else the SML table
 #'     when it has rows, else the SMF table.
 #'
-#' @param tabs List of mzTab tables from [read_mztab_tables()].
+#' @param tabs List of mzTab tables from `read_mztab_tables()`.
 #'
 #' @return The source table.
 #' @noRd
@@ -177,7 +177,7 @@ prepare_annotations_mztab <- function(
 #'     (matched on `SME_ID`) or `SML$SMF_ID_REFS` (matched on
 #'     `evidence_input_id`) when an SML section is present.
 #'
-#' @param tabs List of mzTab tables from [read_mztab_tables()].
+#' @param tabs List of mzTab tables from `read_mztab_tables()`.
 #' @param src Source table from `.prepare_annotations_mztab_source()`.
 #'
 #' @return Character vector of feature identifiers, one per row of `src`.
@@ -272,12 +272,12 @@ prepare_annotations_mztab <- function(
 #' @description Spectral similarity is only meaningful for MS2 /
 #'     spectral-library evidence.
 #'
-#' @details TIMA writes its spectral similarity to id_confidence_measure[4]
+#' @details TIMA writes its spectral similarity to `id_confidence_measure[4]`
 #'     (present only for spectral evidence); standard mzTab exposes it via
 #'     best_id_confidence_value. MS1 evidence (exact-mass database search)
 #'     carries no spectral match, so the similarity is left NA — this also
 #'     keeps the downstream ms1_only weighting filter correct. The combined
-#'     confidence (id_confidence_measure[1] / best_id_evidence_value /
+#'     confidence (`id_confidence_measure[1]` / best_id_evidence_value /
 #'     reliability) is NOT a spectral similarity and must not masquerade as
 #'     one.
 #'
