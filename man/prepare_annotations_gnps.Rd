@@ -5,18 +5,12 @@
 \title{Prepare annotations GNPS}
 \usage{
 prepare_annotations_gnps(
-  input = get_params(step =
-    "prepare_annotations_gnps")$files$annotations$raw$spectral$gnps,
-  output = get_params(step =
-    "prepare_annotations_gnps")$files$annotations$prepared$structural$gnps,
-  str_stereo = get_params(step =
-    "prepare_annotations_gnps")$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(step =
-    "prepare_annotations_gnps")$files$libraries$sop$merged$structures$metadata,
-  str_tax_cla = get_params(step =
-    "prepare_annotations_gnps")$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(step =
-    "prepare_annotations_gnps")$files$libraries$sop$merged$structures$taxonomies$npc
+  input = NULL,
+  output = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL
 )
 }
 \arguments{

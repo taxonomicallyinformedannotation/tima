@@ -154,7 +154,8 @@ test_that("test-prepare_annotations_sirius uses populated input branch when dire
       splits,
       output_can,
       output_for,
-      output_ann
+      output_ann,
+      step_params = NULL
     ) {
       exported[["can"]] <- output_can
       exported[["for"]] <- output_for

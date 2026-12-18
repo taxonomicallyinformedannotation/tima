@@ -35,10 +35,16 @@
 #' # and can be loaded later for reproducibility
 #' }
 prepare_params <- function(
-  params_small = get_params(step = "prepare_params"),
-  params_advanced = get_params(step = "prepare_params_advanced"),
+  params_small = NULL,
+  params_advanced = NULL,
   step = NA
 ) {
+  if (missing(params_small)) {
+    params_small <- get_params(step = "prepare_params")
+  }
+  if (missing(params_advanced)) {
+    params_advanced <- get_params(step = "prepare_params_advanced")
+  }
   validate_list_or_vector(
     params_small,
     param_name = "params_small",

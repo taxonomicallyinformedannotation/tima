@@ -5,17 +5,12 @@
 \title{Prepare annotations from mzTab-M}
 \usage{
 prepare_annotations_mztab(
-  input = get_params(step = "prepare_annotations_mztab")$files$mztab$raw,
-  output = get_params(step =
-    "prepare_annotations_mztab")$files$annotations$prepared$structural$mztab,
-  str_stereo = get_params(step =
-    "prepare_annotations_mztab")$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(step =
-    "prepare_annotations_mztab")$files$libraries$sop$merged$structures$metadata,
-  str_tax_cla = get_params(step =
-    "prepare_annotations_mztab")$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(step =
-    "prepare_annotations_mztab")$files$libraries$sop$merged$structures$taxonomies$npc,
+  input = NULL,
+  output = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
   strict = FALSE
 )
 }

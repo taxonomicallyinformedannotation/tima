@@ -4,11 +4,7 @@
 \alias{prepare_libraries_sop_lotus}
 \title{Prepare libraries of structure organism pairs LOTUS}
 \usage{
-prepare_libraries_sop_lotus(
-  input = get_params(step = "prepare_libraries_sop_lotus")$files$libraries$sop$raw$lotus,
-  output = get_params(step =
-    "prepare_libraries_sop_lotus")$files$libraries$sop$prepared$lotus
-)
+prepare_libraries_sop_lotus(input = NULL, output = NULL)
 }
 \arguments{
 \item{input}{\link{character} Path to the raw LOTUS data file}

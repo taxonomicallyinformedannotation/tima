@@ -6,9 +6,8 @@
 \usage{
 replace_id(
   x,
-  user_filename = get_params(step = "prepare_params")$files$pattern,
-  user_gnps = get_params(step = "prepare_params")$gnps$id \%||\% get_params(step =
-    "prepare_params_advanced")$gnps$id,
+  user_filename = NULL,
+  user_gnps = NULL,
   example_gnps = get_default_paths()$gnps$example
 )
 }

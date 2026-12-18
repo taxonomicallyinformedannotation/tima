@@ -582,16 +582,43 @@ test_that(".filter_top_intensity_samples handles zero intensity columns, >16 all
   expect_identical(res_partial$feature_id, c("f2", "f2"))
 })
 
-test_that("prepare_features_tables default candidates comes from the YAML", {
-  expect_identical(
-    eval(formals(prepare_features_tables)$candidates),
-    get_params(step = "prepare_features_tables")$annotations$candidates$samples
+test_that("prepare_features_tables resolves default candidates and rt_unit at runtime from YAML", {
+  expect_null(formals(prepare_features_tables)$candidates)
+  expect_null(formals(prepare_features_tables)$rt_unit)
+
+  yaml_params <- get_params(step = "prepare_features_tables")
+  expected_candidates <- yaml_params$annotations$candidates$samples
+  expect_false(is.null(expected_candidates))
+  expect_identical(yaml_params$options$rt_unit, "auto")
+
+  seen <- new.env(parent = emptyenv())
+  seen$n_calls <- 0L
+  seen$candidates <- NULL
+  seen$rt_unit <- NULL
+
+  local_mocked_bindings(
+    get_params = function(step) {
+      seen$n_calls <- seen$n_calls + 1L
+      yaml_params
+    },
+    .validate_prepare_features_inputs = function(..., candidates, rt_unit) {
+      seen$candidates <- candidates
+      seen$rt_unit <- rt_unit
+      cli::cli_abort("stop_after_resolve", class = "capture_stop")
+    },
+    .package = "tima"
   )
-  expect_false(is.null(eval(formals(prepare_features_tables)$candidates)))
-  expect_identical(
-    get_params(step = "prepare_features_tables")$options$rt_unit,
-    "auto"
+
+  expect_error(
+    prepare_features_tables(
+      features = "dummy.csv",
+      output = "out.tsv"
+    ),
+    class = "capture_stop"
   )
+  expect_identical(seen$n_calls, 1L)
+  expect_identical(seen$candidates, expected_candidates)
+  expect_identical(seen$rt_unit, "auto")
 })
 
 test_that("prepare_features_tables respects explicit rt_unit on short 200 s runs and validates rt_unit", {

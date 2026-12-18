@@ -5,8 +5,8 @@
 \title{Write TIMA results as mzTab-M}
 \usage{
 write_mztab(
-  input = get_params(step = "write_mztab")$files$annotations$processed,
-  output = get_params(step = "write_mztab")$files$output$mztab,
+  input = NULL,
+  output = NULL,
   ms_run_location = "null",
   ms_run_format = "null",
   ms_run_id_format = "null",
@@ -185,7 +185,8 @@ Other annotation:
 \code{\link[=annotate_masses]{annotate_masses()}},
 \code{\link[=annotate_spectra]{annotate_spectra()}},
 \code{\link[=filter_annotations]{filter_annotations()}},
-\code{\link[=weight_annotations]{weight_annotations()}}
+\code{\link[=weight_annotations]{weight_annotations()}},
+\code{\link[=weight_annotations_params]{weight_annotations_params()}}
 }
 \concept{EDAM:format_3681 mzTab}
 \concept{EDAM:operation_0335 Formatting}

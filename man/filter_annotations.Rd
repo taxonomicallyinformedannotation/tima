@@ -5,12 +5,11 @@
 \title{Filter annotations}
 \usage{
 filter_annotations(
-  annotations = get_params(step =
-    "filter_annotations")$files$annotations$prepared$structural,
-  features = get_params(step = "filter_annotations")$files$features$prepared,
-  rts = get_params(step = "filter_annotations")$files$libraries$temporal$prepared,
-  output = get_params(step = "filter_annotations")$files$annotations$filtered,
-  tolerance_rt = get_params(step = "filter_annotations")$ms$tolerances$rt$library
+  annotations = NULL,
+  features = NULL,
+  rts = NULL,
+  output = NULL,
+  tolerance_rt = NULL
 )
 }
 \arguments{
@@ -71,6 +70,7 @@ Other annotation:
 \code{\link[=annotate_masses]{annotate_masses()}},
 \code{\link[=annotate_spectra]{annotate_spectra()}},
 \code{\link[=weight_annotations]{weight_annotations()}},
+\code{\link[=weight_annotations_params]{weight_annotations_params()}},
 \code{\link[=write_mztab]{write_mztab()}}
 }
 \concept{EDAM:operation_3695 Filtering}

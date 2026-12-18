@@ -80,49 +80,108 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_merged <- function(
-  files = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$prepared,
-  filter = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$organisms$filter$mode,
-  level = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$organisms$filter$level,
-  value = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$organisms$filter$value,
-  cache = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$processed,
-  npc_cache = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$taxonomies$n,
-  cla_cache = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$taxonomies$c,
-  output_key = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$keys,
-  output_org_tax_ott = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$organisms$taxonomies$ott,
-  output_str_can = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$canonical,
-  output_str_stereo = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$stereo,
-  output_str_met = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$metadata,
-  output_str_tax_cla = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$taxonomies$cla,
-  output_str_tax_npc = get_params(
-    step = "prepare_libraries_sop_merged"
-  )$files$libraries$sop$merged$structures$taxonomies$npc
+  files = NULL,
+  filter = NULL,
+  level = NULL,
+  value = NULL,
+  cache = NULL,
+  npc_cache = NULL,
+  cla_cache = NULL,
+  output_key = NULL,
+  output_org_tax_ott = NULL,
+  output_str_can = NULL,
+  output_str_stereo = NULL,
+  output_str_met = NULL,
+  output_str_tax_cla = NULL,
+  output_str_tax_npc = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_libraries_sop_merged",
+    paths = list(
+      files = c("files", "libraries", "sop", "prepared"),
+      filter = c("organisms", "filter", "mode"),
+      level = c("organisms", "filter", "level"),
+      value = c("organisms", "filter", "value"),
+      cache = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "processed"
+      ),
+      npc_cache = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "n"
+      ),
+      cla_cache = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "c"
+      ),
+      output_key = c("files", "libraries", "sop", "merged", "keys"),
+      output_org_tax_ott = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "organisms",
+        "taxonomies",
+        "ott"
+      ),
+      output_str_can = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "canonical"
+      ),
+      output_str_stereo = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "stereo"
+      ),
+      output_str_met = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "metadata"
+      ),
+      output_str_tax_cla = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "cla"
+      ),
+      output_str_tax_npc = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "npc"
+      )
+    )
+  )
   ctx <- log_operation(
     "prepare_libraries_sop_merged",
     n_libraries = length(files),
@@ -266,7 +325,8 @@ prepare_libraries_sop_merged <- function(
   )
 
   export_params(
-    parameters = get_params(step = "prepare_libraries_sop_merged"),
+    parameters = step_params %||%
+      get_params(step = "prepare_libraries_sop_merged"),
     step = "prepare_libraries_sop_merged"
   )
 

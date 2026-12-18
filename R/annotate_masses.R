@@ -106,51 +106,87 @@
 #' annotate_masses()
 #' }
 annotate_masses <- function(
-  features = get_params(step = "annotate_masses")$files$features$prepared,
-  output_annotations = get_params(
-    step = "annotate_masses"
-  )$files$annotations$prepared$structural$ms1,
-  output_edges = get_params(
-    step = "annotate_masses"
-  )$files$networks$spectral$edges$raw$ms1,
-  name_source = get_params(step = "annotate_masses")$names$source,
-  name_target = get_params(step = "annotate_masses")$names$target,
-  library = get_params(
-    step = "annotate_masses"
-  )$files$libraries$sop$merged$keys,
-  str_stereo = get_params(
-    step = "annotate_masses"
-  )$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(
-    step = "annotate_masses"
-  )$files$libraries$sop$merged$structures$metadata,
+  features = NULL,
+  output_annotations = NULL,
+  output_edges = NULL,
+  name_source = NULL,
+  name_target = NULL,
+  library = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
   str_nam = NULL,
-  str_tax_cla = get_params(
-    step = "annotate_masses"
-  )$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(
-    step = "annotate_masses"
-  )$files$libraries$sop$merged$structures$taxonomies$npc,
-  adducts_list = get_params(step = "annotate_masses")$ms$adducts,
-  clusters_list = get_params(step = "annotate_masses")$ms$clusters,
-  solvents_list = get_params(step = "annotate_masses")$ms$solvents,
-  neutral_losses_list = get_params(
-    step = "annotate_masses"
-  )$ms$neutral_losses,
-  ms_mode = get_params(step = "annotate_masses")$ms$polarity,
-  tolerance_ppm = get_params(
-    step = "annotate_masses"
-  )$ms$tolerances$mass$ppm$ms1,
-  tolerance_dalton = get_params(
-    step = "annotate_masses"
-  )$ms$tolerances$mass$dalton$ms1,
-  tolerance_rt = get_params(
-    step = "annotate_masses"
-  )$ms$tolerances$rt$adducts,
-  correlation_p_threshold = get_params(
-    step = "annotate_masses"
-  )$ms$tolerances$correlation$p_value
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
+  adducts_list = NULL,
+  clusters_list = NULL,
+  solvents_list = NULL,
+  neutral_losses_list = NULL,
+  ms_mode = NULL,
+  tolerance_ppm = NULL,
+  tolerance_dalton = NULL,
+  tolerance_rt = NULL,
+  correlation_p_threshold = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "annotate_masses",
+    paths = list(
+      features = c("files", "features", "prepared"),
+      output_annotations = c(
+        "files",
+        "annotations",
+        "prepared",
+        "structural",
+        "ms1"
+      ),
+      output_edges = c("files", "networks", "spectral", "edges", "raw", "ms1"),
+      name_source = c("names", "source"),
+      name_target = c("names", "target"),
+      library = c("files", "libraries", "sop", "merged", "keys"),
+      str_stereo = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "stereo"
+      ),
+      str_met = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "metadata"
+      ),
+      str_tax_cla = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "cla"
+      ),
+      str_tax_npc = c(
+        "files",
+        "libraries",
+        "sop",
+        "merged",
+        "structures",
+        "taxonomies",
+        "npc"
+      ),
+      adducts_list = c("ms", "adducts"),
+      clusters_list = c("ms", "clusters"),
+      solvents_list = c("ms", "solvents"),
+      neutral_losses_list = c("ms", "neutral_losses"),
+      ms_mode = c("ms", "polarity"),
+      tolerance_ppm = c("ms", "tolerances", "mass", "ppm", "ms1"),
+      tolerance_dalton = c("ms", "tolerances", "mass", "dalton", "ms1"),
+      tolerance_rt = c("ms", "tolerances", "rt", "adducts"),
+      correlation_p_threshold = c("ms", "tolerances", "correlation", "p_value")
+    )
+  )
   ctx <- log_operation(
     "annotate_masses",
     ms_mode = ms_mode,
@@ -394,7 +430,8 @@ annotate_masses <- function(
     str_stereo = str_stereo,
     str_met = str_met,
     str_tax_cla = str_tax_cla,
-    str_tax_npc = str_tax_npc
+    str_tax_npc = str_tax_npc,
+    step_params = step_params
   )
   rm(
     annotations,
@@ -596,7 +633,8 @@ annotate_masses <- function(
   str_stereo,
   str_met,
   str_tax_cla,
-  str_tax_npc
+  str_tax_npc,
+  step_params = NULL
 ) {
   start_time_export <- Sys.time()
   edges_out <- build_output_edges(
@@ -611,7 +649,7 @@ annotate_masses <- function(
   log_debug("Built edges output with %d edges", nrow(edges_out))
 
   export_params(
-    parameters = get_params(step = "annotate_masses"),
+    parameters = step_params %||% get_params(step = "annotate_masses"),
     step = "annotate_masses"
   )
   nrows_edges_out <- nrow(edges_out)

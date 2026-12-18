@@ -5,25 +5,23 @@
 \title{Prepare libraries of spectra}
 \usage{
 prepare_libraries_spectra(
-  input = get_params(step = "prepare_libraries_spectra")$files$libraries$spectral$raw,
-  min_fragments = get_params(step =
-    "prepare_libraries_spectra")$ms$thresholds$ms2$min_fragments,
-  nam_lib = get_params(step = "prepare_libraries_spectra")$names$libraries,
-  col_ad = get_params(step = "prepare_libraries_spectra")$names$mgf$adduct,
-  col_ce = get_params(step = "prepare_libraries_spectra")$names$mgf$collision_energy,
-  col_ci = get_params(step = "prepare_libraries_spectra")$names$mgf$compound_id,
-  col_in = get_params(step = "prepare_libraries_spectra")$names$mgf$inchi,
-  col_io = get_params(step = "prepare_libraries_spectra")$names$mgf$inchi_no_stereo,
-  col_ik = get_params(step = "prepare_libraries_spectra")$names$mgf$inchikey,
-  col_il = get_params(step =
-    "prepare_libraries_spectra")$names$mgf$inchikey_connectivity_layer,
-  col_na = get_params(step = "prepare_libraries_spectra")$names$mgf$name,
-  col_po = get_params(step = "prepare_libraries_spectra")$names$mgf$polarity,
-  col_sm = get_params(step = "prepare_libraries_spectra")$names$mgf$smiles,
-  col_sn = get_params(step = "prepare_libraries_spectra")$names$mgf$smiles_no_stereo,
-  col_si = get_params(step = "prepare_libraries_spectra")$names$mgf$spectrum_id,
-  col_sp = get_params(step = "prepare_libraries_spectra")$names$mgf$splash,
-  col_sy = get_params(step = "prepare_libraries_spectra")$names$mgf$synonyms
+  input = NULL,
+  min_fragments = NULL,
+  nam_lib = NULL,
+  col_ad = NULL,
+  col_ce = NULL,
+  col_ci = NULL,
+  col_in = NULL,
+  col_io = NULL,
+  col_ik = NULL,
+  col_il = NULL,
+  col_na = NULL,
+  col_po = NULL,
+  col_sm = NULL,
+  col_sn = NULL,
+  col_si = NULL,
+  col_sp = NULL,
+  col_sy = NULL
 )
 }
 \arguments{

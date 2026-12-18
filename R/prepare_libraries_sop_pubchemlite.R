@@ -28,13 +28,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_pubchemlite <- function(
-  input = get_params(
-    step = "prepare_libraries_sop_pubchemlite"
-  )$files$libraries$sop$raw$pubchemlite,
-  output = get_params(
-    step = "prepare_libraries_sop_pubchemlite"
-  )$files$libraries$sop$prepared$pubchemlite
+  input = NULL,
+  output = NULL
 ) {
+  .resolve_step_defaults(
+    step = "prepare_libraries_sop_pubchemlite",
+    paths = list(
+      input = c("files", "libraries", "sop", "raw", "pubchemlite"),
+      output = c("files", "libraries", "sop", "prepared", "pubchemlite")
+    )
+  )
   .assert_single_char(input, "input")
   .assert_single_char(output, "output")
 

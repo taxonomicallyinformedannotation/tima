@@ -62,18 +62,22 @@
 #' unlink("data", recursive = TRUE)
 #' }
 filter_annotations <- function(
-  annotations = get_params(
-    step = "filter_annotations"
-  )$files$annotations$prepared$structural,
-  features = get_params(step = "filter_annotations")$files$features$prepared,
-  rts = get_params(
-    step = "filter_annotations"
-  )$files$libraries$temporal$prepared,
-  output = get_params(step = "filter_annotations")$files$annotations$filtered,
-  tolerance_rt = get_params(
-    step = "filter_annotations"
-  )$ms$tolerances$rt$library
+  annotations = NULL,
+  features = NULL,
+  rts = NULL,
+  output = NULL,
+  tolerance_rt = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "filter_annotations",
+    paths = list(
+      annotations = c("files", "annotations", "prepared", "structural"),
+      features = c("files", "features", "prepared"),
+      rts = c("files", "libraries", "temporal", "prepared"),
+      output = c("files", "annotations", "filtered"),
+      tolerance_rt = c("ms", "tolerances", "rt", "library")
+    )
+  )
   # Start operation logging
   ctx <- log_operation(
     "filter_annotations",
@@ -160,7 +164,7 @@ filter_annotations <- function(
   final_table <- .drop_empty_feature_ids(final_table)
 
   export_params(
-    parameters = get_params(step = "filter_annotations"),
+    parameters = step_params %||% get_params(step = "filter_annotations"),
     step = "filter_annotations"
   )
   export_output(x = final_table, file = output[[1L]])

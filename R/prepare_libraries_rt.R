@@ -56,34 +56,42 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_rt <- function(
-  mgf_exp = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$temporal$exp$mgf,
-  mgf_is = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$temporal$is$mgf,
-  temp_exp = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$temporal$exp$csv,
-  temp_is = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$temporal$is$csv,
-  output_rt = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$temporal$prepared,
-  output_sop = get_params(
-    step = "prepare_libraries_rt"
-  )$files$libraries$sop$prepared$rt,
-  col_ik = get_params(step = "prepare_libraries_rt")$names$mgf$inchikey,
-  col_na = get_params(step = "prepare_libraries_rt")$names$mgf$name,
-  col_rt = get_params(step = "prepare_libraries_rt")$names$mgf$retention_time,
-  col_sm = get_params(step = "prepare_libraries_rt")$names$mgf$smiles,
-  name_inchikey = get_params(step = "prepare_libraries_rt")$names$inchikey,
-  name_name = get_params(step = "prepare_libraries_rt")$names$compound_name,
-  name_rt = get_params(step = "prepare_libraries_rt")$names$rt$library,
-  name_smiles = get_params(step = "prepare_libraries_rt")$names$smiles,
-  unit_rt = get_params(step = "prepare_libraries_rt")$units$rt
+  mgf_exp = NULL,
+  mgf_is = NULL,
+  temp_exp = NULL,
+  temp_is = NULL,
+  output_rt = NULL,
+  output_sop = NULL,
+  col_ik = NULL,
+  col_na = NULL,
+  col_rt = NULL,
+  col_sm = NULL,
+  name_inchikey = NULL,
+  name_name = NULL,
+  name_rt = NULL,
+  name_smiles = NULL,
+  unit_rt = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_libraries_rt",
+    paths = list(
+      mgf_exp = c("files", "libraries", "temporal", "exp", "mgf"),
+      mgf_is = c("files", "libraries", "temporal", "is", "mgf"),
+      temp_exp = c("files", "libraries", "temporal", "exp", "csv"),
+      temp_is = c("files", "libraries", "temporal", "is", "csv"),
+      output_rt = c("files", "libraries", "temporal", "prepared"),
+      output_sop = c("files", "libraries", "sop", "prepared", "rt"),
+      col_ik = c("names", "mgf", "inchikey"),
+      col_na = c("names", "mgf", "name"),
+      col_rt = c("names", "mgf", "retention_time"),
+      col_sm = c("names", "mgf", "smiles"),
+      name_inchikey = c("names", "inchikey"),
+      name_name = c("names", "compound_name"),
+      name_rt = c("names", "rt", "library"),
+      name_smiles = c("names", "smiles"),
+      unit_rt = c("units", "rt")
+    )
+  )
   .validate_prepare_rt_inputs(
     unit_rt = unit_rt,
     output_rt = output_rt,
@@ -176,7 +184,8 @@ prepare_libraries_rt <- function(
   .build_and_export_rt_tables(
     df_rts = df_rts,
     output_rt = output_rt,
-    output_sop = output_sop
+    output_sop = output_sop,
+    step_params = step_params
   )
 }
 
@@ -371,7 +380,12 @@ prepare_libraries_rt <- function(
 }
 
 #' @noRd
-.build_and_export_rt_tables <- function(df_rts, output_rt, output_sop) {
+.build_and_export_rt_tables <- function(
+  df_rts,
+  output_rt,
+  output_sop,
+  step_params = NULL
+) {
   sop <- tidytable::tidytable(
     structure_smiles = df_rts$structure_smiles,
     structure_inchikey = df_rts$structure_inchikey,
@@ -421,7 +435,7 @@ prepare_libraries_rt <- function(
   }
 
   export_params(
-    parameters = get_params(step = "prepare_libraries_rt"),
+    parameters = step_params %||% get_params(step = "prepare_libraries_rt"),
     step = "prepare_libraries_rt"
   )
   export_output(x = rts, file = output_rt)

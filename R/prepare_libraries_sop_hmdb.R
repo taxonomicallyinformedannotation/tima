@@ -28,13 +28,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_hmdb <- function(
-  input = get_params(
-    step = "prepare_libraries_sop_hmdb"
-  )$files$libraries$sop$raw$hmdb,
-  output = get_params(
-    step = "prepare_libraries_sop_hmdb"
-  )$files$libraries$sop$prepared$hmdb
+  input = NULL,
+  output = NULL
 ) {
+  .resolve_step_defaults(
+    step = "prepare_libraries_sop_hmdb",
+    paths = list(
+      input = c("files", "libraries", "sop", "raw", "hmdb"),
+      output = c("files", "libraries", "sop", "prepared", "hmdb")
+    )
+  )
   prepare_libraries_sop_hmdb_like(
     input = input,
     output = output,

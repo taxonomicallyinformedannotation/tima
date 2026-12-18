@@ -435,19 +435,20 @@
       name = sprintf("benchmark_ann_pre_%s_%s", s[[1L]], pol),
       command = substitute(
         {
-          res <- do.call(
-            what = weight_annotations,
-            args = c(
-              benchmark_wei_par,
+          wei_par <- weight_annotations_params(
+            files = c(
               files_sym,
-              annotations = ann_sym,
-              ms1_only = FALSE,
-              weight_spectral = 0.333,
-              weight_chemical = w_che,
-              weight_biological = w_bio,
-              output = out_path
-            )
+              list(annotations = ann_sym, output = out_path)
+            ),
+            weights = c(
+              spectral = 0.333,
+              chemical = w_che,
+              biological = w_bio
+            ),
+            options = list(ms1_only = FALSE),
+            defaults = benchmark_wei_par
           )
+          res <- weight_annotations(params = wei_par)
           dir.create(dirname(out_path), recursive = TRUE, showWarnings = FALSE)
           ok <- file.copy(from = res[["full"]], to = out_path, overwrite = TRUE)
           if (!isTRUE(ok)) {

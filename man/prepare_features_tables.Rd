@@ -5,15 +5,14 @@
 \title{Prepare features table}
 \usage{
 prepare_features_tables(
-  features = get_params(step = "prepare_features_tables")$files$features$raw,
-  output = get_params(step = "prepare_features_tables")$files$features$prepared,
-  candidates = get_params(step =
-    "prepare_features_tables")$annotations$candidates$samples,
-  name_adduct = get_params(step = "prepare_features_tables")$names$adduct,
-  name_features = get_params(step = "prepare_features_tables")$names$features,
-  name_rt = get_params(step = "prepare_features_tables")$names$rt$features,
-  name_mz = get_params(step = "prepare_features_tables")$names$precursor,
-  rt_unit = get_params(step = "prepare_features_tables")$options$rt_unit
+  features = NULL,
+  output = NULL,
+  candidates = NULL,
+  name_adduct = NULL,
+  name_features = NULL,
+  name_rt = NULL,
+  name_mz = NULL,
+  rt_unit = NULL
 )
 }
 \arguments{

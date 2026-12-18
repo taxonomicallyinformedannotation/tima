@@ -16,92 +16,18 @@
 #' @include extract_chemo_scores.R
 #' @include score_combination.R
 #' @include weight_annotations_io.R
+#' @include weight_annotations_params.R
 #' @include weight_annotations_utils.R
 #'
-#' @param library Library containing the keys
-#' @param org_tax_ott File containing organisms taxonomy (OTT)
-#' @param str_stereo File containing structures stereo
-#' @param annotations Prepared annotations file
-#' @param canopus Prepared canopus file
-#' @param formula Prepared formula file
-#' @param components Prepared components file
-#' @param edges Prepared edges file
-#' @param taxa Prepared taxed features file
-#' @param output Output file
-#' @param candidates_neighbors Number of neighbors candidates to keep
-#' @param candidates_final Number of final candidates to keep
-#' @param best_percentile Numeric percentile threshold (0-1) for selecting top
-#'     candidates within each feature (default: 0.9). Used for consistent
-#'     filtering between mini and filtered outputs.
-#' @param weight_spectral Weight for the spectral score
-#' @param weight_chemical Weight for the chemical consistency score
-#' @param weight_biological Weight for the biological score
-#' @param score_biological_domain Score for a `domain` match
-#' (should be lower than `kingdom`)
-#' @param score_biological_kingdom Score for a `kingdom` match
-#' (should be lower than `phylum`)
-#' @param score_biological_phylum Score for a `phylum` match
-#' (should be lower than `class`)
-#' @param score_biological_class Score for a `class` match
-#' (should be lower than `order`)
-#' @param score_biological_order Score for a `order` match
-#' (should be lower than `infraorder`)
-#' @param score_biological_infraorder Score for a `infraorder` match
-#' (should be lower than `family`)
-#' @param score_biological_family Score for a `family` match
-#' (should be lower than `subfamily`)
-#' @param score_biological_subfamily Score for a `subfamily` match
-#' (should be lower than `tribe`)
-#' @param score_biological_tribe Score for a `tribe` match
-#' (should be lower than `subtribe`)
-#' @param score_biological_subtribe Score for a `subtribe` match
-#' (should be lower than `genus`)
-#' @param score_biological_genus Score for a `genus` match
-#' (should be lower than `subgenus`)
-#' @param score_biological_subgenus Score for a `subgenus` match
-#' (should be lower than `species`)
-#' @param score_biological_species Score for a `species` match
-#' (should be lower than `subspecies`)
-#' @param score_biological_subspecies Score for a `subspecies` match
-#' (should be lower than `variety`)
-#' @param score_biological_variety Score for a `variety` match
-#' (should be the highest)
-#' @param score_biological_biota Score for a `Biota` match
-#' (should be the highest, special)
-#' @param score_chemical_cla_kingdom Score for a `Classyfire kingdom` match
-#' (should be lower than ` Classyfire superclass`)
-#' @param score_chemical_cla_superclass
-#' Score for a `Classyfire superclass` match
-#' (should be lower than `Classyfire class`)
-#' @param score_chemical_cla_class Score for a `Classyfire class` match
-#' (should be lower than `Classyfire parent`)
-#' @param score_chemical_cla_parent Score for a `Classyfire parent` match
-#' (should be the highest)
-#' @param score_chemical_npc_pathway Score for a `NPC pathway` match
-#' (should be lower than ` NPC superclass`)
-#' @param score_chemical_npc_superclass Score for a `NPC superclass`
-#' match (should be lower than `NPC class`)
-#' @param score_chemical_npc_class Score for a `NPC class` match
-#' (should be the highest)
-#' @param force Force parameters. Use it at your own risk
-#' @param minimal_consistency Minimal consistency score for a class. FLOAT
-#' @param minimal_ms1_bio Minimal biological score to keep MS1 based annotation
-#' @param minimal_ms1_chemo Minimal chemical score to keep MS1 based annotation
-#' @param minimal_ms1_condition Condition to be used. Must be "OR" or "AND".
-#' @param ms1_only Keep only MS1 annotations. BOOLEAN
-#' @param compounds_names Report compounds names. Can be very large. BOOLEAN
-#' @param high_evidence Also restrict the full results table to high-evidence
-#'   candidates. The filtered and mini tables always are. BOOLEAN
-#' @param remove_ties Remove ties. BOOLEAN
-#' @param summarize Summarize results (1 row per feature). BOOLEAN
-#' @param pattern Pattern to identify your job. STRING
-#' @param xrefs_file Optional character path to xrefs file from
-#'     [get_compounds_xrefs()].
-#'     If provided, external database identifiers will be added to results.
-#' @param spectral_fusion [character] Method to combine library MS2 similarity
-#'     and SIRIUS score (`"mean"`, `"corroborated"`, or `"noisy_or"`).
-#' @param use_zodiac [logical] If `TRUE` and `candidate_score_sirius_zodiac`
-#'     is present, weight SIRIUS score by ZODIAC score.
+#' @param params A `"tima_weight_params"` parameter object created by
+#'   [weight_annotations_params()], a raw YAML parameter list as returned by
+#'   `get_params(step = "weight_annotations")`, or `NULL` (default) to load
+#'   active step defaults once via `get_params(step = "weight_annotations")`.
+#' @param ... `r lifecycle::badge("deprecated")` Backward-compatible named
+#'   legacy arguments (such as `library`, `annotations`, `weight_spectral`,
+#'   `score_biological_species`, `ms1_only`, etc.). Supplying legacy arguments
+#'   emits a deprecation warning; construct a parameter object with
+#'   [weight_annotations_params()] and pass it to `params` instead.
 #'
 #' @return The path to the weighted annotations
 #'
@@ -111,7 +37,7 @@
 #'
 #' @export
 #'
-#' @seealso annotate_masses weight_bio weight_chemo
+#' @seealso weight_annotations_params annotate_masses weight_bio weight_chemo
 #'
 #' @examples
 #' \dontrun{
@@ -121,8 +47,7 @@
 #' repo <- "taxonomicallyinformedannotation/tima-example-files/main/"
 #' dir <- paste0(github, repo)
 #' library <- get_params(
-#'   step =
-#'     "weight_annotations"
+#'   step = "weight_annotations"
 #' )$files$libraries$sop$merged$keys |>
 #'   gsub(
 #'     pattern = ".gz",
@@ -170,231 +95,90 @@
 #' get_file(url = paste0(dir, components), export = components)
 #' get_file(url = paste0(dir, edges), export = edges)
 #' get_file(url = paste0(dir, taxa), export = taxa)
-#' weight_annotations(
-#'   library = library,
-#'   org_tax_ott = org_tax_ott,
-#'   str_stereo = str_stereo,
-#'   annotations = annotations,
-#'   canopus = canopus,
-#'   formula = formula,
-#'   components = components,
-#'   edges = edges,
-#'   taxa = taxa
+#' params <- weight_annotations_params(
+#'   files = list(
+#'     library = library,
+#'     org_tax_ott = org_tax_ott,
+#'     str_stereo = str_stereo,
+#'     annotations = annotations,
+#'     canopus = canopus,
+#'     formula = formula,
+#'     components = components,
+#'     edges = edges,
+#'     taxa = taxa
+#'   )
 #' )
+#' weight_annotations(params = params)
 #' unlink("data", recursive = TRUE)
 #' }
-weight_annotations <- function(
-  library = get_params(
-    step = "weight_annotations"
-  )$files$libraries$sop$merged$keys,
-  org_tax_ott = get_params(
-    step = "weight_annotations"
-  )$files$libraries$sop$merged$organisms$taxonomies$ott,
-  str_stereo = get_params(
-    step = "weight_annotations"
-  )$files$libraries$sop$merged$structures$stereo,
-  annotations = get_params(
-    step = "weight_annotations"
-  )$files$annotations$filtered,
-  canopus = get_params(
-    step = "weight_annotations"
-  )$files$annotations$prepared$canopus,
-  formula = get_params(
-    step = "weight_annotations"
-  )$files$annotations$prepared$formula,
-  components = get_params(
-    step = "weight_annotations"
-  )$files$networks$spectral$components$prepared,
-  edges = get_params(
-    step = "weight_annotations"
-  )$files$networks$spectral$edges$prepared,
-  taxa = get_params(step = "weight_annotations")$files$metadata$prepared,
-  output = get_params(step = "weight_annotations")$files$annotations$processed,
-  candidates_neighbors = get_params(
-    step = "weight_annotations"
-  )$annotations$candidates$neighbors,
-  candidates_final = get_params(
-    step = "weight_annotations"
-  )$annotations$candidates$final,
-  best_percentile = get_params(
-    step = "weight_annotations"
-  )$annotations$candidates$best_percentile,
-  weight_spectral = get_params(
-    step = "weight_annotations"
-  )$weights$global$spectral,
-  weight_chemical = get_params(
-    step = "weight_annotations"
-  )$weights$global$chemical,
-  weight_biological = get_params(
-    step = "weight_annotations"
-  )$weights$global$biological,
-  score_biological_domain = get_params(
-    step = "weight_annotations"
-  )$weights$biological$domain,
-  score_biological_kingdom = get_params(
-    step = "weight_annotations"
-  )$weights$biological$kingdom,
-  score_biological_phylum = get_params(
-    step = "weight_annotations"
-  )$weights$biological$phylum,
-  score_biological_class = get_params(
-    step = "weight_annotations"
-  )$weights$biological$class,
-  score_biological_order = get_params(
-    step = "weight_annotations"
-  )$weights$biological$order,
-  score_biological_infraorder = get_params(
-    step = "weight_annotations"
-  )$weights$biological$infraorder,
-  score_biological_family = get_params(
-    step = "weight_annotations"
-  )$weights$biological$family,
-  score_biological_subfamily = get_params(
-    step = "weight_annotations"
-  )$weights$biological$subfamily,
-  score_biological_tribe = get_params(
-    step = "weight_annotations"
-  )$weights$biological$tribe,
-  score_biological_subtribe = get_params(
-    step = "weight_annotations"
-  )$weights$biological$subtribe,
-  score_biological_genus = get_params(
-    step = "weight_annotations"
-  )$weights$biological$genus,
-  score_biological_subgenus = get_params(
-    step = "weight_annotations"
-  )$weights$biological$subgenus,
-  score_biological_species = get_params(
-    step = "weight_annotations"
-  )$weights$biological$species,
-  score_biological_subspecies = get_params(
-    step = "weight_annotations"
-  )$weights$biological$subspecies,
-  score_biological_variety = get_params(
-    step = "weight_annotations"
-  )$weights$biological$variety,
-  score_biological_biota = get_params(
-    step = "weight_annotations"
-  )$weights$biological$biota,
-  score_chemical_cla_kingdom = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$cla$kingdom,
-  score_chemical_cla_superclass = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$cla$superclass,
-  score_chemical_cla_class = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$cla$class,
-  score_chemical_cla_parent = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$cla$parent,
-  score_chemical_npc_pathway = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$npc$pathway,
-  score_chemical_npc_superclass = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$npc$superclass,
-  score_chemical_npc_class = get_params(
-    step = "weight_annotations"
-  )$weights$chemical$npc$class,
-  minimal_consistency = get_params(
-    step = "weight_annotations"
-  )$annotations$thresholds$consistency,
-  minimal_ms1_bio = get_params(
-    step = "weight_annotations"
-  )$annotations$thresholds$ms1$biological,
-  minimal_ms1_chemo = get_params(
-    step = "weight_annotations"
-  )$annotations$thresholds$ms1$chemical,
-  minimal_ms1_condition = get_params(
-    step = "weight_annotations"
-  )$annotations$thresholds$ms1$condition,
-  ms1_only = get_params(step = "weight_annotations")$annotations$ms1only,
-  compounds_names = get_params(
-    step = "weight_annotations"
-  )$options$compounds_names,
-  high_evidence = get_params(
-    step = "weight_annotations"
-  )$options$high_evidence,
-  remove_ties = get_params(step = "weight_annotations")$options$remove_ties,
-  summarize = get_params(step = "weight_annotations")$options$summarize,
-  pattern = get_params(step = "weight_annotations")$files$pattern,
-  force = get_params(step = "weight_annotations")$options$force,
-  xrefs_file = NULL,
-  spectral_fusion = get_params(
-    step = "weight_annotations"
-  )$options$spectral_fusion,
-  use_zodiac = get_params(step = "weight_annotations")$options$use_zodiac
-) {
-  spectral_fusion <- spectral_fusion %||% "mean"
-  use_zodiac <- use_zodiac %||% FALSE
-  spectral_fusion <- match.arg(
-    spectral_fusion,
-    c("mean", "corroborated", "noisy_or")
+weight_annotations <- function(params = NULL, ...) {
+  params <- .resolve_weight_annotations_call_params(
+    params,
+    list(...),
+    user_env = parent.frame()
   )
-  validate_logical(use_zodiac, param_name = "use_zodiac")
+
+  files <- params$files
+  weights <- params$weights
+  bio_scores <- params$bio_scores
+  candidates <- params$candidates
+  thresholds <- params$thresholds
+  options <- params$options
+
   validate_weight_annotations_inputs(
-    library = library,
-    components = components,
-    edges = edges,
-    taxa = taxa,
-    annotations = annotations,
-    str_stereo = str_stereo,
-    org_tax_ott = org_tax_ott,
-    canopus = canopus,
-    formula = formula,
-    minimal_ms1_condition = minimal_ms1_condition,
-    weight_spectral = weight_spectral,
-    weight_chemical = weight_chemical,
-    weight_biological = weight_biological,
-    minimal_consistency = minimal_consistency,
-    minimal_ms1_bio = minimal_ms1_bio,
-    minimal_ms1_chemo = minimal_ms1_chemo,
-    ms1_only = ms1_only,
-    compounds_names = compounds_names,
-    high_evidence = high_evidence,
-    remove_ties = remove_ties,
-    summarize = summarize,
-    force = force,
-    candidates_neighbors = candidates_neighbors,
-    candidates_final = candidates_final
+    library = files$library,
+    components = files$components,
+    edges = files$edges,
+    taxa = files$taxa,
+    annotations = files$annotations,
+    str_stereo = files$str_stereo,
+    org_tax_ott = files$org_tax_ott,
+    canopus = files$canopus,
+    formula = files$formula,
+    minimal_ms1_condition = thresholds$minimal_ms1_condition,
+    weight_spectral = weights$spectral,
+    weight_chemical = weights$chemical,
+    weight_biological = weights$biological,
+    minimal_consistency = thresholds$minimal_consistency,
+    minimal_ms1_bio = thresholds$minimal_ms1_bio,
+    minimal_ms1_chemo = thresholds$minimal_ms1_chemo,
+    ms1_only = options$ms1_only,
+    compounds_names = options$compounds_names,
+    high_evidence = options$high_evidence,
+    remove_ties = options$remove_ties,
+    summarize = options$summarize,
+    force = options$force,
+    candidates_neighbors = candidates$neighbors,
+    candidates_final = candidates$final
   )
 
   log_info("Starting annotation weighting and scoring")
   log_debug(
     "Weights - Spectral: %s, Chemical: %s, Biological: %s",
-    weight_spectral,
-    weight_chemical,
-    weight_biological
+    weights$spectral,
+    weights$chemical,
+    weights$biological
   )
   log_debug(
     "Candidates - Neighbors: %d, Final: %d, Best percentile: %s",
-    candidates_neighbors,
-    candidates_final,
-    best_percentile
+    candidates$neighbors,
+    candidates$final,
+    candidates$best_percentile
   )
   log_debug(
     "MS1-only mode: %s, High evidence: %s",
-    ms1_only,
-    high_evidence
+    options$ms1_only,
+    options$high_evidence
   )
 
   ctx <- log_operation(
     "weight_annotations",
-    n_candidates_neighbors = candidates_neighbors,
-    n_candidates_final = candidates_final
+    n_candidates_neighbors = candidates$neighbors,
+    n_candidates_final = candidates$final
   )
 
   log_debug("Loading input data tables")
-  inputs <- .weight_annotations_load_and_merge(
-    components = components,
-    edges = edges,
-    canopus = canopus,
-    formula = formula,
-    annotations = annotations,
-    candidates_neighbors = candidates_neighbors,
-    ms1_only = ms1_only
-  )
+  inputs <- .weight_annotations_load_and_merge(params = params)
   components_table <- inputs$components_table
   edges_table <- inputs$edges_table
   features_table <- inputs$features_table
@@ -404,7 +188,7 @@ weight_annotations <- function(
   log_debug("Adding taxonomic metadata and computing biological scores")
   annotation_table_taxed <- .weight_annotations_attach_taxa(
     annotation_table = annotation_table,
-    taxa = taxa
+    taxa = files$taxa
   )
   rm(annotation_table)
 
@@ -412,9 +196,9 @@ weight_annotations <- function(
     annotation_table_taxed$candidate_structure_inchikey_connectivity_layer
   )
   structure_organism_pairs_table <- load_structure_organism_pairs(
-    library,
-    str_stereo,
-    org_tax_ott,
+    files$library,
+    files$str_stereo,
+    files$org_tax_ott,
     needed_structures = needed_structures
   )
   rm(needed_structures)
@@ -427,26 +211,26 @@ weight_annotations <- function(
   wa_state$annot_table_wei_bio <- weight_bio(
     annotation_table_taxed = annotation_table_taxed,
     structure_organism_pairs_table = structure_organism_pairs_table,
-    weight_spectral = weight_spectral,
-    weight_biological = weight_biological,
-    score_biological_domain = score_biological_domain,
-    score_biological_kingdom = score_biological_kingdom,
-    score_biological_phylum = score_biological_phylum,
-    score_biological_class = score_biological_class,
-    score_biological_order = score_biological_order,
-    score_biological_family = score_biological_family,
-    score_biological_tribe = score_biological_tribe,
-    score_biological_genus = score_biological_genus,
-    score_biological_species = score_biological_species,
-    score_biological_variety = score_biological_variety,
-    score_biological_biota = score_biological_biota,
-    score_biological_infraorder = score_biological_infraorder,
-    score_biological_subfamily = score_biological_subfamily,
-    score_biological_subtribe = score_biological_subtribe,
-    score_biological_subgenus = score_biological_subgenus,
-    score_biological_subspecies = score_biological_subspecies,
-    spectral_fusion = spectral_fusion,
-    use_zodiac = use_zodiac
+    weight_spectral = weights$spectral,
+    weight_biological = weights$biological,
+    score_biological_domain = bio_scores$domain,
+    score_biological_kingdom = bio_scores$kingdom,
+    score_biological_phylum = bio_scores$phylum,
+    score_biological_class = bio_scores$class,
+    score_biological_order = bio_scores$order,
+    score_biological_family = bio_scores$family,
+    score_biological_tribe = bio_scores$tribe,
+    score_biological_genus = bio_scores$genus,
+    score_biological_species = bio_scores$species,
+    score_biological_variety = bio_scores$variety,
+    score_biological_biota = bio_scores$biota,
+    score_biological_infraorder = bio_scores$infraorder,
+    score_biological_subfamily = bio_scores$subfamily,
+    score_biological_subtribe = bio_scores$subtribe,
+    score_biological_subgenus = bio_scores$subgenus,
+    score_biological_subspecies = bio_scores$subspecies,
+    spectral_fusion = options$spectral_fusion,
+    use_zodiac = options$use_zodiac
   )
   rm(annotation_table_taxed)
   log_debug(
@@ -461,47 +245,7 @@ weight_annotations <- function(
     components_table = components_table,
     features_table = features_table,
     structure_organism_pairs_table = structure_organism_pairs_table,
-    minimal_consistency = minimal_consistency,
-    weight_spectral = weight_spectral,
-    weight_biological = weight_biological,
-    weight_chemical = weight_chemical,
-    bio_scores = list(
-      domain = score_biological_domain,
-      kingdom = score_biological_kingdom,
-      phylum = score_biological_phylum,
-      class = score_biological_class,
-      order = score_biological_order,
-      family = score_biological_family,
-      tribe = score_biological_tribe,
-      genus = score_biological_genus,
-      species = score_biological_species,
-      variety = score_biological_variety,
-      biota = score_biological_biota,
-      infraorder = score_biological_infraorder,
-      subfamily = score_biological_subfamily,
-      subtribe = score_biological_subtribe,
-      subgenus = score_biological_subgenus,
-      subspecies = score_biological_subspecies
-    ),
-    chemo_scores = list(
-      cla_kingdom = score_chemical_cla_kingdom,
-      cla_superclass = score_chemical_cla_superclass,
-      cla_class = score_chemical_cla_class,
-      cla_parent = score_chemical_cla_parent,
-      npc_pathway = score_chemical_npc_pathway,
-      npc_superclass = score_chemical_npc_superclass,
-      npc_class = score_chemical_npc_class
-    ),
-    candidates_final = candidates_final,
-    best_percentile = best_percentile,
-    minimal_ms1_bio = minimal_ms1_bio,
-    minimal_ms1_chemo = minimal_ms1_chemo,
-    minimal_ms1_condition = minimal_ms1_condition,
-    compounds_names = compounds_names,
-    high_evidence = high_evidence,
-    remove_ties = remove_ties,
-    summarize = summarize,
-    xrefs_file = xrefs_file
+    params = params
   )
   rm(
     wa_state,
@@ -513,24 +257,17 @@ weight_annotations <- function(
   log_complete(ctx, n_annotations = nrow(results_list$taxa))
   log_debug("Exporting results to disk")
 
-  output_paths <- export_results(results_list, output, pattern)
+  output_paths <- export_results(results_list, files$output, files$pattern)
   rm(results_list)
 
   log_info("Results exported: %s", basename(output_paths["full"]))
   output_paths
 }
 
-.weight_annotations_load_and_merge <- function(
-  components,
-  edges,
-  canopus,
-  formula,
-  annotations,
-  candidates_neighbors,
-  ms1_only
-) {
+.weight_annotations_load_and_merge <- function(params) {
+  files <- params$files
   components_table <- safe_fread(
-    file = components,
+    file = files$components,
     file_type = "components table",
     na.strings = c("", "NA"),
     colClasses = "character"
@@ -538,23 +275,26 @@ weight_annotations <- function(
     tidytable::select(tidyselect::any_of(c("feature_id", "component_id"))) |>
     .drop_empty_feature_ids()
 
-  edges_table <- load_edges_table(edges, candidates_neighbors)
+  edges_table <- load_edges_table(files$edges, params$candidates$neighbors)
   canopus_table <- safe_fread(
-    file = canopus,
+    file = files$canopus,
     file_type = "CANOPUS classifications",
     na.strings = c("", "NA"),
     colClasses = "character"
   ) |>
     .drop_empty_feature_ids()
   formula_table <- safe_fread(
-    file = formula,
+    file = files$formula,
     file_type = "molecular formulas",
     na.strings = c("", "NA"),
     colClasses = "character"
   ) |>
     .drop_empty_feature_ids()
 
-  annotation_table <- load_annotation_tables(annotations, ms1_only)
+  annotation_table <- load_annotation_tables(
+    files$annotations,
+    params$options$ms1_only
+  )
   log_annotation_stats(annotation_table)
 
   feat_cols <- intersect(c("feature_id", "rt", "mz"), names(annotation_table))
@@ -617,15 +357,11 @@ weight_annotations <- function(
   select_weight_annotations_working_columns(annotation_table_taxed)
 }
 
-.weight_annotations_prepare_for_clean <- function(
-  wa_state,
-  minimal_consistency,
-  weight_spectral,
-  weight_biological,
-  weight_chemical,
-  bio_scores,
-  chemo_scores
-) {
+.weight_annotations_prepare_for_clean <- function(wa_state, params) {
+  weights <- params$weights
+  bio_scores <- params$bio_scores
+  chemo_scores <- params$chemo_scores
+
   annot_table_wei_bio <- wa_state$annot_table_wei_bio
   edges_table <- wa_state$edges_table
   wa_state$annot_table_wei_bio <- NULL
@@ -663,7 +399,7 @@ weight_annotations <- function(
   annot_table_wei_bio_clean <- annot_table_wei_bio |>
     clean_bio(
       edges_table = edges_table,
-      minimal_consistency = minimal_consistency
+      minimal_consistency = params$thresholds$minimal_consistency
     )
   annot_table_wei_bio_kept <- select_clean_chemo_working_columns(
     annot_table_wei_bio
@@ -683,9 +419,9 @@ weight_annotations <- function(
   log_debug("Computing chemical taxonomy scores")
   annot_table_wei_chemo <- annot_table_wei_bio_clean |>
     weight_chemo(
-      weight_spectral = weight_spectral,
-      weight_biological = weight_biological,
-      weight_chemical = weight_chemical,
+      weight_spectral = weights$spectral,
+      weight_biological = weights$biological,
+      weight_chemical = weights$chemical,
       score_chemical_cla_kingdom = chemo_scores$cla_kingdom,
       score_chemical_cla_superclass = chemo_scores$cla_superclass,
       score_chemical_cla_class = chemo_scores$cla_class,
@@ -709,9 +445,9 @@ weight_annotations <- function(
   annot_table_scores_combined <- combine_weighted_scores(
     score_bio_table = annot_table_bio_narrow,
     score_chemo_table = annot_table_chemo_narrow,
-    weight_biological = weight_biological,
-    weight_chemical = weight_chemical,
-    weight_spectral = weight_spectral
+    weight_biological = weights$biological,
+    weight_chemical = weights$chemical,
+    weight_spectral = weights$spectral
   )
   rm(annot_table_bio_narrow, annot_table_chemo_narrow)
   log_debug(
@@ -773,23 +509,9 @@ weight_annotations <- function(
   components_table,
   features_table,
   structure_organism_pairs_table,
-  minimal_consistency,
-  weight_spectral,
-  weight_biological,
-  weight_chemical,
-  bio_scores,
-  chemo_scores,
-  candidates_final,
-  best_percentile,
-  minimal_ms1_bio,
-  minimal_ms1_chemo,
-  minimal_ms1_condition,
-  compounds_names,
-  high_evidence,
-  remove_ties,
-  summarize,
-  xrefs_file
+  params
 ) {
+  xrefs_file <- params$files$xrefs_file
   xrefs_table <- if (!is.null(xrefs_file) && file.exists(xrefs_file)) {
     safe_fread(
       file = xrefs_file,
@@ -801,28 +523,28 @@ weight_annotations <- function(
     NULL
   }
 
+  chemo_scores <- params$chemo_scores
+  candidates <- params$candidates
+  thresholds <- params$thresholds
+  options <- params$options
+
   clean_chemo(
     annot_table_wei_chemo = .weight_annotations_prepare_for_clean(
       wa_state = wa_state,
-      minimal_consistency = minimal_consistency,
-      weight_spectral = weight_spectral,
-      weight_biological = weight_biological,
-      weight_chemical = weight_chemical,
-      bio_scores = bio_scores,
-      chemo_scores = chemo_scores
+      params = params
     ),
     components_table = components_table,
     features_table = features_table,
     structure_organism_pairs_table = structure_organism_pairs_table,
-    candidates_final = candidates_final,
-    best_percentile = best_percentile,
-    minimal_ms1_bio = minimal_ms1_bio,
-    minimal_ms1_chemo = minimal_ms1_chemo,
-    minimal_ms1_condition = minimal_ms1_condition,
-    compounds_names = compounds_names,
-    high_evidence = high_evidence,
-    remove_ties = remove_ties,
-    summarize = summarize,
+    candidates_final = candidates$final,
+    best_percentile = candidates$best_percentile,
+    minimal_ms1_bio = thresholds$minimal_ms1_bio,
+    minimal_ms1_chemo = thresholds$minimal_ms1_chemo,
+    minimal_ms1_condition = thresholds$minimal_ms1_condition,
+    compounds_names = options$compounds_names,
+    high_evidence = options$high_evidence,
+    remove_ties = options$remove_ties,
+    summarize = options$summarize,
     score_chemical_cla_kingdom = chemo_scores$cla_kingdom,
     score_chemical_cla_superclass = chemo_scores$cla_superclass,
     score_chemical_cla_class = chemo_scores$cla_class,

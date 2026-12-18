@@ -52,15 +52,20 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_features_edges <- function(
-  input = get_params(
-    step = "prepare_features_edges"
-  )$files$networks$spectral$edges$raw,
-  output = get_params(
-    step = "prepare_features_edges"
-  )$files$networks$spectral$edges$prepared,
-  name_source = get_params(step = "prepare_features_edges")$names$source,
-  name_target = get_params(step = "prepare_features_edges")$names$target
+  input = NULL,
+  output = NULL,
+  name_source = NULL,
+  name_target = NULL
 ) {
+  step_params <- .resolve_step_defaults(
+    step = "prepare_features_edges",
+    paths = list(
+      input = c("files", "networks", "spectral", "edges", "raw"),
+      output = c("files", "networks", "spectral", "edges", "prepared"),
+      name_source = c("names", "source"),
+      name_target = c("names", "target")
+    )
+  )
   # Validate input structure (must have ms1 and spectral)
   input_names <- names(input)
   if (
@@ -316,7 +321,7 @@ prepare_features_edges <- function(
   rm(edges_ms1, edges_ms2, features_entropy)
 
   export_params(
-    parameters = get_params(step = "prepare_features_edges"),
+    parameters = step_params %||% get_params(step = "prepare_features_edges"),
     step = "prepare_features_edges"
   )
   export_output(x = edges_table_treated, file = output)

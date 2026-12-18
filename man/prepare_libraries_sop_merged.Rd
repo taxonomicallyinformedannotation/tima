@@ -5,30 +5,20 @@
 \title{Prepare merged structure organism pairs libraries}
 \usage{
 prepare_libraries_sop_merged(
-  files = get_params(step = "prepare_libraries_sop_merged")$files$libraries$sop$prepared,
-  filter = get_params(step = "prepare_libraries_sop_merged")$organisms$filter$mode,
-  level = get_params(step = "prepare_libraries_sop_merged")$organisms$filter$level,
-  value = get_params(step = "prepare_libraries_sop_merged")$organisms$filter$value,
-  cache = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$processed,
-  npc_cache = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$taxonomies$n,
-  cla_cache = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$taxonomies$c,
-  output_key = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$keys,
-  output_org_tax_ott = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$organisms$taxonomies$ott,
-  output_str_can = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$canonical,
-  output_str_stereo = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$stereo,
-  output_str_met = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$metadata,
-  output_str_tax_cla = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$taxonomies$cla,
-  output_str_tax_npc = get_params(step =
-    "prepare_libraries_sop_merged")$files$libraries$sop$merged$structures$taxonomies$npc
+  files = NULL,
+  filter = NULL,
+  level = NULL,
+  value = NULL,
+  cache = NULL,
+  npc_cache = NULL,
+  cla_cache = NULL,
+  output_key = NULL,
+  output_org_tax_ott = NULL,
+  output_str_can = NULL,
+  output_str_stereo = NULL,
+  output_str_met = NULL,
+  output_str_tax_cla = NULL,
+  output_str_tax_npc = NULL
 )
 }
 \arguments{

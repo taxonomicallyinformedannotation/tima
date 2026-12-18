@@ -58,10 +58,14 @@ prepare_libraries_sop_bigg <- function(
     )
   ),
   bigg_url = "https://bigg.ucsd.edu/static/models/",
-  output = get_params(
-    step = "prepare_libraries_sop_bigg"
-  )$files$libraries$sop$prepared$bigg
+  output = NULL
 ) {
+  .resolve_step_defaults(
+    step = "prepare_libraries_sop_bigg",
+    paths = list(
+      output = c("files", "libraries", "sop", "prepared", "bigg")
+    )
+  )
   .assert_single_char(output, "output")
   log_info("Preparing BiGG structure-organism pairs")
 

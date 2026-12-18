@@ -5,25 +5,16 @@
 \title{Prepare annotations SIRIUS}
 \usage{
 prepare_annotations_sirius(
-  input_directory = get_params(step =
-    "prepare_annotations_sirius")$files$annotations$raw$sirius,
-  output_ann = get_params(step =
-    "prepare_annotations_sirius")$files$annotations$prepared$structural$sirius,
-  output_can = get_params(step =
-    "prepare_annotations_sirius")$files$annotations$prepared$canopus,
-  output_for = get_params(step =
-    "prepare_annotations_sirius")$files$annotations$prepared$formula,
-  sirius_version = get_params(step = "prepare_annotations_sirius")$tools$sirius$version,
-  str_stereo = get_params(step =
-    "prepare_annotations_sirius")$files$libraries$sop$merged$structures$stereo,
-  str_met = get_params(step =
-    "prepare_annotations_sirius")$files$libraries$sop$merged$structures$metadata,
-  str_tax_cla = get_params(step =
-    "prepare_annotations_sirius")$files$libraries$sop$merged$structures$taxonomies$cla,
-  str_tax_npc = get_params(step =
-    "prepare_annotations_sirius")$files$libraries$sop$merged$structures$taxonomies$npc,
-  max_analog_abs_mz_error = get_params(step =
-    "prepare_annotations_sirius")$tools$sirius$max_analog_abs_mz_error
+  input_directory = NULL,
+  output_ann = NULL,
+  output_can = NULL,
+  output_for = NULL,
+  sirius_version = NULL,
+  str_stereo = NULL,
+  str_met = NULL,
+  str_tax_cla = NULL,
+  str_tax_npc = NULL,
+  max_analog_abs_mz_error = NULL
 )
 }
 \arguments{

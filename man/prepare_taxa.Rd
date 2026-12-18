@@ -5,15 +5,14 @@
 \title{Prepare taxa}
 \usage{
 prepare_taxa(
-  input = get_params(step = "prepare_taxa")$files$features$prepared,
-  extension = get_params(step = "prepare_taxa")$names$extension,
-  name_filename = get_params(step = "prepare_taxa")$names$filename,
-  colname = get_params(step = "prepare_taxa")$names$taxon,
-  metadata = get_params(step = "prepare_taxa")$files$metadata$raw,
-  org_tax_ott = get_params(step =
-    "prepare_taxa")$files$libraries$sop$merged$organisms$taxonomies$ott,
-  output = get_params(step = "prepare_taxa")$files$metadata$prepared,
-  taxon = get_params(step = "prepare_taxa")$organisms$taxon,
+  input = NULL,
+  extension = NULL,
+  name_filename = NULL,
+  colname = NULL,
+  metadata = NULL,
+  org_tax_ott = NULL,
+  output = NULL,
+  taxon = NULL,
   min_rel_intensity = 0.01
 )
 }

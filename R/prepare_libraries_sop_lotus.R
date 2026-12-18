@@ -30,13 +30,16 @@
 #' unlink("data", recursive = TRUE)
 #' }
 prepare_libraries_sop_lotus <- function(
-  input = get_params(
-    step = "prepare_libraries_sop_lotus"
-  )$files$libraries$sop$raw$lotus,
-  output = get_params(
-    step = "prepare_libraries_sop_lotus"
-  )$files$libraries$sop$prepared$lotus
+  input = NULL,
+  output = NULL
 ) {
+  .resolve_step_defaults(
+    step = "prepare_libraries_sop_lotus",
+    paths = list(
+      input = c("files", "libraries", "sop", "raw", "lotus"),
+      output = c("files", "libraries", "sop", "prepared", "lotus")
+    )
+  )
   ctx <- log_operation("prepare_libraries_sop_lotus", input = input)
 
   if (file.exists(input)) {

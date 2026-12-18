@@ -5,11 +5,10 @@
 \title{Prepare features edges}
 \usage{
 prepare_features_edges(
-  input = get_params(step = "prepare_features_edges")$files$networks$spectral$edges$raw,
-  output = get_params(step =
-    "prepare_features_edges")$files$networks$spectral$edges$prepared,
-  name_source = get_params(step = "prepare_features_edges")$names$source,
-  name_target = get_params(step = "prepare_features_edges")$names$target
+  input = NULL,
+  output = NULL,
+  name_source = NULL,
+  name_target = NULL
 )
 }
 \arguments{

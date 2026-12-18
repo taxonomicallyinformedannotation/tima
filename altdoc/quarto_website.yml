@@ -169,6 +169,8 @@ website:
             contents:
               - text: weight_annotations
                 file: man/weight_annotations.qmd
+              - text: weight_annotations_params
+                file: man/weight_annotations_params.qmd
 
 format:
   html:
