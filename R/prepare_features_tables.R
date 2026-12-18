@@ -402,151 +402,236 @@ prepare_features_tables <- function(
 
   core_cols <- c(name_features, name_rt, name_mz, name_adduct)
   intensity_cols <- setdiff(colnames(tbl), core_cols)
-  if (length(intensity_cols) == 0L) {
-    empty_tbl <- data.frame(
-      feature_id = character(0),
-      sample = character(0),
-      stringsAsFactors = FALSE,
-      check.names = FALSE
-    )
-    if (name_rt %in% names(tbl)) {
-      empty_tbl$rt <- vector("list", 0L)
-    }
-    if (name_mz %in% names(tbl)) {
-      empty_tbl$mz <- vector("list", 0L)
-    }
-    if (name_adduct %in% names(tbl)) {
-      empty_tbl$adduct <- vector("list", 0L)
-    }
-    return(empty_tbl)
-  }
-
-  feature_values <- tbl[[name_features]]
-  feature_ids <- as.character(feature_values)
-  feature_order <- .parse_numeric_vector(feature_ids)
-  feature_order_is_numeric <- !all(is.na(feature_order))
-
   tbl_names <- names(tbl)
   extra_cols <- c(
     if (name_rt %in% tbl_names) "rt",
     if (name_mz %in% tbl_names) "mz",
     if (name_adduct %in% tbl_names) "adduct"
   )
-
-  max_keep <- min(candidates, length(intensity_cols))
-
-  n_feat <- nrow(tbl)
-  if (n_feat > 0L && anyDuplicated(feature_ids) == 0L) {
-    n_samp <- length(intensity_cols)
-    num_mat <- matrix(
-      vapply(
-        intensity_cols,
-        function(col_nm) {
-          col <- tbl[[col_nm]]
-          if (is.double(col)) col else .parse_numeric_vector(col)
-        },
-        numeric(n_feat)
-      ),
-      nrow = n_feat,
-      ncol = n_samp
-    )
-
-    valid_pos <- which(!is.na(num_mat) & is.finite(num_mat) & num_mat > 0)
-    if (length(valid_pos) == 0L) {
-      empty_tbl <- data.frame(
-        feature_id = character(0),
-        sample = character(0),
-        stringsAsFactors = FALSE,
-        check.names = FALSE
-      )
-      empty_tbl[extra_cols] <- replicate(
-        length(extra_cols),
-        vector("list", 0L),
-        simplify = FALSE
-      )
-      return(empty_tbl)
-    }
-    r_id <- (valid_pos - 1L) %% n_feat + 1L
-    c_id <- (valid_pos - 1L) %/% n_feat + 1L
-    v_val <- num_mat[valid_pos]
-    ord_v <- order(r_id, -v_val, c_id, method = "radix")
-    r_id <- r_id[ord_v]
-    c_id <- c_id[ord_v]
-    v_val <- v_val[ord_v]
-    n_v <- length(r_id)
-    new_g <- c(TRUE, r_id[-1L] != r_id[-n_v])
-    rk <- seq_len(n_v) - cummax(ifelse(new_g, seq_len(n_v), 1L)) + 1L
-    keep_rk <- which(rk <= max_keep)
-    kept_r_all <- r_id[keep_rk]
-    kept_c_all <- c_id[keep_rk]
-    kept_v_all <- v_val[keep_rk]
-    kept_rk_all <- rk[keep_rk]
-
-    if (feature_order_is_numeric) {
-      ord_final <- order(
-        feature_order[kept_r_all],
-        feature_ids[kept_r_all],
-        kept_rk_all
-      )
-    } else {
-      ord_final <- order(feature_ids[kept_r_all], kept_rk_all)
-    }
-
-    kept_r_all <- kept_r_all[ord_final]
-    kept_c_all <- kept_c_all[ord_final]
-    kept_v_all <- kept_v_all[ord_final]
-
-    u_r <- unique(kept_r_all)
-    n_u_r <- length(u_r)
-    samp_ord <- order(intensity_cols)
-    mat_t_sorted <- t(num_mat[u_r, samp_ord, drop = FALSE])
-    rm(num_mat)
-    dim(mat_t_sorted) <- NULL
-    grp_fac <- structure(
-      rep(seq_len(n_u_r), each = n_samp),
-      levels = character(n_u_r),
-      class = "factor"
-    )
-    intensity_u_list <- split.default(mat_t_sorted, grp_fac)
-    rm(mat_t_sorted, grp_fac)
-    names(intensity_u_list) <- NULL
-    r_to_u <- fastmatch::fmatch(kept_r_all, u_r)
-
-    out <- data.frame(
-      feature_id = feature_ids[kept_r_all],
-      sample = intensity_cols[kept_c_all],
-      intensity = kept_v_all,
-      stringsAsFactors = FALSE,
-      check.names = FALSE
-    )
-    if ("rt" %in% extra_cols) {
-      out$rt <- tbl[[name_rt]][kept_r_all]
-    }
-    if ("mz" %in% extra_cols) {
-      out$mz <- tbl[[name_mz]][kept_r_all]
-    }
-    if ("adduct" %in% extra_cols) {
-      out$adduct <- tbl[[name_adduct]][kept_r_all]
-    }
-    out$intensity_all <- intensity_u_list[r_to_u]
-
-    keep_cols <- intersect(
-      c(
-        "feature_id",
-        "rt",
-        "mz",
-        "adduct",
-        "sample",
-        "intensity",
-        "intensity_all"
-      ),
-      names(out)
-    )
-    out <- out[, keep_cols, drop = FALSE]
-    row.names(out) <- NULL
-    return(out)
+  if (length(intensity_cols) == 0L) {
+    return(.filter_top_intensity_empty(extra_cols))
   }
 
+  feature_ids <- as.character(tbl[[name_features]])
+  feature_order <- .parse_numeric_vector(feature_ids)
+  features <- list(
+    ids = feature_ids,
+    order = feature_order,
+    order_is_numeric = !all(is.na(feature_order))
+  )
+  meta_names <- c(rt = name_rt, mz = name_mz, adduct = name_adduct)
+  max_keep <- min(candidates, length(intensity_cols))
+
+  if (nrow(tbl) > 0L && anyDuplicated(feature_ids) == 0L) {
+    return(.filter_top_intensity_wide(
+      tbl,
+      intensity_cols = intensity_cols,
+      features = features,
+      extra_cols = extra_cols,
+      meta_names = meta_names,
+      max_keep = max_keep
+    ))
+  }
+
+  .filter_top_intensity_long(
+    tbl,
+    intensity_cols = intensity_cols,
+    features = features,
+    extra_cols = extra_cols,
+    meta_names = meta_names,
+    name_features = name_features,
+    max_keep = max_keep
+  )
+}
+
+#' Build the empty feature-sample table returned when nothing is kept
+#' @description Zero-row `feature_id`/`sample` table plus one empty list
+#'   column per present metadata column (`extra_cols`).
+#' @noRd
+.filter_top_intensity_empty <- function(extra_cols) {
+  empty_tbl <- data.frame(
+    feature_id = character(0),
+    sample = character(0),
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  for (col in extra_cols) {
+    empty_tbl[[col]] <- vector("list", 0L)
+  }
+  empty_tbl
+}
+
+#' Attach the rt/mz/adduct metadata columns to the output table
+#' @description For each name in `extra_cols`, copies `src[[meta_names[[x]]]]`
+#'   (subset by `idx` when given) into `out[[x]]`.
+#' @noRd
+.filter_top_intensity_add_meta <- function(
+  out,
+  src,
+  extra_cols,
+  meta_names,
+  idx = NULL
+) {
+  for (col in extra_cols) {
+    vals <- src[[meta_names[[col]]]]
+    out[[col]] <- if (is.null(idx)) vals else vals[idx]
+  }
+  out
+}
+
+#' Order the output columns and reset the row names
+#' @noRd
+.filter_top_intensity_finalize <- function(out) {
+  keep_cols <- intersect(
+    c(
+      "feature_id",
+      "rt",
+      "mz",
+      "adduct",
+      "sample",
+      "intensity",
+      "intensity_all"
+    ),
+    names(out)
+  )
+  out <- out[, keep_cols, drop = FALSE]
+  row.names(out) <- NULL
+  out
+}
+
+#' Parse the intensity columns into a numeric feature x sample matrix
+#' @noRd
+.filter_top_intensity_matrix <- function(tbl, intensity_cols) {
+  n_feat <- nrow(tbl)
+  matrix(
+    vapply(
+      intensity_cols,
+      function(col_nm) {
+        col <- tbl[[col_nm]]
+        if (is.double(col)) col else .parse_numeric_vector(col)
+      },
+      numeric(n_feat)
+    ),
+    nrow = n_feat,
+    ncol = length(intensity_cols)
+  )
+}
+
+#' Rank the positive intensities of each matrix row and keep the top N
+#' @description Returns `list(r, c, v)` (row, column, value) of the kept cells
+#'   in final output order (feature order, then rank), or `NULL` when the
+#'   matrix holds no positive finite value.
+#' @noRd
+.filter_top_intensity_rank_matrix <- function(num_mat, max_keep, features) {
+  n_feat <- nrow(num_mat)
+  valid_pos <- which(!is.na(num_mat) & is.finite(num_mat) & num_mat > 0)
+  if (length(valid_pos) == 0L) {
+    return(NULL)
+  }
+  r_id <- (valid_pos - 1L) %% n_feat + 1L
+  c_id <- (valid_pos - 1L) %/% n_feat + 1L
+  v_val <- num_mat[valid_pos]
+  ord_v <- order(r_id, -v_val, c_id, method = "radix")
+  r_id <- r_id[ord_v]
+  c_id <- c_id[ord_v]
+  v_val <- v_val[ord_v]
+  n_v <- length(r_id)
+  new_g <- c(TRUE, r_id[-1L] != r_id[-n_v])
+  rk <- seq_len(n_v) - cummax(ifelse(new_g, seq_len(n_v), 1L)) + 1L
+  keep_rk <- which(rk <= max_keep)
+  kept_r <- r_id[keep_rk]
+  kept_rk <- rk[keep_rk]
+
+  if (features$order_is_numeric) {
+    ord_final <- order(
+      features$order[kept_r],
+      features$ids[kept_r],
+      kept_rk
+    )
+  } else {
+    ord_final <- order(features$ids[kept_r], kept_rk)
+  }
+
+  list(
+    r = kept_r[ord_final],
+    c = c_id[keep_rk][ord_final],
+    v = v_val[keep_rk][ord_final]
+  )
+}
+
+#' Split the matrix rows `u_r` into per-feature intensity vectors
+#' @description Each vector holds all intensities of one feature, with the
+#'   samples sorted by name so the vectors align across features.
+#' @noRd
+.filter_top_intensity_row_lists <- function(num_mat, u_r, intensity_cols) {
+  n_u_r <- length(u_r)
+  samp_ord <- order(intensity_cols)
+  mat_t_sorted <- t(num_mat[u_r, samp_ord, drop = FALSE])
+  dim(mat_t_sorted) <- NULL
+  grp_fac <- structure(
+    rep(seq_len(n_u_r), each = length(intensity_cols)),
+    levels = character(n_u_r),
+    class = "factor"
+  )
+  intensity_u_list <- split.default(mat_t_sorted, grp_fac)
+  names(intensity_u_list) <- NULL
+  intensity_u_list
+}
+
+#' Top-N filtering on the wide table (unique, non-empty feature ids)
+#' @noRd
+.filter_top_intensity_wide <- function(
+  tbl,
+  intensity_cols,
+  features,
+  extra_cols,
+  meta_names,
+  max_keep
+) {
+  num_mat <- .filter_top_intensity_matrix(tbl, intensity_cols)
+  kept <- .filter_top_intensity_rank_matrix(num_mat, max_keep, features)
+  if (is.null(kept)) {
+    return(.filter_top_intensity_empty(extra_cols))
+  }
+
+  u_r <- unique(kept$r)
+  intensity_u_list <- .filter_top_intensity_row_lists(
+    num_mat,
+    u_r,
+    intensity_cols
+  )
+  rm(num_mat)
+
+  out <- data.frame(
+    feature_id = features$ids[kept$r],
+    sample = intensity_cols[kept$c],
+    intensity = kept$v,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  out <- .filter_top_intensity_add_meta(
+    out,
+    src = tbl,
+    extra_cols = extra_cols,
+    meta_names = meta_names,
+    idx = kept$r
+  )
+  out$intensity_all <- intensity_u_list[fastmatch::fmatch(kept$r, u_r)]
+
+  .filter_top_intensity_finalize(out)
+}
+
+#' Top-N filtering through a long pivot (duplicated or no feature ids)
+#' @noRd
+.filter_top_intensity_long <- function(
+  tbl,
+  intensity_cols,
+  features,
+  extra_cols,
+  meta_names,
+  name_features,
+  max_keep
+) {
   tbl_df <- as.data.frame(tbl)
   long_tbl <- tidytable::as_tidytable(tbl_df) |>
     tidytable::pivot_longer(
@@ -571,10 +656,8 @@ prepare_features_tables <- function(
     )
 
   # For top-N filtering, only use non-NA, non-zero values (presence-based ranking)
-  long_tbl_ranked <- long_tbl |>
-    tidytable::filter(!is.na(value_num) & value_num > 0)
-
-  long_tbl_filtered <- long_tbl_ranked |>
+  long_tbl_filtered <- long_tbl |>
+    tidytable::filter(!is.na(value_num) & value_num > 0) |>
     tidytable::mutate(
       rank = rank(-value_num, ties.method = "first"),
       .by = feature_id
@@ -583,22 +666,7 @@ prepare_features_tables <- function(
     tidytable::arrange(feature_id, rank)
 
   if (nrow(long_tbl_filtered) == 0L) {
-    empty_tbl <- data.frame(
-      feature_id = character(0),
-      sample = character(0),
-      stringsAsFactors = FALSE,
-      check.names = FALSE
-    )
-    if ("rt" %in% extra_cols) {
-      empty_tbl$rt <- vector("list", 0L)
-    }
-    if ("mz" %in% extra_cols) {
-      empty_tbl$mz <- vector("list", 0L)
-    }
-    if ("adduct" %in% extra_cols) {
-      empty_tbl$adduct <- vector("list", 0L)
-    }
-    return(empty_tbl)
+    return(.filter_top_intensity_empty(extra_cols))
   }
 
   out <- data.frame(
@@ -608,47 +676,27 @@ prepare_features_tables <- function(
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
-
-  if ("rt" %in% extra_cols) {
-    out$rt <- long_tbl_filtered[[name_rt]]
-  }
-  if ("mz" %in% extra_cols) {
-    out$mz <- long_tbl_filtered[[name_mz]]
-  }
-  if ("adduct" %in% extra_cols) {
-    out$adduct <- long_tbl_filtered[[name_adduct]]
-  }
+  out <- .filter_top_intensity_add_meta(
+    out,
+    src = long_tbl_filtered,
+    extra_cols = extra_cols,
+    meta_names = meta_names
+  )
 
   out <- out |>
     tidytable::left_join(all_intensities, by = "feature_id") |>
     as.data.frame()
 
-  if (feature_order_is_numeric) {
+  if (features$order_is_numeric) {
     order_idx <- order(
-      feature_order[match(out$feature_id, feature_ids)],
+      features$order[match(out$feature_id, features$ids)],
       as.character(out$feature_id)
     )
   } else {
     order_idx <- order(as.character(out$feature_id))
   }
-  out <- out[order_idx, , drop = FALSE]
 
-  keep_cols <- intersect(
-    c(
-      "feature_id",
-      "rt",
-      "mz",
-      "adduct",
-      "sample",
-      "intensity",
-      "intensity_all"
-    ),
-    names(out)
-  )
-  out <- out[, keep_cols, drop = FALSE]
-
-  row.names(out) <- NULL
-  out
+  .filter_top_intensity_finalize(out[order_idx, , drop = FALSE])
 }
 
 #' Resolve feature-table column names from configured values or aliases
