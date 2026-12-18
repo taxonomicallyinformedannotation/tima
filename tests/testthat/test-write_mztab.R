@@ -1843,3 +1843,156 @@ test_that("write_mztab rejects empty character input path cleanly", {
     regexp = "."
   )
 })
+
+## Stage helpers ----
+
+test_that(".write_mztab_scalar_chr keeps the first value or NULL", {
+  expect_identical(.write_mztab_scalar_chr(c("a", "b"), "x"), "a")
+  expect_identical(.write_mztab_scalar_chr("a", "x"), "a")
+  expect_null(.write_mztab_scalar_chr(NULL, "x"))
+  expect_null(.write_mztab_scalar_chr(character(0), "x"))
+  expect_identical(
+    .write_mztab_scalar_chr(character(0), "x", allow_null = FALSE),
+    character(0)
+  )
+  expect_identical(.write_mztab_scalar_chr(1:3, "x"), 1:3)
+})
+
+test_that(".write_mztab_coerce_params keeps names and NULL entries", {
+  p <- .write_mztab_coerce_params(list(
+    input = character(0),
+    polarity = character(0),
+    title = c("t1", "t2"),
+    edges_file = NULL
+  ))
+  expect_identical(names(p), c("input", "polarity", "title", "edges_file"))
+  expect_identical(p$input, character(0))
+  expect_null(p$polarity)
+  expect_identical(p$title, "t1")
+  expect_null(p$edges_file)
+  expect_identical(.write_mztab_coerce_params(list()), list())
+})
+
+test_that(".write_mztab_validate_params checks inputs and optional files", {
+  tmp_in <- withr::local_tempfile(fileext = ".tsv")
+  writeLines("feature_id\n1", tmp_in)
+  ok <- list(input = tmp_in, output = "out.mztab")
+  expect_null(.write_mztab_validate_params(ok))
+  expect_error(
+    .write_mztab_validate_params(list(input = tmp_in, output = 1)),
+    class = "tima_error"
+  )
+  expect_error(
+    .write_mztab_validate_params(c(ok, list(instrument = 1))),
+    class = "tima_error"
+  )
+  expect_error(
+    .write_mztab_validate_params(c(ok, list(edges_file = "missing.tsv"))),
+    class = "tima_error"
+  )
+})
+
+test_that(".write_mztab_normalize_polarity maps to positive/negative/NULL", {
+  expect_identical(.write_mztab_normalize_polarity(" POS "), "positive")
+  expect_identical(.write_mztab_normalize_polarity("neg"), "negative")
+  expect_identical(.write_mztab_normalize_polarity("Negative"), "negative")
+  expect_null(.write_mztab_normalize_polarity(NULL))
+  expect_null(.write_mztab_normalize_polarity(NA_character_))
+  expect_null(.write_mztab_normalize_polarity(""))
+  expect_null(.write_mztab_normalize_polarity("null"))
+  expect_null(.write_mztab_normalize_polarity("sideways"))
+})
+
+test_that(".write_mztab_resolve_base uses step params and validates", {
+  tmp <- withr::local_tempfile(fileext = ".mztab")
+  writeLines("MTD\tmzTab-version\t2.1.0-M", tmp)
+  expect_identical(.write_mztab_resolve_base(tmp, NULL), tmp)
+  sp <- list(files = list(mztab = list(raw = tmp)))
+  expect_identical(.write_mztab_resolve_base(NULL, sp), tmp)
+  expect_null(.write_mztab_resolve_base(NULL, list(files = list())))
+  expect_error(
+    .write_mztab_resolve_base("missing.mztab", NULL),
+    class = "tima_error"
+  )
+})
+
+test_that(".write_mztab_read_results reads rows and builds a skeleton", {
+  tmp <- withr::local_tempfile(fileext = ".tsv")
+  writeLines(c("feature_id\tfeature_mz", "1\t100.5", "2\tNA"), tmp)
+  res <- .write_mztab_read_results(tmp)
+  expect_identical(nrow(res), 2L)
+  expect_identical(res$feature_mz, c("100.5", NA))
+
+  empty <- withr::local_tempfile(fileext = ".tsv")
+  writeLines("feature_id\tfeature_mz", empty)
+  res0 <- .write_mztab_read_results(empty)
+  expect_identical(nrow(res0), 0L)
+  expect_true(all(c("feature_id", "feature_mz", "feature_rt") %in% names(res0)))
+})
+
+test_that(".write_mztab_effective_id_format falls back to base metadata", {
+  meta <- data.frame(
+    key = c("mzTab-version", "ms_run[1]-id_format"),
+    value = c("2.1.0-M", "[MS, MS:1000776, scan number only nativeID format, ]")
+  )
+  expect_identical(
+    .write_mztab_effective_id_format("null", meta),
+    "[MS, MS:1000776, scan number only nativeID format, ]"
+  )
+  expect_identical(
+    .write_mztab_effective_id_format(NULL, meta),
+    "[MS, MS:1000776, scan number only nativeID format, ]"
+  )
+  expect_identical(.write_mztab_effective_id_format("fmt", meta), "fmt")
+  expect_identical(.write_mztab_effective_id_format("null", NULL), "null")
+  expect_identical(
+    .write_mztab_effective_id_format("", meta[1L, , drop = FALSE]),
+    ""
+  )
+})
+
+test_that(".write_mztab_build_tables builds linked SML/SMF/SME tables", {
+  tmpdir <- .make_mztab_test_dir()
+  results <- .write_mztab_read_results(
+    .make_tima_results(tmpdir, n_features = 2L, n_candidates = 1L)
+  )
+  tables <- .write_mztab_build_tables(results, NULL, NULL, "null")
+  expect_identical(names(tables), c("sml", "smf", "sme"))
+  expect_identical(nrow(tables$smf), 2L)
+  expect_identical(nrow(tables$sme), 2L)
+
+  empty <- tidytable::tidytable(
+    feature_id = character(0),
+    feature_mz = character(0),
+    feature_rt = character(0)
+  )
+  tables0 <- .write_mztab_build_tables(empty, NULL, NULL, "null")
+  expect_identical(nrow(tables0$smf), 0L)
+  expect_identical(nrow(tables0$sme), 0L)
+})
+
+test_that(".write_mztab_metadata and .write_mztab_export write a text file", {
+  tmpdir <- .make_mztab_test_dir()
+  results <- .write_mztab_read_results(
+    .make_tima_results(tmpdir, n_features = 1L, n_candidates = 1L)
+  )
+  tables <- .write_mztab_build_tables(results, NULL, NULL, "null")
+  p <- list(
+    title = "T",
+    description = "D",
+    software_version = "1.0",
+    ms_run_location = "null",
+    ms_run_format = "null",
+    ms_run_id_format = "null"
+  )
+  out <- file.path(tmpdir, "stage.mztab")
+  meta <- .write_mztab_metadata(p, out, NULL, NULL, tables, NULL)
+  expect_true("stage" %in% meta$value)
+  expect_null(.write_mztab_export(out, results, meta, tables, "COM\tx", NULL))
+  lines <- readLines(out)
+  expect_identical(lines[[1L]], "MTD\tmzTab-version\t2.1.0-M")
+  expect_true(any(startsWith(lines, "SMH\t")))
+  expect_true(any(startsWith(lines, "SFH\t")))
+  expect_true(any(startsWith(lines, "SEH\t")))
+  expect_true("COM\tx" %in% lines)
+})
