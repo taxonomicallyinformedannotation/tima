@@ -956,3 +956,135 @@ test_that(".mztab_to_features falls back to SMF when SML is empty and .parse_mzt
     "test"
   )
 })
+
+## Stage helpers ----
+
+test_that(".mztab_features_smf_lookup builds ids and optional fields", {
+  smf <- tidytable::tidytable(
+    SMF_ID = c(1L, 2L),
+    exp_mass_to_charge = c(100.5, 200.5),
+    adduct_ion = c("[M+H]+", "[M+Na]+")
+  )
+  res <- .mztab_features_smf_lookup(smf)
+  expect_identical(res$ids, c("1", "2"))
+  expect_identical(res$lookup$mz, c("100.5", "200.5"))
+  expect_null(res$lookup$rt_s)
+  expect_null(res$lookup$rt_m)
+  expect_identical(res$lookup$adduct, c("[M+H]+", "[M+Na]+"))
+
+  empty <- .mztab_features_smf_lookup(tidytable::tidytable())
+  expect_identical(empty$ids, character(0))
+  expect_null(empty$lookup)
+  no_id <- .mztab_features_smf_lookup(tidytable::tidytable(x = 1))
+  expect_null(no_id$lookup)
+})
+
+test_that(".mztab_features_smf_refs keeps the first usable reference", {
+  src <- tidytable::tidytable(
+    SMF_ID_REFS = c("3", "null|5|6", "", "null", NA, "null|")
+  )
+  expect_identical(
+    .mztab_features_smf_refs(src, 6L),
+    c("3", "5", NA, NA, NA, NA)
+  )
+  expect_identical(
+    .mztab_features_smf_refs(tidytable::tidytable(x = 1:2), 2L),
+    c(NA_character_, NA_character_)
+  )
+  expect_identical(
+    .mztab_features_smf_refs(tidytable::tidytable(SMF_ID_REFS = "null"), 1L),
+    NA_character_
+  )
+})
+
+test_that(".mztab_features_first_col returns first present candidate", {
+  src <- tidytable::tidytable(b = 1, c = 2)
+  expect_identical(.mztab_features_first_col(src, c("a", "c", "b")), "c")
+  expect_identical(.mztab_features_first_col(src, "a"), NA_character_)
+})
+
+test_that(".mztab_features_pick back-fills missing and zero m/z from SMF", {
+  src <- tidytable::tidytable(
+    mz = c("0", "null", "150.1"),
+    add = c("", "[M+H]+", "N/A")
+  )
+  lookup <- list(mz = c("10", "20"), adduct = c("[M+K]+", "[M+Na]+"))
+  idx <- c(2L, 1L, NA)
+  expect_identical(
+    .mztab_features_pick(src, 3L, "mz", lookup, idx, "mz"),
+    c("20", "10", "150.1")
+  )
+  expect_identical(
+    .mztab_features_pick(src, 3L, "add", lookup, idx, "adduct"),
+    c("[M+Na]+", "[M+H]+", NA)
+  )
+  # No primary column, no SMF lookup: all NA
+  expect_identical(
+    .mztab_features_pick(src, 3L, NA_character_, NULL, NULL, "mz"),
+    rep(NA_character_, 3L)
+  )
+  # Field absent from lookup leaves values untouched
+  expect_identical(
+    .mztab_features_pick(src, 3L, "add", lookup, idx, "rt_s"),
+    c(NA, "[M+H]+", NA)
+  )
+})
+
+test_that(".mztab_features_rt_minutes prefers seconds and fills minutes", {
+  expect_equal(
+    .mztab_features_rt_minutes(c("120", NA, NA), c("5", "3", NA)),
+    c(2, 3, NA)
+  )
+  expect_identical(
+    .mztab_features_rt_minutes(character(0), character(0)),
+    numeric(0)
+  )
+})
+
+test_that(".mztab_features_add_abundance parses and renames columns", {
+  src <- tidytable::tidytable(
+    `abundance_assay[1]` = c("1.5", "x"),
+    `abundance_assay[2]` = c("2", "3")
+  )
+  meta <- tidytable::tidytable(
+    key = c("assay[1]", "assay[2]", "sample[1]", "assay[1]-sample_ref"),
+    value = c("A1", "A2", "S1", "sample[1]")
+  )
+  out <- data.frame(id = c("a", "b"))
+  res <- .mztab_features_add_abundance(
+    out,
+    src,
+    c("abundance_assay[1]", "abundance_assay[2]"),
+    meta
+  )
+  expect_identical(names(res), c("id", "S1", "A2"))
+  expect_identical(res$S1, c(1.5, NA))
+  expect_identical(res$A2, c(2, 3))
+  expect_identical(
+    .mztab_features_add_abundance(out, src, character(0), meta),
+    out
+  )
+})
+
+test_that(".mztab_features_add_passthrough keeps annotation and opt columns", {
+  src <- tidytable::tidytable(
+    SML_ID = "1",
+    smiles = "CCO",
+    adduct_ions = "[M+H]+",
+    opt_global_x = "y",
+    other = "z"
+  )
+  out <- data.frame(id = "1")
+  res <- .mztab_features_add_passthrough(out, src, "SML_ID", character(0))
+  expect_identical(names(res), c("id", "smiles", "opt_global_x"))
+  expect_identical(res$smiles, "CCO")
+  expect_identical(
+    .mztab_features_add_passthrough(
+      out,
+      tidytable::tidytable(SML_ID = "1"),
+      "SML_ID",
+      character(0)
+    ),
+    out
+  )
+})
