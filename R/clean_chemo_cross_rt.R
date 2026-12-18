@@ -633,207 +633,44 @@ resolve_cross_rt_duplicate_candidates <- function(
   df_ranked,
   rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
-  n <- nrow(df_ranked)
-  if (n == 0L) {
+  inp <- .resolve_cross_rt_inputs(df_ranked, rt_tolerance)
+  if (is.null(inp)) {
     return(df_ranked)
   }
-  req_cols <- c(
-    "feature_id",
-    "rank_final",
-    "candidate_structure_inchikey_connectivity_layer"
-  )
-  if (!all(req_cols %in% names(df_ranked))) {
-    return(df_ranked)
-  }
-  row_rt <- if ("rt" %in% names(df_ranked)) {
-    .parse_numeric_vector(df_ranked$rt)
-  } else if ("feature_rt" %in% names(df_ranked)) {
-    .parse_numeric_vector(df_ranked$feature_rt)
-  } else {
-    return(df_ranked)
-  }
-
-  fids <- as.character(df_ranked$feature_id)
-  rt_cid <- .compute_feature_rt_clusters(
-    fids = fids,
-    row_rt = row_rt,
-    rt_tolerance = rt_tolerance
-  )
-  if (all(is.na(rt_cid))) {
-    return(df_ranked)
-  }
-
-  iks <- as.character(
-    df_ranked$candidate_structure_inchikey_connectivity_layer
-  )
-  valid_ik <- !is.na(iks) & nzchar(iks)
-  col_rk <- as.integer(df_ranked$rank_final)
-
-  r1_check <- which(col_rk == 1L & valid_ik & !is.na(rt_cid))
-  if (length(r1_check) < 2L || anyDuplicated(iks[r1_check]) == 0L) {
-    return(df_ranked)
-  }
-
-  pw <- .cross_rt_row_priority_and_weights(df_ranked)
-  row_prio_rank <- pw$prio_rank
-  row_weights <- pw$weights
 
   opt <- .solve_optimal_rt_cluster_assignment(
-    fids = fids,
-    rt_cid = rt_cid,
-    iks = iks,
-    valid_ik = valid_ik,
-    col_rk = col_rk,
-    row_prio_rank = row_prio_rank,
-    row_weights = row_weights,
-    row_rt = row_rt,
+    fids = inp$fids,
+    rt_cid = inp$rt_cid,
+    iks = inp$iks,
+    valid_ik = inp$valid_ik,
+    col_rk = inp$col_rk,
+    row_prio_rank = inp$row_prio_rank,
+    row_weights = inp$row_weights,
+    row_rt = inp$row_rt,
     rt_tolerance = rt_tolerance
   )
   if (is.null(opt)) {
     return(df_ranked)
   }
 
-  rt_cid <- opt$rt_cid
-  active_cids <- opt$active_cids
-  act_iks <- opt$act_iks
   lkp <- .build_cross_rt_lookup(opt)
-
-  row_cid_pos <- fastmatch::fmatch(rt_cid, active_cids)
-  act_fids <- unique(
-    fids[col_rk == 1L & valid_ik & !is.na(row_cid_pos)]
-  )
-  # An empty in_act_fid yields an empty need_feat below, which returns early
-  in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
-
-  a_ik_id <- fastmatch::fmatch(iks[in_act_fid], act_iks)
-  a_cid_pos <- row_cid_pos[in_act_fid]
-  a_valid <- valid_ik[in_act_fid]
-  a_assigned <- !is.na(a_ik_id) & lkp$is_assigned_ik[a_ik_id]
-  a_key <- as.double(a_cid_pos - 1L) * lkp$m_all + a_ik_id
-  a_is_opt <- !is.na(a_key) & !is.na(fastmatch::fmatch(a_key, lkp$opt_edge_key))
-  a_taken <- a_valid & a_assigned & !a_is_opt
-  a_tied_r1 <- a_valid &
-    col_rk[in_act_fid] == 1L &
-    a_is_opt &
-    lkp$is_tied_ik[a_ik_id]
-
-  fid_pos_a <- fastmatch::fmatch(fids[in_act_fid], act_fids)
-  need_feat <- unique(fid_pos_a[a_taken | a_tied_r1])
-  if (length(need_feat) == 0L) {
+  act <- .resolve_cross_rt_active_rows(inp = inp, opt = opt, lkp = lkp)
+  if (length(act$need_feat) == 0L) {
     return(df_ranked)
   }
 
-  rows_by_fid <- split(seq_along(in_act_fid), fid_pos_a)
-  feat_updates <- lapply(need_feat, function(f_idx) {
-    loc <- rows_by_fid[[f_idx]]
-    f_rows <- in_act_fid[loc]
-    cid_pos <- a_cid_pos[loc[[1L]]]
-    target_ik_ids <- lkp$target_ik_ids_by_cid[[cid_pos]]
-
-    r1_loc <- loc[col_rk[f_rows] == 1L & a_valid[loc]]
-    r1_f <- in_act_fid[r1_loc]
-    r1_f_ord <- r1_f[order(row_prio_rank[r1_f])]
-    orig_iks <- unique(iks[r1_f_ord])
-    orig_ik_ids <- fastmatch::fmatch(orig_iks, act_iks)
-
-    in_tgt <- !is.na(orig_ik_ids) &
-      !is.na(match(orig_ik_ids, target_ik_ids))
-    disp_idx <- which(
-      !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
-    )
-    tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
-
-    taken_by_other <- a_taken[loc]
-    f_iks <- iks[f_rows]
-    is_target_row <- if (length(disp_idx) > 0L || length(tied_idx) > 0L) {
-      f_ik_id <- a_ik_id[loc]
-      a_valid[loc] &
-        !is.na(f_ik_id) &
-        !is.na(match(f_ik_id, target_ik_ids)) &
-        !taken_by_other
-    } else {
-      a_valid[loc] & !is.na(match(f_iks, orig_iks)) & !taken_by_other
-    }
-
-    if (!any(is_target_row)) {
-      return(NULL)
-    }
-
-    f_target_iks <- unique(f_iks[is_target_row])
-    if (
-      length(orig_iks) == length(f_target_iks) &&
-        all(orig_iks %in% f_target_iks) &&
-        !any(taken_by_other)
-    ) {
-      return(NULL)
-    }
-
-    tier <- ifelse(is_target_row, 0L, ifelse(taken_by_other, 2L, 1L))
-    ord_f <- order(
-      tier,
-      col_rk[f_rows],
-      row_prio_rank[f_rows],
-      method = "radix"
-    )
-    f_rows_s <- f_rows[ord_f]
-    tier_s <- tier[ord_f]
-    rk_key_part <- ifelse(tier_s == 0L, 1L, col_rk[f_rows_s])
-    new_rk_f <- .compute_cross_rt_new_ranks(tier_s, rk_key_part)
-
-    r1_new <- f_rows_s[new_rk_f == 1L]
-    new_top_iks <- unique(iks[r1_new])
-    if (
-      length(orig_iks) == length(new_top_iks) &&
-        all(orig_iks %in% new_top_iks)
-    ) {
-      return(list(
-        f_rows_s = f_rows_s,
-        new_rk_f = new_rk_f,
-        reordered = FALSE,
-        f_rows = integer(0L),
-        r1_promoted = integer(0L),
-        note_str = NA_character_
-      ))
-    }
-
-    r1_promoted <- r1_new[is.na(match(iks[r1_new], orig_iks))]
-    if (length(disp_idx) > 0L) {
-      k_idx <- disp_idx[[1L]]
-      holder_fid <- .pick_other_holder_fid(
-        lkp = lkp,
-        ik_id = orig_ik_ids[[k_idx]],
-        cid_pos = cid_pos
-      )
-      note_str <- paste0(
-        "Promoted to rank 1: cross-RT duplicate InChIKey ",
-        orig_iks[[k_idx]],
-        " assigned to feature ",
-        holder_fid
-      )
-    } else {
-      k_idx <- tied_idx[[1L]]
-      tied_fid <- .pick_other_holder_fid(
-        lkp = lkp,
-        ik_id = orig_ik_ids[[k_idx]],
-        cid_pos = cid_pos
-      )
-      note_str <- paste0(
-        "Promoted to rank 1: cross-RT duplicate InChIKey ",
-        orig_iks[[k_idx]],
-        " tied with feature ",
-        tied_fid
-      )
-    }
-    list(
-      f_rows_s = f_rows_s,
-      new_rk_f = new_rk_f,
-      reordered = TRUE,
-      f_rows = f_rows,
-      r1_promoted = r1_promoted,
-      note_str = note_str
+  rows_by_fid <- split(seq_along(act$in_act_fid), act$fid_pos_a)
+  feat_updates <- lapply(act$need_feat, function(f_idx) {
+    .resolve_cross_rt_feature_update(
+      loc = rows_by_fid[[f_idx]],
+      inp = inp,
+      act = act,
+      lkp = lkp,
+      act_iks = opt$act_iks
     )
   })
 
+  col_rk <- inp$col_rk
   valid_up <- Filter(Negate(is.null), feat_updates)
   if (length(valid_up) > 0L) {
     all_f_rows_s <- unlist(
@@ -852,6 +689,317 @@ resolve_cross_rt_duplicate_candidates <- function(
     return(df_ranked)
   }
 
+  u_fids <- unique(inp$fids)
+  fid_id <- fastmatch::fmatch(inp$fids, u_fids)
+  final_ord <- order(fid_id, col_rk, inp$row_prio_rank, method = "radix")
+
+  df_out <- .resolve_cross_rt_write_output(
+    df_ranked = df_ranked,
+    n = inp$n,
+    col_rk = col_rk,
+    reord_up = reord_up
+  )
+
+  log_info(
+    "Disambiguated cross-RT duplicate rank-1 candidates across %d feature(s)",
+    n_reordered
+  )
+
+  if (is.unsorted(final_ord)) {
+    .reorder_tidytable_in_place(df_out, final_ord)
+  } else {
+    df_out
+  }
+}
+
+#' Validate and prepare the per-row inputs of the cross-RT resolver
+#'
+#' @description Returns `NULL` when `resolve_cross_rt_duplicate_candidates()`
+#'   must return its input unchanged (no rows, missing columns, no RT column,
+#'   no RT cluster, or fewer than two duplicated rank-1 InChIKeys); otherwise a
+#'   list of per-row vectors and the evidence priority and weights.
+#'
+#' @param df_ranked Ranked candidate table.
+#' @param rt_tolerance Maximum RT difference (minutes) for co-eluting features.
+#' @return `NULL` or a list (`n`, `fids`, `rt_cid`, `iks`, `valid_ik`,
+#'   `col_rk`, `row_rt`, `row_prio_rank`, `row_weights`).
+#' @noRd
+.resolve_cross_rt_inputs <- function(df_ranked, rt_tolerance) {
+  n <- nrow(df_ranked)
+  if (n == 0L) {
+    return(NULL)
+  }
+  req_cols <- c(
+    "feature_id",
+    "rank_final",
+    "candidate_structure_inchikey_connectivity_layer"
+  )
+  if (!all(req_cols %in% names(df_ranked))) {
+    return(NULL)
+  }
+  row_rt <- if ("rt" %in% names(df_ranked)) {
+    .parse_numeric_vector(df_ranked$rt)
+  } else if ("feature_rt" %in% names(df_ranked)) {
+    .parse_numeric_vector(df_ranked$feature_rt)
+  } else {
+    return(NULL)
+  }
+
+  fids <- as.character(df_ranked$feature_id)
+  rt_cid <- .compute_feature_rt_clusters(
+    fids = fids,
+    row_rt = row_rt,
+    rt_tolerance = rt_tolerance
+  )
+  if (all(is.na(rt_cid))) {
+    return(NULL)
+  }
+
+  iks <- as.character(
+    df_ranked$candidate_structure_inchikey_connectivity_layer
+  )
+  valid_ik <- !is.na(iks) & nzchar(iks)
+  col_rk <- as.integer(df_ranked$rank_final)
+
+  r1_check <- which(col_rk == 1L & valid_ik & !is.na(rt_cid))
+  if (length(r1_check) < 2L || anyDuplicated(iks[r1_check]) == 0L) {
+    return(NULL)
+  }
+
+  pw <- .cross_rt_row_priority_and_weights(df_ranked)
+  list(
+    n = n,
+    fids = fids,
+    rt_cid = rt_cid,
+    iks = iks,
+    valid_ik = valid_ik,
+    col_rk = col_rk,
+    row_rt = row_rt,
+    row_prio_rank = pw$prio_rank,
+    row_weights = pw$weights
+  )
+}
+
+#' Locate the rows of features touched by the optimal cross-RT assignment
+#'
+#' @description Restricts to features holding a valid rank-1 candidate in an
+#'   active RT cluster, flags rows whose InChIKey is optimally assigned to
+#'   another cluster (`a_taken`) or tied across clusters (`a_tied_r1`), and
+#'   lists the features that need re-ranking (`need_feat`).
+#'
+#' @param inp Output of `.resolve_cross_rt_inputs()`.
+#' @param opt Output of `.solve_optimal_rt_cluster_assignment()`.
+#' @param lkp Output of `.build_cross_rt_lookup()`.
+#' @return A list of row indices and per-row flags of the active features.
+#' @noRd
+.resolve_cross_rt_active_rows <- function(inp, opt, lkp) {
+  fids <- inp$fids
+  valid_ik <- inp$valid_ik
+  col_rk <- inp$col_rk
+  row_cid_pos <- fastmatch::fmatch(opt$rt_cid, opt$active_cids)
+  act_fids <- unique(
+    fids[col_rk == 1L & valid_ik & !is.na(row_cid_pos)]
+  )
+  # An empty in_act_fid yields an empty need_feat below, which returns early
+  in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
+
+  a_ik_id <- fastmatch::fmatch(inp$iks[in_act_fid], opt$act_iks)
+  a_cid_pos <- row_cid_pos[in_act_fid]
+  a_valid <- valid_ik[in_act_fid]
+  a_assigned <- !is.na(a_ik_id) & lkp$is_assigned_ik[a_ik_id]
+  a_key <- as.double(a_cid_pos - 1L) * lkp$m_all + a_ik_id
+  a_is_opt <- !is.na(a_key) & !is.na(fastmatch::fmatch(a_key, lkp$opt_edge_key))
+  a_taken <- a_valid & a_assigned & !a_is_opt
+  a_tied_r1 <- a_valid &
+    col_rk[in_act_fid] == 1L &
+    a_is_opt &
+    lkp$is_tied_ik[a_ik_id]
+
+  fid_pos_a <- fastmatch::fmatch(fids[in_act_fid], act_fids)
+  list(
+    in_act_fid = in_act_fid,
+    a_ik_id = a_ik_id,
+    a_cid_pos = a_cid_pos,
+    a_valid = a_valid,
+    a_taken = a_taken,
+    fid_pos_a = fid_pos_a,
+    need_feat = unique(fid_pos_a[a_taken | a_tied_r1])
+  )
+}
+
+#' Re-rank the candidates of one feature after cross-RT assignment
+#'
+#' @description Moves the feature's optimally assigned candidates to tier 0,
+#'   candidates taken by another RT cluster to tier 2, and the rest to tier 1,
+#'   then recomputes dense ranks. Returns `NULL` when nothing changes, and a
+#'   promotion note when the rank-1 InChIKeys changed.
+#'
+#' @param loc Positions (into `act$in_act_fid`) of the feature's rows.
+#' @param inp Output of `.resolve_cross_rt_inputs()`.
+#' @param act Output of `.resolve_cross_rt_active_rows()`.
+#' @param lkp Output of `.build_cross_rt_lookup()`.
+#' @param act_iks Active InChIKeys of the optimal assignment.
+#' @return `NULL` or a list (`f_rows_s`, `new_rk_f`, `reordered`, `f_rows`,
+#'   `r1_promoted`, `note_str`).
+#' @noRd
+.resolve_cross_rt_feature_update <- function(loc, inp, act, lkp, act_iks) {
+  iks <- inp$iks
+  col_rk <- inp$col_rk
+  row_prio_rank <- inp$row_prio_rank
+  a_valid <- act$a_valid
+  f_rows <- act$in_act_fid[loc]
+  cid_pos <- act$a_cid_pos[loc[[1L]]]
+  target_ik_ids <- lkp$target_ik_ids_by_cid[[cid_pos]]
+
+  r1_loc <- loc[col_rk[f_rows] == 1L & a_valid[loc]]
+  r1_f <- act$in_act_fid[r1_loc]
+  r1_f_ord <- r1_f[order(row_prio_rank[r1_f])]
+  orig_iks <- unique(iks[r1_f_ord])
+  orig_ik_ids <- fastmatch::fmatch(orig_iks, act_iks)
+
+  in_tgt <- !is.na(orig_ik_ids) &
+    !is.na(match(orig_ik_ids, target_ik_ids))
+  disp_idx <- which(
+    !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
+  )
+  tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
+
+  taken_by_other <- act$a_taken[loc]
+  f_iks <- iks[f_rows]
+  is_target_row <- if (length(disp_idx) > 0L || length(tied_idx) > 0L) {
+    f_ik_id <- act$a_ik_id[loc]
+    a_valid[loc] &
+      !is.na(f_ik_id) &
+      !is.na(match(f_ik_id, target_ik_ids)) &
+      !taken_by_other
+  } else {
+    a_valid[loc] & !is.na(match(f_iks, orig_iks)) & !taken_by_other
+  }
+
+  if (!any(is_target_row)) {
+    return(NULL)
+  }
+
+  f_target_iks <- unique(f_iks[is_target_row])
+  if (
+    length(orig_iks) == length(f_target_iks) &&
+      all(orig_iks %in% f_target_iks) &&
+      !any(taken_by_other)
+  ) {
+    return(NULL)
+  }
+
+  tier <- ifelse(is_target_row, 0L, ifelse(taken_by_other, 2L, 1L))
+  ord_f <- order(
+    tier,
+    col_rk[f_rows],
+    row_prio_rank[f_rows],
+    method = "radix"
+  )
+  f_rows_s <- f_rows[ord_f]
+  tier_s <- tier[ord_f]
+  rk_key_part <- ifelse(tier_s == 0L, 1L, col_rk[f_rows_s])
+  new_rk_f <- .compute_cross_rt_new_ranks(tier_s, rk_key_part)
+
+  r1_new <- f_rows_s[new_rk_f == 1L]
+  new_top_iks <- unique(iks[r1_new])
+  if (
+    length(orig_iks) == length(new_top_iks) &&
+      all(orig_iks %in% new_top_iks)
+  ) {
+    return(list(
+      f_rows_s = f_rows_s,
+      new_rk_f = new_rk_f,
+      reordered = FALSE,
+      f_rows = integer(0L),
+      r1_promoted = integer(0L),
+      note_str = NA_character_
+    ))
+  }
+
+  list(
+    f_rows_s = f_rows_s,
+    new_rk_f = new_rk_f,
+    reordered = TRUE,
+    f_rows = f_rows,
+    r1_promoted = r1_new[is.na(match(iks[r1_new], orig_iks))],
+    note_str = .resolve_cross_rt_promotion_note(
+      lkp = lkp,
+      orig_iks = orig_iks,
+      orig_ik_ids = orig_ik_ids,
+      disp_idx = disp_idx,
+      cid_pos = cid_pos,
+      tied_idx = tied_idx
+    )
+  )
+}
+
+#' Build the promotion note of a feature re-ranked by the cross-RT resolver
+#'
+#' @description Names the first displaced InChIKey and the feature it was
+#'   assigned to, or, when none was displaced, the first tied InChIKey and the
+#'   feature it is tied with.
+#'
+#' @param lkp Output of `.build_cross_rt_lookup()`.
+#' @param orig_iks Original rank-1 InChIKeys of the feature.
+#' @param orig_ik_ids Their positions in the active InChIKeys.
+#' @param disp_idx Positions in `orig_iks` of displaced InChIKeys.
+#' @param cid_pos Active RT-cluster position of the feature.
+#' @param tied_idx Positions in `orig_iks` of tied InChIKeys.
+#' @return A single note string.
+#' @noRd
+.resolve_cross_rt_promotion_note <- function(
+  lkp,
+  orig_iks,
+  orig_ik_ids,
+  disp_idx,
+  cid_pos,
+  tied_idx
+) {
+  if (length(disp_idx) > 0L) {
+    k_idx <- disp_idx[[1L]]
+    holder_fid <- .pick_other_holder_fid(
+      lkp = lkp,
+      ik_id = orig_ik_ids[[k_idx]],
+      cid_pos = cid_pos
+    )
+    paste0(
+      "Promoted to rank 1: cross-RT duplicate InChIKey ",
+      orig_iks[[k_idx]],
+      " assigned to feature ",
+      holder_fid
+    )
+  } else {
+    k_idx <- tied_idx[[1L]]
+    tied_fid <- .pick_other_holder_fid(
+      lkp = lkp,
+      ik_id = orig_ik_ids[[k_idx]],
+      cid_pos = cid_pos
+    )
+    paste0(
+      "Promoted to rank 1: cross-RT duplicate InChIKey ",
+      orig_iks[[k_idx]],
+      " tied with feature ",
+      tied_fid
+    )
+  }
+}
+
+#' Write the re-ranked ranks, promotion flags and notes of the cross-RT resolver
+#'
+#' @description Copies `df_ranked`, adds the
+#'   `cluster_consensus_promoted_from_anchor` and `annotation_note` columns
+#'   when missing, resets the promotion flag of every re-ranked feature, flags
+#'   and annotates the promoted rows, and sets `rank_final` to `col_rk`.
+#'
+#' @param df_ranked Ranked candidate table.
+#' @param n Number of rows of `df_ranked`.
+#' @param col_rk New `rank_final` values.
+#' @param reord_up Re-ordered feature updates from
+#'   `.resolve_cross_rt_feature_update()`.
+#' @return A new tidytable (rows not reordered).
+#' @noRd
+.resolve_cross_rt_write_output <- function(df_ranked, n, col_rk, reord_up) {
   df_out <- tidytable::as_tidytable(as.list(df_ranked))
   if (!"cluster_consensus_promoted_from_anchor" %in% names(df_out)) {
     data.table::set(
@@ -893,10 +1041,6 @@ resolve_cross_rt_duplicate_candidates <- function(
   col_prom[all_prom_rows] <- TRUE
   col_note[all_prom_rows] <- prom_notes
 
-  u_fids <- unique(fids)
-  fid_id <- fastmatch::fmatch(fids, u_fids)
-  final_ord <- order(fid_id, col_rk, row_prio_rank, method = "radix")
-
   data.table::set(df_out, j = "rank_final", value = col_rk)
   data.table::set(
     df_out,
@@ -904,17 +1048,7 @@ resolve_cross_rt_duplicate_candidates <- function(
     value = col_prom
   )
   data.table::set(df_out, j = "annotation_note", value = col_note)
-
-  log_info(
-    "Disambiguated cross-RT duplicate rank-1 candidates across %d feature(s)",
-    n_reordered
-  )
-
-  if (is.unsorted(final_ord)) {
-    .reorder_tidytable_in_place(df_out, final_ord)
-  } else {
-    df_out
-  }
+  df_out
 }
 
 #' @noRd
