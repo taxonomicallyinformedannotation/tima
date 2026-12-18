@@ -4,25 +4,7 @@
 \alias{harmonize_spectra}
 \title{Harmonize spectra metadata}
 \usage{
-harmonize_spectra(
-  spectra,
-  metad,
-  mode,
-  col_ad,
-  col_ce,
-  col_ci,
-  col_in,
-  col_io,
-  col_ik,
-  col_il,
-  col_na,
-  col_po,
-  col_sm,
-  col_sn,
-  col_si,
-  col_sp,
-  col_sy
-)
+harmonize_spectra(spectra, metad, mode, cols)
 }
 \arguments{
 \item{spectra}{Data frame containing spectra to harmonize}
@@ -31,33 +13,8 @@ harmonize_spectra(
 
 \item{mode}{MS ionization mode (must contain 'pos' or 'neg')}
 
-\item{col_ad}{Adduct field name}
-
-\item{col_ce}{Collision energy field name}
-
-\item{col_ci}{Compound ID field name}
-
-\item{col_in}{InChI field name}
-
-\item{col_io}{InChI without stereochemistry field name}
-
-\item{col_ik}{InChIKey field name}
-
-\item{col_il}{InChIKey connectivity layer field name}
-
-\item{col_na}{Compound name field name}
-
-\item{col_po}{Polarity field name}
-
-\item{col_sm}{SMILES field name}
-
-\item{col_sn}{SMILES without stereochemistry field name}
-
-\item{col_si}{Spectrum ID field name}
-
-\item{col_sp}{SPLASH field name}
-
-\item{col_sy}{Synonyms field name}
+\item{cols}{Column spec built by \code{.spectra_column_spec()}: a named list
+mapping each standard field to its source column name (or \code{NULL})}
 }
 \value{
 Data frame with harmonized column names and standardized fields
@@ -73,10 +30,12 @@ harmonized <- harmonize_spectra(
   spectra = raw_spectra,
   metad = "GNPS",
   mode = "positive",
-  col_na = "Compound_Name",
-  col_sm = "SMILES",
-  col_ik = "InChIKey"
-  # ... other column mappings
+  cols = .spectra_column_spec(
+    col_na = "Compound_Name",
+    col_po = "IONMODE",
+    col_sm = "SMILES",
+    col_ik = "InChIKey"
+  )
 )
 }
 }

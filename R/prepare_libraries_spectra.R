@@ -6,61 +6,17 @@
 #' @param spectra_extracted [list] List of extracted spectra data frames.
 #' @param mode [character] "pos" or "neg".
 #' @param metad [character] Library metadata name.
-#' @param col_ad [character] Adduct field name
-#' @param col_ce [character] Collision energy field name
-#' @param col_ci [character] Compound ID field name
-#' @param col_in [character] InChI field name
-#' @param col_io [character] InChI without stereochemistry field name
-#' @param col_ik [character] InChIKey field name
-#' @param col_il [character] InChIKey connectivity layer field name
-#' @param col_na [character] Compound name field name
-#' @param col_po [character] Polarity field name
-#' @param col_sm [character] SMILES field name
-#' @param col_sn [character] SMILES without stereochemistry field name
-#' @param col_si [character] Spectrum ID field name
-#' @param col_sp [character] SPLASH field name
-#' @param col_sy [character] Synonyms field name
+#' @param cols [list] Column spec built by `.spectra_column_spec()`.
 #'
 #' @return Data frame with harmonized spectra.
 #' @keywords internal
-harmonize_spectra_polarity <- function(
-  spectra_extracted,
-  mode,
-  metad,
-  col_ad,
-  col_ce,
-  col_ci,
-  col_in,
-  col_io,
-  col_ik,
-  col_il,
-  col_na,
-  col_po,
-  col_sm,
-  col_sn,
-  col_si,
-  col_sp,
-  col_sy
-) {
+harmonize_spectra_polarity <- function(spectra_extracted, mode, metad, cols) {
   harmonized_list <- lapply(
     X = spectra_extracted,
     FUN = harmonize_spectra,
     mode = mode,
     metad = metad,
-    col_ad = col_ad,
-    col_ce = col_ce,
-    col_ci = col_ci,
-    col_in = col_in,
-    col_io = col_io,
-    col_ik = col_ik,
-    col_il = col_il,
-    col_na = col_na,
-    col_po = col_po,
-    col_sm = col_sm,
-    col_sn = col_sn,
-    col_si = col_si,
-    col_sp = col_sp,
-    col_sy = col_sy
+    cols = cols
   )
   if (length(harmonized_list) == 0L) {
     return(NULL)
@@ -304,26 +260,29 @@ prepare_libraries_spectra <-
 
       log_metadata(ctx, phase = "extracting")
       spectra_extracted <- lapply(X = spectra, FUN = extract_spectra)
+      cols <- .spectra_column_spec(
+        col_ad = col_ad,
+        col_ce = col_ce,
+        col_ci = col_ci,
+        col_in = col_in,
+        col_io = col_io,
+        col_ik = col_ik,
+        col_il = col_il,
+        col_na = col_na,
+        col_po = col_po,
+        col_sm = col_sm,
+        col_sn = col_sn,
+        col_si = col_si,
+        col_sp = col_sp,
+        col_sy = col_sy
+      )
 
       log_metadata(ctx, phase = "harmonizing", polarity = "positive")
       spectra_harmonized_pos <- harmonize_spectra_polarity(
         spectra_extracted,
         mode = "pos",
         metad = nam_lib,
-        col_ad,
-        col_ce,
-        col_ci,
-        col_in,
-        col_io,
-        col_ik,
-        col_il,
-        col_na,
-        col_po,
-        col_sm,
-        col_sn,
-        col_si,
-        col_sp,
-        col_sy
+        cols = cols
       )
       pos_smiles <- spectra_harmonized_pos$smiles
       pos_smiles_ns <- spectra_harmonized_pos$smiles_no_stereo
@@ -340,20 +299,7 @@ prepare_libraries_spectra <-
         spectra_extracted,
         mode = "neg",
         metad = nam_lib,
-        col_ad,
-        col_ce,
-        col_ci,
-        col_in,
-        col_io,
-        col_ik,
-        col_il,
-        col_na,
-        col_po,
-        col_sm,
-        col_sn,
-        col_si,
-        col_sp,
-        col_sy
+        cols = cols
       )
       neg_smiles <- spectra_harmonized_neg$smiles
       neg_smiles_ns <- spectra_harmonized_neg$smiles_no_stereo

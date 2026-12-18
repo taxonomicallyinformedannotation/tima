@@ -181,6 +181,10 @@
 - Lifted the reference loader of `complement_metadata_structures()` out of its
   cache closure into a top-level function made of small readers, so it can be
   tested directly; the cache keeps only the key and the lookup
+- Replaced the 14 `col_*` arguments of the internal spectra harmonizers with one
+  validated column spec built once per library; `prepare_libraries_spectra()`
+  keeps its arguments, and `harmonize_spectra()` is split into small stage
+  helpers
 - Eliminated cartesian join explosions and intermediate table copies in
   `clean_chemo()`, `summarize_results()`, and `annotate_masses()`, reducing peak
   memory ~9x on large feature tables
