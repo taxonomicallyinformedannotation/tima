@@ -25,6 +25,14 @@ This function downloads example data files for testing and
 demonstration purposes. Supports downloading features, metadata, SIRIUS
 annotations, mass spectra, and spectral libraries with retention times.
 }
+\section{Working directory}{
+
+With \code{in_cache = TRUE}, files are downloaded inside the cache and the
+caller's working directory is restored when the function returns, also on
+error. Call \code{\link[=go_to_cache]{go_to_cache()}} afterwards to work with the downloaded files
+through relative paths. See \code{\link[=go_to_cache]{go_to_cache()}} for the contract.
+}
+
 \examples{
 \dontrun{
 # Download features and metadata examples

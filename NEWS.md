@@ -1,5 +1,15 @@
 # tima 2.13.0.9000 (unreleased)
 
+## Breaking changes
+
+- `change_params_small()` and `get_example_files()` now restore the caller's
+  working directory when they return (also on error) instead of leaving the R
+  session in the cache. `go_to_cache()` is the one exported function meant to
+  move the session, and `run_tima()` and `run_app()` still move into the cache
+  because the pipeline runs from it. Scripts that used relative cache paths
+  right after `get_example_files()` or `change_params_small()` should call
+  `go_to_cache()` first, as the updated vignettes do
+
 ## New features
 
 - Cross-RT duplicate final candidate disambiguation

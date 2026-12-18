@@ -274,3 +274,72 @@ test_that("get_example_files handles a single example file", {
     "data/source/features.csv"
   )
 })
+
+## Working-directory contract ----
+
+expect_same_dir <- function(actual, expected) {
+  expect_identical(normalizePath(actual), normalizePath(expected))
+}
+
+local_example_cache_mocks <- function(
+  tmp,
+  fail = FALSE,
+  .env = parent.frame()
+) {
+  local_mocked_bindings(
+    get_file = function(url, export) {
+      if (fail) {
+        stop("download failed")
+      }
+      invisible(export)
+    },
+    get_example_sirius = function(url, export) invisible(export),
+    go_to_cache = function(...) {
+      setwd(tmp)
+      invisible(tmp)
+    },
+    log_debug = function(...) invisible(NULL),
+    log_info = function(...) invisible(NULL),
+    .env = .env
+  )
+}
+
+test_that("get_example_files restores the working directory with in_cache = TRUE", {
+  start <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
+  withr::local_dir(start)
+  seen <- new.env(parent = emptyenv())
+  local_example_cache_mocks(tmp)
+  local_mocked_bindings(
+    get_file = function(url, export) {
+      seen$wd <- getwd()
+      invisible(export)
+    }
+  )
+  get_example_files(example = "features", in_cache = TRUE)
+  # Downloads happened inside the cache ...
+  expect_identical(normalizePath(seen$wd), normalizePath(tmp))
+  # ... and the caller is back where it started
+  expect_same_dir(getwd(), start)
+})
+
+test_that("get_example_files leaves the working directory alone with in_cache = FALSE", {
+  start <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
+  withr::local_dir(start)
+  local_example_cache_mocks(tmp)
+  get_example_files(example = "metadata", in_cache = FALSE)
+  expect_same_dir(getwd(), start)
+})
+
+test_that("get_example_files restores the working directory when a download errors", {
+  start <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
+  withr::local_dir(start)
+  local_example_cache_mocks(tmp, fail = TRUE)
+  expect_error(
+    get_example_files(example = "features", in_cache = TRUE),
+    "download failed"
+  )
+  expect_same_dir(getwd(), start)
+})

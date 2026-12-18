@@ -478,3 +478,84 @@ test_that("go_to_cache only changes working directory", {
     unlink(cache_path, recursive = TRUE)
   })
 })
+
+## Working-directory contract ----
+
+expect_same_dir <- function(actual, expected) {
+  expect_identical(normalizePath(actual), normalizePath(expected))
+}
+
+test_that("go_to_cache stays in the cache after returning (the one exported mover)", {
+  withr::local_dir(withr::local_tempdir())
+  cache <- go_to_cache(dir = ".contract_cache")
+  expect_identical(
+    normalizePath(getwd()),
+    normalizePath(path.expand(file.path("~", ".contract_cache")))
+  )
+  expect_identical(cache, path.expand(file.path("~", ".contract_cache")))
+})
+
+test_that("go_to_cache handles nested, spaced and non-ASCII names", {
+  withr::local_dir(withr::local_tempdir())
+  for (nm in c("nested/a/b", "with space", "café_été")) {
+    cache <- go_to_cache(dir = nm)
+    expect_true(dir.exists(cache))
+    expect_identical(normalizePath(getwd()), normalizePath(cache))
+  }
+})
+
+test_that("go_to_cache rejects NA and errors when a file is in the way", {
+  withr::local_dir(withr::local_tempdir())
+  start <- getwd()
+  expect_error(go_to_cache(dir = NA_character_))
+  blocker <- path.expand(file.path("~", ".blocked_cache"))
+  writeLines("not a directory", blocker)
+  expect_error(
+    go_to_cache(dir = ".blocked_cache"),
+    class = "tima_runtime_error"
+  )
+  expect_same_dir(getwd(), start)
+})
+
+test_that(".enter_cache_dir returns the previous directory exactly", {
+  start <- withr::local_tempdir()
+  target <- withr::local_tempdir()
+  withr::local_dir(start)
+  old <- .enter_cache_dir(target)
+  expect_same_dir(old, start)
+  expect_identical(normalizePath(getwd()), normalizePath(target))
+
+  .leave_cache_dir(old)
+  expect_same_dir(getwd(), start)
+})
+
+test_that(".enter_cache_dir with NULL enters the default cache", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  old <- .enter_cache_dir(NULL)
+  expect_same_dir(old, start)
+  expect_identical(
+    normalizePath(getwd()),
+    normalizePath(path.expand(file.path("~", ".tima")))
+  )
+})
+
+test_that(".enter_cache_dir does not move the session when entering fails", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  expect_error(.enter_cache_dir(file.path(start, "does", "not", "exist")))
+  expect_same_dir(getwd(), start)
+  blocker <- file.path(start, "a_file")
+  writeLines("x", blocker)
+  expect_error(.enter_cache_dir(blocker))
+  expect_same_dir(getwd(), start)
+})
+
+test_that(".leave_cache_dir tolerates NULL and a vanished directory", {
+  start <- withr::local_tempdir()
+  withr::local_dir(start)
+  expect_null(.leave_cache_dir(NULL))
+  gone <- file.path(start, "gone")
+  expect_no_error(.leave_cache_dir(gone))
+  expect_same_dir(getwd(), start)
+})

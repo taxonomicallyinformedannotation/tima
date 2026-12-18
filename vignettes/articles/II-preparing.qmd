@@ -68,6 +68,7 @@ like by running:
 #| include: true
 
 tima::get_example_files(example = "features")
+tima::go_to_cache()
 ```
 
 Then, you can prepare your features for the next steps:

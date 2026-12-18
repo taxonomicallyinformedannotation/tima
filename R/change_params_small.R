@@ -111,6 +111,12 @@ create_yaml_null_handler <- function() {
 #' @param cache_dir Character. Cache directory path (for testing; uses
 #'     go_to_cache() if NULL)
 #'
+#' @section Working directory:
+#' The function works inside the cache (`cache_dir`, or the default cache
+#' entered through [go_to_cache()]), so relative file paths resolve against
+#' the cache. It restores the caller's working directory when it returns,
+#' also on error. See [go_to_cache()] for the contract.
+#'
 #' @details
 #' This function:
 #' \itemize{
@@ -162,15 +168,10 @@ change_params_small <- function(
 
   log_info("Updating workflow parameters")
 
-  # Use provided cache_dir or go to cache directory
-  if (is.null(cache_dir)) {
-    go_to_cache()
-  } else {
-    # Set working directory to cache_dir for the duration of this function
-    old_wd <- getwd()
-    on.exit(setwd(old_wd), add = TRUE)
-    setwd(cache_dir)
-  }
+  # Work inside cache_dir (or the default cache) for the duration of this
+  # function only
+  old_wd <- .enter_cache_dir(cache_dir)
+  on.exit(.leave_cache_dir(old_wd), add = TRUE)
 
   paths <- get_default_paths()
   paths_data_source <- paths$data$source$path

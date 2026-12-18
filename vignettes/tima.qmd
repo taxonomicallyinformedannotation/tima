@@ -84,6 +84,7 @@ install.packages(
 )
 tima::install_tima()
 tima::get_example_files()
+tima::go_to_cache()
 ```
 
 We now recommend you to read the following vignettes:
