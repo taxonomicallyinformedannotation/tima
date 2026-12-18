@@ -228,167 +228,134 @@ read_mztab <- function(
   )
 }
 
-#' @keywords internal
-.mztab_to_features <- function(
-  tabs,
-  name_features,
-  name_rt,
-  name_mz,
-  name_adduct
-) {
-  src <- if (nrow(tabs$sml) > 0L) tabs$sml else tabs$smf
-  n <- nrow(src)
-
-  smf <- tabs$smf
-  smf_lookup <- NULL
-  smf_ids <- character(0)
-  if (nrow(smf) > 0L && "SMF_ID" %in% names(smf)) {
-    smf_ids <- as.character(smf$SMF_ID)
-    smf_lookup <- list(
+#' Build the SMF lookup used to back-fill SML values
+#' @description Returns `list(ids, lookup)`; `lookup` is `NULL` when the SMF
+#'   table is empty or lacks `SMF_ID`.
+#' @noRd
+.mztab_features_smf_lookup <- function(smf) {
+  if (nrow(smf) == 0L || !"SMF_ID" %in% names(smf)) {
+    return(list(ids = character(0), lookup = NULL))
+  }
+  opt_chr <- function(col) {
+    if (col %in% names(smf)) as.character(smf[[col]]) else NULL
+  }
+  list(
+    ids = as.character(smf$SMF_ID),
+    lookup = list(
       mz = as.character(smf$exp_mass_to_charge),
-      rt_s = if ("retention_time_in_seconds" %in% names(smf)) {
-        as.character(smf$retention_time_in_seconds)
-      } else {
-        NULL
+      rt_s = opt_chr("retention_time_in_seconds"),
+      rt_m = opt_chr("retention_time_in_minutes"),
+      adduct = opt_chr("adduct_ion")
+    )
+  )
+}
+
+#' Resolve the first usable SMF reference of each source row
+#' @description Splits pipe-separated `SMF_ID_REFS` and keeps the first
+#'   non-empty, non-"null" entry; `NA` otherwise.
+#' @noRd
+.mztab_features_smf_refs <- function(src, n) {
+  out_ref <- rep(NA_character_, n)
+  if (!"SMF_ID_REFS" %in% names(src)) {
+    return(out_ref)
+  }
+  raw_refs <- as.character(src$SMF_ID_REFS)
+  valid_r <- which(!is.na(raw_refs) & nzchar(raw_refs) & raw_refs != "null")
+  if (length(valid_r) == 0L) {
+    return(out_ref)
+  }
+  rv <- raw_refs[valid_r]
+  has_pipe <- grepl("|", rv, fixed = TRUE)
+  if (!all(has_pipe)) {
+    out_ref[valid_r[!has_pipe]] <- rv[!has_pipe]
+  }
+  if (any(has_pipe)) {
+    pipe_splits <- strsplit(rv[has_pipe], "|", fixed = TRUE)
+    out_ref[valid_r[has_pipe]] <- vapply(
+      pipe_splits,
+      function(refs) {
+        refs <- refs[nzchar(refs) & refs != "null"]
+        if (length(refs) == 0L) NA_character_ else refs[[1L]]
       },
-      rt_m = if ("retention_time_in_minutes" %in% names(smf)) {
-        as.character(smf$retention_time_in_minutes)
-      } else {
-        NULL
-      },
-      adduct = if ("adduct_ion" %in% names(smf)) {
-        as.character(smf$adduct_ion)
-      } else {
-        NULL
-      }
+      character(1L)
     )
   }
+  out_ref
+}
 
-  smf_ref <- if ("SMF_ID_REFS" %in% names(src)) {
-    raw_refs <- as.character(src$SMF_ID_REFS)
-    out_ref <- rep(NA_character_, n)
-    valid_r <- which(!is.na(raw_refs) & nzchar(raw_refs) & raw_refs != "null")
-    if (length(valid_r) > 0L) {
-      rv <- raw_refs[valid_r]
-      has_pipe <- grepl("|", rv, fixed = TRUE)
-      if (!all(has_pipe)) {
-        out_ref[valid_r[!has_pipe]] <- rv[!has_pipe]
-      }
-      if (any(has_pipe)) {
-        pipe_splits <- strsplit(rv[has_pipe], "|", fixed = TRUE)
-        out_ref[valid_r[has_pipe]] <- vapply(
-          pipe_splits,
-          function(refs) {
-            refs <- refs[nzchar(refs) & refs != "null"]
-            if (length(refs) == 0L) NA_character_ else refs[[1L]]
-          },
-          character(1L)
-        )
-      }
-    }
-    out_ref
+#' Return the first candidate column present in the source table
+#' @noRd
+.mztab_features_first_col <- function(src, candidates) {
+  candidates[candidates %in% names(src)][1L]
+}
+
+#' Pick a source column as character, back-filled from the matched SMF row
+#' @description Placeholder strings become `NA`; missing values (and zero m/z
+#'   for `smf_field = "mz"`) are replaced by the SMF value when available.
+#' @noRd
+.mztab_features_pick <- function(
+  src,
+  n,
+  primary,
+  smf_lookup,
+  smf_match_idx,
+  smf_field = NULL
+) {
+  vals <- if (!is.na(primary) && primary %in% names(src)) {
+    as.character(src[[primary]])
   } else {
     rep(NA_character_, n)
   }
-
-  smf_match_idx <- if (!is.null(smf_lookup)) {
-    fastmatch::fmatch(smf_ref, smf_ids)
-  } else {
-    NULL
-  }
-
-  pick_with_smf <- function(primary, smf_field = NULL) {
-    vals <- if (!is.na(primary) && primary %in% names(src)) {
-      as.character(src[[primary]])
+  vals[vals %in% c("", "null", "NA", "N/A")] <- NA_character_
+  if (
+    !is.null(smf_lookup) &&
+      !is.null(smf_field) &&
+      !is.null(smf_lookup[[smf_field]])
+  ) {
+    smf_vals <- smf_lookup[[smf_field]][smf_match_idx]
+    idx <- if (smf_field == "mz") {
+      # Also replace zero m/z placeholders from SML with SMF values
+      vals_num <- .parse_numeric_vector(vals)
+      is.na(vals) | (!is.na(vals_num) & vals_num == 0)
     } else {
-      rep(NA_character_, n)
+      is.na(vals)
     }
-    vals[vals %in% c("", "null", "NA", "N/A")] <- NA_character_
-    if (
-      !is.null(smf_lookup) &&
-        !is.null(smf_field) &&
-        !is.null(smf_lookup[[smf_field]])
-    ) {
-      smf_vals <- smf_lookup[[smf_field]][smf_match_idx]
-      idx <- if (smf_field == "mz") {
-        # Also replace zero m/z placeholders from SML with SMF values
-        vals_num <- .parse_numeric_vector(vals)
-        is.na(vals) | (!is.na(vals_num) & vals_num == 0)
-      } else {
-        is.na(vals)
-      }
-      vals[idx] <- smf_vals[idx]
-    }
-    vals
+    vals[idx] <- smf_vals[idx]
   }
+  vals
+}
 
-  id_col <- if ("SML_ID" %in% names(src)) "SML_ID" else "SMF_ID"
-
-  mz_vals <- pick_with_smf(
-    primary = if ("exp_mass_to_charge" %in% names(src)) {
-      "exp_mass_to_charge"
-    } else if ("theoretical_mass_to_charge" %in% names(src)) {
-      "theoretical_mass_to_charge"
-    } else if ("theoretical_neutral_mass" %in% names(src)) {
-      "theoretical_neutral_mass"
-    } else {
-      NA_character_
-    },
-    smf_field = "mz"
-  )
-
-  rt_secs_vals <- pick_with_smf(
-    primary = if ("retention_time_in_seconds" %in% names(src)) {
-      "retention_time_in_seconds"
-    } else {
-      NA_character_
-    },
-    smf_field = "rt_s"
-  )
-  rt_mins_vals <- pick_with_smf(
-    primary = if ("retention_time_in_minutes" %in% names(src)) {
-      "retention_time_in_minutes"
-    } else {
-      NA_character_
-    },
-    smf_field = "rt_m"
-  )
-
-  adduct_vals <- pick_with_smf(
-    primary = if ("adduct_ions" %in% names(src)) {
-      "adduct_ions"
-    } else if ("adduct" %in% names(src)) {
-      "adduct"
-    } else {
-      NA_character_
-    },
-    smf_field = "adduct"
-  )
-
-  out <- data.frame(row.names = seq_len(n))
-  out[[name_features]] <- as.character(src[[id_col]])
-  out[[name_mz]] <- .parse_numeric_vector(mz_vals)
-
-  rt_vals_sec <- .parse_numeric_vector(rt_secs_vals)
-  rt_vals <- rt_vals_sec / 60
+#' Combine seconds and minutes retention times into minutes
+#' @description Seconds are converted to minutes; minutes fill the gaps.
+#' @noRd
+.mztab_features_rt_minutes <- function(rt_secs_vals, rt_mins_vals) {
+  rt_vals <- .parse_numeric_vector(rt_secs_vals) / 60
   rt_vals_min <- .parse_numeric_vector(rt_mins_vals)
   idx_missing_rt <- is.na(rt_vals)
   rt_vals[idx_missing_rt] <- rt_vals_min[idx_missing_rt]
-  out[[name_rt]] <- rt_vals
-  out[[name_adduct]] <- adduct_vals
+  rt_vals
+}
 
-  abundance_cols <- grep("^abundance_assay\\[", names(src), value = TRUE)
-  if (length(abundance_cols) > 0L) {
-    src_abundance <- src[, ..abundance_cols]
-    out[abundance_cols] <- lapply(src_abundance, .mztab_parse_abundance)
-
-    # Rename abundance_assay[N] columns to sample names when available
-    assay_map <- .mztab_assay_sample_map(tabs$metadata)
-    rename_mask <- names(out) %in% names(assay_map)
-    names(out)[rename_mask] <- assay_map[names(out)[rename_mask]]
+#' Add numeric abundance columns, renamed to sample names when known
+#' @noRd
+.mztab_features_add_abundance <- function(out, src, abundance_cols, metadata) {
+  if (length(abundance_cols) == 0L) {
+    return(out)
   }
+  src_abundance <- src[, ..abundance_cols]
+  out[abundance_cols] <- lapply(src_abundance, .mztab_parse_abundance)
 
-  # ── Pass-through: preserve optional mzTab columns ────────────────────────
+  # Rename abundance_assay[N] columns to sample names when available
+  assay_map <- .mztab_assay_sample_map(metadata)
+  rename_mask <- names(out) %in% names(assay_map)
+  names(out)[rename_mask] <- assay_map[names(out)[rename_mask]]
+  out
+}
+
+#' Append pass-through SML annotation and opt_* columns
+#' @description Keeps optional mzTab columns not already mapped to TIMA names.
+#' @noRd
+.mztab_features_add_passthrough <- function(out, src, id_col, abundance_cols) {
   # Columns already mapped to TIMA names or managed above.
   core_mapped <- c(
     id_col,
@@ -432,8 +399,65 @@ read_mztab <- function(
     pass_data <- as.data.frame(src)[, pass_cols, drop = FALSE]
     out[pass_cols] <- pass_data
   }
-
   out
+}
+
+#' @keywords internal
+.mztab_to_features <- function(
+  tabs,
+  name_features,
+  name_rt,
+  name_mz,
+  name_adduct
+) {
+  src <- if (nrow(tabs$sml) > 0L) tabs$sml else tabs$smf
+  n <- nrow(src)
+
+  smf_info <- .mztab_features_smf_lookup(tabs$smf)
+  smf_lookup <- smf_info$lookup
+  smf_ref <- .mztab_features_smf_refs(src, n)
+  smf_match_idx <- if (!is.null(smf_lookup)) {
+    fastmatch::fmatch(smf_ref, smf_info$ids)
+  } else {
+    NULL
+  }
+
+  pick <- function(candidates, smf_field) {
+    .mztab_features_pick(
+      src = src,
+      n = n,
+      primary = .mztab_features_first_col(src, candidates),
+      smf_lookup = smf_lookup,
+      smf_match_idx = smf_match_idx,
+      smf_field = smf_field
+    )
+  }
+
+  id_col <- if ("SML_ID" %in% names(src)) "SML_ID" else "SMF_ID"
+
+  mz_vals <- pick(
+    c(
+      "exp_mass_to_charge",
+      "theoretical_mass_to_charge",
+      "theoretical_neutral_mass"
+    ),
+    "mz"
+  )
+  rt_secs_vals <- pick("retention_time_in_seconds", "rt_s")
+  rt_mins_vals <- pick("retention_time_in_minutes", "rt_m")
+  adduct_vals <- pick(c("adduct_ions", "adduct"), "adduct")
+
+  out <- data.frame(row.names = seq_len(n))
+  out[[name_features]] <- as.character(src[[id_col]])
+  out[[name_mz]] <- .parse_numeric_vector(mz_vals)
+  out[[name_rt]] <- .mztab_features_rt_minutes(rt_secs_vals, rt_mins_vals)
+  out[[name_adduct]] <- adduct_vals
+
+  abundance_cols <- grep("^abundance_assay\\[", names(src), value = TRUE)
+  out <- .mztab_features_add_abundance(out, src, abundance_cols, tabs$metadata)
+
+  # ── Pass-through: preserve optional mzTab columns ────────────────────────
+  .mztab_features_add_passthrough(out, src, id_col, abundance_cols)
 }
 
 #' Parse the human-readable name from an mzTab CV term string.
