@@ -567,3 +567,185 @@ test_that(".resolve_cross_rt_write_output sets ranks, flags and notes", {
   )
   expect_identical(out_cols$annotation_note, c("old", NA, "keep", NA))
 })
+
+# Feature "1" only has IK_A; feature "2" has IK_A (rank 1) and IK_B (rank 2).
+# The optimal assignment gives IK_A to feature "1" and IK_B to feature "2".
+cross_rt_stage_drop_state <- function() {
+  inp <- list(
+    n = 3L,
+    fids = c("1", "2", "2"),
+    rt_cid = c(1L, 2L, 2L),
+    iks = c("IK_A", "IK_A", "IK_B"),
+    valid_ik = rep(TRUE, 3L),
+    col_rk = c(1L, 1L, 2L),
+    row_rt = c(2, 8, 8),
+    row_prio_rank = 1:3,
+    row_weights = c(101, 101, 100)
+  )
+  opt <- list(
+    rt_cid = c(1L, 2L, 2L),
+    active_cids = 1:2,
+    active_fids = c("1", "2"),
+    act_iks = c("IK_A", "IK_B"),
+    opt_cid_pos = 1:2,
+    opt_ik_id = 1:2,
+    opt_holder_fid = c("1", "2")
+  )
+  list(inp = inp, opt = opt, lkp = .build_cross_rt_lookup(opt))
+}
+
+test_that(".drop_cross_rt_inputs prepares rows or signals a no-op", {
+  df <- cross_rt_stage_df()[c(1L, 3L, 4L)]
+  inp <- .drop_cross_rt_inputs(df, 0.05)
+  expect_identical(inp$n, 3L)
+  expect_identical(inp$rt_cid, c(1L, 2L, 2L))
+  expect_identical(inp$iks, c("IK_A", "IK_A", "IK_B"))
+  expect_identical(inp$col_rk, c(1L, 1L, 2L))
+  expect_identical(inp$valid_ik, rep(TRUE, 3L))
+
+  expect_null(.drop_cross_rt_inputs(df[1L], 0.05))
+  expect_null(.drop_cross_rt_inputs(df[, -"feature_id"], 0.05))
+  expect_null(.drop_cross_rt_inputs(df[, -"rt"], 0.05))
+})
+
+test_that(".drop_cross_rt_keep_rows drops rows assigned to another cluster", {
+  st <- cross_rt_stage_drop_state()
+  kr <- .drop_cross_rt_keep_rows(st$inp, st$opt, st$lkp)
+  expect_identical(kr$cid_pos, c(1L, 2L, 2L))
+  expect_identical(kr$ik_id, c(1L, 1L, 2L))
+  expect_identical(kr$keep_row, c(TRUE, FALSE, TRUE))
+  expect_equal(as.vector(kr$act_fids), c("1", "2"))
+  expect_identical(unname(kr$rows_by_fid), list(1L, 2:3))
+
+  # Each cluster holds its own InChIKey: every row is kept
+  inp_ok <- st$inp
+  inp_ok$iks <- c("IK_A", "IK_B", "IK_B")
+  kr_ok <- .drop_cross_rt_keep_rows(inp_ok, st$opt, st$lkp)
+  expect_identical(kr_ok$keep_row, rep(TRUE, 3L))
+})
+
+test_that(".drop_cross_rt_feature_update promotes the kept alternative", {
+  st <- cross_rt_stage_drop_state()
+  kr <- .drop_cross_rt_keep_rows(st$inp, st$opt, st$lkp)
+  notes <- rep(NA_character_, 3L)
+
+  up <- .drop_cross_rt_feature_update(
+    2:3,
+    st$inp,
+    kr,
+    st$lkp,
+    st$opt$act_iks,
+    notes
+  )
+  expect_identical(up$ord_rem, 3L)
+  expect_identical(up$new_rk, 1L)
+  expect_identical(up$note_rows, 3L)
+  expect_identical(
+    up$note_str,
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_A assigned to feature 1"
+  )
+
+  # The winning feature keeps its row and gets no note
+  up_win <- .drop_cross_rt_feature_update(
+    1L,
+    st$inp,
+    kr,
+    st$lkp,
+    st$opt$act_iks,
+    notes
+  )
+  expect_identical(up_win$ord_rem, 1L)
+  expect_identical(up_win$new_rk, 1L)
+  expect_identical(up_win$note_rows, integer(0L))
+  expect_identical(up_win$note_str, NA_character_)
+})
+
+test_that(".drop_cross_rt_promotion_note only annotates rows without a note", {
+  lkp <- list(
+    holders_by_ik = list(c("F1", "F2")),
+    holder_cids_by_ik = list(c(1L, 2L))
+  )
+  notes <- c(NA, " ", "existing")
+  disp <- .drop_cross_rt_promotion_note(
+    lkp = lkp,
+    col_note = notes,
+    r1_promoted = 2:3,
+    orig_iks = "IK_X",
+    orig_ik_ids = 1L,
+    disp_idx = 1L,
+    tied_idx = integer(0L),
+    c_pos = 2L
+  )
+  expect_identical(disp$note_rows, 2L)
+  expect_identical(
+    disp$note_str,
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_X assigned to feature F1"
+  )
+
+  tied <- .drop_cross_rt_promotion_note(
+    lkp = lkp,
+    col_note = notes,
+    r1_promoted = 1L,
+    orig_iks = "IK_X",
+    orig_ik_ids = 1L,
+    disp_idx = integer(0L),
+    tied_idx = 1L,
+    c_pos = 1L
+  )
+  expect_identical(tied$note_rows, 1L)
+  expect_identical(
+    tied$note_str,
+    "Promoted to rank 1: cross-RT duplicate InChIKey IK_X tied with feature F2"
+  )
+
+  # A tie with no promoted row, or only annotated rows: no note
+  expect_identical(
+    .drop_cross_rt_promotion_note(
+      lkp = lkp,
+      col_note = notes,
+      r1_promoted = integer(0L),
+      orig_iks = "IK_X",
+      orig_ik_ids = 1L,
+      disp_idx = integer(0L),
+      tied_idx = 1L,
+      c_pos = 1L
+    ),
+    list(note_rows = integer(0L), note_str = NA_character_)
+  )
+  expect_identical(
+    .drop_cross_rt_promotion_note(
+      lkp = lkp,
+      col_note = notes,
+      r1_promoted = 3L,
+      orig_iks = "IK_X",
+      orig_ik_ids = 1L,
+      disp_idx = 1L,
+      tied_idx = integer(0L),
+      c_pos = 2L
+    ),
+    list(note_rows = integer(0L), note_str = NA_character_)
+  )
+})
+
+test_that(".drop_cross_rt_apply_updates writes ranks and notes", {
+  ups <- list(
+    list(ord_rem = 1L, new_rk = 1L, note_rows = integer(0L), note_str = NA),
+    list(ord_rem = c(3L, 2L), new_rk = 1:2, note_rows = 3L, note_str = "n3")
+  )
+  res <- .drop_cross_rt_apply_updates(ups, c(5L, 5L, 5L), c("a", NA, NA))
+  expect_identical(res$col_rk, c(1L, 2L, 1L))
+  expect_identical(res$col_note, c("a", NA, "n3"))
+  expect_true(res$added_note)
+
+  # Ranks only, no note
+  res_rk <- .drop_cross_rt_apply_updates(ups[1L], c(5L, 5L), c(NA, NA))
+  expect_identical(res_rk$col_rk, c(1L, 5L))
+  expect_false(res_rk$added_note)
+
+  # No feature: everything unchanged
+  empty <- .drop_cross_rt_apply_updates(list(), c(2L, 1L), c("x", NA))
+  expect_identical(
+    empty,
+    list(col_rk = c(2L, 1L), col_note = c("x", NA), added_note = FALSE)
+  )
+})
