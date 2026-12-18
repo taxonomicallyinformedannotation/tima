@@ -293,7 +293,7 @@ write_mztab <- function(
 
 #' Coerce all scalar character parameters of write_mztab
 #'
-#' @description Applies [.write_mztab_scalar_chr()] to every entry of `params`
+#' @description Applies `.write_mztab_scalar_chr()` to every entry of `params`
 #'   in order. `input`, `output`, `title`, `description` and
 #'   `software_version` are not nullable; the others are.
 #'
@@ -319,7 +319,7 @@ write_mztab <- function(
 #'   (character) and the optional `instrument`, `sample_name`, `publication`
 #'   and `edges_file` (existing file) parameters. Errors on failure.
 #'
-#' @param p Named `list` from [.write_mztab_coerce_params()].
+#' @param p Named `list` from `.write_mztab_coerce_params()`.
 #'
 #' @return `NULL`, invisibly.
 #' @noRd
@@ -483,7 +483,7 @@ write_mztab <- function(
 #'
 #' @param results Expanded TIMA results.
 #' @param xrefs_index Cross-reference index (or `NULL`).
-#' @param base `list | NULL` Parsed base mzTab-M from [.mztab_read_base()].
+#' @param base `list | NULL` Parsed base mzTab-M from `.mztab_read_base()`.
 #' @param id_format `character | NULL` Effective spectrum ID format.
 #'
 #' @return `list(sml, smf, sme)`.
@@ -517,14 +517,14 @@ write_mztab <- function(
 
 #' Build the MTD metadata table
 #'
-#' @description Thin wrapper around [.mztab_build_metadata_table()] that
+#' @description Thin wrapper around `.mztab_build_metadata_table()` that
 #'   takes the coerced parameters, the built tables and the base file.
 #'
 #' @param p Named `list` of coerced parameters (with normalised polarity).
 #' @param output `character` Destination path (gives the mzTab ID).
 #' @param contact `list | NULL` Contact information.
 #' @param xrefs_index Cross-reference index (or `NULL`).
-#' @param tables `list(sml, smf, sme)` from [.write_mztab_build_tables()].
+#' @param tables `list(sml, smf, sme)` from `.write_mztab_build_tables()`.
 #' @param base `list | NULL` Parsed base mzTab-M.
 #'
 #' @return Metadata table.
@@ -565,7 +565,7 @@ write_mztab <- function(
 #' Export the mzTab-M tables as JSON or text
 #'
 #' @description Writes JSON when `output` has a JSON extension, otherwise
-#'   the tab-separated mzTab-M text via [.write_mztab_write_text()].
+#'   the tab-separated mzTab-M text via `.write_mztab_write_text()`.
 #'
 #' @inheritParams .write_mztab_write_text
 #'
@@ -609,8 +609,8 @@ write_mztab <- function(
 #'
 #' @param output `character` Destination path.
 #' @param results Expanded TIMA results (for the `COM` lines).
-#' @param metadata_table Metadata from [.mztab_build_metadata_table()].
-#' @param tables `list(sml, smf, sme)` from [.write_mztab_build_tables()].
+#' @param metadata_table Metadata from `.mztab_build_metadata_table()`.
+#' @param tables `list(sml, smf, sme)` from `.write_mztab_build_tables()`.
 #' @param passthrough_lines `character` Unmanaged base lines.
 #' @param edges_file `character | NULL` Optional edge table.
 #'
