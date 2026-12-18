@@ -1052,3 +1052,202 @@ test_that(".resolve_structure_identifiers initializes missing identifier columns
     c(NA_character_, NA_character_)
   )
 })
+
+# .load_complement_refs and the reference cache ----
+
+write_complement_ref_files <- function(prefix, formula = "C2H6O") {
+  files <- vapply(
+    c(st = "st", met = "met", cla = "cla", npc = "npc"),
+    function(x) temp_test_path(paste0(prefix, "_", x, ".tsv")),
+    character(1L)
+  )
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_inchikey = c(
+        "IK5AAAAAAAAAAA-BBBBBBBBBB-N",
+        "IK5AAAAAAAAAAA-CCCCCCCCCC-N"
+      ),
+      structure_inchikey_connectivity_layer = "IK5AAAAAAAAAAA",
+      structure_smiles = c("C[C@H]O", "C[C@@H]O"),
+      structure_smiles_no_stereo = "CCO",
+      structure_name = "ethanol",
+      structure_xlogp = "-0.1",
+      structure_tag = "clean"
+    ),
+    files[["st"]],
+    sep = "\t"
+  )
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_inchikey_no_stereo = c("IK5AAAAAAAAAAA-N", "IK5AAAAAAAAAAA-N"),
+      structure_exact_mass = c("46.04", "99.99"),
+      structure_molecular_formula = c(formula, "C9")
+    ),
+    files[["met"]],
+    sep = "\t"
+  )
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_inchikey = "IK5AAAAAAAAAAA-BBBBBBBBBB-N",
+      structure_tax_cla_chemontid = "CHEMONTID:42",
+      structure_tax_cla_01kin = "Organic compounds",
+      structure_tax_cla_02sup = "Organic oxygen compounds",
+      structure_tax_cla_03cla = "Organooxygen compounds",
+      structure_tax_cla_04dirpar = "Primary alcohols"
+    ),
+    files[["cla"]],
+    sep = "\t"
+  )
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_smiles = c("CCO", "CCO"),
+      structure_tax_npc_01pat = c("Fatty acids", "Other"),
+      structure_tax_npc_02sup = "Fatty alcohols",
+      structure_tax_npc_03cla = "Primary alcohols"
+    ),
+    files[["npc"]],
+    sep = "\t"
+  )
+  files
+}
+
+test_that(".load_complement_refs builds deduplicated lookups and derives no-stereo keys", {
+  f <- write_complement_ref_files("load_refs_direct")
+  refs <- .load_complement_refs(
+    str_stereo = f[["st"]],
+    str_met = f[["met"]],
+    str_tax_cla = f[["cla"]],
+    str_tax_npc = f[["npc"]]
+  )
+
+  expect_named(
+    refs,
+    c(
+      "stereo_full",
+      "cl_csr",
+      "sm_csr",
+      "met_selected_cols",
+      "met_lookup_full",
+      "nam_lookup_full",
+      "tax_cla_lookup_full",
+      "tax_npc_lookup_full"
+    )
+  )
+  # The stereo file has no no-stereo InChIKey column: first 14 chars + "-" + last char
+  expect_identical(
+    refs$stereo_full$structure_inchikey_no_stereo,
+    c("IK5AAAAAAAAAAA-N", "IK5AAAAAAAAAAA-N")
+  )
+  # First metadata row per no-stereo key wins
+  expect_identical(nrow(refs$met_lookup_full), 1L)
+  expect_identical(
+    as.character(refs$met_lookup_full$.lk_molecular_formula),
+    "C2H6O"
+  )
+  expect_true(isTRUE(attr(refs$met_lookup_full$.lk_exact_mass, "normalized")))
+  # ChemOnt ids are zero-padded to seven digits
+  expect_identical(
+    as.vector(refs$tax_cla_lookup_full$candidate_structure_tax_cla_chemontid_i),
+    "CHEMONTID:0000042"
+  )
+  # First NPClassifier row per SMILES wins
+  expect_identical(
+    as.character(refs$tax_npc_lookup_full$candidate_structure_tax_npc_01pat_s),
+    "Fatty acids"
+  )
+})
+
+test_that(".load_complement_refs rejects stereo data without no-stereo SMILES", {
+  f <- write_complement_ref_files("load_refs_invalid")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_inchikey = "IK6AAAAAAAAAAA-BBBBBBBBBB-N",
+      structure_smiles = "CO"
+    ),
+    f[["st"]],
+    sep = "\t"
+  )
+  expect_error(
+    .load_complement_refs(
+      str_stereo = f[["st"]],
+      str_met = f[["met"]],
+      str_tax_cla = f[["cla"]],
+      str_tax_npc = f[["npc"]]
+    ),
+    class = "tima_validation_error"
+  )
+})
+
+test_that("load_refs serves cached results until a reference file mtime changes", {
+  f <- write_complement_ref_files("load_refs_cache")
+  stamp <- as.POSIXct("2020-01-01 00:00:00", tz = "UTC")
+  Sys.setFileTime(f, stamp)
+  load <- function() {
+    .complement_metadata_ref_cache$load_refs(
+      f[["st"]],
+      f[["met"]],
+      f[["cla"]],
+      f[["npc"]]
+    )
+  }
+  first <- load()
+  expect_identical(
+    as.character(first$met_lookup_full$.lk_molecular_formula),
+    "C2H6O"
+  )
+
+  # Same paths and same mtime: the cached result is returned, new content ignored
+  write_complement_ref_files("load_refs_cache", formula = "CH4O")
+  Sys.setFileTime(f, stamp)
+  expect_identical(
+    as.character(load()$met_lookup_full$.lk_molecular_formula),
+    "C2H6O"
+  )
+
+  # A newer mtime on one file invalidates the entry
+  Sys.setFileTime(f[["met"]], stamp + 60)
+  expect_identical(
+    as.character(load()$met_lookup_full$.lk_molecular_formula),
+    "CH4O"
+  )
+})
+
+test_that(".complement_refs_cache_key changes with mtime and tolerates missing files", {
+  f <- write_complement_ref_files("load_refs_key")
+  stamp <- as.POSIXct("2020-01-01 00:00:00", tz = "UTC")
+  Sys.setFileTime(f, stamp)
+  key1 <- .complement_refs_cache_key(
+    f[["st"]],
+    f[["met"]],
+    f[["cla"]],
+    f[["npc"]]
+  )
+  Sys.setFileTime(f[["npc"]], stamp + 1)
+  key2 <- .complement_refs_cache_key(
+    f[["st"]],
+    f[["met"]],
+    f[["cla"]],
+    f[["npc"]]
+  )
+  expect_false(identical(key1, key2))
+  expect_true(startsWith(key1, paste(f, collapse = "|")))
+
+  missing <- temp_test_path("load_refs_key_missing.tsv")
+  key3 <- .complement_refs_cache_key(
+    missing,
+    f[["met"]],
+    f[["cla"]],
+    f[["npc"]]
+  )
+  expect_type(key3, "character")
+  expect_length(key3, 1L)
+})
+
+test_that(".normalize_lookup_cols and .prewarm_fmatch handle absent columns and empty keys", {
+  tbl <- tidytable::tidytable(a = c("x", NA), b = c("1", "2"))
+  .normalize_lookup_cols(tbl, c("a", "not_there"))
+  expect_true(isTRUE(attr(tbl$a, "normalized")))
+  expect_null(attr(tbl$b, "normalized"))
+  expect_null(.prewarm_fmatch(character()))
+  expect_null(.prewarm_fmatch(c("k1", "k2")))
+})
