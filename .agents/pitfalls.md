@@ -13,7 +13,7 @@
   Because `inst/tests/testthat/` is installed into the package library for
   `shinytest2`, `test_package("tima")` resolves
   `system.file("tests", "testthat", package = "tima")` to `inst/tests/testthat/`
-  and skips all 164 files in `tests/testthat/`.
+  and skips all 171 files in `tests/testthat/`.
 - Trailing CLI argument collision: `Rscript --vanilla -e '...' file.R` passes
   `file.R` into `commandArgs(trailingOnly = TRUE)`, which `get_params()` reads
   via `docopt`. Keep filenames inside the `-e` expression.
