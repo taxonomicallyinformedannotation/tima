@@ -524,3 +524,36 @@ test_that("build_mini_taxonomy_table prefers structure label on score equality a
     class = "tima_validation_error"
   )
 })
+
+test_that("filter_ms1_annotations drops MS1-only rows when feature has quality MS2 but keeps them for noise-only", {
+  df <- tidytable::tidytable(
+    feature_id = c("F_QUAL", "F_QUAL", "F_NOISE", "F_NOISE", "F_MS1"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_MS2",
+      "IK_MS1",
+      "IK_LOW",
+      "IK_MS1_KEEP",
+      "IK_MS1_ONLY"
+    ),
+    score_biological = c(0.1, 0.9, 0.1, 0.9, 0.9),
+    score_chemical = c(0.1, 0.9, 0.1, 0.9, 0.9),
+    candidate_score_similarity = c(0.55, NA_real_, 0.05, NA_real_, NA_real_),
+    candidate_count_similarity_peaks_matched = c(
+      3L,
+      NA_integer_,
+      1L,
+      NA_integer_,
+      NA_integer_
+    )
+  )
+  out <- filter_ms1_annotations(
+    df,
+    minimal_ms1_bio = 0.5,
+    minimal_ms1_chemo = 0.5,
+    minimal_ms1_condition = "OR"
+  )
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_MS2", "IK_LOW", "IK_MS1_KEEP", "IK_MS1_ONLY")
+  )
+})

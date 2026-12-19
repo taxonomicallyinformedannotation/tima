@@ -880,3 +880,20 @@ test_that(".resolve_high_evidence_thresholds preserves explicit NULL and clean_c
   expect_setequal(res_relaxed$filtered$feature_id, ann$feature_id)
   expect_setequal(res_relaxed$full$feature_id, ann$feature_id)
 })
+
+test_that(".evaluate_rt_gate anchors median RT offset on quality MS2 matches", {
+  # 6 quality MS2 matches centered around -0.02 min, plus 15 low-sim noise rows
+  # skewed at -0.50 min. Offset must reflect the quality matches, not noise.
+  rt_err <- c(rep(-0.02, 6L), rep(-0.50, 15L))
+  has_ms2 <- rep(TRUE, length(rt_err))
+  qual_ms2 <- c(rep(TRUE, 6L), rep(FALSE, 15L))
+  res <- .evaluate_rt_gate(
+    rt_err = rt_err,
+    has_ms2 = has_ms2,
+    error_rt_max = 0.5,
+    rt_offset_correction = FALSE,
+    tag = "",
+    qual_ms2 = qual_ms2
+  )
+  expect_equal(res$median_offset, -0.02, tolerance = 1e-9)
+})

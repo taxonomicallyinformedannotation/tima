@@ -187,8 +187,12 @@ validate_clean_chemo_inputs <- function(
 #'
 #' @description Internal helper to filter MS1-only annotations based on
 #'     biological and chemical score thresholds with OR/AND logic.
-#'     When a feature has at least one MS2-annotated candidate, all MS1-only
-#'     candidates for that feature are dropped: MS2 evidence supersedes MS1.
+#'     When a feature has at least one quality MS2/SIRIUS candidate
+#'     (similarity >= `DEFAULT_HE_SCORE_SPECTRAL_MIN` with matched peaks >=
+#'     `DEFAULT_HE_SCORE_MIN_PEAKS`, or SIRIUS confidence >=
+#'     `DEFAULT_HE_SCORE_SIRIUS_MIN`), all MS1-only candidates for that feature
+#'     are dropped: quality MS2/SIRIUS evidence supersedes MS1. Features with
+#'     only sub-threshold MS2 noise still retain passing MS1-only candidates.
 #'
 #' @param annot_table_wei_chemo Data frame with annotations
 #' @param minimal_ms1_bio Numeric minimum biological score
@@ -215,6 +219,39 @@ filter_ms1_annotations <- function(
   data.table::set(annot_table_wei_chemo, j = "score_chemical", value = sc)
 
   has_ms2 <- .has_ms2_evidence(annot_table_wei_chemo)
+  qual_spec <- if (
+    "candidate_score_similarity" %in% names(annot_table_wei_chemo)
+  ) {
+    sim_num <- .as_numeric_dedup(
+      annot_table_wei_chemo$candidate_score_similarity
+    )
+    qs <- !is.na(sim_num) & sim_num >= DEFAULT_HE_SCORE_SPECTRAL_MIN
+    if (
+      "candidate_count_similarity_peaks_matched" %in%
+        names(annot_table_wei_chemo)
+    ) {
+      pks_num <- .as_numeric_dedup(
+        annot_table_wei_chemo$candidate_count_similarity_peaks_matched
+      )
+      qs <- qs & (is.na(pks_num) | pks_num >= DEFAULT_HE_SCORE_MIN_PEAKS)
+    }
+    qs
+  } else {
+    has_ms2
+  }
+  qual_sir <- if (
+    "candidate_score_sirius_confidence" %in% names(annot_table_wei_chemo)
+  ) {
+    sir_num <- .as_numeric_dedup(
+      annot_table_wei_chemo$candidate_score_sirius_confidence
+    )
+    !is.na(sir_num) & sir_num >= DEFAULT_HE_SCORE_SIRIUS_MIN
+  } else {
+    rep.int(FALSE, n)
+  }
+  qual_spec[is.na(qual_spec)] <- FALSE
+  qual_sir[is.na(qual_sir)] <- FALSE
+  qual_ms2 <- has_ms2 & (qual_spec | qual_sir)
 
   bio_ok <- !is.na(sb) & (sb >= minimal_ms1_bio)
   chemo_ok <- !is.na(sc) & (sc >= minimal_ms1_chemo)
@@ -222,6 +259,15 @@ filter_ms1_annotations <- function(
     bio_ok | chemo_ok
   } else {
     bio_ok & chemo_ok
+  }
+
+  if ("feature_id" %in% names(annot_table_wei_chemo) && any(qual_ms2)) {
+    fids_with_qual_ms2 <- unique(annot_table_wei_chemo$feature_id[qual_ms2])
+    feat_has_qual_ms2 <- !is.na(fastmatch::fmatch(
+      annot_table_wei_chemo$feature_id,
+      fids_with_qual_ms2
+    ))
+    ms1_ok <- ms1_ok & !feat_has_qual_ms2
   }
 
   keep <- has_ms2 | ms1_ok

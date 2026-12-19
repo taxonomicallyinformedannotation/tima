@@ -1371,3 +1371,61 @@ test_that("finalize_results separates 1-row groups before 2-row groups across al
   s2$target_id <- c(1L, 3L)
   expect_identical(nrow(finalize_results(s2, meta)), 2L)
 })
+
+test_that("resolve_ms1_query_adduct_map prefers canonical monomers over baseline multimers/exotic losses", {
+  ms1_tbl <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2", "F2"),
+    candidate_adduct = c("[3M-H]-", "[M-H]-", "[M-C12H20O8-H]-", "[M-H]-"),
+    candidate_annotation_level = rep("secondary", 4L),
+    candidate_evidence_tier = rep("baseline", 4L),
+    candidate_structure_error_mz = c(0.00001, 0.00005, 0.00001, 0.00004)
+  )
+  out <- resolve_ms1_query_adduct_map(ms1_tbl)
+  expect_identical(out$ms1_query_adduct, c("[M-H]-", "[M-H]-"))
+
+  # Primary + supported_strong exotic multimer still yields to simple monomer
+  ms1_strong <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    candidate_adduct = c("[2M-H]-", "[M-H]-"),
+    candidate_annotation_level = c("primary", "primary"),
+    candidate_evidence_tier = c("supported_strong", "supported_strong"),
+    candidate_structure_error_mz = c(0.00001, 0.00005)
+  )
+  expect_identical(
+    resolve_ms1_query_adduct_map(ms1_strong)$ms1_query_adduct,
+    "[M-H]-"
+  )
+})
+
+test_that("finalize_results keeps library adduct and precursor mass error for precursor_mz matches", {
+  df_sim <- tidytable::tidytable(
+    feature_id = "F_CIT",
+    target_id = 1L,
+    precursorMz = 191.0198,
+    candidate_spectrum_entropy = "0.8",
+    candidate_score_similarity = "0.958",
+    candidate_count_similarity_peaks_matched = "6",
+    .similarity_space = "precursor_mz"
+  )
+  meta <- tidytable::tidytable(
+    target_id = 1L,
+    target_adduct = "[M-H]-",
+    target_library = "massbank",
+    target_spectrum_id = "sp_cit",
+    target_smiles = "C(C(=O)O)C(CC(=O)O)(C(=O)O)O",
+    target_smiles_no_stereo = "C(C(=O)O)C(CC(=O)O)(C(=O)O)O",
+    target_name = "Citric Acid",
+    target_precursorMz = 191.0197,
+    target_neutral_mass = 192.0270
+  )
+  query_meta <- tidytable::tidytable(
+    feature_id = "F_CIT",
+    query_adduct = "[3M-H]-",
+    query_precursorMz = 191.0198,
+    query_neutral_mass = 64.0090
+  )
+  out <- finalize_results(df_sim = df_sim, meta = meta, query_meta = query_meta)
+  expect_identical(out$candidate_adduct, "[M-H]-")
+  expect_identical(out$candidate_adduct_match_mode, "precursor_mz")
+  expect_equal(out$candidate_structure_error_mz, -0.0001, tolerance = 1e-6)
+})

@@ -26,7 +26,11 @@ Filtered data frame
 \description{
 Internal helper to filter MS1-only annotations based on
 biological and chemical score thresholds with OR/AND logic.
-When a feature has at least one MS2-annotated candidate, all MS1-only
-candidates for that feature are dropped: MS2 evidence supersedes MS1.
+When a feature has at least one quality MS2/SIRIUS candidate
+(similarity >= \code{DEFAULT_HE_SCORE_SPECTRAL_MIN} with matched peaks >=
+\code{DEFAULT_HE_SCORE_MIN_PEAKS}, or SIRIUS confidence >=
+\code{DEFAULT_HE_SCORE_SIRIUS_MIN}), all MS1-only candidates for that feature
+are dropped: quality MS2/SIRIUS evidence supersedes MS1. Features with
+only sub-threshold MS2 noise still retain passing MS1-only candidates.
 }
 \keyword{internal}

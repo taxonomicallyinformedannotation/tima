@@ -255,20 +255,29 @@ clean_chemo <- function(
   he_args <- .resolve_high_evidence_thresholds(high_evidence_thresholds)
 
   # The filtered tier (and the mini tier built from it) is always restricted
-  # to high-evidence candidates; `high_evidence` only governs the full tier
+  # to high-evidence candidates; `high_evidence` only governs the full tier.
+  # Evaluate high-evidence gates on `df_ranked` before percentile filtering so
+  # sub-threshold MS1-only or weak MS2 candidates cannot set a ceiling that
+  # evicts genuine high-evidence MS2 hits.
   df_filtered <- do.call(
     filter_high_evidence_only,
-    c(list(df = df_percentile, context = "filtered"), he_args)
-  ) |>
-    .slice_top_n_by_feature(n_keep = candidates_final)
-
+    c(list(df = df_ranked, context = "filtered"), he_args)
+  )
   df_filtered <- retain_promoted_rank1_in_filtered(
     df_filtered = df_filtered,
     annotation_notes_lookup = annotation_notes_lookup
   )
+  df_filtered <- apply_percentile_filter(
+    df = df_filtered,
+    best_percentile = best_percentile
+  )
   if (enforce_cluster_consensus) {
     df_filtered <- drop_cross_rt_duplicate_final_candidates(df_filtered)
   }
+  df_filtered <- .slice_top_n_by_feature(
+    df_filtered,
+    n_keep = candidates_final
+  )
 
   finalize_tier <- function(df) {
     if (!is.null(xrefs_table) && nrow(xrefs_table) > 0L) {
@@ -512,6 +521,16 @@ retain_promoted_rank1_in_filtered <- function(
 
   promoted_ids <- unique(annotation_notes_lookup$feature_id[is_prom])
   promoted_ids <- promoted_ids[!is.na(promoted_ids)]
+  if (length(promoted_ids) == 0L) {
+    return(df_filtered)
+  }
+
+  # Only suppress rank_final > 1 rows when at least one rank_final == 1 row
+  # for that feature actually survived high-evidence filtering.
+  fids_with_r1 <- unique(df_filtered$feature_id[
+    !is.na(df_filtered$rank_final) & df_filtered$rank_final == 1L
+  ])
+  promoted_ids <- intersect(promoted_ids, fids_with_r1)
   if (length(promoted_ids) == 0L) {
     return(df_filtered)
   }

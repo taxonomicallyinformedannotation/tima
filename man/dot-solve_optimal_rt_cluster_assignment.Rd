@@ -13,7 +13,8 @@
   row_prio_rank,
   row_weights,
   row_rt = NULL,
-  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN,
+  row_tiers = NULL
 )
 }
 \description{

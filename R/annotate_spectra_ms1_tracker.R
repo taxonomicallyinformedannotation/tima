@@ -3,6 +3,51 @@
 #' @include safe_fread.R
 NULL
 
+#' Rank adduct strings by chemical simplicity
+#'
+#' @description Prefers canonical protonated/deprotonated monomers over common
+#'   single-ion monomer adducts, simple water/ammonia monomer losses, and
+#'   multimers/exotic losses when breaking ties within the same MS1 evidence tier.
+#' @param adducts Character vector of adduct strings.
+#' @return Integer vector (1 = canonical, 4 = multimer/exotic).
+#' @noRd
+.adduct_simplicity_rank <- function(adducts) {
+  n <- length(adducts)
+  out <- rep.int(4L, n)
+  if (n == 0L) {
+    return(out)
+  }
+  a <- trimws(as.character(adducts))
+  tier1 <- c("[M+H]+", "[M-H]-")
+  tier2 <- c(
+    "[M+Na]+",
+    "[M+K]+",
+    "[M+NH4]+",
+    "[M+H4N]+",
+    "[M+Cl]-",
+    "[M+FA-H]-",
+    "[M-H+CH2O2]-",
+    "[M+Hac-H]-",
+    "[M-H+C2H4O2]-",
+    "[M]+",
+    "[M]-",
+    "[M+F]-",
+    "[M+Br]-"
+  )
+  tier3 <- c(
+    "[M+H-H2O]+",
+    "[M-H2O+H]+",
+    "[M-H-H2O]-",
+    "[M-H2O-H]-",
+    "[M+H-NH3]+",
+    "[M-NH3+H]+"
+  )
+  out[a %in% tier3] <- 3L
+  out[a %in% tier2] <- 2L
+  out[a %in% tier1] <- 1L
+  out
+}
+
 #' @keywords internal
 resolve_ms1_query_adduct_map <- function(
   ms1_annotations = NULL,
@@ -106,7 +151,23 @@ resolve_ms1_query_adduct_map <- function(
   }
 
   tier_rank <- (lvl_rank - 1L) * 4L + evi_rank
-  ord <- order(tier_rank, err_rank, na.last = TRUE, method = "radix")
+  simplicity_rank <- .adduct_simplicity_rank(ms1_tbl$candidate_adduct)
+  # Preserve m/z-error tie-breaking among simple monomer adducts when the MS1
+  # assignment is primary + supported_strong (e.g. co-elution corroborated),
+  # while always preferring canonical monomers over unverified baseline
+  # multimers/exotic losses.
+  simplicity_for_sort <- ifelse(
+    lvl_rank == 1L & evi_rank == 1L,
+    as.integer(simplicity_rank >= 4L),
+    simplicity_rank
+  )
+  ord <- order(
+    tier_rank,
+    simplicity_for_sort,
+    err_rank,
+    na.last = TRUE,
+    method = "radix"
+  )
   fids <- ms1_tbl$feature_id
   u_fids <- unique(fids)
   fid_id <- fastmatch::fmatch(fids, u_fids)

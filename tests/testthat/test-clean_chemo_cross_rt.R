@@ -749,3 +749,176 @@ test_that(".drop_cross_rt_apply_updates writes ranks and notes", {
     list(col_rk = c(2L, 1L), col_note = c("x", NA), added_note = FALSE)
   )
 })
+
+test_that("resolve_cross_rt_duplicate_candidates never lets MS1-only or weak MS2 displace strong MS2", {
+  # Reproduces the DB080 Pantothenic Acid failure mode:
+  # F_MS2 has IK_TRUE (sim = 0.971, swc = 0.989) and IK_JUNK (sim = 0.181, swc = 0.272).
+  # F_MS1 has only IK_TRUE (MS1-only, sim = NA, swc = 0.400) at a distinct RT.
+  df_ms1_vs_ms2 <- tidytable::tidytable(
+    feature_id = c("F_MS2", "F_MS2", "F_MS1"),
+    rt = c(2.62, 2.62, 2.39),
+    rank_final = c(1L, 2L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_TRUE",
+      "IK_JUNK",
+      "IK_TRUE"
+    ),
+    score_weighted_chemo = c(0.989, 0.272, 0.400),
+    candidate_score_similarity = c(0.971, 0.181, NA_real_),
+    candidate_count_similarity_peaks_matched = c(4L, 2L, NA_integer_)
+  )
+  out_ms1 <- resolve_cross_rt_duplicate_candidates(df_ms1_vs_ms2, 0.05)
+  expect_identical(
+    out_ms1$candidate_structure_inchikey_connectivity_layer[
+      out_ms1$feature_id == "F_MS2" & out_ms1$rank_final == 1L
+    ],
+    "IK_TRUE"
+  )
+
+  # Even between two MS2 features, a strong MS2 match (sim = 0.97) must not be
+  # downgraded to a weak MS2 candidate (sim = 0.18) just to satisfy a competing
+  # feature with weaker MS2 support (sim = 0.85, single candidate).
+  df_weak_vs_strong <- tidytable::tidytable(
+    feature_id = c("F_STRONG", "F_STRONG", "F_COMP"),
+    rt = c(2.62, 2.62, 4.10),
+    rank_final = c(1L, 2L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_TRUE",
+      "IK_JUNK",
+      "IK_TRUE"
+    ),
+    score_weighted_chemo = c(0.989, 0.272, 0.850),
+    candidate_score_similarity = c(0.971, 0.181, 0.850),
+    candidate_count_similarity_peaks_matched = c(4L, 2L, 3L)
+  )
+  out_ws <- resolve_cross_rt_duplicate_candidates(df_weak_vs_strong, 0.05)
+  expect_identical(
+    out_ws$candidate_structure_inchikey_connectivity_layer[
+      out_ws$feature_id == "F_STRONG" & out_ws$rank_final == 1L
+    ],
+    "IK_TRUE"
+  )
+})
+
+test_that("cross-RT promotion never inherits a different molecule's anchor MS2 score", {
+  df <- tidytable::tidytable(
+    feature_id = c("F_ANC", "F_PROM"),
+    candidate_structure_inchikey_connectivity_layer = c("IK_ANC", "IK_OTHER"),
+    rank_final = c(1L, 1L),
+    cluster_consensus_group_id = c("G1", "G1"),
+    cluster_consensus_anchor_feature_id = c("F_ANC", "F_ANC"),
+    cluster_consensus_promoted_from_anchor = c(FALSE, TRUE),
+    annotation_note = c(
+      NA_character_,
+      "Promoted to rank 1: cross-RT duplicate InChIKey IK_X assigned to feature F9"
+    ),
+    score_biological = c(0.9, 0.1),
+    score_weighted_chemo = c(0.9, 0.2),
+    candidate_score_pseudo_initial = c(0.9, NA_real_),
+    candidate_score_similarity = c(0.9, NA_real_),
+    candidate_count_similarity_peaks_matched = c(5L, NA_integer_)
+  )
+  res <- filter_high_evidence_only(df)
+  expect_identical(res$feature_id, "F_ANC")
+
+  # Even without the cross-RT note, mismatched InChIKeys must not inherit scores
+  df_no_note <- df
+  df_no_note$annotation_note <- NA_character_
+  res_no_note <- filter_high_evidence_only(df_no_note)
+  expect_identical(res_no_note$feature_id, "F_ANC")
+})
+
+test_that("clean_chemo avoids percentile starvation and promotes surviving runner-ups after cross-RT drop", {
+  # F1: low-sim MS2 (sim = 0.25) has higher swc (0.60) than high-evidence MS2
+  # (sim = 0.72, swc = 0.35 < 0.8 * 0.60 = 0.48). The high-evidence hit must survive.
+  # F2 & F3 (distinct RT): F2 wins IK_SHARED; F3 has IK_SHARED (rank 1) and
+  # IK_RUNNER (rank 2) -> with candidates_final = 1L, IK_RUNNER must be promoted!
+  annot <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2", "F3", "F3"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_NOISE_HIGH_SWC",
+      "IK_REAL_MS2",
+      "IK_SHARED",
+      "IK_SHARED",
+      "IK_RUNNER"
+    ),
+    candidate_structure_name = c("Noise", "RealMS2", "Shared", "Shared", "Run"),
+    candidate_structure_smiles_no_stereo = c("C1", "C2", "C3", "C3", "C4"),
+    candidate_library = rep("gnps", 5L),
+    score_weighted_chemo = c(0.60, 0.35, 0.95, 0.85, 0.80),
+    score_biological = c(0.5, 0.2, 0.8, 0.8, 0.8),
+    score_chemical = c(0.5, 0.2, 0.8, 0.8, 0.8),
+    candidate_adduct = rep("[M+H]+", 5L),
+    candidate_score_pseudo_initial = c(0.25, 0.72, 0.95, 0.85, 0.80),
+    candidate_structure_organism_occurrence_closest = rep("Taxon", 5L),
+    candidate_score_similarity = c(0.25, 0.72, 0.92, 0.82, 0.78),
+    candidate_count_similarity_peaks_matched = c(1L, 5L, 6L, 5L, 5L),
+    candidate_structure_error_mz = rep(0.0005, 5L),
+    candidate_structure_error_rt = rep(0.01, 5L),
+    candidate_score_sirius_csi = rep(NA_real_, 5L),
+    candidate_structure_tax_cla_04dirpar = rep("Par", 5L),
+    candidate_structure_tax_cla_03cla = rep("Cla", 5L),
+    candidate_structure_tax_cla_02sup = rep("Sup", 5L),
+    candidate_structure_tax_cla_01kin = rep("Kin", 5L),
+    candidate_structure_tax_npc_03cla = rep("NCla", 5L),
+    candidate_structure_tax_npc_02sup = rep("NSup", 5L),
+    candidate_structure_tax_npc_01pat = rep("NPat", 5L)
+  )
+  features <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3"),
+    rt = c(1.0, 2.0, 8.0),
+    mz = c(200.1, 300.1, 300.1)
+  )
+  components <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3"),
+    component_id = c(1L, 2L, 3L)
+  )
+  sop <- tidytable::tidytable(
+    structure_inchikey_connectivity_layer = c(
+      "IK_NOISE_HIGH_SWC",
+      "IK_REAL_MS2",
+      "IK_SHARED",
+      "IK_RUNNER"
+    ),
+    reference_doi = rep("10.1/a", 4L),
+    organism_name = rep("OrgA", 4L),
+    organism_taxonomy_ottid = rep(1L, 4L),
+    organism_taxonomy_01domain = rep("Eukaryota", 4L),
+    organism_taxonomy_02kingdom = rep("Plantae", 4L),
+    organism_taxonomy_03phylum = rep("P", 4L),
+    organism_taxonomy_04class = rep("C", 4L),
+    organism_taxonomy_05order = rep("O", 4L),
+    organism_taxonomy_06family = rep("F", 4L),
+    organism_taxonomy_07tribe = rep("T", 4L),
+    organism_taxonomy_08genus = rep("G", 4L),
+    organism_taxonomy_09species = rep("S", 4L),
+    organism_taxonomy_10varietas = rep("V", 4L)
+  )
+  res <- clean_chemo(
+    annot_table_wei_chemo = annot,
+    components_table = components,
+    features_table = features,
+    structure_organism_pairs_table = sop,
+    candidates_final = 1L,
+    best_percentile = 0.8,
+    minimal_ms1_bio = 0.5,
+    minimal_ms1_chemo = 0.5,
+    minimal_ms1_condition = "OR",
+    compounds_names = TRUE,
+    high_evidence = FALSE,
+    remove_ties = TRUE,
+    summarize = FALSE
+  )
+  expect_identical(
+    res$filtered$candidate_structure_inchikey_connectivity_layer[
+      res$filtered$feature_id == "F1"
+    ],
+    "IK_REAL_MS2"
+  )
+  expect_identical(
+    res$filtered$candidate_structure_inchikey_connectivity_layer[
+      res$filtered$feature_id == "F3"
+    ],
+    "IK_RUNNER"
+  )
+})

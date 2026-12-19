@@ -419,10 +419,18 @@ filter_high_evidence_only <- function(
   grp_col <- df_src$cluster_consensus_group_id
   prom_col <- df_src$cluster_consensus_promoted_from_anchor
   rk_col <- df_src$rank_final
+  is_cross_rt_prom <- if ("annotation_note" %in% names(df_src)) {
+    notes_v <- as.character(df_src$annotation_note)
+    !is.na(notes_v) &
+      startsWith(notes_v, "Promoted to rank 1: cross-RT duplicate")
+  } else {
+    rep.int(FALSE, nrow(df_src))
+  }
   prom_idx <- which(
     !is.na(grp_col) &
       !is.na(prom_col) &
       prom_col &
+      !is_cross_rt_prom &
       !is.na(rk_col) &
       rk_col == 1L
   )
@@ -462,6 +470,16 @@ filter_high_evidence_only <- function(
     anchor_u_idx <- anchor_idx[!duplicated(grp_col[anchor_idx])]
     m_anc <- fastmatch::fmatch(grp_col[prom_idx], grp_col[anchor_u_idx])
     has_anc <- which(!is.na(m_anc))
+    if (
+      length(has_anc) > 0L &&
+        "candidate_structure_inchikey_connectivity_layer" %in% names(df_src)
+    ) {
+      ik_col <- df_src$candidate_structure_inchikey_connectivity_layer
+      p_ik <- ik_col[prom_idx[has_anc]]
+      a_ik <- ik_col[anchor_u_idx[m_anc[has_anc]]]
+      same_ik <- !is.na(p_ik) & !is.na(a_ik) & p_ik == a_ik
+      has_anc <- has_anc[same_ik]
+    }
     if (length(has_anc) > 0L) {
       cols <- as.list(df_src)
       p_sub <- prom_idx[has_anc]
@@ -479,6 +497,7 @@ filter_high_evidence_only <- function(
       )
       df_src <- tidytable::as_tidytable(cols)
     }
+    prom_idx <- prom_idx[has_anc]
   }
   list(df_src = df_src, prom_idx = prom_idx)
 }
@@ -551,7 +570,8 @@ filter_high_evidence_only <- function(
   has_ms2,
   error_rt_max,
   rt_offset_correction,
-  tag
+  tag,
+  qual_ms2 = has_ms2
 ) {
   n <- length(has_ms2)
   if (is.null(rt_err)) {
@@ -562,7 +582,12 @@ filter_high_evidence_only <- function(
     ))
   }
 
-  ms2_rt_idx <- which(has_ms2 & !is.na(rt_err) & is.finite(rt_err))
+  qual_rt_idx <- which(qual_ms2 & !is.na(rt_err) & is.finite(rt_err))
+  ms2_rt_idx <- if (length(qual_rt_idx) >= 5L) {
+    qual_rt_idx
+  } else {
+    which(has_ms2 & !is.na(rt_err) & is.finite(rt_err))
+  }
   med_offset <- if (length(ms2_rt_idx) >= 5L) {
     stats::median(rt_err[ms2_rt_idx])
   } else {
@@ -735,7 +760,8 @@ filter_high_evidence_only <- function(
     has_ms2 = has_ms2,
     error_rt_max = error_rt_max,
     rt_offset_correction = rt_offset_correction,
-    tag = tag
+    tag = tag,
+    qual_ms2 = has_ms2 & pass_sir_or_spec & pass_peaks
   )
   pass_rt <- rt_res$pass_rt
 

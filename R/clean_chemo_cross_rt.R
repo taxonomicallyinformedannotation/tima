@@ -92,6 +92,37 @@ NULL
   sim_w[!is.finite(sim_w) | sim_w < 0] <- 0
 
   has_ms2 <- .has_ms2_evidence(df, sim_vec = sim)
+  qual_spec <- if ("candidate_score_similarity" %in% names(df)) {
+    qs <- !is.na(sim) & sim >= DEFAULT_HE_SCORE_SPECTRAL_MIN
+    if ("candidate_count_similarity_peaks_matched" %in% names(df)) {
+      pks <- .parse_numeric_vector(df$candidate_count_similarity_peaks_matched)
+      qs <- qs & (is.na(pks) | pks >= DEFAULT_HE_SCORE_MIN_PEAKS)
+    }
+    qs
+  } else {
+    has_ms2 &
+      if ("candidate_score_pseudo_initial" %in% names(df)) {
+        .parse_numeric_vector(df$candidate_score_pseudo_initial) >=
+          DEFAULT_HE_SCORE_SPECTRAL_MIN
+      } else {
+        rep.int(FALSE, n)
+      }
+  }
+  qual_sir <- if ("candidate_score_sirius_confidence" %in% names(df)) {
+    sir_c <- .parse_numeric_vector(df$candidate_score_sirius_confidence)
+    !is.na(sir_c) & sir_c >= DEFAULT_HE_SCORE_SIRIUS_MIN
+  } else if ("candidate_score_sirius_csi" %in% names(df)) {
+    sir_csi <- .parse_numeric_vector(df$candidate_score_sirius_csi)
+    !is.na(sir_csi) & is.finite(sir_csi)
+  } else {
+    rep.int(FALSE, n)
+  }
+  qual_spec[is.na(qual_spec)] <- FALSE
+  qual_sir[is.na(qual_sir)] <- FALSE
+  row_tier <- rep.int(1L, n)
+  row_tier[has_ms2] <- 2L
+  row_tier[has_ms2 & (qual_spec | qual_sir)] <- 3L
+
   swc <- if ("score_weighted_chemo" %in% names(df)) {
     .parse_numeric_vector(df$score_weighted_chemo)
   } else {
@@ -141,7 +172,7 @@ NULL
   }
 
   ord <- order(
-    -as.integer(has_ms2),
+    -row_tier,
     -swc_sort,
     -sim_w,
     -spi_sort,
@@ -156,26 +187,31 @@ NULL
   prio_rank <- integer(n)
   prio_rank[ord] <- seq_len(n)
 
-  # Multiply RT/m/z quality by (1 + s_eff) so that when two peaks share the
+  # Multiply RT/m/z quality by (1 + s_quad) so that when two peaks share the
   # same two isomer scores (s_A > s_B), the peak with smaller RT/m/z error
   # gets the higher-scoring isomer instead of the two errors canceling out.
-  s_eff <- swc_w + 1e-2 * sim_w + 1e-4 * spi_w
-  weights <- 100 +
-    10 * as.double(has_ms2) +
-    s_eff +
-    (1 + s_eff) * (1e-5 * q_rt + 1e-6 * q_mz)
+  # Use convex quadratic score weights without an arbitrary cardinality offset
+  # so a weak candidate is never forced onto a strong feature just to match
+  # another cluster; evidence tiers are enforced lexicographically in the solver.
+  s_eff <- pmax(swc_w, 0) + 1e-2 * sim_w + 1e-4 * spi_w
+  s_quad <- s_eff * s_eff
+  weights <- 1e-9 +
+    s_quad +
+    (1 + s_quad) * (1e-5 * q_rt + 1e-6 * q_mz)
 
   # Ensure a feature's rank_final == 1 candidate (including anchors promoted by
   # enforce_cluster_entity_consensus) is never out-weighted by its own
-  # rank_final > 1 candidate unless displaced by another RT cluster.
+  # rank_final > 1 candidate of the same evidence tier unless displaced by
+  # another RT cluster.
   if ("rank_final" %in% names(df)) {
     rk <- as.integer(df$rank_final)
     r1_idx <- which(!is.na(rk) & rk == 1L)
     other_idx <- which(!is.na(rk) & rk > 1L)
     if (length(r1_idx) > 0L && length(other_idx) > 0L) {
-      u_f <- unique(fids[r1_idx])
-      r1_f <- fastmatch::fmatch(fids[r1_idx], u_f)
-      ot_f <- fastmatch::fmatch(fids[other_idx], u_f)
+      ft_key <- paste(fids, row_tier, sep = "\r")
+      u_f <- unique(ft_key[r1_idx])
+      r1_f <- fastmatch::fmatch(ft_key[r1_idx], u_f)
+      ot_f <- fastmatch::fmatch(ft_key[other_idx], u_f)
       keep_ot <- which(!is.na(ot_f))
       if (length(keep_ot) > 0L) {
         ot_idx_k <- other_idx[keep_ot]
@@ -204,7 +240,7 @@ NULL
     }
   }
 
-  list(prio_rank = prio_rank, weights = weights)
+  list(prio_rank = prio_rank, weights = weights, tiers = row_tier)
 }
 
 #' Compute globally optimal RT-cluster to InChIKey assignment for conflicting clusters
@@ -218,7 +254,8 @@ NULL
   row_prio_rank,
   row_weights,
   row_rt = NULL,
-  rt_tolerance = COELUTION_RT_TOLERANCE_MIN
+  rt_tolerance = COELUTION_RT_TOLERANCE_MIN,
+  row_tiers = NULL
 ) {
   base_rt_cid <- rt_cid
   r1_rows <- which(col_rk == 1L & valid_ik & !is.na(base_rt_cid))
@@ -264,7 +301,8 @@ NULL
     r1_iks = r1_iks,
     r1_fids = r1_fids,
     r1_cids = r1_cids,
-    r1_rts = r1_rts
+    r1_rts = r1_rts,
+    row_tiers = row_tiers
   )
 
   active_fids <- closure$active_fids
@@ -303,7 +341,8 @@ NULL
       act_iks = act_iks,
       fids = fids,
       row_weights = row_weights,
-      row_prio_rank = row_prio_rank
+      row_prio_rank = row_prio_rank,
+      row_tiers = row_tiers
     )
   })
 
@@ -369,7 +408,8 @@ NULL
   r1_iks,
   r1_fids,
   r1_cids,
-  r1_rts
+  r1_rts,
+  row_tiers = NULL
 ) {
   v_fids <- fids[valid_rows]
   iter <- 0L
@@ -418,12 +458,22 @@ NULL
     }
     v_local_cid <- af_local_cid[af_pos_v]
 
-    ord_v <- order(
-      v_local_cid,
-      -row_weights[af_v_rows],
-      row_prio_rank[af_v_rows],
-      method = "radix"
-    )
+    ord_v <- if (!is.null(row_tiers)) {
+      order(
+        v_local_cid,
+        -row_tiers[af_v_rows],
+        -row_weights[af_v_rows],
+        row_prio_rank[af_v_rows],
+        method = "radix"
+      )
+    } else {
+      order(
+        v_local_cid,
+        -row_weights[af_v_rows],
+        row_prio_rank[af_v_rows],
+        method = "radix"
+      )
+    }
     v_rows_s <- af_v_rows[ord_v]
     v_cid_s <- v_local_cid[ord_v]
     v_ik_s <- iks[v_rows_s]
@@ -533,7 +583,8 @@ NULL
   act_iks,
   fids,
   row_weights,
-  row_prio_rank
+  row_prio_rank,
+  row_tiers = NULL
 ) {
   c_rows <- act_rows[c_idx]
   sub_cids <- sort(unique(rt_cid[c_rows]))
@@ -544,11 +595,20 @@ NULL
   sub_cid_pos <- fastmatch::fmatch(rt_cid[c_rows], sub_cids)
   sub_ik_pos <- fastmatch::fmatch(ik_pos[c_idx], sub_js)
 
-  ord_c <- order(
-    -row_weights[c_rows],
-    row_prio_rank[c_rows],
-    method = "radix"
-  )
+  ord_c <- if (!is.null(row_tiers)) {
+    order(
+      -row_tiers[c_rows],
+      -row_weights[c_rows],
+      row_prio_rank[c_rows],
+      method = "radix"
+    )
+  } else {
+    order(
+      -row_weights[c_rows],
+      row_prio_rank[c_rows],
+      method = "radix"
+    )
+  }
   c_rows_s <- c_rows[ord_c]
   e_row_all <- sub_cid_pos[ord_c]
   e_col_all <- sub_ik_pos[ord_c]
@@ -559,14 +619,43 @@ NULL
   best_rows <- c_rows_s[best_keep]
   e_w <- row_weights[best_rows]
 
-  opt_e <- sparse_bipartite_max_weight_wrapper(
-    k = k_sub,
-    m = m_sub,
-    row_idx = e_row,
-    col_idx = e_col,
-    weights = e_w,
-    tol = 1e-11
-  )
+  if (is.null(row_tiers)) {
+    opt_e <- sparse_bipartite_max_weight_wrapper(
+      k = k_sub,
+      m = m_sub,
+      row_idx = e_row,
+      col_idx = e_col,
+      weights = e_w,
+      tol = 1e-11
+    )
+  } else {
+    e_tier <- row_tiers[best_rows]
+    used_row <- logical(k_sub)
+    used_col <- logical(m_sub)
+    opt_e <- integer(0L)
+    for (t_val in sort(unique(e_tier), decreasing = TRUE)) {
+      avail <- which(e_tier == t_val & !used_row[e_row] & !used_col[e_col])
+      if (length(avail) == 0L) {
+        next
+      }
+      u_r <- sort(unique(e_row[avail]))
+      u_c <- sort(unique(e_col[avail]))
+      r_loc <- fastmatch::fmatch(e_row[avail], u_r)
+      c_loc <- fastmatch::fmatch(e_col[avail], u_c)
+      opt_t <- sparse_bipartite_max_weight_wrapper(
+        k = length(u_r),
+        m = length(u_c),
+        row_idx = r_loc,
+        col_idx = c_loc,
+        weights = e_w[avail],
+        tol = 1e-11
+      )
+      chosen <- avail[opt_t]
+      opt_e <- c(opt_e, chosen)
+      used_row[e_row[chosen]] <- TRUE
+      used_col[e_col[chosen]] <- TRUE
+    }
+  }
 
   list(
     opt_cid_pos = sub_ci_global[e_row[opt_e]],
@@ -586,11 +675,14 @@ NULL
 #'   and can share the same top candidate. Across distinct RT clusters, TIMA
 #'   finds the best global assignment of candidates to peaks (via the Hungarian
 #'   algorithm), prioritizing:
-#'   1. Assigning a distinct candidate to as many RT clusters as possible,
-#'   2. MS2-supported matches over MS1-only matches,
-#'   3. Higher `score_weighted_chemo`, spectral similarity, and
-#'      `candidate_score_pseudo_initial`,
-#'   4. Smaller `|error_rt|` and `|error_mz|` (weighted by candidate score so
+#'   1. Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
+#'      over weak MS2 matches over MS1-only matches (lower tiers never displace
+#'      higher tiers),
+#'   2. Higher convex quality-weighted score (`s_eff^2`, combining
+#'      `score_weighted_chemo`, spectral similarity, and
+#'      `candidate_score_pseudo_initial`, without an arbitrary cardinality
+#'      offset),
+#'   3. Smaller `|error_rt|` and `|error_mz|` (weighted by candidate score so
 #'      the peak with smaller error gets the higher-scoring isomer).
 #'
 #'   Exact ties are never broken at random:
@@ -647,7 +739,8 @@ resolve_cross_rt_duplicate_candidates <- function(
     row_prio_rank = inp$row_prio_rank,
     row_weights = inp$row_weights,
     row_rt = inp$row_rt,
-    rt_tolerance = rt_tolerance
+    rt_tolerance = rt_tolerance,
+    row_tiers = inp$row_tiers
   )
   if (is.null(opt)) {
     return(df_ranked)
@@ -776,7 +869,8 @@ resolve_cross_rt_duplicate_candidates <- function(
     col_rk = col_rk,
     row_rt = row_rt,
     row_prio_rank = pw$prio_rank,
-    row_weights = pw$weights
+    row_weights = pw$weights,
+    row_tiers = pw$tiers
   )
 }
 
@@ -1143,7 +1237,8 @@ drop_cross_rt_duplicate_final_candidates <- function(
     row_prio_rank = inp$row_prio_rank,
     row_weights = inp$row_weights,
     row_rt = inp$row_rt,
-    rt_tolerance = rt_tolerance
+    rt_tolerance = rt_tolerance,
+    row_tiers = inp$row_tiers
   )
   if (is.null(opt)) {
     return(df_filtered)
@@ -1246,6 +1341,24 @@ drop_cross_rt_duplicate_final_candidates <- function(
   iks <- as.character(
     df_filtered$candidate_structure_inchikey_connectivity_layer
   )
+  col_rk_raw <- as.integer(df_filtered$rank_final)
+  u_fids <- unique(fids)
+  fid_id <- fastmatch::fmatch(fids, u_fids)
+  ord_rk <- order(fid_id, col_rk_raw, na.last = TRUE, method = "radix")
+  f_s <- fid_id[ord_rk]
+  r_s <- col_rk_raw[ord_rk]
+  new_f <- c(TRUE, f_s[-1L] != f_s[-n])
+  r_na <- is.na(r_s)
+  new_r <- c(
+    TRUE,
+    new_f[-1L] |
+      (r_na[-1L] != r_na[-n]) |
+      (!r_na[-1L] & r_s[-1L] != r_s[-n])
+  )
+  rk_dense_s <- cumsum(new_r) - cummax(ifelse(new_f, cumsum(new_r) - 1L, 0L))
+  col_rk_norm <- integer(n)
+  col_rk_norm[ord_rk] <- rk_dense_s
+
   pw <- .cross_rt_row_priority_and_weights(df_filtered)
   list(
     n = n,
@@ -1253,10 +1366,11 @@ drop_cross_rt_duplicate_final_candidates <- function(
     rt_cid = rt_cid,
     iks = iks,
     valid_ik = !is.na(iks) & nzchar(iks),
-    col_rk = as.integer(df_filtered$rank_final),
+    col_rk = col_rk_norm,
     row_rt = row_rt,
     row_prio_rank = pw$prio_rank,
-    row_weights = pw$weights
+    row_weights = pw$weights,
+    row_tiers = pw$tiers
   )
 }
 

@@ -575,6 +575,24 @@ test_that("retain_promoted_rank1_in_filtered ignores notes that only mention pro
   )
 })
 
+test_that("retain_promoted_rank1_in_filtered keeps surviving alternatives when promoted rank 1 failed", {
+  df_filtered <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("IK_TRUE", "IK_OTHER"),
+    rank_final = c(151L, 1L)
+  )
+  lookup <- tidytable::tidytable(
+    feature_id = "F1",
+    annotation_note = "Promoted to rank 1: cross-RT duplicate InChIKey IK_TRUE assigned to feature F9"
+  )
+  out <- retain_promoted_rank1_in_filtered(df_filtered, lookup)
+  expect_identical(out$feature_id, c("F1", "F2"))
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_TRUE", "IK_OTHER")
+  )
+})
+
 test_that("coerce_score_columns and remove_compound_names preserve tidytable semantics", {
   df_chr <- tidytable::tidytable(
     feature_id = c("F1", "F2", "F3"),

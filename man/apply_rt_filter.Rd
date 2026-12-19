@@ -20,7 +20,7 @@ Data frame with \code{candidate_structure_error_rt} column added
 \description{
 Internal helper to join RT library information onto
 annotations. Computes the RT error but does NOT apply a hard cutoff;
-the downstream scoring system uses a sigmoid penalty to handle RT
-deviations gracefully, avoiding information-destroying discontinuities.
+\code{candidate_structure_error_rt} is evaluated downstream during
+high-evidence filtering, tie-breaking, and cross-RT disambiguation.
 }
 \keyword{internal}
