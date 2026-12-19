@@ -43,9 +43,13 @@ jobs:
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
 
+      - id: bioc
+        if: runner.os == 'Linux' && matrix.config.r != 'devel'
+        uses: ./.github/actions/resolve-bioc
+
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck ${{ steps.bioc.outputs.extra-packages }}
           needs: check
 
       - uses: r-lib/actions/check-r-package@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05

@@ -25,9 +25,12 @@ jobs:
         with:
           use-public-rspm: true
 
+      - id: bioc
+        uses: ./.github/actions/resolve-bioc
+
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         with:
-          extra-packages: any::covr, any::xml2
+          extra-packages: any::covr, any::xml2 ${{ steps.bioc.outputs.extra-packages }}
           needs: coverage
 
       - name: Test coverage
