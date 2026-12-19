@@ -426,3 +426,44 @@ test_that("legacy weight_annotations() reads get_params at most once (0 times wh
   expect_identical(resolved_fb$options$spectral_fusion, "mean")
   expect_identical(resolved_fb$options$use_zodiac, FALSE)
 })
+
+test_that("weight_annotations_params handles high_evidence_thresholds YAML extraction, override, and validation", {
+  raw_yaml <- get_params(step = "weight_annotations")
+  raw_yaml$annotations$thresholds$high_evidence <- list(
+    score_initial_min = 0.72,
+    spectral_entropy = NULL
+  )
+  parsed <- as_weight_annotations_params(raw_yaml)
+  expect_identical(
+    parsed$thresholds$high_evidence_thresholds,
+    list(score_initial_min = 0.72, spectral_entropy = NULL)
+  )
+
+  overridden <- weight_annotations_params(
+    thresholds = list(
+      high_evidence_thresholds = list(allow_ms1_only = TRUE)
+    ),
+    defaults = parsed
+  )
+  expect_identical(
+    overridden$thresholds$high_evidence_thresholds,
+    list(allow_ms1_only = TRUE)
+  )
+
+  expect_error(
+    weight_annotations_params(
+      thresholds = list(high_evidence_thresholds = 0.5),
+      defaults = parsed
+    ),
+    "high_evidence_thresholds",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    weight_annotations_params(
+      thresholds = list(high_evidence_thresholds = data.frame(a = 1)),
+      defaults = parsed
+    ),
+    "high_evidence_thresholds",
+    class = "tima_validation_error"
+  )
+})

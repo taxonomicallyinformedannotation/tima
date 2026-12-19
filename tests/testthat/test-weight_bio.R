@@ -568,3 +568,71 @@ test_that("multi-organism helpers return empty results when structures or organi
   expect_identical(scored$score_biological, c(0.5, NA_real_))
   expect_identical(scored$occ_closest, c("CandA", NA_character_))
 })
+
+test_that("weight_bio logs SOP coverage warnings and respects pre-pushdown sop_taxonomy_counts attribute", {
+  ann <- create_test_annotation(
+    feature_ids = c("F1", "F2"),
+    inchikeys = c("IK_A", "IK_B"),
+    sample_organism = c("Mus musculus", "Bacteroides caecimuris"),
+    domain = c("Eukaryota", "Bacteria"),
+    kingdom = c("Metazoa", "Bacteria"),
+    phylum = c("Chordata", "Bacteroidota"),
+    class_tax = c("Mammalia", "Bacteroidia"),
+    order_tax = c("Rodentia", "Bacteroidales"),
+    family = c("Muridae", "Bacteroidaceae"),
+    genus = c("Mus", "Bacteroides"),
+    species = c("Mus musculus", "Bacteroides caecimuris")
+  )
+  sop <- sop_for(
+    inchikey = "IK_A",
+    organism = "Rattus norvegicus",
+    domain = "Eukaryota",
+    kingdom = "Metazoa",
+    phylum = "Chordata",
+    class_tax = "Mammalia",
+    order_tax = "Rodentia",
+    family = "Muridae",
+    genus = "Rattus",
+    species = "Rattus norvegicus"
+  )
+
+  td <- withr::local_tempdir()
+  withr::local_envvar(TIMA_LOG_FILE = file.path(td, "wb_test.log"))
+  ensure_logging_initialized()
+  old_thresh <- lgr::lgr$threshold
+  withr::defer(lgr::lgr$set_threshold(old_thresh))
+  lgr::lgr$set_threshold(400L)
+
+  # Direct call without pre-computed attribute sees 0 pairs for Mus musculus / Bacteroides
+  app <- lgr::AppenderBuffer$new()
+  lgr::lgr$add_appender(app, name = "test_mem_wb")
+  withr::defer(lgr::lgr$remove_appender("test_mem_wb"))
+
+  out <- call_wb(ann, sop)
+  expect_true(is.data.frame(out))
+  warn_msgs <- app$data$msg[app$data$level == 300L]
+  info_msgs <- app$data$msg[app$data$level == 400L]
+  expect_true(any(grepl(
+    "\\[weight_bio\\] SOP coverage for Mus musculus",
+    info_msgs
+  )))
+  expect_true(any(grepl(
+    "\\[weight_bio\\] Low SOP taxonomy coverage.*2/2",
+    warn_msgs
+  )))
+
+  # Pushdown-safe sop_taxonomy_counts attribute takes precedence
+  attr(sop, "sop_taxonomy_counts") <- list(
+    species = c("Mus musculus" = 119L, "Arabidopsis thaliana" = 5000L),
+    genus = c("Mus" = 130L, "Arabidopsis" = 6000L)
+  )
+  app2 <- lgr::AppenderBuffer$new()
+  lgr::lgr$add_appender(app2, name = "test_mem_wb2")
+  withr::defer(lgr::lgr$remove_appender("test_mem_wb2"))
+  call_wb(ann, sop)
+  info2 <- app2$data$msg[app2$data$level == 400L]
+  expect_true(any(grepl(
+    "Mus musculus.*119 species pair\\(s\\), 130 genus pair\\(s\\)",
+    info2
+  )))
+})

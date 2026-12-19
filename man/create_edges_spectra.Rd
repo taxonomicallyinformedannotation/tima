@@ -16,6 +16,10 @@ create_edges_spectra(
   dalton = NULL,
   cutoff = NULL,
   min_fragments = NULL,
+  relative_intensity = NULL,
+  adaptive_noise = NULL,
+  artifact_min_prevalence = NULL,
+  mask_recurring_artifacts = NULL,
   resolution = 1,
   n_iterations = 2L,
   seed = 42L
@@ -47,6 +51,19 @@ Non-negative numeric or NULL for dynamic thresholding.}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained}
+
+\item{relative_intensity}{\link{numeric} Relative base-peak intensity cutoff in
+\verb{[0, 1)} applied before peak normalization during sanitization}
+
+\item{adaptive_noise}{\link{logical} Whether to apply adaptive m/z-aware MS2
+noise-floor denoising and local minor-peak density cap during
+sanitization}
+
+\item{artifact_min_prevalence}{\link{numeric} Minimum precursor prevalence fraction
+before warning on recurring MS2 artifact peaks, or \code{NULL} to disable}
+
+\item{mask_recurring_artifacts}{\link{logical} Remove flagged recurring MS2
+artifact peaks during sanitization when \code{TRUE}}
 
 \item{resolution}{\link{numeric} Resolution of the weighted modularity
 optimized by Leiden community detection; 1 is standard modularity,

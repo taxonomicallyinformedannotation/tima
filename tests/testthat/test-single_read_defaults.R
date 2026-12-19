@@ -175,7 +175,11 @@ test_that("representative step functions read get_params() at most once when def
           ppm = 10,
           dalton = 0.01,
           cutoff = 0,
-          min_fragments = 2
+          min_fragments = 2,
+          relative_intensity = 0.0001,
+          adaptive_noise = TRUE,
+          artifact_min_prevalence = 0.25,
+          mask_recurring_artifacts = FALSE
         ),
         class = "capture_stop"
       )

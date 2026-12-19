@@ -20,6 +20,18 @@
 #'     TRUE)
 #' @param combine Logical flag indicating whether to combine replicate spectra
 #'     (default: TRUE)
+#' @param relative_intensity Numeric relative base-peak intensity cutoff in
+#'     `[0, 1)` applied before peak normalization during sanitization (default:
+#'     `DEFAULT_MS2_RELATIVE_INTENSITY`, `0.0001`).
+#' @param adaptive_noise Logical flag enabling adaptive m/z-aware MS2
+#'     noise-floor denoising and local minor-peak density cap during
+#'     sanitization (default: `DEFAULT_MS2_ADAPTIVE_NOISE`, `TRUE`).
+#' @param artifact_min_prevalence Numeric minimum precursor prevalence fraction
+#'     to flag recurring MS2 electronic-artifact peaks (default:
+#'     `DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE`, `0.25`), or `NULL` to disable.
+#' @param mask_recurring_artifacts Logical flag indicating whether flagged
+#'     recurring artifact peaks should be removed during sanitization (default:
+#'     `DEFAULT_MS2_MASK_RECURRING_ARTIFACTS`, `FALSE`).
 #'
 #' @return Spectra object containing the imported and processed spectra
 #'
@@ -50,7 +62,11 @@ import_spectra <- function(
   polarity = NA,
   ppm = 10,
   sanitize = TRUE,
-  combine = TRUE
+  combine = TRUE,
+  relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY,
+  adaptive_noise = DEFAULT_MS2_ADAPTIVE_NOISE,
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 ) {
   .import_spectra_validate_args(
     file = file,
@@ -115,16 +131,33 @@ import_spectra <- function(
   }
 
   # Sanitize spectra if requested
+  artifacts_df <- NULL
   if (sanitize) {
     n_before <- length(spectra)
-    log_debug("Sanitizing spectra (cutoff=%.2f)", cutoff)
-    spectra <- sanitize_spectra(
+    log_debug(
+      "Sanitizing spectra (cutoff=%s, adaptive_noise=%s, relative_intensity=%.4f)",
+      ifelse(is.null(cutoff), "adaptive", as.character(cutoff)),
+      as.character(adaptive_noise),
+      relative_intensity
+    )
+    san_args <- list(
       spectra = spectra,
       cutoff = cutoff,
       dalton = dalton,
       min_fragments = min_fragments,
       ppm = ppm
     )
+    san_formals <- names(formals(sanitize_spectra))
+    if (any(c("...", "relative_intensity") %in% san_formals)) {
+      san_args$relative_intensity <- relative_intensity
+      san_args$artifact_min_prevalence <- artifact_min_prevalence
+      san_args$mask_recurring_artifacts <- mask_recurring_artifacts
+    }
+    if (any(c("...", "adaptive_noise") %in% san_formals)) {
+      san_args$adaptive_noise <- adaptive_noise
+    }
+    spectra <- do.call(sanitize_spectra, san_args)
+    artifacts_df <- attr(spectra, "tima_recurring_artifacts")
     n_after <- length(spectra)
     log_debug("Sanitization complete: %d -> %d spectra", n_before, n_after)
   }
@@ -134,10 +167,12 @@ import_spectra <- function(
     length(spectra)
   )
 
-  # Propagate the MS1-skip count as an attribute so callers (notably
-  # annotate_spectra()) can warn once about skipped MS1 features without
-  # re-parsing. Attributes survive subset/rename operations downstream.
+  # Propagate the MS1-skip count and artifact summary as attributes so
+  # callers (annotate_spectra / create_edges_spectra) can inspect them.
   attr(spectra, "tima_ms1_skipped") <- n_ms1_skipped
+  if (!is.null(artifacts_df)) {
+    attr(spectra, "tima_recurring_artifacts") <- artifacts_df
+  }
 
   spectra
 }

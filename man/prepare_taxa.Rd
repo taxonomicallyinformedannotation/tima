@@ -13,7 +13,8 @@ prepare_taxa(
   org_tax_ott = NULL,
   output = NULL,
   taxon = NULL,
-  min_rel_intensity = 0.01
+  min_rel_intensity = 0.01,
+  sop_library = NULL
 )
 }
 \arguments{
@@ -43,6 +44,9 @@ features
 
 \item{min_rel_intensity}{\link{numeric} Minimum relative intensity fraction
 (default 0.01) to retain an organism attribution in aligned samples.}
+
+\item{sop_library}{\link{character} Optional path to merged SOP key library used
+to log species/genus SOP coverage diagnostics (default: \code{NULL}).}
 }
 \value{
 Character string path to the prepared taxa file

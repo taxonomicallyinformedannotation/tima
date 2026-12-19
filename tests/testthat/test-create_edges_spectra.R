@@ -502,3 +502,60 @@ test_that(".prune_and_retain_isolated_edges attaches 1-row entropy_df and handle
   expect_identical(nrow(res_zero_iso), 1L)
   expect_identical(res_zero_iso$CLUSTERID2[[1L]], "F2")
 })
+
+test_that("create_edges_spectra breaks spurious recurring electronic-spike edges when masking enabled", {
+  withr::local_dir(new = temp_test_dir("edg_spe_art_mask"))
+  n_spec <- 22L
+  blocks <- lapply(
+    seq_len(n_spec),
+    function(i) {
+      pre <- 300 + i * 25
+      p_real <- c(
+        sprintf("%.4f 80", 110 + i * 7.13),
+        sprintf("%.4f 70", 140 + i * 9.31)
+      )
+      format_mgf_block(
+        pepmass = pre,
+        peaks = c("53.1400 500", "154.6300 450", p_real),
+        title = paste0("F", i),
+        mslevel = "2",
+        extra_headers = paste0("FEATURE_ID=F", i),
+        trailing_blank = TRUE
+      )
+    }
+  )
+  mgf <- temp_test_path("spikes.mgf")
+  writeLines(unlist(blocks), mgf)
+
+  out_unmasked <- temp_test_path("edges_unmasked.tsv")
+  suppressWarnings(
+    create_edges_spectra(
+      input = mgf,
+      output = out_unmasked,
+      threshold = 0.05,
+      matched_peaks = 2L,
+      cutoff = 0,
+      relative_intensity = 0,
+      mask_recurring_artifacts = FALSE
+    )
+  )
+  ed_unmasked <- safe_fread(out_unmasked)
+  cross_unmasked <- ed_unmasked[CLUSTERID1 != CLUSTERID2, ]
+  expect_gt(nrow(cross_unmasked), 0L)
+
+  out_masked <- temp_test_path("edges_masked.tsv")
+  suppressWarnings(
+    create_edges_spectra(
+      input = mgf,
+      output = out_masked,
+      threshold = 0.05,
+      matched_peaks = 2L,
+      cutoff = 0,
+      relative_intensity = 0,
+      mask_recurring_artifacts = TRUE
+    )
+  )
+  ed_masked <- safe_fread(out_masked)
+  cross_masked <- ed_masked[CLUSTERID1 != CLUSTERID2, ]
+  expect_identical(nrow(cross_masked), 0L)
+})

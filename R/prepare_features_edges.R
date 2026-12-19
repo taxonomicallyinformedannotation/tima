@@ -87,10 +87,18 @@ prepare_features_edges <- function(
   .prepare_features_edges_check_files(input)
 
   edges_tables <- .prepare_features_edges_load(input)
-  edges_ms1 <- edges_tables[["ms1"]]
+  edges_ms1 <- .prepare_features_edges_tag_ms1(
+    edges_tables[["ms1"]],
+    name_source = name_source,
+    name_target = name_target
+  )
   edges_ms2 <- .prepare_features_edges_standardize_spectral(
     edges_tables[["spectral"]]
-  )
+  ) |>
+    .prepare_features_edges_tag_ms2(
+      name_source = name_source,
+      name_target = name_target
+    )
   rm(edges_tables)
 
   entropy_columns <- c(
@@ -275,6 +283,134 @@ prepare_features_edges <- function(
   edge_table
 }
 
+#' @title Tag MS1 edges as self, intensity_covariance, or ms1_structural
+#' @noRd
+.prepare_features_edges_tag_ms1 <- function(
+  edge_table,
+  name_source,
+  name_target
+) {
+  n_e <- nrow(edge_table)
+  if (n_e == 0L) {
+    edge_table$.edge_type_ms1 <- character(0L)
+    return(edge_table)
+  }
+  src_v <- if (name_source %in% names(edge_table)) {
+    as.character(edge_table[[name_source]])
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  tgt_v <- if (name_target %in% names(edge_table)) {
+    as.character(edge_table[[name_target]])
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  lbl_v <- if ("label" %in% names(edge_table)) {
+    tolower(trimws(as.character(edge_table$label)))
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  src_col_v <- if ("source" %in% names(edge_table)) {
+    tolower(trimws(as.character(edge_table$source)))
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  is_self <- is.na(tgt_v) | (!is.na(src_v) & src_v == tgt_v)
+  is_cov <- (!is.na(lbl_v) &
+    lbl_v %in% c("covariance", "intensity_covariance")) |
+    (!is.na(src_col_v) & src_col_v == "intensity_covariance")
+  tag <- rep.int("ms1_structural", n_e)
+  tag[is_cov] <- "intensity_covariance"
+  tag[is_self] <- "self"
+  edge_table$.edge_type_ms1 <- tag
+  edge_table
+}
+
+#' @title Tag MS2 edges as self or spectral
+#' @noRd
+.prepare_features_edges_tag_ms2 <- function(
+  edge_table,
+  name_source,
+  name_target
+) {
+  n_e <- nrow(edge_table)
+  if (n_e == 0L) {
+    edge_table$.edge_type_ms2 <- character(0L)
+    return(edge_table)
+  }
+  src_v <- if (name_source %in% names(edge_table)) {
+    as.character(edge_table[[name_source]])
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  tgt_v <- if (name_target %in% names(edge_table)) {
+    as.character(edge_table[[name_target]])
+  } else {
+    rep.int(NA_character_, n_e)
+  }
+  is_self <- is.na(tgt_v) | (!is.na(src_v) & src_v == tgt_v)
+  tag <- rep.int("spectral", n_e)
+  tag[is_self] <- "self"
+  edge_table$.edge_type_ms2 <- tag
+  edge_table
+}
+
+#' @title Compute final edge_type and priority-sort before deduplication
+#' @noRd
+.prepare_features_edges_assign_edge_type <- function(edges_table_treated) {
+  n_e_out <- nrow(edges_table_treated)
+  if (n_e_out == 0L) {
+    data.table::set(edges_table_treated, j = "edge_type", value = character(0L))
+    return(
+      edges_table_treated |>
+        tidytable::select(
+          -tidyselect::any_of(c(".edge_type_ms1", ".edge_type_ms2"))
+        )
+    )
+  }
+  e1 <- if (".edge_type_ms1" %in% names(edges_table_treated)) {
+    as.character(edges_table_treated$.edge_type_ms1)
+  } else {
+    rep.int(NA_character_, n_e_out)
+  }
+  e2 <- if (".edge_type_ms2" %in% names(edges_table_treated)) {
+    as.character(edges_table_treated$.edge_type_ms2)
+  } else {
+    rep.int(NA_character_, n_e_out)
+  }
+  is_self_row <- !is.na(edges_table_treated$feature_source) &
+    edges_table_treated$feature_source == edges_table_treated$feature_target
+  has_t1 <- !is.na(e1) & e1 %in% c("ms1_structural", "intensity_covariance")
+  has_t2 <- !is.na(e2) & e2 == "spectral"
+
+  edge_type_col <- rep.int("self", n_e_out)
+  only_t1 <- !is_self_row & has_t1 & !has_t2
+  only_t2 <- !is_self_row & !has_t1 & has_t2
+  both_t <- !is_self_row & has_t1 & has_t2
+  edge_type_col[only_t1] <- e1[only_t1]
+  edge_type_col[only_t2] <- "spectral"
+  edge_type_col[both_t] <- paste0(e1[both_t], ";spectral")
+
+  prio <- rep.int(5L, n_e_out)
+  prio[edge_type_col == "intensity_covariance"] <- 4L
+  prio[edge_type_col == "ms1_structural"] <- 3L
+  prio[edge_type_col %in% c("spectral", "intensity_covariance;spectral")] <- 2L
+  prio[edge_type_col == "ms1_structural;spectral"] <- 1L
+
+  data.table::set(edges_table_treated, j = "edge_type", value = edge_type_col)
+  if (is.unsorted(prio)) {
+    edges_table_treated <- edges_table_treated[
+      order(prio, method = "radix"),
+      ,
+      drop = FALSE
+    ]
+  }
+  edges_table_treated |>
+    tidytable::select(
+      -tidyselect::any_of(c(".edge_type_ms1", ".edge_type_ms2"))
+    )
+}
+
 #' @title Extract the distinct per-feature entropy table
 #' @param edges_ms2 [data.frame] Spectral edges.
 #' @param entropy_columns [character] Entropy columns present in `edges_ms2`
@@ -438,6 +574,13 @@ prepare_features_edges <- function(
   if (any(na_ft)) {
     ft_vec[na_ft] <- edges_table_treated$feature_source[na_ft]
     data.table::set(edges_table_treated, j = "feature_target", value = ft_vec)
+  }
+  if (
+    any(c(".edge_type_ms1", ".edge_type_ms2") %in% names(edges_table_treated))
+  ) {
+    edges_table_treated <- .prepare_features_edges_assign_edge_type(
+      edges_table_treated
+    )
   }
   edges_table_treated |>
     .fast_distinct_with_key_guard(c("feature_source", "feature_target")) |>

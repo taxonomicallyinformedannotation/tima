@@ -1517,3 +1517,23 @@ test_that(".match_tied_rows_to_anchors handles duplicate anchor IKs across mass/
     c(FALSE, FALSE)
   )
 })
+
+test_that("enforce_cluster_entity_consensus skips singleton groups and requires >= 2 features", {
+  df_singleton <- tidytable::tidytable(
+    feature_id = c("S1", "S1", "S2"),
+    rt = c(2.0, 2.0, 5.0),
+    candidate_structure_exact_mass = c(200.0, 200.0, 300.0),
+    candidate_structure_inchikey_connectivity_layer = c("IK_A", "IK_A", "IK_B"),
+    rank_final = c(1L, 2L, 1L),
+    score_weighted_chemo = c(0.9, 0.5, 0.8),
+    candidate_score_similarity = c(0.85, NA_real_, 0.9)
+  )
+  comps <- tidytable::tidytable(
+    feature_id = c("S1", "S2"),
+    component_id = c(1L, 2L)
+  )
+
+  out <- enforce_cluster_entity_consensus(df_singleton, comps)
+  expect_false(any(out$cluster_consensus_applied))
+  expect_false(any(out$cluster_consensus_promoted_from_anchor))
+})

@@ -25,8 +25,16 @@ ms:
     ms2:
       #' Intensity threshold for MS2. FLOAT
       intensity: 0.0
+      #' Relative intensity threshold as a fraction of each spectrum's base peak (0 disables). FLOAT
+      relative_intensity: 0.0001
+      #' Enable adaptive m/z-aware MS2 noise-floor denoising and local minor-peak density cap. BOOLEAN
+      adaptive_noise: true
       #' Minimum number of fragment peaks to keep a spectrum. INTEGER
       min_fragments: 2
+      #' Minimum precursor prevalence fraction before warning on recurring MS2 artifact ions. FLOAT
+      artifact_min_prevalence: 0.25
+      #' Remove flagged recurring MS2 artifact peaks during sanitization. BOOLEAN
+      mask_recurring_artifacts: false
 
   #' Tolerances.
   tolerances:

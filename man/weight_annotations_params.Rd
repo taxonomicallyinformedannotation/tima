@@ -52,7 +52,9 @@ keys: \code{neighbors} (integer >= 1), \code{final} (integer >= 1),
 
 \item{thresholds}{Optional named list of filtering thresholds. Allowed keys:
 \code{minimal_consistency}, \code{minimal_ms1_bio}, \code{minimal_ms1_chemo} (numeric in
-\verb{[0, 1]}), and \code{minimal_ms1_condition} (\code{"OR"} or \code{"AND"}).}
+\verb{[0, 1]}), \code{minimal_ms1_condition} (\code{"OR"} or \code{"AND"}), and
+\code{high_evidence_thresholds} (optional named list of high-evidence gate
+thresholds, or \code{NULL}).}
 
 \item{options}{Optional named list of behavior flags and fusion settings.
 Allowed keys: \code{ms1_only}, \code{compounds_names}, \code{high_evidence},

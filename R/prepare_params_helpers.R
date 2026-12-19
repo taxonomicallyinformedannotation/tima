@@ -155,7 +155,15 @@
   as_cfg$files$libraries$spectral$pos <- adv$files$libraries$spectral$pos
   as_cfg$files$spectral$raw <- adv$files$spectral$raw
   as_cfg$ms$thresholds$ms2$intensity <- adv$ms$thresholds$ms2$intensity
+  as_cfg$ms$thresholds$ms2$relative_intensity <-
+    adv$ms$thresholds$ms2$relative_intensity
+  as_cfg$ms$thresholds$ms2$adaptive_noise <-
+    adv$ms$thresholds$ms2$adaptive_noise
   as_cfg$ms$thresholds$ms2$min_fragments <- adv$ms$thresholds$ms2$min_fragments
+  as_cfg$ms$thresholds$ms2$artifact_min_prevalence <-
+    adv$ms$thresholds$ms2$artifact_min_prevalence
+  as_cfg$ms$thresholds$ms2$mask_recurring_artifacts <-
+    adv$ms$thresholds$ms2$mask_recurring_artifacts
   as_cfg$ms$polarity <- ms_pol
   as_cfg$ms$tolerances$mass$ppm$ms2 <- adv$ms$tolerances$mass$ppm$ms2
   as_cfg$ms$tolerances$mass$dalton$ms2 <- adv$ms$tolerances$mass$dalton$ms2
@@ -174,7 +182,15 @@
     adv$files$networks$spectral$edges$raw$spectral
   ce$files$spectral$raw <- adv$files$spectral$raw
   ce$ms$thresholds$ms2$intensity <- adv$ms$thresholds$ms2$intensity
+  ce$ms$thresholds$ms2$relative_intensity <-
+    adv$ms$thresholds$ms2$relative_intensity
+  ce$ms$thresholds$ms2$adaptive_noise <-
+    adv$ms$thresholds$ms2$adaptive_noise
   ce$ms$thresholds$ms2$min_fragments <- adv$ms$thresholds$ms2$min_fragments
+  ce$ms$thresholds$ms2$artifact_min_prevalence <-
+    adv$ms$thresholds$ms2$artifact_min_prevalence
+  ce$ms$thresholds$ms2$mask_recurring_artifacts <-
+    adv$ms$thresholds$ms2$mask_recurring_artifacts
   ce$ms$tolerances$mass$ppm$ms2 <- adv$ms$tolerances$mass$ppm$ms2
   ce$ms$tolerances$mass$dalton$ms2 <- adv$ms$tolerances$mass$dalton$ms2
   ce$names$source <- adv$names$source

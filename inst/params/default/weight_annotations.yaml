@@ -35,6 +35,41 @@ annotations:
       #' Example: Minimum 0.3 biological AND 0.3 chemical. STRING
       condition: OR
 
+    #' High-evidence filtering parameters (filter_high_evidence_only()).
+    high_evidence:
+      #' Minimum biological score (used for corroborated or opted-in MS1-only hits). FLOAT
+      biological: 0.8
+
+      #' Minimum initial MS2 score threshold for analytical MS2 qualification. FLOAT
+      initial: 0.7
+
+      #' Minimum final weighted score threshold for corroborated hits. FLOAT
+      final: 0.75
+
+      #' Maximum allowed retention time error in minutes. FLOAT
+      rt_error_max: 0.5
+
+      #' Shift candidate RT errors by median MS2 RT offset before filtering. BOOLEAN
+      rt_offset_correction: false
+
+      #' Minimum SIRIUS confidence score threshold. FLOAT
+      sirius: 0.4
+
+      #' Minimum spectral similarity score threshold. FLOAT
+      spectral: 0.4
+
+      #' Minimum directional (forward or reverse) spectral similarity score. FLOAT
+      directional: 0.8
+
+      #' Minimum number of matched MS2 fragment peaks. INTEGER
+      matched_peaks: 2
+
+      #' Minimum normalized query spectral entropy (applied when available). FLOAT
+      spectral_entropy: 0.1
+
+      #' Allow MS1-only hits without MS2/SIRIUS evidence when biological prior meets threshold. BOOLEAN
+      allow_ms1_only: false
+
 #' Files.
 files:
   #' Pattern to identify the files. STRING

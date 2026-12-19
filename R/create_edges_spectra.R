@@ -30,6 +30,15 @@
 #'     Non-negative numeric or NULL for dynamic thresholding.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained
+#' @param relative_intensity [numeric] Relative base-peak intensity cutoff in
+#'     `[0, 1)` applied before peak normalization during sanitization
+#' @param adaptive_noise [logical] Whether to apply adaptive m/z-aware MS2
+#'     noise-floor denoising and local minor-peak density cap during
+#'     sanitization
+#' @param artifact_min_prevalence [numeric] Minimum precursor prevalence fraction
+#'     before warning on recurring MS2 artifact peaks, or `NULL` to disable
+#' @param mask_recurring_artifacts [logical] Remove flagged recurring MS2
+#'     artifact peaks during sanitization when `TRUE`
 #' @param resolution [numeric] Resolution of the weighted modularity
 #'    optimized by Leiden community detection; 1 is standard modularity,
 #'    higher values give more, smaller communities. Default: 1.
@@ -71,10 +80,19 @@ create_edges_spectra <- function(
   dalton = NULL,
   cutoff = NULL,
   min_fragments = NULL,
+  relative_intensity = NULL,
+  adaptive_noise = NULL,
+  artifact_min_prevalence = NULL,
+  mask_recurring_artifacts = NULL,
   resolution = 1,
   n_iterations = 2L,
   seed = 42L
 ) {
+  missing_rel <- missing(relative_intensity)
+  missing_adapt <- missing(adaptive_noise)
+  missing_amp <- missing(artifact_min_prevalence)
+  missing_mask <- missing(mask_recurring_artifacts)
+
   .resolve_step_defaults(
     step = "create_edges_spectra",
     paths = list(
@@ -88,9 +106,37 @@ create_edges_spectra <- function(
       ppm = c("ms", "tolerances", "mass", "ppm", "ms2"),
       dalton = c("ms", "tolerances", "mass", "dalton", "ms2"),
       cutoff = c("ms", "thresholds", "ms2", "intensity"),
-      min_fragments = c("ms", "thresholds", "ms2", "min_fragments")
+      min_fragments = c("ms", "thresholds", "ms2", "min_fragments"),
+      relative_intensity = c("ms", "thresholds", "ms2", "relative_intensity"),
+      adaptive_noise = c("ms", "thresholds", "ms2", "adaptive_noise"),
+      artifact_min_prevalence = c(
+        "ms",
+        "thresholds",
+        "ms2",
+        "artifact_min_prevalence"
+      ),
+      mask_recurring_artifacts = c(
+        "ms",
+        "thresholds",
+        "ms2",
+        "mask_recurring_artifacts"
+      )
     )
   )
+  if (missing_rel) {
+    relative_intensity <- relative_intensity %||% DEFAULT_MS2_RELATIVE_INTENSITY
+  }
+  if (missing_adapt) {
+    adaptive_noise <- adaptive_noise %||% DEFAULT_MS2_ADAPTIVE_NOISE
+  }
+  if (missing_amp) {
+    artifact_min_prevalence <- artifact_min_prevalence %||%
+      DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE
+  }
+  if (missing_mask) {
+    mask_recurring_artifacts <- mask_recurring_artifacts %||%
+      DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
+  }
   ctx <- log_operation(
     "create_edges_spectra",
     method = method,
@@ -117,13 +163,23 @@ create_edges_spectra <- function(
   log_debug("Parameters - Method: %s", method)
   log_debug("Tolerances - PPM: %.2f, Dalton: %.2f", ppm, dalton)
 
-  spectra <- input |>
-    import_spectra(
-      cutoff = cutoff,
-      dalton = dalton,
-      min_fragments = min_fragments,
-      ppm = ppm
-    )
+  import_args <- list(
+    input,
+    cutoff = cutoff,
+    dalton = dalton,
+    min_fragments = min_fragments,
+    ppm = ppm
+  )
+  import_formals <- names(formals(import_spectra))
+  if (any(c("...", "relative_intensity") %in% import_formals)) {
+    import_args$relative_intensity <- relative_intensity
+    import_args$artifact_min_prevalence <- artifact_min_prevalence
+    import_args$mask_recurring_artifacts <- mask_recurring_artifacts
+  }
+  if (any(c("...", "adaptive_noise") %in% import_formals)) {
+    import_args$adaptive_noise <- adaptive_noise
+  }
+  spectra <- do.call(import_spectra, import_args)
 
   if (length(spectra) <= 1L) {
     return(.handle_sparse_spectra_edges(

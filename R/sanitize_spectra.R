@@ -1,21 +1,47 @@
 #' @title Sanitize spectra
 #'
-#' @description This function sanitizes MS spectra by removing noise, artifacts,
-#'     precursor peaks, and empty spectra. It applies multiple cleaning steps
-#'     including intensity filtering, peak reduction, and normalization.
+#' @description Sanitizes MS spectra by removing noise, precursor peaks,
+#'   electronic artifacts, and empty spectra. Applies optional absolute
+#'   thresholding, adaptive m/z-aware noise-floor denoising, an ultra-low
+#'   relative base-peak floor, optional corpus-level recurring artifact
+#'   detection/masking, intensity scaling, and normalization.
 #'
 #' @include logs_utils.R
-#' @param spectra [Spectra] Spectra object from the Spectra package
-#' @param cutoff [numeric] Absolute minimal intensity threshold (default: NULL).
-#'     Peaks below this intensity are removed. If NULL, a dynamic threshold
-#'     based on each spectrum's intensity distribution will be used.
-#' @param dalton [numeric] Dalton tolerance for peak matching (default: 0.01)
+#' @param spectra [Spectra] Spectra object from the Spectra package.
+#' @param cutoff [numeric] Absolute minimal intensity threshold (default:
+#'   `NULL`). Peaks below this intensity are removed. When `NULL` or `0`,
+#'   only strictly positive peaks are retained before adaptive denoising.
+#' @param dalton [numeric] Dalton tolerance for peak matching (default: 0.01).
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
-#'     must have after cleaning to be retained (default: 1). Spectra with
-#'     fewer peaks are discarded.
-#' @param ppm [numeric] PPM tolerance for peak matching (default: 10)
+#'   must have after cleaning to be retained (default: 1). Spectra with fewer
+#'   peaks are discarded.
+#' @param ppm [numeric] PPM tolerance for peak matching (default: 10).
+#' @param relative_intensity [numeric] Relative base-peak intensity cutoff in
+#'   `[0, 1)` applied before peak normalization (default:
+#'   `DEFAULT_MS2_RELATIVE_INTENSITY`, `0.0001`). `0` disables relative
+#'   filtering.
+#' @param adaptive_noise [logical] Whether to apply post-precursor,
+#'   post-FT-artifact adaptive m/z-aware noise-floor denoising and the local
+#'   minor-peak density cap (default: `DEFAULT_MS2_ADAPTIVE_NOISE`, `TRUE`).
+#' @param artifact_min_prevalence [numeric] Minimum precursor prevalence fraction
+#'   in `(0, 1]` required to flag a tight flat-intensity m/z spike as a
+#'   recurring artifact (default: `DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE`, `0.25`),
+#'   or `NULL` to disable artifact checking.
+#' @param artifact_min_spectra [integer] Minimum number of non-empty spectra
+#'   before checking for recurring corpus artifacts (default:
+#'   `DEFAULT_MS2_ARTIFACT_MIN_SPECTRA`, `20L`).
+#' @param artifact_max_rel_mad [numeric] Maximum relative MAD of raw intensity
+#'   for flagging flat-intensity artifacts (default:
+#'   `DEFAULT_MS2_ARTIFACT_MAX_REL_MAD`, `0.5`).
+#' @param artifact_min_precursor_span [numeric] Minimum precursor m/z span (Da)
+#'   across spectra sharing a candidate artifact (default:
+#'   `DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN`, `20`).
+#' @param mask_recurring_artifacts [logical] Whether flagged recurring
+#'   electronic-artifact peaks are removed during sanitization (default:
+#'   `DEFAULT_MS2_MASK_RECURRING_ARTIFACTS`, `FALSE`).
 #'
-#' @return A sanitized Spectra object with noise and artifacts removed
+#' @return A sanitized `Spectra` object with noise removed and attribute
+#'   `"tima_recurring_artifacts"` summarizing any detected recurring peaks.
 #'
 #' @keywords internal
 #'
@@ -33,44 +59,56 @@ sanitize_spectra <- function(
   cutoff = NULL,
   dalton = 0.01,
   min_fragments = 1L,
-  ppm = 10
+  ppm = 10,
+  relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY,
+  adaptive_noise = DEFAULT_MS2_ADAPTIVE_NOISE,
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  artifact_min_spectra = DEFAULT_MS2_ARTIFACT_MIN_SPECTRA,
+  artifact_max_rel_mad = DEFAULT_MS2_ARTIFACT_MAX_REL_MAD,
+  artifact_min_precursor_span = DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 ) {
-  min_fragments <- .validate_sanitize_spectra_inputs(
+  validated <- .validate_sanitize_spectra_inputs(
     spectra = spectra,
     cutoff = cutoff,
     dalton = dalton,
     ppm = ppm,
-    min_fragments = min_fragments
+    min_fragments = min_fragments,
+    relative_intensity = relative_intensity,
+    adaptive_noise = adaptive_noise,
+    artifact_min_prevalence = artifact_min_prevalence,
+    artifact_min_spectra = artifact_min_spectra,
+    artifact_max_rel_mad = artifact_max_rel_mad,
+    artifact_min_precursor_span = artifact_min_precursor_span,
+    mask_recurring_artifacts = mask_recurring_artifacts
   )
+  min_fragments <- validated$min_fragments
+  artifact_min_spectra <- validated$artifact_min_spectra
 
   n_initial <- length(spectra)
   if (n_initial == 0L) {
     log_warn("No spectra to sanitize")
+    attr(spectra, "tima_recurring_artifacts") <- .empty_recurring_artifacts_df()
     return(spectra)
   }
 
   log_info(
-    "Sanitizing %d spectra (cutoff: %s)",
+    "Sanitizing %d spectra (cutoff: %s, adaptive_noise: %s, relative_intensity: %.4f)",
     n_initial,
-    ifelse(is.null(cutoff), "dynamic", as.character(cutoff))
+    ifelse(is.null(cutoff), "adaptive", as.character(cutoff)),
+    as.character(adaptive_noise),
+    relative_intensity
   )
-
-  dynamic_cutoff_used <- is.null(cutoff)
-  dynamic_thresholds <- if (dynamic_cutoff_used) {
-    log_debug("Calculating dynamic intensity thresholds")
-    .compute_dynamic_thresholds(spectra@backend@peaksData)
-  } else {
-    NULL
-  }
 
   n_before <- length(spectra)
 
-  log_debug("Pre-filtering NaN values from peak matrices")
+  log_debug("Pre-filtering NaN/Inf values from peak matrices")
   spectra@backend@peaksData <- lapply(
     spectra@backend@peaksData,
     .strip_nan_peak_rows
   )
 
+  min_pos <- max(cutoff %||% 0, .Machine$double.xmin)
   spectra <- spectra |>
     Spectra::dropNaSpectraVariables() |>
     Spectra::reduceSpectra(tolerance = dalton, ppm = ppm) |>
@@ -80,22 +118,43 @@ sanitize_spectra <- function(
       ppm = ppm,
       mz = ">="
     ) |>
-    Spectra::combinePeaks(tolerance = dalton, ppm = ppm)
+    Spectra::combinePeaks(tolerance = dalton, ppm = ppm) |>
+    # Peaks must be strictly positive for the similarity kernels
+    Spectra::filterIntensity(intensity = c(min_pos, Inf)) |>
+    Spectra::applyProcessing()
 
-  if (dynamic_cutoff_used) {
-    log_debug("Applying dynamic intensity thresholds")
-    spectra@backend@peaksData <- .apply_dynamic_thresholds(
+  if (isTRUE(adaptive_noise) || relative_intensity > 0) {
+    denoise_res <- .apply_ms2_denoising(
       spectra@backend@peaksData,
-      dynamic_thresholds
+      adaptive_noise = adaptive_noise,
+      relative_intensity = relative_intensity
     )
-  } else {
-    spectra <- spectra |>
-      # Peaks must be strictly positive for the similarity kernels
-      Spectra::filterIntensity(
-        intensity = c(max(cutoff, .Machine$double.xmin), Inf)
+    spectra@backend@peaksData <- denoise_res$peaks
+    if (denoise_res$n_peaks_removed > 0L) {
+      log_debug(
+        "MS2 denoising (adaptive=%s, rel=%.4f): removed %d peaks across %d spectra",
+        as.character(adaptive_noise),
+        relative_intensity,
+        denoise_res$n_peaks_removed,
+        denoise_res$n_spectra_affected
       )
+    }
+    rm(denoise_res)
   }
-  rm(dynamic_thresholds)
+
+  art_res <- .detect_and_mask_recurring_artifacts(
+    spectra = spectra,
+    dalton = dalton,
+    ppm = ppm,
+    min_prevalence = artifact_min_prevalence,
+    min_spectra = artifact_min_spectra,
+    max_rel_mad = artifact_max_rel_mad,
+    min_precursor_span = artifact_min_precursor_span,
+    mask = mask_recurring_artifacts
+  )
+  spectra <- art_res$spectra
+  artifacts_df <- art_res$artifacts
+  rm(art_res)
 
   spectra <- spectra |>
     Spectra::scalePeaks() |>
@@ -105,16 +164,6 @@ sanitize_spectra <- function(
   noise_cleanup <- .remove_low_noise_and_normalize(spectra@backend@peaksData)
   spectra@backend@peaksData <- noise_cleanup$peaks
   n_affected_noise <- noise_cleanup$n_affected
-  # This is the one that matters: noise_cleanup$peaks is a *full copy of
-  # every spectrum's peak matrix in this Spectra object* -- for a whole
-  # imported file that's typically the largest object anywhere in the
-  # sanitization path. Once its two fields are pulled out above, leaving
-  # `noise_cleanup` bound keeps that entire list alive for the rest of the
-  # function: through .filter_spectra_min_fragments()'s subsetting, the
-  # has_nan / has_null subsetting below, and the closing log_info() call --
-  # each of which itself creates another (shrinking) copy of the backend,
-  # so without this rm() you're holding the pre-cleanup peak data *and*
-  # every subsequent subsetted version simultaneously for no reason.
   rm(noise_cleanup)
 
   if (n_affected_noise > 0L) {
@@ -150,7 +199,68 @@ sanitize_spectra <- function(
     n_total_removed
   )
 
+  attr(spectra, "tima_recurring_artifacts") <- artifacts_df
   spectra
+}
+
+.validate_artifact_guard_inputs <- function(
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  artifact_min_spectra = DEFAULT_MS2_ARTIFACT_MIN_SPECTRA,
+  artifact_max_rel_mad = DEFAULT_MS2_ARTIFACT_MAX_REL_MAD,
+  artifact_min_precursor_span = DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
+) {
+  if (
+    !is.null(artifact_min_prevalence) &&
+      (!is.numeric(artifact_min_prevalence) ||
+        length(artifact_min_prevalence) != 1L ||
+        is.na(artifact_min_prevalence) ||
+        artifact_min_prevalence <= 0 ||
+        artifact_min_prevalence > 1)
+  ) {
+    cli::cli_abort(
+      "artifact_min_prevalence must be in (0, 1] or NULL, got {.val {artifact_min_prevalence}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  artifact_min_spectra <- as.integer(artifact_min_spectra)
+  if (is.na(artifact_min_spectra) || artifact_min_spectra < 1L) {
+    cli::cli_abort(
+      "artifact_min_spectra must be a positive integer, got {.val {artifact_min_spectra}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (
+    !is.numeric(artifact_max_rel_mad) ||
+      length(artifact_max_rel_mad) != 1L ||
+      is.na(artifact_max_rel_mad) ||
+      artifact_max_rel_mad < 0
+  ) {
+    cli::cli_abort(
+      "artifact_max_rel_mad must be a non-negative number, got {.val {artifact_max_rel_mad}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  if (
+    !is.numeric(artifact_min_precursor_span) ||
+      length(artifact_min_precursor_span) != 1L ||
+      is.na(artifact_min_precursor_span) ||
+      artifact_min_precursor_span < 0
+  ) {
+    cli::cli_abort(
+      "artifact_min_precursor_span must be non-negative, got {.val {artifact_min_precursor_span}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  validate_logical(
+    mask_recurring_artifacts,
+    param_name = "mask_recurring_artifacts"
+  )
+  list(artifact_min_spectra = artifact_min_spectra)
 }
 
 .validate_sanitize_spectra_inputs <- function(
@@ -158,7 +268,14 @@ sanitize_spectra <- function(
   cutoff,
   dalton,
   ppm,
-  min_fragments
+  min_fragments,
+  relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY,
+  adaptive_noise = DEFAULT_MS2_ADAPTIVE_NOISE,
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  artifact_min_spectra = DEFAULT_MS2_ARTIFACT_MIN_SPECTRA,
+  artifact_max_rel_mad = DEFAULT_MS2_ARTIFACT_MAX_REL_MAD,
+  artifact_min_precursor_span = DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 ) {
   if (!inherits(spectra, "Spectra")) {
     cli::cli_abort(
@@ -189,7 +306,401 @@ sanitize_spectra <- function(
       call = NULL
     )
   }
-  min_fragments
+  if (
+    !is.numeric(relative_intensity) ||
+      length(relative_intensity) != 1L ||
+      is.na(relative_intensity) ||
+      relative_intensity < 0 ||
+      relative_intensity >= 1
+  ) {
+    cli::cli_abort(
+      "relative_intensity must be a single numeric value in [0, 1), got {.val {relative_intensity}}",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  validate_logical(adaptive_noise, param_name = "adaptive_noise")
+  art_val <- .validate_artifact_guard_inputs(
+    artifact_min_prevalence = artifact_min_prevalence,
+    artifact_min_spectra = artifact_min_spectra,
+    artifact_max_rel_mad = artifact_max_rel_mad,
+    artifact_min_precursor_span = artifact_min_precursor_span,
+    mask_recurring_artifacts = mask_recurring_artifacts
+  )
+  list(
+    min_fragments = min_fragments,
+    artifact_min_spectra = art_val$artifact_min_spectra
+  )
+}
+
+#' @noRd
+.empty_recurring_artifacts_df <- function() {
+  data.frame(
+    mz = numeric(0L),
+    n_spectra = integer(0L),
+    prevalence = numeric(0L),
+    median_intensity = numeric(0L),
+    rel_mad = numeric(0L),
+    precursor_span = numeric(0L),
+    masked = logical(0L),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' @noRd
+.fit_log_mz_baseline <- function(x, y, idx) {
+  xb <- x[idx]
+  yb <- y[idx]
+  nb <- length(idx)
+  b1 <- 0
+  if (nb >= 30L && diff(range(xb)) >= 0.25) {
+    xm <- .fast_median_no_na(xb)
+    lo <- which(xb <= xm)
+    hi <- which(xb > xm)
+    if (length(lo) >= 10L && length(hi) >= 10L) {
+      x1 <- .fast_median_no_na(xb[lo])
+      x2 <- .fast_median_no_na(xb[hi])
+      if ((x2 - x1) > 1e-6) {
+        y1 <- .fast_median_no_na(yb[lo])
+        y2 <- .fast_median_no_na(yb[hi])
+        b1 <- max(-1.5, min(0.25, (y2 - y1) / (x2 - x1)))
+      }
+    }
+  }
+  b0 <- .fast_median_no_na(yb - b1 * xb)
+  list(b0 = b0, b1 = b1)
+}
+
+#' @noRd
+.compute_upper_residual_scale <- function(rb, mr) {
+  r_hi <- rb[rb >= mr]
+  if (length(r_hi) >= 5L) {
+    1.4826 * .fast_median_no_na(r_hi - mr)
+  } else {
+    1.4826 * .fast_median_no_na(abs(rb - mr))
+  }
+}
+
+#' @noRd
+.estimate_adaptive_noise_mask <- function(mz, ints, max_int) {
+  n <- length(ints)
+  if (n < 20L) {
+    return(NULL)
+  }
+  y <- log10(ints)
+  x <- log10(pmax(mz, 1))
+  n_seed <- min(n, max(15L, as.integer(floor(0.30 * n))))
+  seed_cut <- sort.int(y, partial = n_seed)[n_seed]
+  b <- which(y <= seed_cut)
+
+  for (iter in seq_len(8L)) {
+    fit <- .fit_log_mz_baseline(x, y, b)
+    r <- y - (fit$b0 + fit$b1 * x)
+    rb <- r[b]
+    mr <- .fast_median_no_na(rb)
+    s_use <- .compute_upper_residual_scale(rb, mr)
+    if (length(b) == n && s_use > 0.45) {
+      return(NULL)
+    }
+    gate <- if (s_use > 0) mr + 3.0 * s_use else mr + 0.15
+    b_new <- which(r <= gate)
+    if (length(b_new) < 15L || identical(b_new, b)) {
+      break
+    }
+    b <- b_new
+  }
+
+  fit <- .fit_log_mz_baseline(x, y, b)
+  r <- y - (fit$b0 + fit$b1 * x)
+  rb <- r[b]
+  mr <- .fast_median_no_na(rb)
+  s_use <- .compute_upper_residual_scale(rb, mr)
+  nb <- length(b)
+  if (
+    nb < 15L ||
+      (nb / n) < 0.25 ||
+      s_use > 0.45 ||
+      10^(.fast_median_no_na(y[b]) - log10(max_int)) > 0.10
+  ) {
+    return(NULL)
+  }
+
+  cut_off <- if (s_use > 0) {
+    k_ev <- max(2.5, min(4.0, sqrt(2 * log(nb))))
+    q99 <- as.numeric(stats::quantile(
+      rb,
+      probs = 0.99,
+      names = FALSE,
+      type = 7L
+    ))
+    min(mr + k_ev * s_use, q99 + 0.12)
+  } else {
+    mr + log10(1.5)
+  }
+
+  sig_keep <- y > (fit$b0 + fit$b1 * x) + cut_off
+  if (any(sig_keep)) sig_keep else NULL
+}
+
+#' @noRd
+.apply_minor_window_density_cap <- function(
+  mz,
+  ints,
+  max_int,
+  window_da = 50,
+  max_minor_per_window = 10L,
+  protect_rel = 0.01
+) {
+  is_major <- ints >= (protect_rel * max_int)
+  minor_idx <- which(!is_major)
+  n_minor <- length(minor_idx)
+  span <- if (length(mz) >= 2L) max(100, diff(range(mz))) else 100
+  cap_trigger <- max(
+    20L,
+    as.integer(ceiling(max_minor_per_window * span / 100))
+  )
+  if (n_minor <= cap_trigger) {
+    return(rep.int(TRUE, length(ints)))
+  }
+
+  ord_minor <- minor_idx[order(-ints[minor_idx], mz[minor_idx])]
+  accepted_mz <- numeric(0L)
+  accepted_idx <- integer(0L)
+  for (idx in ord_minor) {
+    mz_i <- mz[idx]
+    if (sum(abs(accepted_mz - mz_i) <= window_da) < max_minor_per_window) {
+      accepted_mz <- c(accepted_mz, mz_i)
+      accepted_idx <- c(accepted_idx, idx)
+    }
+  }
+  keep <- is_major
+  keep[accepted_idx] <- TRUE
+  keep
+}
+
+#' @noRd
+.apply_ms2_denoising <- function(
+  peaks_list,
+  adaptive_noise,
+  relative_intensity
+) {
+  n_affected <- 0L
+  n_removed <- 0L
+  for (i in seq_along(peaks_list)) {
+    m <- peaks_list[[i]]
+    if (is.null(m)) {
+      next
+    }
+    n_r <- nrow(m)
+    if (n_r == 0L) {
+      next
+    }
+    mz <- m[, 1L]
+    ints <- m[, 2L]
+    max_int <- max(ints)
+    if (!is.finite(max_int) || max_int <= 0) {
+      next
+    }
+    keep <- rep.int(TRUE, n_r)
+    if (isTRUE(adaptive_noise)) {
+      ada_mask <- .estimate_adaptive_noise_mask(mz, ints, max_int)
+      if (!is.null(ada_mask)) {
+        keep <- keep & ada_mask
+      }
+    }
+    if (relative_intensity > 0) {
+      keep <- keep & (ints >= relative_intensity * max_int)
+    }
+    if (isTRUE(adaptive_noise) && any(keep)) {
+      k_idx <- which(keep)
+      cap_keep <- .apply_minor_window_density_cap(
+        mz[k_idx],
+        ints[k_idx],
+        max_int
+      )
+      keep[k_idx[!cap_keep]] <- FALSE
+    }
+    if (!all(keep)) {
+      n_affected <- n_affected + 1L
+      n_removed <- n_removed + (n_r - sum(keep))
+      peaks_list[[i]] <- m[keep, , drop = FALSE]
+    }
+  }
+  list(
+    peaks = peaks_list,
+    n_spectra_affected = n_affected,
+    n_peaks_removed = n_removed
+  )
+}
+
+#' @noRd
+.detect_and_mask_recurring_artifacts <- function(
+  spectra,
+  dalton,
+  ppm,
+  min_prevalence,
+  min_spectra,
+  max_rel_mad,
+  min_precursor_span,
+  mask
+) {
+  empty_df <- .empty_recurring_artifacts_df()
+  if (is.null(min_prevalence)) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  peaks_list <- spectra@backend@peaksData
+  n_peaks <- vapply(peaks_list, nrow, integer(1L))
+  non_empty <- which(n_peaks > 0L)
+  n_active <- length(non_empty)
+  if (n_active < min_spectra) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  min_count <- max(2L, as.integer(ceiling(min_prevalence * n_active)))
+  precursor_mz <- Spectra::precursorMz(spectra)
+
+  mz_all <- unlist(
+    lapply(non_empty, function(i) peaks_list[[i]][, 1L]),
+    use.names = FALSE
+  )
+  int_all <- unlist(
+    lapply(non_empty, function(i) peaks_list[[i]][, 2L]),
+    use.names = FALSE
+  )
+  spec_all <- rep.int(non_empty, n_peaks[non_empty])
+
+  if (length(mz_all) < min_count) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  ord <- order(mz_all, method = "radix")
+  mz_s <- mz_all[ord]
+  int_s <- int_all[ord]
+  spec_s <- spec_all[ord]
+  n_tot <- length(mz_s)
+
+  if (n_tot == 1L) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  tol_steps <- pmax(dalton, mz_s[-1L] * ppm * 1e-6)
+  grp_id <- cumsum(c(TRUE, diff(mz_s) > tol_steps))
+  grp_counts <- tabulate(grp_id)
+  cand_grps <- which(grp_counts >= min_count)
+  if (length(cand_grps) == 0L) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  rows <- vector("list", length(cand_grps))
+  out_i <- 0L
+  in_cand <- which(!is.na(fastmatch::fmatch(grp_id, cand_grps)))
+  idx_by_grp <- split(in_cand, grp_id[in_cand])
+
+  for (idx_g in idx_by_grp) {
+    sp_g <- spec_s[idx_g]
+    u_sp <- unique(sp_g)
+    n_sp <- length(u_sp)
+    prev <- n_sp / n_active
+    if (prev < min_prevalence) {
+      next
+    }
+    mzs_g <- mz_s[idx_g]
+    med_mz <- stats::median(mzs_g)
+    mz_tol <- max(dalton, med_mz * ppm * 1e-6)
+    if (stats::mad(mzs_g) > mz_tol) {
+      next
+    }
+    ints_g <- int_s[idx_g]
+    med_int <- stats::median(ints_g)
+    if (!is.finite(med_int) || med_int <= 0) {
+      next
+    }
+    rel_mad <- stats::mad(ints_g) / med_int
+    if (!is.finite(rel_mad) || rel_mad > max_rel_mad) {
+      next
+    }
+    p_mzs <- precursor_mz[u_sp]
+    p_mzs <- p_mzs[is.finite(p_mzs)]
+    prec_span <- if (length(p_mzs) >= 2L) diff(range(p_mzs)) else NA_real_
+    if (!is.na(prec_span) && prec_span < min_precursor_span) {
+      next
+    }
+    out_i <- out_i + 1L
+    rows[[out_i]] <- data.frame(
+      mz = med_mz,
+      n_spectra = n_sp,
+      prevalence = prev,
+      median_intensity = med_int,
+      rel_mad = rel_mad,
+      precursor_span = prec_span,
+      masked = isTRUE(mask),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  if (out_i == 0L) {
+    return(list(spectra = spectra, artifacts = empty_df))
+  }
+
+  artifacts <- do.call(rbind, rows[seq_len(out_i)])
+  artifacts <- artifacts[
+    order(-artifacts$prevalence, artifacts$mz),
+    ,
+    drop = FALSE
+  ]
+  rownames(artifacts) <- NULL
+
+  top_show <- utils::head(artifacts, 5L)
+  summary_txt <- paste(
+    sprintf(
+      "m/z %.4f (prevalence=%.1f%%, n=%d, relMAD=%.2f, span=%.1f Da)",
+      top_show$mz,
+      100 * top_show$prevalence,
+      top_show$n_spectra,
+      top_show$rel_mad,
+      ifelse(is.na(top_show$precursor_span), 0, top_show$precursor_span)
+    ),
+    collapse = "; "
+  )
+  action_txt <- if (isTRUE(mask)) {
+    "masked flagged peaks during sanitization"
+  } else {
+    "retained peaks (set mask_recurring_artifacts = TRUE to remove)"
+  }
+
+  warn_msg <- sprintf(
+    "Detected %d recurring MS2 peak artifact(s) across %d spectra (%s): %s",
+    nrow(artifacts),
+    n_active,
+    action_txt,
+    summary_txt
+  )
+  log_warn("%s", warn_msg)
+  cli::cli_warn(
+    warn_msg,
+    class = "tima_recurring_artifact_warning",
+    call = NULL
+  )
+
+  if (isTRUE(mask)) {
+    art_mz <- artifacts$mz
+    art_tol <- pmax(dalton, art_mz * ppm * 1e-6)
+    for (i in non_empty) {
+      m <- peaks_list[[i]]
+      mz_i <- m[, 1L]
+      drop_mask <- logical(length(mz_i))
+      for (k in seq_along(art_mz)) {
+        drop_mask <- drop_mask | (abs(mz_i - art_mz[k]) <= art_tol[k])
+      }
+      if (any(drop_mask)) {
+        peaks_list[[i]] <- m[!drop_mask, , drop = FALSE]
+      }
+    }
+    spectra@backend@peaksData <- peaks_list
+  }
+
+  list(spectra = spectra, artifacts = artifacts)
 }
 
 .fast_median_no_na <- function(x) {
@@ -203,33 +714,6 @@ sanitize_spectra <- function(
   }
 }
 
-.compute_dynamic_thresholds <- function(peaks_data) {
-  vapply(
-    peaks_data,
-    function(peak_matrix) {
-      if (is.null(peak_matrix) || nrow(peak_matrix) == 0L) {
-        return(0)
-      }
-      intensities <- peak_matrix[, 2L]
-      fin <- is.finite(intensities)
-      if (!all(fin)) {
-        intensities <- intensities[fin]
-        if (length(intensities) == 0L) {
-          return(0)
-        }
-      }
-      med_intensity <- .fast_median_no_na(intensities)
-      mad_intensity <- .fast_median_no_na(abs(intensities - med_intensity))
-      if (!is.na(mad_intensity) && mad_intensity > 0) {
-        return(max(0, med_intensity - 2 * mad_intensity))
-      }
-      quantile(intensities, 0.05, names = FALSE, na.rm = TRUE)
-    },
-    numeric(1L),
-    USE.NAMES = FALSE
-  )
-}
-
 .strip_nan_peak_rows <- function(peak_matrix) {
   if (is.null(peak_matrix) || nrow(peak_matrix) == 0L) {
     return(peak_matrix)
@@ -241,18 +725,6 @@ sanitize_spectra <- function(
     return(peak_matrix[!bad, , drop = FALSE])
   }
   peak_matrix
-}
-
-.apply_dynamic_thresholds <- function(peaks_data, dynamic_thresholds) {
-  lapply(seq_along(peaks_data), function(i) {
-    peak_matrix <- peaks_data[[i]]
-    if (is.null(peak_matrix) || nrow(peak_matrix) == 0L) {
-      return(peak_matrix)
-    }
-    keep_idx <- peak_matrix[, 2L] >= dynamic_thresholds[[i]] &
-      peak_matrix[, 2L] > 0
-    peak_matrix[keep_idx, , drop = FALSE]
-  })
 }
 
 .clean_noise_peak_matrix <- function(peak_matrix) {

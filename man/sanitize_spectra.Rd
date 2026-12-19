@@ -9,31 +9,71 @@ sanitize_spectra(
   cutoff = NULL,
   dalton = 0.01,
   min_fragments = 1L,
-  ppm = 10
+  ppm = 10,
+  relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY,
+  adaptive_noise = DEFAULT_MS2_ADAPTIVE_NOISE,
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  artifact_min_spectra = DEFAULT_MS2_ARTIFACT_MIN_SPECTRA,
+  artifact_max_rel_mad = DEFAULT_MS2_ARTIFACT_MAX_REL_MAD,
+  artifact_min_precursor_span = DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 )
 }
 \arguments{
-\item{spectra}{\link[Spectra:Spectra]{Spectra} Spectra object from the Spectra package}
+\item{spectra}{\link[Spectra:Spectra]{Spectra} Spectra object from the Spectra package.}
 
-\item{cutoff}{\link{numeric} Absolute minimal intensity threshold (default: NULL).
-Peaks below this intensity are removed. If NULL, a dynamic threshold
-based on each spectrum's intensity distribution will be used.}
+\item{cutoff}{\link{numeric} Absolute minimal intensity threshold (default:
+\code{NULL}). Peaks below this intensity are removed. When \code{NULL} or \code{0},
+only strictly positive peaks are retained before adaptive denoising.}
 
-\item{dalton}{\link{numeric} Dalton tolerance for peak matching (default: 0.01)}
+\item{dalton}{\link{numeric} Dalton tolerance for peak matching (default: 0.01).}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
-must have after cleaning to be retained (default: 1). Spectra with
-fewer peaks are discarded.}
+must have after cleaning to be retained (default: 1). Spectra with fewer
+peaks are discarded.}
 
-\item{ppm}{\link{numeric} PPM tolerance for peak matching (default: 10)}
+\item{ppm}{\link{numeric} PPM tolerance for peak matching (default: 10).}
+
+\item{relative_intensity}{\link{numeric} Relative base-peak intensity cutoff in
+\verb{[0, 1)} applied before peak normalization (default:
+\code{DEFAULT_MS2_RELATIVE_INTENSITY}, \code{0.0001}). \code{0} disables relative
+filtering.}
+
+\item{adaptive_noise}{\link{logical} Whether to apply post-precursor,
+post-FT-artifact adaptive m/z-aware noise-floor denoising and the local
+minor-peak density cap (default: \code{DEFAULT_MS2_ADAPTIVE_NOISE}, \code{TRUE}).}
+
+\item{artifact_min_prevalence}{\link{numeric} Minimum precursor prevalence fraction
+in \verb{(0, 1]} required to flag a tight flat-intensity m/z spike as a
+recurring artifact (default: \code{DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE}, \code{0.25}),
+or \code{NULL} to disable artifact checking.}
+
+\item{artifact_min_spectra}{\link{integer} Minimum number of non-empty spectra
+before checking for recurring corpus artifacts (default:
+\code{DEFAULT_MS2_ARTIFACT_MIN_SPECTRA}, \code{20L}).}
+
+\item{artifact_max_rel_mad}{\link{numeric} Maximum relative MAD of raw intensity
+for flagging flat-intensity artifacts (default:
+\code{DEFAULT_MS2_ARTIFACT_MAX_REL_MAD}, \code{0.5}).}
+
+\item{artifact_min_precursor_span}{\link{numeric} Minimum precursor m/z span (Da)
+across spectra sharing a candidate artifact (default:
+\code{DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN}, \code{20}).}
+
+\item{mask_recurring_artifacts}{\link{logical} Whether flagged recurring
+electronic-artifact peaks are removed during sanitization (default:
+\code{DEFAULT_MS2_MASK_RECURRING_ARTIFACTS}, \code{FALSE}).}
 }
 \value{
-A sanitized Spectra object with noise and artifacts removed
+A sanitized \code{Spectra} object with noise removed and attribute
+\code{"tima_recurring_artifacts"} summarizing any detected recurring peaks.
 }
 \description{
-This function sanitizes MS spectra by removing noise, artifacts,
-precursor peaks, and empty spectra. It applies multiple cleaning steps
-including intensity filtering, peak reduction, and normalization.
+Sanitizes MS spectra by removing noise, precursor peaks,
+electronic artifacts, and empty spectra. Applies optional absolute
+thresholding, adaptive m/z-aware noise-floor denoising, an ultra-low
+relative base-peak floor, optional corpus-level recurring artifact
+detection/masking, intensity scaling, and normalization.
 }
 \examples{
 \dontrun{

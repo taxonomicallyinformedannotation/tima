@@ -2,7 +2,7 @@ You can use this script with the following example:
   Rscript inst/scripts/weight_annotations.R
 
 Usage:
-  weight_annotations.R [--ann-can-fin=<ann-can-fin>] [--ann-can-nei=<ann-can-nei>] [--ann-ms1only=<ann-ms1only>] [--ann-thr-ms1-bio=<ann-thr-ms1-bio>] [--ann-thr-ms1-che=<ann-thr-ms1-che>] [--ann-thr-ms1-con=<ann-thr-ms1-con>] [--ann-thr-con=<ann-thr-con>] [--fil-ann-fil=<fil-ann-fil>] [--fil-ann-pre-can=<fil-ann-pre-can>] [--fil-ann-pre-for=<fil-ann-pre-for>] [--fil-ann-pro=<fil-ann-pro>] [--fil-net-spe-edg-pre=<fil-net-spe-edg-pre>] [--fil-met-pre=<fil-met-pre>] [--wei-glo-bio=<wei-glo-bio>] [--wei-glo-che=<wei-glo-che>] [--wei-glo-spe=<wei-glo-spe>] [--wei-bio-01=<wei-bio-01>] [--wei-bio-02=<wei-bio-02>] [--wei-bio-03=<wei-bio-03>] [--wei-bio-04=<wei-bio-04>] [--wei-bio-05=<wei-bio-05>] [--wei-bio-06=<wei-bio-06>] [--wei-bio-07=<wei-bio-07>] [--wei-bio-08=<wei-bio-08>] [--wei-bio-09=<wei-bio-09>] [--wei-bio-10=<wei-bio-10>] [--wei-bio-11=<wei-bio-11>] [--wei-bio-12=<wei-bio-12>] [--wei-bio-13=<wei-bio-13>] [--wei-bio-14=<wei-bio-14>] [--wei-bio-15=<wei-bio-15>] [--wei-bio-16=<wei-bio-16>] [--wei-che-11=<wei-che-11>] [--wei-che-12=<wei-che-12>] [--wei-che-13=<wei-che-13>]  [--wei-che-14=<wei-che-14>] [--wei-che-21=<wei-che-21>] [--wei-che-22=<wei-che-22>] [--wei-che-23=<wei-che-23>] [--compounds-names=<compounds-names>] [--high-evidence=<high-evidence>] [--remove-ties=<remove-ties>] [--spectral-fusion=<spectral-fusion>] [--summarize=<summarize>] [--use-zodiac=<use-zodiac>] [--force=<force>]
+  weight_annotations.R [--ann-can-fin=<ann-can-fin>] [--ann-can-nei=<ann-can-nei>] [--ann-ms1only=<ann-ms1only>] [--ann-thr-ms1-bio=<ann-thr-ms1-bio>] [--ann-thr-ms1-che=<ann-thr-ms1-che>] [--ann-thr-ms1-con=<ann-thr-ms1-con>] [--ann-thr-con=<ann-thr-con>] [--ann-thr-he-bio=<ann-thr-he-bio>] [--ann-thr-he-ini=<ann-thr-he-ini>] [--ann-thr-he-fin=<ann-thr-he-fin>] [--ann-thr-he-rt=<ann-thr-he-rt>] [--ann-thr-he-rt-cor=<ann-thr-he-rt-cor>] [--ann-thr-he-sir=<ann-thr-he-sir>] [--ann-thr-he-spe=<ann-thr-he-spe>] [--ann-thr-he-dir=<ann-thr-he-dir>] [--ann-thr-he-pks=<ann-thr-he-pks>] [--ann-thr-he-ent=<ann-thr-he-ent>] [--ann-thr-he-ms1=<ann-thr-he-ms1>] [--fil-ann-fil=<fil-ann-fil>] [--fil-ann-pre-can=<fil-ann-pre-can>] [--fil-ann-pre-for=<fil-ann-pre-for>] [--fil-ann-pro=<fil-ann-pro>] [--fil-net-spe-edg-pre=<fil-net-spe-edg-pre>] [--fil-met-pre=<fil-met-pre>] [--wei-glo-bio=<wei-glo-bio>] [--wei-glo-che=<wei-glo-che>] [--wei-glo-spe=<wei-glo-spe>] [--wei-bio-01=<wei-bio-01>] [--wei-bio-02=<wei-bio-02>] [--wei-bio-03=<wei-bio-03>] [--wei-bio-04=<wei-bio-04>] [--wei-bio-05=<wei-bio-05>] [--wei-bio-06=<wei-bio-06>] [--wei-bio-07=<wei-bio-07>] [--wei-bio-08=<wei-bio-08>] [--wei-bio-09=<wei-bio-09>] [--wei-bio-10=<wei-bio-10>] [--wei-bio-11=<wei-bio-11>] [--wei-bio-12=<wei-bio-12>] [--wei-bio-13=<wei-bio-13>] [--wei-bio-14=<wei-bio-14>] [--wei-bio-15=<wei-bio-15>] [--wei-bio-16=<wei-bio-16>] [--wei-che-11=<wei-che-11>] [--wei-che-12=<wei-che-12>] [--wei-che-13=<wei-che-13>]  [--wei-che-14=<wei-che-14>] [--wei-che-21=<wei-che-21>] [--wei-che-22=<wei-che-22>] [--wei-che-23=<wei-che-23>] [--compounds-names=<compounds-names>] [--high-evidence=<high-evidence>] [--remove-ties=<remove-ties>] [--spectral-fusion=<spectral-fusion>] [--summarize=<summarize>] [--use-zodiac=<use-zodiac>] [--force=<force>]
 
 Arguments:
   ann-can-fin                Number of final candidates. INTEGER
@@ -12,6 +12,17 @@ Arguments:
   ann-thr-ms1-che            Minimal chemical score to keep MS1 only annotation. FLOAT
   ann-thr-ms1-con            Condition to be used to retain candidates. Must be "OR" or "AND". Example: Minimum 0.5 biological AND 0.5 chemical. STRING
   ann-thr-con                Minimal consistency score (chemical) to consider a class. FLOAT
+  ann-thr-he-bio             High-evidence minimum biological score. FLOAT
+  ann-thr-he-ini             High-evidence minimum initial score. FLOAT
+  ann-thr-he-fin             High-evidence minimum final score. FLOAT
+  ann-thr-he-rt              High-evidence maximum RT error in minutes. FLOAT
+  ann-thr-he-rt-cor          High-evidence opt-in median MS2 RT offset correction. BOOLEAN
+  ann-thr-he-sir             High-evidence minimum SIRIUS confidence score. FLOAT
+  ann-thr-he-spe             High-evidence minimum spectral similarity score. FLOAT
+  ann-thr-he-dir             High-evidence minimum directional spectral similarity. FLOAT
+  ann-thr-he-pks             High-evidence minimum matched MS2 peaks. INTEGER
+  ann-thr-he-ent             High-evidence minimum normalized query spectral entropy. FLOAT
+  ann-thr-he-ms1             Allow MS1-only hits without MS2/SIRIUS evidence in high-evidence filter. BOOLEAN
 
   fil-ann-fil                Filtered annotation file. STRING
   fil-ann-pre-can            List of prepared canopus annotations. STRING

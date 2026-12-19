@@ -204,7 +204,21 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   u_fids <- sort(unique(fids), na.last = TRUE)
   fid_id <- fastmatch::fmatch(fids, u_fids)
   fm_key <- as.double(fid_id - 1L) * length(anchor_rows) + m_anc
-  active_fm <- unique(fm_key[which(has_anchor_ik)])
+  idx_has_anc <- which(has_anchor_ik)
+  fm_unique_idx <- idx_has_anc[!duplicated(fm_key[idx_has_anc])]
+  grp_n_fids <- if (length(fm_unique_idx) > 0L) {
+    tabulate(m_anc[fm_unique_idx], nbins = length(anchor_rows))
+  } else {
+    integer(length(anchor_rows))
+  }
+  multi_feat_anc <- which(grp_n_fids >= 2L)
+  active_fm <- if (length(multi_feat_anc) > 0L) {
+    fm_key[fm_unique_idx[
+      !is.na(fastmatch::fmatch(m_anc[fm_unique_idx], multi_feat_anc))
+    ]]
+  } else {
+    numeric(0L)
+  }
   in_part <- !is.na(m_anc) & !is.na(fastmatch::fmatch(fm_key, active_fm))
 
   list(
@@ -236,6 +250,38 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   col_anc_ik <- as.character(df_out$cluster_consensus_anchor_inchikey)
   col_note <- as.character(df_out$annotation_note)
   col_rk <- as.integer(anc$rks)
+
+  if (length(idx_part) == 0L) {
+    log_debug(
+      "Cluster entity consensus skipped: no multi-feature anchor groups"
+    )
+    data.table::set(
+      df_out,
+      j = "cluster_consensus_applied",
+      value = col_applied
+    )
+    data.table::set(
+      df_out,
+      j = "cluster_consensus_promoted_from_anchor",
+      value = col_promoted
+    )
+    data.table::set(
+      df_out,
+      j = "cluster_consensus_group_id",
+      value = col_grp_id
+    )
+    data.table::set(
+      df_out,
+      j = "cluster_consensus_anchor_feature_id",
+      value = col_anc_fid
+    )
+    data.table::set(
+      df_out,
+      j = "cluster_consensus_anchor_inchikey",
+      value = col_anc_ik
+    )
+    return(df_out)
+  }
 
   m_anc_p <- anc$m_anc[idx_part]
   col_applied[idx_part] <- TRUE
@@ -322,9 +368,13 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     method = "radix"
   )]
 
+  n_promoted_fids <- length(unique(fid_p[ord_p][prom_p_ord]))
+  n_groups <- length(unique(col_grp_id[idx_part_ord]))
   log_info(
-    "Enforced cluster entity consensus for %d features (anchor InChIKey promoted to rank 1)",
-    length(affected_fid_ids)
+    "Enforced cluster entity consensus across %d multi-feature group(s): %d participating features (%d promoted to rank 1)",
+    n_groups,
+    length(affected_fid_ids),
+    n_promoted_fids
   )
 
   data.table::set(df_out, j = "rank_final", value = col_rk)

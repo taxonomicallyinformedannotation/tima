@@ -770,3 +770,24 @@ test_that(".clean_bio_accumulate_edges matches single-pass and chunked accumulat
   )
   expect_equal(res_unw_chunk$c_cnt, res_unw_single$c_cnt)
 })
+
+test_that(".filter_edges_for_consistency and load_edges_table exclude intensity-covariance edges", {
+  edges <- tidytable::tidytable(
+    feature_source = c("F1", "F1", "F2"),
+    feature_target = c("F2", "F3", "F3"),
+    edge_type = c("spectral", "intensity_covariance", "intensity_covariance"),
+    label = c(NA_character_, "covariance", "covariance"),
+    candidate_score_similarity = c(0.85, NA_real_, NA_real_),
+    feature_spectrum_entropy = c(1.0, 1.0, 1.0)
+  )
+
+  kept <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
+  expect_identical(nrow(kept), 1L)
+  expect_identical(kept$feature_target, "F2")
+
+  tf <- withr::local_tempfile(fileext = ".tsv")
+  data.table::fwrite(edges, tf, sep = "\t")
+  loaded <- load_edges_table(tf, candidates_neighbors = 10L)
+  expect_identical(nrow(loaded), 1L)
+  expect_identical(loaded$feature_target, "F2")
+})

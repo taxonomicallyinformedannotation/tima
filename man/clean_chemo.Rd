@@ -27,7 +27,8 @@ clean_chemo(
   score_chemical_npc_class = 0.75,
   max_per_score = 7L,
   xrefs_table = NULL,
-  enforce_cluster_consensus = TRUE
+  enforce_cluster_consensus = TRUE,
+  high_evidence_thresholds = NULL
 )
 }
 \arguments{
@@ -107,6 +108,9 @@ summarization.}
 
 \item{enforce_cluster_consensus}{Logical, apply cluster-consensus promotion
 before candidate sampling and percentile filtering. Default TRUE.}
+
+\item{high_evidence_thresholds}{Optional named list of thresholds forwarded
+to \code{\link[=filter_high_evidence_only]{filter_high_evidence_only()}}. Default NULL uses package defaults.}
 }
 \value{
 Named list with three data frames:

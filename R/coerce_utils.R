@@ -187,3 +187,47 @@ NULL
   }
   out_u[fastmatch::fmatch(x_chr, u)]
 }
+
+#' Identify pure intensity-covariance edges in edge tables
+#' @noRd
+.is_intensity_covariance_edge <- function(edges) {
+  if (!is.data.frame(edges) || nrow(edges) == 0L) {
+    return(logical(0L))
+  }
+  n <- nrow(edges)
+  nms <- names(edges)
+
+  has_spec_sim <- rep.int(FALSE, n)
+  for (sim_col in intersect(c("candidate_score_similarity", "score"), nms)) {
+    s_val <- .parse_numeric_vector(edges[[sim_col]])
+    has_spec_sim <- has_spec_sim | (is.finite(s_val) & s_val > 0)
+  }
+
+  has_edge_type <- if ("edge_type" %in% nms) {
+    et <- tolower(trimws(as.character(edges$edge_type)))
+    !is.na(et) & nzchar(et)
+  } else {
+    rep.int(FALSE, n)
+  }
+
+  is_cov <- rep.int(FALSE, n)
+  if ("edge_type" %in% nms) {
+    et <- tolower(trimws(as.character(edges$edge_type)))
+    is_cov <- is_cov | (has_edge_type & et == "intensity_covariance")
+  }
+  fallback_mask <- !has_edge_type
+  if (any(fallback_mask) && "label" %in% nms) {
+    lbl <- tolower(trimws(as.character(edges$label)))
+    is_cov <- is_cov |
+      (fallback_mask &
+        !is.na(lbl) &
+        lbl %in% c("covariance", "intensity_covariance"))
+  }
+  if (any(fallback_mask) && "source" %in% nms) {
+    src_v <- tolower(trimws(as.character(edges$source)))
+    is_cov <- is_cov |
+      (fallback_mask & !is.na(src_v) & src_v == "intensity_covariance")
+  }
+
+  is_cov & !has_spec_sim
+}

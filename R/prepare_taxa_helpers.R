@@ -166,7 +166,12 @@
   )
 }
 
-.prepare_taxa_resolve_ott <- function(metadata_table, colname, org_tax_ott) {
+.prepare_taxa_resolve_ott <- function(
+  metadata_table,
+  colname,
+  org_tax_ott,
+  return_ott_lookup = FALSE
+) {
   raw_org_col <- as.character(metadata_table[[colname]])
   u_org_raw <- unique(raw_org_col[!is.na(raw_org_col)])
   if (length(u_org_raw) > 0L && any(grepl("|", u_org_raw, fixed = TRUE))) {
@@ -219,6 +224,16 @@
   }
 
   ott_table <- .ensure_ott_subrank_cols(ott_table)
+  ott_lookup <- if (isTRUE(return_ott_lookup)) {
+    tidytable::as_tidytable(as.list(ott_table)[c(
+      "organism_name",
+      "organism_taxonomy_08genus",
+      "organism_taxonomy_09species"
+    )])
+  } else {
+    NULL
+  }
+
   ott_match_mask <- fastmatch::fmatch(
     ott_table$organism_name,
     organism_table$organism,
@@ -244,7 +259,11 @@
       tidytable::filter(!is.na(organism_taxonomy_ottid)) |>
       tidytable::rename(organism_name = organism)
   }
-  .ensure_ott_subrank_cols(biological_metadata)
+  bio_meta <- .ensure_ott_subrank_cols(biological_metadata)
+  if (isTRUE(return_ott_lookup)) {
+    return(list(biological_metadata = bio_meta, ott_lookup = ott_lookup))
+  }
+  bio_meta
 }
 
 .prepare_taxa_single_taxon_table <- function(
@@ -600,4 +619,379 @@
   taxed_features_table <- joined_rep[m_rep, ]
   data.table::set(taxed_features_table, j = "feature_id", value = u_f)
   taxed_features_table
+}
+
+#' @noRd
+.split_pipe_taxa <- function(x) {
+  if (length(x) == 0L) {
+    return(character(0L))
+  }
+  x_chr <- as.character(x)
+  ok <- !is.na(x_chr) & nzchar(trimws(x_chr))
+  if (!any(ok)) {
+    return(character(0L))
+  }
+  parts <- trimws(unlist(
+    strsplit(x_chr[ok], "|", fixed = TRUE),
+    use.names = FALSE
+  ))
+  parts[!is.na(parts) & nzchar(parts) & parts != "ND"]
+}
+
+#' @noRd
+.fast_rank_freq <- function(vals, weights = NULL) {
+  if (is.null(vals) || length(vals) == 0L) {
+    return(stats::setNames(integer(0L), character(0L)))
+  }
+  vals_chr <- trimws(as.character(vals))
+  ok <- !is.na(vals_chr) & nzchar(vals_chr) & vals_chr != "ND"
+  if (!any(ok)) {
+    return(stats::setNames(integer(0L), character(0L)))
+  }
+  v_ok <- vals_chr[ok]
+  if (is.null(weights)) {
+    u_v <- unique(v_ok)
+    cnt <- tabulate(fastmatch::fmatch(v_ok, u_v), nbins = length(u_v))
+    return(stats::setNames(as.integer(cnt), u_v))
+  }
+  w_ok <- as.numeric(weights[ok])
+  keep_w <- is.finite(w_ok) & w_ok > 0
+  if (!any(keep_w)) {
+    return(stats::setNames(integer(0L), character(0L)))
+  }
+  rs <- rowsum(w_ok[keep_w], group = v_ok[keep_w], reorder = FALSE)
+  stats::setNames(as.integer(rs[, 1L]), rownames(rs))
+}
+
+#' @noRd
+.count_sop_pairs_by_rank <- function(
+  sop_org_names = NULL,
+  ott_table = NULL,
+  species_vec = NULL,
+  genus_vec = NULL
+) {
+  empty_counts <- list(
+    species = stats::setNames(integer(0L), character(0L)),
+    genus = stats::setNames(integer(0L), character(0L))
+  )
+  if (!is.null(species_vec) || !is.null(genus_vec)) {
+    return(list(
+      species = .fast_rank_freq(species_vec),
+      genus = .fast_rank_freq(genus_vec)
+    ))
+  }
+  if (
+    is.null(sop_org_names) || length(sop_org_names) == 0L || is.null(ott_table)
+  ) {
+    return(empty_counts)
+  }
+  if (!is.data.frame(ott_table) || nrow(ott_table) == 0L) {
+    return(empty_counts)
+  }
+
+  org_chr <- trimws(as.character(sop_org_names))
+  ok <- !is.na(org_chr) & nzchar(org_chr) & org_chr != "ND"
+  if (!any(ok)) {
+    return(empty_counts)
+  }
+  org_ok <- org_chr[ok]
+  u_org <- unique(org_ok)
+  org_freq <- tabulate(fastmatch::fmatch(org_ok, u_org), nbins = length(u_org))
+
+  if (any(grepl("|", u_org, fixed = TRUE))) {
+    split_u <- strsplit(u_org, "|", fixed = TRUE)
+    lens <- lengths(split_u)
+    u_org <- trimws(unlist(split_u, use.names = FALSE))
+    org_freq <- rep.int(org_freq, lens)
+    valid_s <- !is.na(u_org) & nzchar(u_org) & u_org != "ND"
+    u_org <- u_org[valid_s]
+    org_freq <- org_freq[valid_s]
+  }
+
+  m_ott <- fastmatch::fmatch(u_org, as.character(ott_table$organism_name))
+  hit <- !is.na(m_ott)
+  if (!any(hit)) {
+    return(empty_counts)
+  }
+
+  sp_col <- if ("organism_taxonomy_09species" %in% names(ott_table)) {
+    as.character(ott_table$organism_taxonomy_09species)[m_ott[hit]]
+  } else {
+    character(0L)
+  }
+  ge_col <- if ("organism_taxonomy_08genus" %in% names(ott_table)) {
+    as.character(ott_table$organism_taxonomy_08genus)[m_ott[hit]]
+  } else {
+    character(0L)
+  }
+  w_hit <- org_freq[hit]
+
+  list(
+    species = if (length(sp_col) > 0L) {
+      .fast_rank_freq(sp_col, w_hit)
+    } else {
+      empty_counts$species
+    },
+    genus = if (length(ge_col) > 0L) {
+      .fast_rank_freq(ge_col, w_hit)
+    } else {
+      empty_counts$genus
+    }
+  )
+}
+
+#' @noRd
+.extract_sample_species_genus_pairs <- function(sample_taxa_df) {
+  empty_pairs <- data.frame(
+    species = character(0L),
+    genus = character(0L),
+    stringsAsFactors = FALSE
+  )
+  if (!is.data.frame(sample_taxa_df) || nrow(sample_taxa_df) == 0L) {
+    return(empty_pairs)
+  }
+  nms <- names(sample_taxa_df)
+  sp_col_name <- intersect(
+    c("sample_organism_09_species", "organism_taxonomy_09species"),
+    nms
+  )[1L]
+  ge_col_name <- intersect(
+    c("sample_organism_08_genus", "organism_taxonomy_08genus"),
+    nms
+  )[1L]
+  org_col_name <- intersect(
+    c("sample_organism_name", "organism_name"),
+    nms
+  )[1L]
+
+  n <- nrow(sample_taxa_df)
+  sp_raw <- if (!is.na(sp_col_name)) {
+    as.character(sample_taxa_df[[sp_col_name]])
+  } else {
+    rep.int(NA_character_, n)
+  }
+  ge_raw <- if (!is.na(ge_col_name)) {
+    as.character(sample_taxa_df[[ge_col_name]])
+  } else {
+    rep.int(NA_character_, n)
+  }
+  org_raw <- if (!is.na(org_col_name)) {
+    as.character(sample_taxa_df[[org_col_name]])
+  } else {
+    rep.int(NA_character_, n)
+  }
+
+  raw_df <- unique(data.frame(
+    sp = sp_raw,
+    ge = ge_raw,
+    org = org_raw,
+    stringsAsFactors = FALSE
+  ))
+
+  out_sp <- character(0L)
+  out_ge <- character(0L)
+  for (i in seq_len(nrow(raw_df))) {
+    sp_p <- .split_pipe_taxa(raw_df$sp[i])
+    ge_p <- .split_pipe_taxa(raw_df$ge[i])
+    org_p <- .split_pipe_taxa(raw_df$org[i])
+    if (length(sp_p) == 0L && length(org_p) > 0L) {
+      sp_p <- org_p
+    }
+    if (length(sp_p) > 0L) {
+      ge_aligned <- if (length(ge_p) == length(sp_p)) {
+        ge_p
+      } else if (length(ge_p) == 1L) {
+        rep.int(ge_p, length(sp_p))
+      } else {
+        sub("^([^ ]+).*$", "\\1", sp_p)
+      }
+      out_sp <- c(out_sp, sp_p)
+      out_ge <- c(out_ge, ge_aligned)
+    } else if (length(ge_p) > 0L) {
+      out_sp <- c(out_sp, ge_p)
+      out_ge <- c(out_ge, ge_p)
+    }
+  }
+
+  if (length(out_sp) == 0L) {
+    return(empty_pairs)
+  }
+  pairs <- unique(data.frame(
+    species = out_sp,
+    genus = out_ge,
+    stringsAsFactors = FALSE
+  ))
+  rownames(pairs) <- NULL
+  pairs
+}
+
+#' @noRd
+.summarize_sop_taxon_coverage <- function(
+  sample_taxa_df,
+  species_counts,
+  genus_counts,
+  low_coverage_min = DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS,
+  stage = "prepare_taxa"
+) {
+  pairs <- .extract_sample_species_genus_pairs(sample_taxa_df)
+  if (nrow(pairs) == 0L) {
+    return(invisible(data.frame(
+      species = character(0L),
+      genus = character(0L),
+      species_sop_pairs = integer(0L),
+      genus_sop_pairs = integer(0L),
+      low_coverage = logical(0L),
+      stringsAsFactors = FALSE
+    )))
+  }
+
+  sp_lookup <- function(vals, cnt_vec) {
+    res <- integer(length(vals))
+    if (length(cnt_vec) == 0L) {
+      return(res)
+    }
+    idx <- fastmatch::fmatch(vals, names(cnt_vec))
+    hit <- !is.na(idx)
+    if (any(hit)) {
+      res[hit] <- as.integer(cnt_vec[idx[hit]])
+    }
+    res
+  }
+
+  sp_n <- sp_lookup(pairs$species, species_counts)
+  ge_n <- sp_lookup(pairs$genus, genus_counts)
+  low_flag <- sp_n < low_coverage_min
+
+  cov_df <- data.frame(
+    species = pairs$species,
+    genus = pairs$genus,
+    species_sop_pairs = sp_n,
+    genus_sop_pairs = ge_n,
+    low_coverage = low_flag,
+    stringsAsFactors = FALSE
+  )
+
+  max_log <- min(nrow(cov_df), 25L)
+  for (i in seq_len(max_log)) {
+    log_info(
+      "[%s] SOP coverage for %s (genus %s): %d species pair(s), %d genus pair(s)",
+      stage,
+      cov_df$species[i],
+      cov_df$genus[i],
+      cov_df$species_sop_pairs[i],
+      cov_df$genus_sop_pairs[i]
+    )
+  }
+  if (nrow(cov_df) > max_log) {
+    log_info(
+      "[%s] Logged SOP coverage for top %d of %d configured sample taxa",
+      stage,
+      max_log,
+      nrow(cov_df)
+    )
+  }
+
+  if (any(low_flag)) {
+    low_df <- cov_df[low_flag, , drop = FALSE]
+    n_zero <- sum(cov_df$species_sop_pairs == 0L)
+    ex_df <- utils::head(low_df, 10L)
+    ex_txt <- paste(
+      sprintf(
+        "%s (%d sp / %d gen)",
+        ex_df$species,
+        ex_df$species_sop_pairs,
+        ex_df$genus_sop_pairs
+      ),
+      collapse = ", "
+    )
+    log_warn(
+      paste0(
+        "[%s] Low SOP taxonomy coverage for %d/%d configured taxon(a) ",
+        "(%d with 0 species pairs, %d below %d species pairs; e.g., %s): ",
+        "biological scores may cap at Family/Order/Class level (0.4 at Class)"
+      ),
+      stage,
+      nrow(low_df),
+      nrow(cov_df),
+      n_zero,
+      nrow(low_df),
+      low_coverage_min,
+      ex_txt
+    )
+  }
+
+  invisible(cov_df)
+}
+
+#' @noRd
+.prepare_taxa_log_sop_coverage <- function(
+  biological_metadata,
+  ott_lookup,
+  sop_library,
+  low_coverage_min = DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS
+) {
+  if (
+    is.null(sop_library) ||
+      !is.character(sop_library) ||
+      length(sop_library) != 1L ||
+      is.na(sop_library) ||
+      !nzchar(sop_library) ||
+      !file.exists(sop_library)
+  ) {
+    return(invisible(NULL))
+  }
+  if (!is.data.frame(biological_metadata) || nrow(biological_metadata) == 0L) {
+    return(invisible(NULL))
+  }
+
+  hdr <- safe_fread(
+    file = sop_library,
+    file_type = "SOP library header",
+    na.strings = c("", "NA"),
+    colClasses = "character",
+    nrows = 0L
+  )
+  want_cols <- intersect(
+    c(
+      "organism_name",
+      "organism_taxonomy_08genus",
+      "organism_taxonomy_09species"
+    ),
+    names(hdr)
+  )
+  if (length(want_cols) == 0L) {
+    return(invisible(NULL))
+  }
+
+  sop_tbl <- safe_fread(
+    file = sop_library,
+    file_type = "SOP library taxonomy coverage",
+    na.strings = c("", "NA"),
+    colClasses = "character",
+    select = want_cols
+  )
+
+  counts <- if (
+    "organism_taxonomy_09species" %in%
+      names(sop_tbl) &&
+      "organism_taxonomy_08genus" %in% names(sop_tbl)
+  ) {
+    .count_sop_pairs_by_rank(
+      species_vec = sop_tbl$organism_taxonomy_09species,
+      genus_vec = sop_tbl$organism_taxonomy_08genus
+    )
+  } else {
+    .count_sop_pairs_by_rank(
+      sop_org_names = sop_tbl$organism_name,
+      ott_table = ott_lookup
+    )
+  }
+
+  .summarize_sop_taxon_coverage(
+    sample_taxa_df = biological_metadata,
+    species_counts = counts$species,
+    genus_counts = counts$genus,
+    low_coverage_min = low_coverage_min,
+    stage = "prepare_taxa"
+  )
 }

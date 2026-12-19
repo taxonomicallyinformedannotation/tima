@@ -1,98 +1,65 @@
 #' @title Filter high evidence only
 #' `r lifecycle::badge("experimental")`
 #'
-#' @description This function filters annotation results to retain only
-#'     high-evidence candidates based on multiple scoring criteria
-#'     (biological, initial, chemical) and retention time accuracy.
+#' @description Filters annotation candidates using independent analytical MS2
+#'   qualification, biological/final score corroboration, MS1-only gating,
+#'   quality thresholds (matched peaks, query spectral entropy, SIRIUS/spectral
+#'   similarity), and retention time error tolerance with systematic offset
+#'   diagnostics.
 #'
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include validations_params.R
 #'
-#' @param df Data frame containing annotation results with score columns
+#' @param df Data frame containing annotation results with score columns.
 #' @param score_bio_min Numeric minimum biological score threshold (default:
-#'     0.8). Range: 0-1
-#' @param score_ini_min Numeric minimum initial score threshold (default: 0.9).
-#'     Range: 0-1
-#' @param score_final_min Numeric minimum final (chemical) score threshold
-#'     (default: 0.75). Range: 0-1
+#'   `DEFAULT_HE_SCORE_BIO_MIN`, `0.8`). Used for corroborated hits and opted-in
+#'   MS1-only hits; not required for strong analytical MS2 matches. Range: 0-1.
+#' @param score_ini_min Numeric minimum initial (pseudo) MS2 score threshold for
+#'   analytical qualification (default: `DEFAULT_HE_SCORE_INITIAL_MIN`, `0.7`).
+#'   Range: 0-1.
+#' @param score_final_min Numeric minimum final weighted score threshold for
+#'   corroborated hits (default: `DEFAULT_HE_SCORE_FINAL_MIN`, `0.75`). Range: 0-1.
 #' @param error_rt_max Numeric maximum retention time error in minutes (default:
-#'     0.15). Must be > 0
+#'   `DEFAULT_HE_MAX_RT_ERROR_MIN`, `0.5`). Must be > 0.
 #' @param confidence_sirius_min Numeric minimum SIRIUS confidence score
-#'     threshold (optional).
-#' Range: 0-1. If provided, candidates WITH a evidence score below this
-#'     threshold
-#'     are filtered out, but candidates with NA/missing scores are retained.
+#'   threshold (default: `DEFAULT_HE_SCORE_SIRIUS_MIN`, `0.4`). Range: 0-1, or
+#'   `NULL` to disable.
 #' @param similarity_spectral_min Numeric minimum spectral similarity threshold
-#'     (optional).
-#' Range: 0-1. If provided, candidates WITH a similarity score below this
-#'     threshold
-#'     are filtered out, but candidates with NA/missing scores are retained.
-#' @param matched_peaks_min Numeric minimum count of matched peaks threshold
-#'     (optional).
-#' Must be >= 0 (typically a small integer). If provided, candidates WITH a
-#'     matched
-#' peak count below this threshold are filtered out, but candidates with
-#'     NA/missing
-#'     peak counts are retained.
+#'   (default: `DEFAULT_HE_SCORE_SPECTRAL_MIN`, `0.4`). Range: 0-1, or `NULL`
+#'   to disable.
+#' @param similarity_directional_min Numeric minimum forward or reverse
+#'   directional spectral similarity for analytical MS2 qualification when
+#'   overall similarity meets `similarity_spectral_min` (default:
+#'   `DEFAULT_HE_SCORE_DIRECTIONAL_MIN`, `0.8`). Range: 0-1, or `NULL` to
+#'   disable.
+#' @param matched_peaks_min Numeric minimum count of matched MS2 fragment peaks
+#'   (default: `DEFAULT_HE_SCORE_MIN_PEAKS`, `2L`). Must be >= 0, or `NULL`.
+#' @param spectral_entropy_min Numeric minimum normalized query spectral entropy
+#'   (default: `DEFAULT_HE_SPECTRAL_ENTROPY_MIN`, `0.1`). Applied when
+#'   `feature_spectrum_entropy` is non-NA on MS2 candidates. Must be >= 0, or
+#'   `NULL` to disable.
+#' @param allow_ms1_only Logical flag controlling whether MS1-only candidates
+#'   without MS2 spectral or SIRIUS evidence may pass solely via biological/final
+#'   score (default: `DEFAULT_HE_ALLOW_MS1_ONLY`, `FALSE`).
+#' @param rt_offset_correction Logical flag controlling opt-in shifting of
+#'   candidate RT errors by the median MS2 RT offset before applying
+#'   `error_rt_max` (default: `DEFAULT_HE_RT_OFFSET_CORRECTION`, `FALSE`).
 #' @param context Optional character string to tag logs with a stage label
-#'     (e.g.,
-#'     "mini+filtered" or "full"). Defaults to NULL (no tag).
+#'   (e.g., `"filtered"` or `"full"`). Defaults to `NULL` (no tag).
 #'
-#' @return Data frame containing only high-evidence annotations that meet
-#'     at least one score threshold and pass RT error filtering
-#'
-#' @details
-#' Columns used when present:
-#' - score_biological
-#' - candidate_score_pseudo_initial
-#' - score_weighted_chemo (contains combined final score)
-#' - candidate_structure_error_rt (assumed in minutes; NA means unknown and is
-#'     allowed)
-#' - candidate_score_sirius_confidence (optional, NA values allowed)
-#' - candidate_similarity (optional, NA values allowed, 0 always filtered)
-#' - candidate_count_similarity_peaks_matched (optional, NA values allowed)
-#'
-#' Missing score columns are treated as absent for that criterion and do not
-#' cause errors; at least one of the three primary scores must satisfy its
-#' threshold for a row to be retained.
-#'
-#' **NA value handling:**
-#' - RT error: NA values (unknown RT) are allowed to pass
-#' - SIRIUS confidence: NA values (no SIRIUS annotation) are allowed to pass
-#' - Spectral similarity: NA values (no spectral match) are allowed to pass, but
-#'     0 is ALWAYS filtered
-#' - Matched peaks: NA values (no peak matching data) are allowed to pass
-#'
-#' **SIRIUS and Spectral filtering (OR logic):**
-#' When both `confidence_sirius_min` and `similarity_spectral_min` are set,
-#' candidates pass if EITHER the SIRIUS confidence OR spectral similarity meets
-#' its threshold. This allows candidates with good SIRIUS but poor spectral
-#'     match
-#' (or vice versa) to pass. Spectral similarity = 0 is always filtered out as
-#'     invalid.
-#'
-#' This means thresholds only apply when the corresponding value is present.
+#' @return Data frame containing retained high-evidence candidates with column
+#'   `candidate_high_evidence_tier` (`"ms2_analytical"`, `"ms2_corroborated"`,
+#'   or `"ms1_only"`) and attribute `"high_evidence_attrition"` containing
+#'   per-gate counts.
 #'
 #' @keywords internal
 #'
 #' @examples
 #' \dontrun{
-#' # Filter to high-evidence annotations only
 #' high_evi <- filter_high_evidence_only(
 #'   df = annotations,
-#'   score_bio_min = 0.8,
-#'   score_ini_min = 0.9,
-#'   score_final_min = 0.75,
-#'   error_rt_max = 0.15,
-#'   context = "final_filtered"
-#' )
-#'
-#' # With SIRIUS confidence threshold
-#' high_evi <- filter_high_evidence_only(
-#'   df = annotations,
-#'   confidence_sirius_min = 0.8,
-#'   similarity_spectral_min = 0.7
+#'   context = "filtered"
 #' )
 #' }
 filter_high_evidence_only <- function(
@@ -103,7 +70,11 @@ filter_high_evidence_only <- function(
   error_rt_max = DEFAULT_HE_MAX_RT_ERROR_MIN,
   confidence_sirius_min = DEFAULT_HE_SCORE_SIRIUS_MIN,
   similarity_spectral_min = DEFAULT_HE_SCORE_SPECTRAL_MIN,
+  similarity_directional_min = DEFAULT_HE_SCORE_DIRECTIONAL_MIN,
   matched_peaks_min = DEFAULT_HE_SCORE_MIN_PEAKS,
+  spectral_entropy_min = DEFAULT_HE_SPECTRAL_ENTROPY_MIN,
+  allow_ms1_only = DEFAULT_HE_ALLOW_MS1_ONLY,
+  rt_offset_correction = DEFAULT_HE_RT_OFFSET_CORRECTION,
   context = NULL
 ) {
   ctx <- log_operation(
@@ -113,11 +84,6 @@ filter_high_evidence_only <- function(
   )
 
   validate_dataframe(df, param_name = "df", allow_empty = TRUE)
-  if (nrow(df) == 0L) {
-    log_warn("Empty data frame provided to filter")
-    return(df)
-  }
-
   .validate_high_evidence_args(
     score_bio_min = score_bio_min,
     score_ini_min = score_ini_min,
@@ -125,19 +91,39 @@ filter_high_evidence_only <- function(
     error_rt_max = error_rt_max,
     confidence_sirius_min = confidence_sirius_min,
     similarity_spectral_min = similarity_spectral_min,
-    matched_peaks_min = matched_peaks_min
+    similarity_directional_min = similarity_directional_min,
+    matched_peaks_min = matched_peaks_min,
+    spectral_entropy_min = spectral_entropy_min,
+    allow_ms1_only = allow_ms1_only,
+    rt_offset_correction = rt_offset_correction
   )
+
+  if (nrow(df) == 0L) {
+    log_warn("Empty data frame provided to filter")
+    out <- tidytable::as_tidytable(df)
+    if (!"candidate_high_evidence_tier" %in% names(out)) {
+      out$candidate_high_evidence_tier <- character(0L)
+    }
+    attr(out, "high_evidence_attrition") <- .empty_high_evidence_attrition()
+    return(out)
+  }
 
   n_before <- nrow(df)
   df_src <- tidytable::as_tidytable(df)
   rm(df)
+
+  tag <- if (!is.null(context) && nzchar(context)) {
+    paste0("[", context, "] ")
+  } else {
+    ""
+  }
 
   inh <- .inherit_consensus_anchor_scores(df_src)
   df_src <- inh$df_src
   prom_idx <- inh$prom_idx
   rm(inh)
 
-  keep <- .build_high_evidence_mask(
+  eval_res <- .evaluate_high_evidence_gates(
     df_src = df_src,
     score_bio_min = score_bio_min,
     score_ini_min = score_ini_min,
@@ -145,48 +131,176 @@ filter_high_evidence_only <- function(
     error_rt_max = error_rt_max,
     confidence_sirius_min = confidence_sirius_min,
     similarity_spectral_min = similarity_spectral_min,
-    matched_peaks_min = matched_peaks_min
+    similarity_directional_min = similarity_directional_min,
+    matched_peaks_min = matched_peaks_min,
+    spectral_entropy_min = spectral_entropy_min,
+    allow_ms1_only = allow_ms1_only,
+    rt_offset_correction = rt_offset_correction,
+    tag = tag
   )
+
+  keep <- eval_res$keep
+  tier_vec <- eval_res$tier
   keep_idx <- which(keep)
 
   if (length(prom_idx) > 0L) {
-    keep_idx <- .reconcile_consensus_parent_rows(
+    rec <- .reconcile_consensus_parent_rows(
       df_src = df_src,
       keep_idx = keep_idx,
       keep = keep,
-      prom_idx = prom_idx
+      prom_idx = prom_idx,
+      tier_vec = tier_vec
     )
+    keep_idx <- rec$keep_idx
+    tier_vec <- rec$tier_vec
   }
 
+  data.table::set(df_src, j = "candidate_high_evidence_tier", value = tier_vec)
   df_filtered <- df_src[keep_idx, ]
   rm(df_src)
 
   n_after <- nrow(df_filtered)
   n_removed <- n_before - n_after
-  percent_removed <- round(100 * n_removed / n_before, 1)
-  tag <- if (!is.null(context) && nzchar(context)) {
-    paste0("[", context, "] ")
-  } else {
-    ""
-  }
+  attrition <- .finalize_high_evidence_attrition(
+    attrition = eval_res$attrition,
+    n_retained = n_after,
+    tier_kept = df_filtered$candidate_high_evidence_tier
+  )
+  attr(df_filtered, "high_evidence_attrition") <- attrition
 
+  .log_high_evidence_summary(
+    tag = tag,
+    n_before = n_before,
+    n_after = n_after,
+    n_removed = n_removed,
+    attrition = attrition
+  )
+
+  log_complete(ctx, n_filtered = n_after, n_removed = n_removed)
+
+  df_filtered
+}
+
+#' @noRd
+.resolve_high_evidence_thresholds <- function(thresholds = NULL) {
+  cfg <- if (is.list(thresholds)) thresholds else list()
+  opt_val <- function(key, default) {
+    if (key %in% names(cfg)) cfg[[key]] else default
+  }
+  peaks_val <- opt_val("matched_peaks", DEFAULT_HE_SCORE_MIN_PEAKS)
+  if (!is.null(peaks_val)) {
+    peaks_val <- as.integer(peaks_val)
+  }
+  list(
+    score_bio_min = cfg$biological %||% DEFAULT_HE_SCORE_BIO_MIN,
+    score_ini_min = cfg$initial %||% DEFAULT_HE_SCORE_INITIAL_MIN,
+    score_final_min = cfg$final %||% DEFAULT_HE_SCORE_FINAL_MIN,
+    error_rt_max = cfg$rt_error_max %||% DEFAULT_HE_MAX_RT_ERROR_MIN,
+    confidence_sirius_min = opt_val("sirius", DEFAULT_HE_SCORE_SIRIUS_MIN),
+    similarity_spectral_min = opt_val(
+      "spectral",
+      DEFAULT_HE_SCORE_SPECTRAL_MIN
+    ),
+    similarity_directional_min = opt_val(
+      "directional",
+      DEFAULT_HE_SCORE_DIRECTIONAL_MIN
+    ),
+    matched_peaks_min = peaks_val,
+    spectral_entropy_min = opt_val(
+      "spectral_entropy",
+      DEFAULT_HE_SPECTRAL_ENTROPY_MIN
+    ),
+    allow_ms1_only = isTRUE(cfg$allow_ms1_only %||% DEFAULT_HE_ALLOW_MS1_ONLY),
+    rt_offset_correction = isTRUE(
+      cfg$rt_offset_correction %||% DEFAULT_HE_RT_OFFSET_CORRECTION
+    )
+  )
+}
+
+#' @noRd
+.empty_high_evidence_attrition <- function() {
+  list(
+    n_input = 0L,
+    n_retained = 0L,
+    n_removed = 0L,
+    n_failed_ms1_only_blocked = 0L,
+    n_failed_ms1_only_high_bio = 0L,
+    n_failed_primary_score = 0L,
+    n_failed_zero_similarity = 0L,
+    n_failed_sirius_or_spectral = 0L,
+    n_failed_matched_peaks = 0L,
+    n_failed_spectral_entropy = 0L,
+    n_failed_rt_error = 0L,
+    n_failed_rt_only = 0L,
+    median_ms2_rt_offset_min = NA_real_,
+    rt_offset_correction_applied = FALSE,
+    n_tier_ms2_corroborated = 0L,
+    n_tier_ms2_analytical = 0L,
+    n_tier_ms1_only = 0L
+  )
+}
+
+#' @noRd
+.finalize_high_evidence_attrition <- function(
+  attrition,
+  n_retained,
+  tier_kept
+) {
+  attrition$n_retained <- as.integer(n_retained)
+  attrition$n_removed <- as.integer(attrition$n_input - n_retained)
+  attrition$n_tier_ms2_corroborated <- sum(
+    tier_kept == "ms2_corroborated",
+    na.rm = TRUE
+  )
+  attrition$n_tier_ms2_analytical <- sum(
+    tier_kept == "ms2_analytical",
+    na.rm = TRUE
+  )
+  attrition$n_tier_ms1_only <- sum(tier_kept == "ms1_only", na.rm = TRUE)
+  attrition
+}
+
+#' @noRd
+.log_high_evidence_summary <- function(
+  tag,
+  n_before,
+  n_after,
+  n_removed,
+  attrition
+) {
+  percent_removed <- round(100 * n_removed / n_before, 1)
+  percent_retained <- round(100 * n_after / n_before, 1)
   log_info(
-    "%s Removed %d low-evidence candidates (%s%% of %d total)",
+    "%sRemoved %d low-evidence candidates (%s%% of %d total)",
     tag,
     n_removed,
     percent_removed,
     n_before
   )
   log_info(
-    "%s %d high-evidence candidates remaining (%s%%)",
+    paste0(
+      "%sHigh-evidence gate attrition (retained=%d [%s%%]: ",
+      "ms2_analytical=%d, ms2_corroborated=%d, ms1_only=%d; ",
+      "blocked: ms1_only=%d [high_bio=%d], zero_sim=%d, primary=%d, ",
+      "sirius_or_spectral=%d, matched_peaks=%d, entropy=%d, ",
+      "rt_error=%d [rt_only=%d])"
+    ),
     tag,
     n_after,
-    round(100 * n_after / n_before, 1)
+    percent_retained,
+    attrition$n_tier_ms2_analytical,
+    attrition$n_tier_ms2_corroborated,
+    attrition$n_tier_ms1_only,
+    attrition$n_failed_ms1_only_blocked,
+    attrition$n_failed_ms1_only_high_bio,
+    attrition$n_failed_zero_similarity,
+    attrition$n_failed_primary_score,
+    attrition$n_failed_sirius_or_spectral,
+    attrition$n_failed_matched_peaks,
+    attrition$n_failed_spectral_entropy,
+    attrition$n_failed_rt_error,
+    attrition$n_failed_rt_only
   )
-
-  log_complete(ctx, n_filtered = n_after, n_removed = n_removed)
-
-  df_filtered
 }
 
 #' @noRd
@@ -197,7 +311,11 @@ filter_high_evidence_only <- function(
   error_rt_max,
   confidence_sirius_min,
   similarity_spectral_min,
-  matched_peaks_min
+  similarity_directional_min,
+  matched_peaks_min,
+  spectral_entropy_min,
+  allow_ms1_only,
+  rt_offset_correction
 ) {
   validate_numeric_range(
     score_bio_min,
@@ -245,6 +363,14 @@ filter_high_evidence_only <- function(
       max_value = 1
     )
   }
+  if (!is.null(similarity_directional_min)) {
+    validate_numeric_range(
+      similarity_directional_min,
+      param_name = "similarity_directional_min",
+      min_value = 0,
+      max_value = 1
+    )
+  }
   if (
     !is.null(matched_peaks_min) &&
       (!is.numeric(matched_peaks_min) ||
@@ -258,6 +384,21 @@ filter_high_evidence_only <- function(
       call = NULL
     )
   }
+  if (
+    !is.null(spectral_entropy_min) &&
+      (!is.numeric(spectral_entropy_min) ||
+        length(spectral_entropy_min) != 1L ||
+        is.na(spectral_entropy_min) ||
+        spectral_entropy_min < 0)
+  ) {
+    cli::cli_abort(
+      "spectral_entropy_min must be a non-negative number or NULL",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  validate_logical(allow_ms1_only, param_name = "allow_ms1_only")
+  validate_logical(rt_offset_correction, param_name = "rt_offset_correction")
 }
 
 #' @noRd
@@ -301,6 +442,8 @@ filter_high_evidence_only <- function(
       "candidate_score_similarity_forward",
       "candidate_score_similarity_reverse",
       "candidate_count_similarity_peaks_matched",
+      "feature_spectrum_entropy",
+      "candidate_spectrum_entropy",
       "candidate_adduct_origin",
       "candidate_annotation_level",
       "candidate_evidence_tier",
@@ -341,7 +484,128 @@ filter_high_evidence_only <- function(
 }
 
 #' @noRd
-.build_high_evidence_mask <- function(
+.evaluate_sirius_or_spectral <- function(
+  n,
+  score_ini,
+  csim1,
+  fwd_v,
+  rev_v,
+  sir_v,
+  is_ms1_only,
+  confidence_sirius_min,
+  similarity_spectral_min,
+  similarity_directional_min
+) {
+  has_sirius_cfg <- !is.null(confidence_sirius_min) && !is.null(sir_v)
+  has_spectral_cfg <- !is.null(similarity_spectral_min) &&
+    (!is.null(score_ini) || !is.null(csim1))
+
+  if (has_sirius_cfg && has_spectral_cfg) {
+    dir_floor <- similarity_directional_min %||%
+      min(1, 2 * similarity_spectral_min)
+    spec_pass <- rep.int(FALSE, n)
+    if (!is.null(score_ini)) {
+      spec_pass <- spec_pass |
+        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
+    }
+    if (!is.null(csim1)) {
+      spec_pass <- spec_pass |
+        (!is.na(csim1) & csim1 >= similarity_spectral_min)
+    }
+    if (!is.null(fwd_v)) {
+      spec_pass <- spec_pass | (!is.na(fwd_v) & fwd_v >= dir_floor)
+    }
+    if (!is.null(rev_v)) {
+      spec_pass <- spec_pass | (!is.na(rev_v) & rev_v >= dir_floor)
+    }
+    return(
+      (!is.na(sir_v) & sir_v >= confidence_sirius_min) |
+        spec_pass |
+        is_ms1_only
+    )
+  }
+  if (has_sirius_cfg) {
+    return(is.na(sir_v) | sir_v >= confidence_sirius_min)
+  }
+  if (has_spectral_cfg) {
+    spec_pass <- rep.int(FALSE, n)
+    spec_na <- rep.int(TRUE, n)
+    if (!is.null(score_ini)) {
+      spec_pass <- spec_pass |
+        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
+      spec_na <- spec_na & is.na(score_ini)
+    }
+    if (!is.null(csim1)) {
+      spec_pass <- spec_pass |
+        (!is.na(csim1) & csim1 >= similarity_spectral_min)
+      spec_na <- spec_na & is.na(csim1)
+    }
+    return(spec_pass | spec_na)
+  }
+  rep.int(TRUE, n)
+}
+
+#' @noRd
+.evaluate_rt_gate <- function(
+  rt_err,
+  has_ms2,
+  error_rt_max,
+  rt_offset_correction,
+  tag
+) {
+  n <- length(has_ms2)
+  if (is.null(rt_err)) {
+    return(list(
+      pass_rt = rep.int(TRUE, n),
+      median_offset = NA_real_,
+      corrected = FALSE
+    ))
+  }
+
+  ms2_rt_idx <- which(has_ms2 & !is.na(rt_err) & is.finite(rt_err))
+  med_offset <- if (length(ms2_rt_idx) >= 5L) {
+    stats::median(rt_err[ms2_rt_idx])
+  } else {
+    NA_real_
+  }
+
+  corrected <- FALSE
+  eff_rt <- rt_err
+  if (isTRUE(rt_offset_correction) && is.finite(med_offset)) {
+    eff_rt <- rt_err - med_offset
+    corrected <- TRUE
+    log_info(
+      "%sApplied median MS2 RT offset correction (%+.3f min across n=%d MS2 candidates)",
+      tag,
+      med_offset,
+      length(ms2_rt_idx)
+    )
+  } else if (is.finite(med_offset) && abs(med_offset) >= 0.05) {
+    n_dropped_raw <- sum(abs(rt_err[ms2_rt_idx]) > error_rt_max)
+    if (n_dropped_raw > 0L || abs(med_offset) > 0.25 * error_rt_max) {
+      log_warn(
+        paste0(
+          "%sDetected systematic MS2 RT offset of %+.3f min (n=%d MS2 candidates, ",
+          "%d exceed error_rt_max=%.2f min); enable rt_offset_correction or recalibrate RT library"
+        ),
+        tag,
+        med_offset,
+        length(ms2_rt_idx),
+        n_dropped_raw,
+        error_rt_max
+      )
+    }
+  }
+
+  list(
+    pass_rt = is.na(eff_rt) | abs(eff_rt) <= error_rt_max,
+    median_offset = med_offset,
+    corrected = corrected
+  )
+}
+
+#' @noRd
+.evaluate_high_evidence_gates <- function(
   df_src,
   score_bio_min,
   score_ini_min,
@@ -349,7 +613,12 @@ filter_high_evidence_only <- function(
   error_rt_max,
   confidence_sirius_min,
   similarity_spectral_min,
-  matched_peaks_min
+  similarity_directional_min,
+  matched_peaks_min,
+  spectral_entropy_min,
+  allow_ms1_only,
+  rt_offset_correction,
+  tag
 ) {
   num_col <- function(col_name) {
     if (!col_name %in% names(df_src)) {
@@ -359,76 +628,209 @@ filter_high_evidence_only <- function(
     if (is.numeric(x)) x else .as_numeric_dedup(x)
   }
 
+  n <- nrow(df_src)
   score_bio <- num_col("score_biological")
   score_ini <- num_col("candidate_score_pseudo_initial")
   score_fin <- num_col("score_weighted_chemo")
-
-  keep <- logical(nrow(df_src))
-  if (!is.null(score_bio)) {
-    keep <- keep | (!is.na(score_bio) & score_bio >= score_bio_min)
-  }
-  if (!is.null(score_ini)) {
-    keep <- keep |
-      (!is.na(score_ini) & score_ini > 0 & score_ini >= score_ini_min)
-  }
-  if (!is.null(score_fin)) {
-    keep <- keep | (!is.na(score_fin) & score_fin >= score_final_min)
-  }
-
   rt_err <- num_col("candidate_structure_error_rt")
-  if (!is.null(rt_err)) {
-    keep <- keep & (is.na(rt_err) | abs(rt_err) <= error_rt_max)
-  }
-
   csim1 <- num_col("candidate_score_similarity")
-  if (!is.null(csim1)) {
-    keep <- keep & (is.na(csim1) | csim1 > 0)
-  }
   csim2 <- num_col("candidate_similarity")
-  if (!is.null(csim2)) {
-    keep <- keep & (is.na(csim2) | csim2 > 0)
-  }
-
-  has_sirius <- !is.null(confidence_sirius_min) &&
-    "candidate_score_sirius_confidence" %in% names(df_src)
-  has_spectral <- !is.null(similarity_spectral_min) && !is.null(score_ini)
-
-  if (has_sirius && has_spectral) {
-    sir_v <- num_col("candidate_score_sirius_confidence")
-    fwd_v <- num_col("candidate_score_similarity_forward")
-    rev_v <- num_col("candidate_score_similarity_reverse")
-    pass_or <- (!is.na(sir_v) & sir_v >= confidence_sirius_min) |
-      (!is.na(score_ini) & score_ini >= similarity_spectral_min) |
-      (is.na(sir_v) & is.na(score_ini))
-    if (!is.null(fwd_v)) {
-      pass_or <- pass_or |
-        (!is.na(fwd_v) & fwd_v >= 2 * similarity_spectral_min)
-    }
-    if (!is.null(rev_v)) {
-      pass_or <- pass_or |
-        (!is.na(rev_v) & rev_v >= 2 * similarity_spectral_min)
-    }
-    keep <- keep & pass_or
-  } else if (has_sirius) {
-    sir_v <- num_col("candidate_score_sirius_confidence")
-    keep <- keep & (is.na(sir_v) | sir_v >= confidence_sirius_min)
-  } else if (has_spectral) {
-    keep <- keep & (is.na(score_ini) | score_ini >= similarity_spectral_min)
-  }
-
+  fwd_v <- num_col("candidate_score_similarity_forward")
+  rev_v <- num_col("candidate_score_similarity_reverse")
+  sir_v <- num_col("candidate_score_sirius_confidence")
   pks_v <- num_col("candidate_count_similarity_peaks_matched")
-  if (!is.null(pks_v)) {
-    if (!is.null(matched_peaks_min)) {
-      keep <- keep & (is.na(pks_v) | (pks_v > 0 & pks_v >= matched_peaks_min))
-    } else {
-      keep <- keep & (is.na(pks_v) | pks_v > 0)
+  ent_v <- num_col("feature_spectrum_entropy")
+
+  valid_sim <- rep.int(TRUE, n)
+  for (v in list(score_ini, csim1, csim2)) {
+    if (!is.null(v)) {
+      valid_sim <- valid_sim & (is.na(v) | v > 0)
     }
   }
-  keep
+
+  has_ms2 <- rep.int(FALSE, n)
+  for (v in list(score_ini, csim1, csim2, fwd_v, rev_v)) {
+    if (!is.null(v)) {
+      has_ms2 <- has_ms2 | (!is.na(v) & v > 0)
+    }
+  }
+  has_sirius <- if (!is.null(sir_v)) {
+    !is.na(sir_v) & sir_v > 0
+  } else {
+    rep.int(FALSE, n)
+  }
+  has_ms2_or_sirius <- has_ms2 | has_sirius
+  is_ms1_only <- !has_ms2_or_sirius
+
+  bio_high <- if (!is.null(score_bio)) {
+    !is.na(score_bio) & score_bio >= score_bio_min
+  } else {
+    rep.int(FALSE, n)
+  }
+  fin_high <- if (!is.null(score_fin)) {
+    !is.na(score_fin) & score_fin >= score_final_min
+  } else {
+    rep.int(FALSE, n)
+  }
+  ini_high <- if (!is.null(score_ini)) {
+    !is.na(score_ini) & score_ini >= score_ini_min
+  } else {
+    rep.int(FALSE, n)
+  }
+
+  dir_high <- .compute_directional_qualification(
+    n = n,
+    score_ini = score_ini,
+    csim1 = csim1,
+    fwd_v = fwd_v,
+    rev_v = rev_v,
+    similarity_spectral_min = similarity_spectral_min,
+    similarity_directional_min = similarity_directional_min
+  )
+
+  pass_analytical_ms2 <- has_ms2 & (ini_high | dir_high)
+  pass_corroborated <- has_ms2_or_sirius & (bio_high | fin_high)
+  pass_ms1_only <- if (isTRUE(allow_ms1_only)) {
+    is_ms1_only & (bio_high | fin_high)
+  } else {
+    rep.int(FALSE, n)
+  }
+  pass_primary <- pass_analytical_ms2 | pass_corroborated | pass_ms1_only
+
+  pass_sir_or_spec <- .evaluate_sirius_or_spectral(
+    n = n,
+    score_ini = score_ini,
+    csim1 = csim1,
+    fwd_v = fwd_v,
+    rev_v = rev_v,
+    sir_v = sir_v,
+    is_ms1_only = is_ms1_only,
+    confidence_sirius_min = confidence_sirius_min,
+    similarity_spectral_min = similarity_spectral_min,
+    similarity_directional_min = similarity_directional_min
+  )
+
+  pass_peaks <- if (!is.null(pks_v)) {
+    if (!is.null(matched_peaks_min)) {
+      is.na(pks_v) | (pks_v > 0 & pks_v >= matched_peaks_min)
+    } else {
+      is.na(pks_v) | pks_v > 0
+    }
+  } else {
+    rep.int(TRUE, n)
+  }
+
+  pass_entropy <- if (
+    !is.null(ent_v) &&
+      !is.null(spectral_entropy_min) &&
+      spectral_entropy_min > 0
+  ) {
+    (!has_ms2) | is.na(ent_v) | ent_v >= spectral_entropy_min
+  } else {
+    rep.int(TRUE, n)
+  }
+
+  rt_res <- .evaluate_rt_gate(
+    rt_err = rt_err,
+    has_ms2 = has_ms2,
+    error_rt_max = error_rt_max,
+    rt_offset_correction = rt_offset_correction,
+    tag = tag
+  )
+  pass_rt <- rt_res$pass_rt
+
+  keep <- valid_sim &
+    pass_primary &
+    pass_sir_or_spec &
+    pass_peaks &
+    pass_entropy &
+    pass_rt
+
+  tier <- rep.int(NA_character_, n)
+  tier[is_ms1_only] <- "ms1_only"
+  tier[has_ms2_or_sirius & pass_analytical_ms2 & !pass_corroborated] <-
+    "ms2_analytical"
+  tier[has_ms2_or_sirius & pass_corroborated] <- "ms2_corroborated"
+  tier[has_ms2_or_sirius & is.na(tier)] <- "ms2_analytical"
+
+  ms1_blocked <- is_ms1_only & valid_sim & !isTRUE(allow_ms1_only)
+  non_rt_ok <- valid_sim &
+    pass_primary &
+    pass_sir_or_spec &
+    pass_peaks &
+    pass_entropy
+
+  attrition <- list(
+    n_input = as.integer(n),
+    n_retained = 0L,
+    n_removed = 0L,
+    n_failed_ms1_only_blocked = as.integer(sum(ms1_blocked)),
+    n_failed_ms1_only_high_bio = as.integer(sum(
+      ms1_blocked & (bio_high | fin_high)
+    )),
+    n_failed_primary_score = as.integer(
+      sum(!ms1_blocked & valid_sim & !pass_primary)
+    ),
+    n_failed_zero_similarity = as.integer(sum(!valid_sim)),
+    n_failed_sirius_or_spectral = as.integer(
+      sum(!ms1_blocked & valid_sim & pass_primary & !pass_sir_or_spec)
+    ),
+    n_failed_matched_peaks = as.integer(sum(!pass_peaks)),
+    n_failed_spectral_entropy = as.integer(sum(!pass_entropy)),
+    n_failed_rt_error = as.integer(sum(!pass_rt)),
+    n_failed_rt_only = as.integer(sum(non_rt_ok & !pass_rt)),
+    median_ms2_rt_offset_min = rt_res$median_offset,
+    rt_offset_correction_applied = isTRUE(rt_res$corrected),
+    n_tier_ms2_corroborated = 0L,
+    n_tier_ms2_analytical = 0L,
+    n_tier_ms1_only = 0L
+  )
+
+  list(keep = keep, tier = tier, attrition = attrition)
 }
 
 #' @noRd
-.reconcile_consensus_parent_rows <- function(df_src, keep_idx, keep, prom_idx) {
+.compute_directional_qualification <- function(
+  n,
+  score_ini,
+  csim1,
+  fwd_v,
+  rev_v,
+  similarity_spectral_min,
+  similarity_directional_min
+) {
+  if (is.null(similarity_directional_min)) {
+    return(rep.int(FALSE, n))
+  }
+  dir_raw <- rep.int(FALSE, n)
+  if (!is.null(fwd_v)) {
+    dir_raw <- dir_raw | (!is.na(fwd_v) & fwd_v >= similarity_directional_min)
+  }
+  if (!is.null(rev_v)) {
+    dir_raw <- dir_raw | (!is.na(rev_v) & rev_v >= similarity_directional_min)
+  }
+  spec_floor <- rep.int(TRUE, n)
+  if (!is.null(similarity_spectral_min)) {
+    if (!is.null(score_ini) && !is.null(csim1)) {
+      spec_floor <- (is.na(score_ini) | score_ini >= similarity_spectral_min) &
+        (is.na(csim1) | csim1 >= similarity_spectral_min)
+    } else if (!is.null(score_ini)) {
+      spec_floor <- is.na(score_ini) | score_ini >= similarity_spectral_min
+    } else if (!is.null(csim1)) {
+      spec_floor <- is.na(csim1) | csim1 >= similarity_spectral_min
+    }
+  }
+  dir_raw & spec_floor
+}
+
+#' @noRd
+.reconcile_consensus_parent_rows <- function(
+  df_src,
+  keep_idx,
+  keep,
+  prom_idx,
+  tier_vec
+) {
   grp_col <- df_src$cluster_consensus_group_id
   rk_col <- df_src$rank_final
   anchor_all_idx <- which(
@@ -437,7 +839,8 @@ filter_high_evidence_only <- function(
       rk_col == 1L &
       df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
   )
-  passing_groups <- unique(grp_col[anchor_all_idx[keep[anchor_all_idx]]])
+  anchor_pass_idx <- anchor_all_idx[keep[anchor_all_idx]]
+  passing_groups <- unique(grp_col[anchor_pass_idx])
   prom_pass <- !is.na(fastmatch::fmatch(grp_col[prom_idx], passing_groups))
   keep_child_row_ids <- prom_idx[prom_pass]
   drop_child_row_ids <- prom_idx[!prom_pass]
@@ -454,8 +857,21 @@ filter_high_evidence_only <- function(
       keep_idx
     ))]
     if (length(add_back_ids) > 0L) {
+      anc_match <- fastmatch::fmatch(
+        grp_col[add_back_ids],
+        grp_col[anchor_pass_idx]
+      )
+      valid_anc <- !is.na(anc_match)
+      if (any(valid_anc)) {
+        anc_tiers <- tier_vec[anchor_pass_idx[anc_match[valid_anc]]]
+        tier_vec[add_back_ids[valid_anc]] <- ifelse(
+          is.na(anc_tiers),
+          "ms2_corroborated",
+          anc_tiers
+        )
+      }
       keep_idx <- c(keep_idx, add_back_ids)
     }
   }
-  keep_idx
+  list(keep_idx = keep_idx, tier_vec = tier_vec)
 }
