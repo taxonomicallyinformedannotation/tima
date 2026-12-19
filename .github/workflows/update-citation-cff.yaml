@@ -46,6 +46,13 @@ jobs:
           # Create your CITATION.cff file
           cff_write(keys = mykeys)
 
+          # Normalize trailing whitespace and trailing blank lines for prek
+          cff_lines <- sub("[ \t]+$", "", readLines("CITATION.cff", warn = FALSE))
+          while (length(cff_lines) && !nzchar(cff_lines[length(cff_lines)])) {
+            cff_lines <- cff_lines[-length(cff_lines)]
+          }
+          writeLines(cff_lines, "CITATION.cff")
+
         shell: Rscript {0}
 
       - name: Commit results
