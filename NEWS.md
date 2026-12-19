@@ -196,10 +196,10 @@
   keeps its arguments, and `harmonize_spectra()` is split into small stage
   helpers
 - Split the long input and preparation steps (`create_edges()`,
-  `prepare_annotations_mztab()`, `prepare_features_edges()`,
-  `import_spectra()`, `process_smiles()`, `sanitize_metadata()`, and the
-  top-intensity sample filter) into focused stage helpers with direct tests, with
-  no change in results, written files, warnings, or log messages
+  `prepare_annotations_mztab()`, `prepare_features_edges()`, `import_spectra()`,
+  `process_smiles()`, `sanitize_metadata()`, and the top-intensity sample
+  filter) into focused stage helpers with direct tests, with no change in
+  results, written files, warnings, or log messages
 - Split the long annotation and cleaning functions (`annotate_masses()`,
   `enforce_graph_adduct_consistency()`, the adduct simplification after
   modifiers, `weight_chemo()`, `resolve_cross_rt_duplicate_candidates()`, and
