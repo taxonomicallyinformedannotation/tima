@@ -1,0 +1,92 @@
+---
+name: Resolve Bioconductor version
+description: >-
+  Resolve the latest released Bioconductor version for the active R minor
+  version and emit a BiocParallel override for frozen releases < 3.24.
+outputs:
+  extra-packages:
+    description: Extra pak package references for older Bioconductor releases
+    value: ${{ steps.resolve.outputs.extra_packages }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: Rscript {0}
+      run: |
+        cfg <- tryCatch(
+          readLines("https://bioconductor.posit.co/config.yaml", warn = FALSE),
+          error = function(e) character(0)
+        )
+        r_minor <- paste(
+          R.version$major,
+          sub("[.].*", "", R.version$minor),
+          sep = "."
+        )
+        bioc <- ""
+        if (length(cfg) > 0L) {
+          rel_line <- grep("^release_version:", cfg, value = TRUE)
+          rel <- if (length(rel_line) > 0L) {
+            gsub("[^0-9.]", "", rel_line[[1L]])
+          } else {
+            ""
+          }
+          sec_start <- grep("^r_ver_for_bioc_ver:", cfg)
+          if (length(sec_start) > 0L && sec_start[[1L]] < length(cfg)) {
+            rest <- cfg[seq(sec_start[[1L]] + 1L, length(cfg))]
+            sec_end <- grep("^[^[:space:]#]", rest)
+            block <- if (length(sec_end) > 0L) {
+              rest[seq_len(sec_end[[1L]] - 1L)]
+            } else {
+              rest
+            }
+            pat <- paste0(
+              '^[[:space:]]*"([0-9]+[.][0-9]+)"',
+              '[[:space:]]*:[[:space:]]*"',
+              gsub(".", "[.]", r_minor, fixed = TRUE),
+              '"[[:space:]]*$'
+            )
+            hits <- regmatches(block, regexec(pat, block))
+            vers <- vapply(
+              hits,
+              function(m) if (length(m) >= 2L) m[[2L]] else "",
+              character(1L)
+            )
+            vers <- vers[nzchar(vers)]
+            if (nzchar(rel)) {
+              vers <- vers[package_version(vers) <= package_version(rel)]
+            }
+            if (length(vers) > 0L) {
+              bioc <- as.character(max(package_version(vers)))
+            }
+          }
+        }
+        if (!nzchar(bioc)) {
+          if (r_minor == "4.6") {
+            bioc <- "3.24"
+          } else if (r_minor == "4.5") {
+            bioc <- "3.22"
+          }
+        }
+        if (nzchar(bioc)) {
+          cat(
+            sprintf("R_BIOC_VERSION=%s\n", bioc),
+            file = Sys.getenv("GITHUB_ENV"),
+            append = TRUE
+          )
+        }
+        extra <- if (nzchar(bioc) && package_version(bioc) < "3.24") {
+          "Bioconductor/BiocParallel@RELEASE_3_24"
+        } else {
+          ""
+        }
+        cat(
+          sprintf("extra_packages=%s\n", extra),
+          file = Sys.getenv("GITHUB_OUTPUT"),
+          append = TRUE
+        )
+        cat(sprintf(
+          "Resolved R %s -> R_BIOC_VERSION=%s (extra=%s)\n",
+          r_minor,
+          bioc,
+          extra
+        ))
