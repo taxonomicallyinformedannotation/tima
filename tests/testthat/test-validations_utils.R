@@ -312,3 +312,72 @@ test_that("assert_scalar_numeric enforces type and range", {
     class = "tima_validation_error"
   )
 })
+
+# .validate_param_specs ----
+test_that(".validate_param_specs validates all supported rules", {
+  expect_invisible(.validate_param_specs(list(
+    list(name = "s", value = "ok", rule = "non_empty_string"),
+    list(name = "t", value = 5, rule = "positive_numeric"),
+    list(name = "k", value = 2, rule = "positive_int_loose"),
+    list(name = "r", value = 0.5, rule = "numeric_range", min = 0, max = 1),
+    list(name = "f", value = TRUE, rule = "flag"),
+    list(name = "n", value = 3L, rule = "positive_integer"),
+    list(name = "c1", value = "OR", rule = "choice", choices = c("OR", "AND")),
+    list(
+      name = "c2",
+      value = "AND",
+      rule = "choice",
+      choices = c("OR", "AND"),
+      message = "c2 must be 'OR' or 'AND', got: "
+    )
+  )))
+
+  expect_error(
+    .validate_param_specs(list(list(
+      name = "s",
+      value = "",
+      rule = "non_empty_string"
+    ))),
+    "s must be a single non-empty character string",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .validate_param_specs(list(list(
+      name = "t",
+      value = 0,
+      rule = "positive_numeric"
+    ))),
+    "t must be a single positive numeric value",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .validate_param_specs(list(list(
+      name = "k",
+      value = 0,
+      rule = "positive_int_loose"
+    ))),
+    "k must be a positive integer, got: 0",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .validate_param_specs(list(list(
+      name = "c1",
+      value = "BAD",
+      rule = "choice",
+      choices = c("OR", "AND")
+    ))),
+    "Invalid c1",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    .validate_param_specs(list(list(
+      name = "c2",
+      value = "BAD",
+      rule = "choice",
+      choices = c("OR", "AND"),
+      message = "c2 must be 'OR' or 'AND', got: "
+    ))),
+    "c2 must be 'OR' or 'AND', got: BAD",
+    class = "tima_validation_error"
+  )
+})

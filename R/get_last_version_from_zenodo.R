@@ -11,69 +11,25 @@
 #' @return NULL (stops on validation error)
 #' @keywords internal
 validate_zenodo_inputs <- function(doi, pattern, path, timeout_s) {
-  if (
-    missing(doi) ||
-      !is.character(doi) ||
-      length(doi) != 1L ||
-      is.na(doi) ||
-      nchar(doi) == 0L
-  ) {
-    cli::cli_abort(
-      "doi must be a single non-empty character string",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  doi_val <- if (missing(doi)) NULL else doi
+  pattern_val <- if (missing(pattern)) NULL else pattern
+  path_val <- if (missing(path)) NULL else path
+  timeout_val <- if (missing(timeout_s)) NULL else timeout_s
 
-  if (
-    missing(pattern) ||
-      !is.character(pattern) ||
-      length(pattern) != 1L ||
-      is.na(pattern) ||
-      nchar(pattern) == 0L
-  ) {
-    cli::cli_abort(
-      "pattern must be a single non-empty character string",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  .validate_param_specs(list(
+    list(name = "doi", value = doi_val, rule = "non_empty_string"),
+    list(name = "pattern", value = pattern_val, rule = "non_empty_string"),
+    list(name = "path", value = path_val, rule = "non_empty_string"),
+    list(name = "timeout_s", value = timeout_val, rule = "positive_numeric")
+  ))
 
-  if (
-    missing(path) ||
-      !is.character(path) ||
-      length(path) != 1L ||
-      is.na(path) ||
-      nchar(path) == 0L
-  ) {
-    cli::cli_abort(
-      "path must be a single non-empty character string",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  if (!grepl("^10\\.[0-9]+/zenodo\\.[0-9]+$", doi, perl = TRUE)) {
+  if (!grepl("^10\\.[0-9]+/zenodo\\.[0-9]+$", doi_val, perl = TRUE)) {
     cli::cli_abort(
       c(
         "invalid Zenodo DOI format",
-        "x" = doi,
+        "x" = doi_val,
         "i" = "expected format: 10.5281/zenodo.XXXXXX"
       ),
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
-
-  if (
-    missing(timeout_s) ||
-      !is.numeric(timeout_s) ||
-      length(timeout_s) != 1L ||
-      is.na(timeout_s) ||
-      timeout_s <= 0
-  ) {
-    cli::cli_abort(
-      "timeout_s must be a single positive numeric value",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )

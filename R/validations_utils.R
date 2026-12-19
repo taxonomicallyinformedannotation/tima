@@ -601,3 +601,86 @@ validate_tolerance_ppm <- function(
   )
   invisible(TRUE)
 }
+
+#' Assert a single non-empty character string
+#' @noRd
+.assert_non_empty_string <- function(val, nm) {
+  if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
+    cli::cli_abort(
+      paste(nm, "must be a single non-empty character string"),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Assert a single positive numeric scalar
+#' @noRd
+.assert_positive_numeric <- function(val, nm) {
+  if (!is.numeric(val) || length(val) != 1L || is.na(val) || val <= 0) {
+    cli::cli_abort(
+      paste(nm, "must be a single positive numeric value"),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Assert a single numeric scalar >= 1 (clean_chemo positive-integer contract)
+#' @noRd
+.assert_positive_int_loose <- function(val, nm) {
+  if (!is.numeric(val) || length(val) != 1L || is.na(val) || val < 1) {
+    tima_abort(
+      problem = paste0(nm, " must be a positive integer, got: ", val),
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Assert a choice specification (with optional custom message prefix)
+#' @noRd
+.assert_spec_choice <- function(val, nm, spec) {
+  if (is.null(spec$message)) {
+    return(assert_choice(val, spec$choices, nm))
+  }
+  if (
+    !is.character(val) ||
+      length(val) != 1L ||
+      is.na(val) ||
+      !val %in% spec$choices
+  ) {
+    tima_abort(
+      problem = paste0(spec$message, val),
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
+  invisible(TRUE)
+}
+
+#' Validate a list of declarative parameter specifications
+#' @noRd
+.validate_param_specs <- function(specs) {
+  for (spec in specs) {
+    nm <- spec$name
+    val <- spec$value
+    switch(
+      spec$rule,
+      non_empty_string = .assert_non_empty_string(val, nm),
+      positive_numeric = .assert_positive_numeric(val, nm),
+      positive_int_loose = .assert_positive_int_loose(val, nm),
+      numeric_range = assert_scalar_numeric(
+        val,
+        nm,
+        min = spec$min,
+        max = spec$max
+      ),
+      flag = assert_flag(val, nm),
+      positive_integer = assert_positive_integer(val, nm),
+      choice = .assert_spec_choice(val, nm, spec)
+    )
+  }
+  invisible(TRUE)
+}
