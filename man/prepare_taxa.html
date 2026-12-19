@@ -84,7 +84,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4f30b5cb68d65993f15a2f9c080fdc2d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -631,7 +631,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   org_tax_ott = NULL,
   output = NULL,
   taxon = NULL,
-  min_rel_intensity = 0.01
+  min_rel_intensity = 0.01,
+  sop_library = NULL
 )
 </code></pre>
 </section>
@@ -708,6 +709,14 @@ character Organism name to enforce for all features (e.g., "Homo sapiens"). If p
 </td>
 <td>
 numeric Minimum relative intensity fraction (default 0.01) to retain an organism attribution in aligned samples.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="sop_library">sop_library</code>
+</td>
+<td>
+character Optional path to merged SOP key library used to log species/genus SOP coverage diagnostics (default: <code>NULL</code>).
 </td>
 </tr>
 </tbody></table>

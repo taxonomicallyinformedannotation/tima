@@ -82,7 +82,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4f30b5cb68d65993f15a2f9c080fdc2d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -642,7 +642,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   score_chemical_npc_class = 0.75,
   max_per_score = 7L,
   xrefs_table = NULL,
-  enforce_cluster_consensus = TRUE
+  enforce_cluster_consensus = TRUE,
+  high_evidence_thresholds = NULL
 )
 </code></pre>
 </section>
@@ -831,6 +832,14 @@ Optional data frame with columns inchikey/prefix/id from get_compounds_xrefs(), 
 </td>
 <td>
 Logical, apply cluster-consensus promotion before candidate sampling and percentile filtering. Default TRUE.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="high_evidence_thresholds">high_evidence_thresholds</code>
+</td>
+<td>
+Optional named list of thresholds forwarded to <code>filter_high_evidence_only()</code>. Default NULL uses package defaults.
 </td>
 </tr>
 </tbody></table>
