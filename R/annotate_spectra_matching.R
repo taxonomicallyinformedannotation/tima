@@ -735,10 +735,23 @@ finalize_results <- function(
   mode_rank[is_rescued] <- 2L
   mode_rank[is_exact] <- 1L
 
-  # Integer-encode the deduplication key (feature_id, candidate_adduct,
-  # candidate_library, candidate_structure_smiles_no_stereo) and radix-sort
-  # so we avoid sorting 3.5M long SMILES strings and formatting rescued notes
-  # on rows that get discarded by distinct().
+  # For precursor-m/z matches where the query adduct disagrees with the library
+  # adduct (often an unverified baseline MS1 multimer), retain the library
+  # target_adduct when present so spectral matches are not mislabeled.
+  eff_cand_adduct <- query_adduct
+  use_target_add <- !is_exact &
+    !is_rescued &
+    !is.na(target_adduct) &
+    nzchar(target_adduct)
+  if (any(use_target_add)) {
+    eff_cand_adduct[use_target_add] <- target_adduct[use_target_add]
+  }
+
+  # Deduplicate on (feature_id, query_adduct, candidate_library, smiles_no_stereo)
+  # using integer-encoded keys so we avoid sorting 3.5M long SMILES strings and
+  # formatting rescued notes on rows discarded by distinct(). For precursor-m/z
+  # output rows where query_adduct disagrees with the library adduct (often an
+  # unverified baseline MS1 multimer), report the library target_adduct instead.
   u_fids <- sort(unique(fids), na.last = TRUE)
   u_libs <- sort(unique(target_library), na.last = TRUE)
   u_sm <- sort(unique(target_smiles_2d), na.last = TRUE)
@@ -782,6 +795,7 @@ finalize_results <- function(
 
   idx_m_keep <- idx_meta[keep_ord]
   q_add_keep <- query_adduct[keep_ord]
+  eff_add_keep <- eff_cand_adduct[keep_ord]
   t_add_keep <- target_adduct[keep_ord]
   exact_keep <- is_exact[keep_ord]
   rescued_keep <- is_rescued[keep_ord]
@@ -810,15 +824,15 @@ finalize_results <- function(
   t_nm_keep <- as.numeric(meta$target_neutral_mass[idx_m_keep])
   t_pmz_keep <- as.numeric(meta$target_precursorMz[idx_m_keep])
   q_pmz_keep <- prec_mz[keep_ord]
-  has_q_nm <- !is.na(q_nm_keep)
+  use_nm_err <- !is.na(q_nm_keep) & (exact_keep | rescued_keep)
   err_mz_keep <- t_pmz_keep - q_pmz_keep
-  if (any(has_q_nm)) {
-    err_mz_keep[has_q_nm] <- t_nm_keep[has_q_nm] - q_nm_keep[has_q_nm]
+  if (any(use_nm_err)) {
+    err_mz_keep[use_nm_err] <- t_nm_keep[use_nm_err] - q_nm_keep[use_nm_err]
   }
 
   cols <- list(
     feature_id = fids[keep_ord],
-    candidate_adduct = q_add_keep,
+    candidate_adduct = eff_add_keep,
     candidate_query_adduct = cand_query_add_keep,
     candidate_adduct_match_mode = match_mode_keep,
     annotation_note = note_keep,

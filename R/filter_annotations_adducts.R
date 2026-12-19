@@ -252,8 +252,8 @@ filter_ms1_redundancy <- function(
 #'
 #' @description Internal helper to join RT library information onto
 #'     annotations. Computes the RT error but does NOT apply a hard cutoff;
-#'     the downstream scoring system uses a sigmoid penalty to handle RT
-#'     deviations gracefully, avoiding information-destroying discontinuities.
+#'     \code{candidate_structure_error_rt} is evaluated downstream during
+#'     high-evidence filtering, tie-breaking, and cross-RT disambiguation.
 #'
 #' @param features_annotated_table Data frame with features and annotations
 #' @param rt_table Data frame with RT standards
@@ -273,7 +273,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
   ) {
     features_annotated_table$candidate_structure_error_rt <- NA_real_
     log_info(
-      "RT deltas computed for 0 annotations (no hard cutoff applied; scoring handles RT penalty)"
+      "RT deltas computed for 0 annotations (no hard cutoff applied; evaluated downstream)"
     )
     return(
       features_annotated_table |>
@@ -292,7 +292,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
     }
     features_annotated_table$candidate_structure_error_rt <- err_rt
     log_info(
-      "RT deltas computed for %d annotations (no hard cutoff applied; scoring handles RT penalty)",
+      "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
       sum(!is.na(err_rt))
     )
     drop_rt_cols <- intersect(
@@ -350,7 +350,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
     )
   }
   log_info(
-    "RT deltas computed for %d annotations (no hard cutoff applied; scoring handles RT penalty)",
+    "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
     sum(!is.na(joined$candidate_structure_error_rt))
   )
   joined |> tidytable::select(-tidyselect::any_of(x = c("rt_target", "type")))
@@ -457,7 +457,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
     )
   }
   log_info(
-    "RT deltas computed for %d annotations (no hard cutoff applied; scoring handles RT penalty)",
+    "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
     sum(!is.na(out$candidate_structure_error_rt))
   )
   drop_rt_cols <- intersect(c("rt_target", "type"), names(out))
