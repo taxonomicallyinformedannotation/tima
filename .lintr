@@ -13,7 +13,7 @@ linters: lintr::linters_with_defaults(
     object_length_linter = NULL,
     object_usage_linter = NULL,
     return_linter = NULL,
-    cyclocomp_linter = lintr::cyclocomp_linter(complexity_limit = 62L),
+    cyclocomp_linter = lintr::cyclocomp_linter(complexity_limit = 55L),
     nested_ifelse_linter = lintr::nested_ifelse_linter(),
     unnecessary_nesting_linter = lintr::unnecessary_nesting_linter()
   )

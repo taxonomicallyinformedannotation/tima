@@ -55,7 +55,7 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
   (`python/`).
 - `tests/testthat/`: 173 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
   guardrails in `test-repo_integrity.R`.
-- `man/` (518 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
+- `man/` (511 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
   `.github/workflows/`.
 
 ## Non-Negotiable Invariants
