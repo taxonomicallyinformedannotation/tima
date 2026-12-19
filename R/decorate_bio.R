@@ -81,34 +81,25 @@ decorate_bio <- function(
 
   validate_dataframe(annot_table_wei_bio, param_name = "annot_table_wei_bio")
 
-  .validate_score_ranges(list(
-    score_biological_kingdom = score_biological_kingdom,
-    score_biological_phylum = score_biological_phylum,
-    score_biological_class = score_biological_class,
-    score_biological_order = score_biological_order,
-    score_biological_family = score_biological_family,
-    score_biological_tribe = score_biological_tribe,
-    score_biological_genus = score_biological_genus,
-    score_biological_species = score_biological_species,
-    score_biological_variety = score_biological_variety
-  ))
-  validate_numeric_range(
-    score_biological_biota,
-    0,
-    1,
-    param_name = "score_biological_biota"
+  all_levels <- list(
+    domain = score_biological_domain,
+    kingdom = score_biological_kingdom,
+    phylum = score_biological_phylum,
+    class = score_biological_class,
+    order = score_biological_order,
+    infraorder = score_biological_infraorder,
+    family = score_biological_family,
+    subfamily = score_biological_subfamily,
+    tribe = score_biological_tribe,
+    subtribe = score_biological_subtribe,
+    genus = score_biological_genus,
+    subgenus = score_biological_subgenus,
+    species = score_biological_species,
+    subspecies = score_biological_subspecies,
+    variety = score_biological_variety,
+    biota = score_biological_biota
   )
-  .validate_score_ranges(
-    list(
-      score_biological_domain = score_biological_domain,
-      score_biological_infraorder = score_biological_infraorder,
-      score_biological_subfamily = score_biological_subfamily,
-      score_biological_subtribe = score_biological_subtribe,
-      score_biological_subgenus = score_biological_subgenus,
-      score_biological_subspecies = score_biological_subspecies
-    ),
-    allow_null = TRUE
-  )
+  .validate_bio_scores_map(all_levels, allow_null_domain = TRUE)
 
   required_cols <- c(
     "score_biological",
@@ -130,24 +121,6 @@ decorate_bio <- function(
   # This replaces filter+distinct passes with a single O(N log N) sort and
   # O(1) lookups per level.
 
-  all_levels <- list(
-    domain = score_biological_domain,
-    kingdom = score_biological_kingdom,
-    phylum = score_biological_phylum,
-    class = score_biological_class,
-    order = score_biological_order,
-    infraorder = score_biological_infraorder,
-    family = score_biological_family,
-    subfamily = score_biological_subfamily,
-    tribe = score_biological_tribe,
-    subtribe = score_biological_subtribe,
-    genus = score_biological_genus,
-    subgenus = score_biological_subgenus,
-    species = score_biological_species,
-    subspecies = score_biological_subspecies,
-    variety = score_biological_variety,
-    biota = score_biological_biota
-  )
   levels <- Filter(Negate(is.null), all_levels)
   level_vals <- unlist(levels, use.names = FALSE)
   min_level <- min(level_vals, na.rm = TRUE)

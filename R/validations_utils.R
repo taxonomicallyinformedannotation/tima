@@ -561,3 +561,43 @@ validate_tolerance_ppm <- function(
   }
   invisible(TRUE)
 }
+
+#' Validate a named biological rank-score map in 0..1
+#' @noRd
+.validate_bio_scores_map <- function(bio_scores, allow_null_domain = FALSE) {
+  req_ranks <- c(
+    if (!allow_null_domain) "domain",
+    "kingdom",
+    "phylum",
+    "class",
+    "order",
+    "family",
+    "tribe",
+    "genus",
+    "species",
+    "variety",
+    "biota"
+  )
+  opt_ranks <- c(
+    if (allow_null_domain) "domain",
+    "infraorder",
+    "subfamily",
+    "subtribe",
+    "subgenus",
+    "subspecies"
+  )
+  .validate_score_ranges(
+    stats::setNames(
+      bio_scores[req_ranks],
+      paste0("score_biological_", req_ranks)
+    )
+  )
+  .validate_score_ranges(
+    stats::setNames(
+      bio_scores[opt_ranks],
+      paste0("score_biological_", opt_ranks)
+    ),
+    allow_null = TRUE
+  )
+  invisible(TRUE)
+}

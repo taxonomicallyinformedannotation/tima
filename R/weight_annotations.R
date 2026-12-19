@@ -208,29 +208,20 @@ weight_annotations <- function(params = NULL, ...) {
   )
 
   wa_state <- new.env(parent = emptyenv())
-  wa_state$annot_table_wei_bio <- weight_bio(
-    annotation_table_taxed = annotation_table_taxed,
-    structure_organism_pairs_table = structure_organism_pairs_table,
-    weight_spectral = weights$spectral,
-    weight_biological = weights$biological,
-    score_biological_domain = bio_scores$domain,
-    score_biological_kingdom = bio_scores$kingdom,
-    score_biological_phylum = bio_scores$phylum,
-    score_biological_class = bio_scores$class,
-    score_biological_order = bio_scores$order,
-    score_biological_family = bio_scores$family,
-    score_biological_tribe = bio_scores$tribe,
-    score_biological_genus = bio_scores$genus,
-    score_biological_species = bio_scores$species,
-    score_biological_variety = bio_scores$variety,
-    score_biological_biota = bio_scores$biota,
-    score_biological_infraorder = bio_scores$infraorder,
-    score_biological_subfamily = bio_scores$subfamily,
-    score_biological_subtribe = bio_scores$subtribe,
-    score_biological_subgenus = bio_scores$subgenus,
-    score_biological_subspecies = bio_scores$subspecies,
-    spectral_fusion = options$spectral_fusion,
-    use_zodiac = options$use_zodiac
+  wa_state$annot_table_wei_bio <- do.call(
+    weight_bio,
+    c(
+      list(
+        annotation_table_taxed = annotation_table_taxed,
+        structure_organism_pairs_table = structure_organism_pairs_table,
+        weight_spectral = weights$spectral,
+        weight_biological = weights$biological,
+        spectral_fusion = options$spectral_fusion,
+        use_zodiac = options$use_zodiac
+      ),
+      .bio_score_call_args(bio_scores)
+    ),
+    quote = TRUE
   )
   rm(annotation_table_taxed)
   log_debug(
@@ -262,6 +253,20 @@ weight_annotations <- function(params = NULL, ...) {
 
   log_info("Results exported: %s", basename(output_paths["full"]))
   output_paths
+}
+
+.bio_score_call_args <- function(bio_scores) {
+  stats::setNames(
+    bio_scores[.WEIGHT_BIO_KEYS],
+    paste0("score_biological_", .WEIGHT_BIO_KEYS)
+  )
+}
+
+.chemo_score_call_args <- function(chemo_scores) {
+  stats::setNames(
+    chemo_scores[.WEIGHT_CHEMO_KEYS],
+    paste0("score_chemical_", .WEIGHT_CHEMO_KEYS)
+  )
 }
 
 .weight_annotations_load_and_merge <- function(params) {
@@ -374,26 +379,17 @@ weight_annotations <- function(params = NULL, ...) {
     ),
     names(annot_table_wei_bio)
   )
-  decorate_bio(
-    annot_table_wei_bio = tidytable::as_tidytable(
-      as.list(annot_table_wei_bio)[bio_dec_cols]
+  do.call(
+    decorate_bio,
+    c(
+      list(
+        annot_table_wei_bio = tidytable::as_tidytable(
+          as.list(annot_table_wei_bio)[bio_dec_cols]
+        )
+      ),
+      .bio_score_call_args(bio_scores)
     ),
-    score_biological_kingdom = bio_scores$kingdom,
-    score_biological_phylum = bio_scores$phylum,
-    score_biological_class = bio_scores$class,
-    score_biological_order = bio_scores$order,
-    score_biological_family = bio_scores$family,
-    score_biological_tribe = bio_scores$tribe,
-    score_biological_genus = bio_scores$genus,
-    score_biological_species = bio_scores$species,
-    score_biological_variety = bio_scores$variety,
-    score_biological_biota = bio_scores$biota,
-    score_biological_domain = bio_scores$domain,
-    score_biological_infraorder = bio_scores$infraorder,
-    score_biological_subfamily = bio_scores$subfamily,
-    score_biological_subtribe = bio_scores$subtribe,
-    score_biological_subgenus = bio_scores$subgenus,
-    score_biological_subspecies = bio_scores$subspecies
+    quote = TRUE
   )
 
   annot_table_wei_bio_clean <- annot_table_wei_bio |>
@@ -417,19 +413,19 @@ weight_annotations <- function(params = NULL, ...) {
   )
 
   log_debug("Computing chemical taxonomy scores")
-  annot_table_wei_chemo <- annot_table_wei_bio_clean |>
-    weight_chemo(
-      weight_spectral = weights$spectral,
-      weight_biological = weights$biological,
-      weight_chemical = weights$chemical,
-      score_chemical_cla_kingdom = chemo_scores$cla_kingdom,
-      score_chemical_cla_superclass = chemo_scores$cla_superclass,
-      score_chemical_cla_class = chemo_scores$cla_class,
-      score_chemical_cla_parent = chemo_scores$cla_parent,
-      score_chemical_npc_pathway = chemo_scores$npc_pathway,
-      score_chemical_npc_superclass = chemo_scores$npc_superclass,
-      score_chemical_npc_class = chemo_scores$npc_class
-    )
+  annot_table_wei_chemo <- do.call(
+    weight_chemo,
+    c(
+      list(
+        annot_table_wei_bio_clean = annot_table_wei_bio_clean,
+        weight_spectral = weights$spectral,
+        weight_biological = weights$biological,
+        weight_chemical = weights$chemical
+      ),
+      .chemo_score_call_args(chemo_scores)
+    ),
+    quote = TRUE
+  )
   rm(annot_table_wei_bio_clean)
   log_debug(
     "Chemical scoring complete: %d candidates",
@@ -469,17 +465,17 @@ weight_annotations <- function(params = NULL, ...) {
     ),
     names(annot_table_wei_chemo)
   )
-  decorate_chemo(
-    annot_table_wei_chemo = tidytable::as_tidytable(
-      as.list(annot_table_wei_chemo)[chemo_dec_cols]
+  do.call(
+    decorate_chemo,
+    c(
+      list(
+        annot_table_wei_chemo = tidytable::as_tidytable(
+          as.list(annot_table_wei_chemo)[chemo_dec_cols]
+        )
+      ),
+      .chemo_score_call_args(chemo_scores)
     ),
-    score_chemical_cla_kingdom = chemo_scores$cla_kingdom,
-    score_chemical_cla_superclass = chemo_scores$cla_superclass,
-    score_chemical_cla_class = chemo_scores$cla_class,
-    score_chemical_cla_parent = chemo_scores$cla_parent,
-    score_chemical_npc_pathway = chemo_scores$npc_pathway,
-    score_chemical_npc_superclass = chemo_scores$npc_superclass,
-    score_chemical_npc_class = chemo_scores$npc_class
+    quote = TRUE
   )
 
   log_debug("Finalizing results (filtering, ranking, deduplication)")
@@ -528,31 +524,31 @@ weight_annotations <- function(params = NULL, ...) {
   thresholds <- params$thresholds
   options <- params$options
 
-  clean_chemo(
-    annot_table_wei_chemo = .weight_annotations_prepare_for_clean(
-      wa_state = wa_state,
-      params = params
+  do.call(
+    clean_chemo,
+    c(
+      list(
+        annot_table_wei_chemo = .weight_annotations_prepare_for_clean(
+          wa_state = wa_state,
+          params = params
+        ),
+        components_table = components_table,
+        features_table = features_table,
+        structure_organism_pairs_table = structure_organism_pairs_table,
+        candidates_final = candidates$final,
+        best_percentile = candidates$best_percentile,
+        minimal_ms1_bio = thresholds$minimal_ms1_bio,
+        minimal_ms1_chemo = thresholds$minimal_ms1_chemo,
+        minimal_ms1_condition = thresholds$minimal_ms1_condition,
+        compounds_names = options$compounds_names,
+        high_evidence = options$high_evidence,
+        remove_ties = options$remove_ties,
+        summarize = options$summarize,
+        max_per_score = 7L,
+        xrefs_table = xrefs_table
+      ),
+      .chemo_score_call_args(chemo_scores)
     ),
-    components_table = components_table,
-    features_table = features_table,
-    structure_organism_pairs_table = structure_organism_pairs_table,
-    candidates_final = candidates$final,
-    best_percentile = candidates$best_percentile,
-    minimal_ms1_bio = thresholds$minimal_ms1_bio,
-    minimal_ms1_chemo = thresholds$minimal_ms1_chemo,
-    minimal_ms1_condition = thresholds$minimal_ms1_condition,
-    compounds_names = options$compounds_names,
-    high_evidence = options$high_evidence,
-    remove_ties = options$remove_ties,
-    summarize = options$summarize,
-    score_chemical_cla_kingdom = chemo_scores$cla_kingdom,
-    score_chemical_cla_superclass = chemo_scores$cla_superclass,
-    score_chemical_cla_class = chemo_scores$cla_class,
-    score_chemical_cla_parent = chemo_scores$cla_parent,
-    score_chemical_npc_pathway = chemo_scores$npc_pathway,
-    score_chemical_npc_superclass = chemo_scores$npc_superclass,
-    score_chemical_npc_class = chemo_scores$npc_class,
-    max_per_score = 7L,
-    xrefs_table = xrefs_table
+    quote = TRUE
   )
 }

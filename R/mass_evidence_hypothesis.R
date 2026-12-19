@@ -339,6 +339,86 @@ build_evidence_supported_hypotheses <- function(
   )
 }
 
+#' Shared RT clustering over mass-clustered evidence hypotheses
+#' @noRd
+.evidence_cluster_by_rt <- function(
+  f_idx_vec,
+  a_idx_vec,
+  m_vec,
+  ppm_err,
+  s_id_vec,
+  rt_vec,
+  m_v,
+  m_cl,
+  tolerance_rt,
+  allow_na_mass_cluster,
+  log_label
+) {
+  t_rt <- Sys.time()
+  ord_rt <- order(s_id_vec, m_cl, rt_vec, method = "radix")
+  f_idx_vec <- f_idx_vec[ord_rt]
+  a_idx_vec <- a_idx_vec[ord_rt]
+  m_vec <- m_vec[ord_rt]
+  ppm_err <- ppm_err[ord_rt]
+  s_id_vec <- s_id_vec[ord_rt]
+  m_v <- m_v[ord_rt]
+  m_cl_v <- m_cl[ord_rt]
+  rt_vec <- rt_vec[ord_rt]
+
+  n_h <- length(f_idx_vec)
+  same_sm <- if (n_h > 1L) {
+    same_m <- if (allow_na_mass_cluster) {
+      (is.na(m_cl_v[-1L]) & is.na(m_cl_v[-n_h])) |
+        (!is.na(m_cl_v[-1L]) &
+          !is.na(m_cl_v[-n_h]) &
+          m_cl_v[-1L] == m_cl_v[-n_h])
+    } else {
+      m_cl_v[-1L] == m_cl_v[-n_h]
+    }
+    c(FALSE, s_id_vec[-1L] == s_id_vec[-n_h] & same_m)
+  } else {
+    FALSE
+  }
+  prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
+  step_rt <- !same_sm |
+    is.na(prev_rt) |
+    is.na(rt_vec) |
+    (rt_vec - prev_rt) > tolerance_rt
+  if (allow_na_mass_cluster) {
+    step_rt <- step_rt | is.na(m_cl_v)
+  }
+  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
+  cs_step <- cumsum(step_rt)
+  grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
+  rt_cl <- cs_step - grp_base + 1L
+  if (allow_na_mass_cluster) {
+    valid_cl <- !is.na(m_cl_v)
+    n_clusters <- sum(step_rt & valid_cl)
+    cid <- ifelse(valid_cl, cumsum(step_rt & valid_cl), NA_integer_)
+  } else {
+    n_clusters <- cs_step[n_h]
+    cid <- cs_step
+  }
+  log_debug(
+    "%s: %d evidence clusters in %.2fs",
+    log_label,
+    n_clusters,
+    as.numeric(Sys.time() - t_rt, units = "secs")
+  )
+  list(
+    f_idx_vec = f_idx_vec,
+    a_idx_vec = a_idx_vec,
+    m_vec = m_vec,
+    ppm_err = ppm_err,
+    rt_vec = rt_vec,
+    m_v = m_v,
+    m_cl_v = m_cl_v,
+    rt_cl = rt_cl,
+    n_clusters = n_clusters,
+    cid = cid
+  )
+}
+
 .evidence_cluster_library_prefilter <- function(
   f_idx_vec,
   a_idx_vec,
@@ -384,59 +464,18 @@ build_evidence_supported_hypotheses <- function(
     as.numeric(Sys.time() - t_mc, units = "secs")
   )
 
-  t_rt <- Sys.time()
-  ord_rt <- order(s_id_vec, m_cl, rt_vec, method = "radix")
-  f_idx_vec <- f_idx_vec[ord_rt]
-  a_idx_vec <- a_idx_vec[ord_rt]
-  m_vec <- m_vec[ord_rt]
-  ppm_err <- ppm_err[ord_rt]
-  s_id_vec <- s_id_vec[ord_rt]
-  m_v <- m_idx[ord_rt]
-  m_cl_v <- m_cl[ord_rt]
-  rt_vec <- rt_vec[ord_rt]
-
-  n_h <- length(f_idx_vec)
-  same_sm <- if (n_h > 1L) {
-    c(
-      FALSE,
-      s_id_vec[-1L] == s_id_vec[-n_h] &
-        ((is.na(m_cl_v[-1L]) & is.na(m_cl_v[-n_h])) |
-          (!is.na(m_cl_v[-1L]) &
-            !is.na(m_cl_v[-n_h]) &
-            m_cl_v[-1L] == m_cl_v[-n_h]))
-    )
-  } else {
-    FALSE
-  }
-  prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
-  step_rt <- !same_sm |
-    is.na(m_cl_v) |
-    is.na(prev_rt) |
-    is.na(rt_vec) |
-    (rt_vec - prev_rt) > tolerance_rt
-  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
-  cs_step <- cumsum(step_rt)
-  grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
-  rt_cl <- cs_step - grp_base + 1L
-  valid_cl <- !is.na(m_cl_v)
-  n_clusters <- sum(step_rt & valid_cl)
-  cid <- ifelse(valid_cl, cumsum(step_rt & valid_cl), NA_integer_)
-  log_debug(
-    "RT clustering on exact-mass anchors: %d evidence clusters in %.2fs",
-    n_clusters,
-    as.numeric(Sys.time() - t_rt, units = "secs")
-  )
-  list(
+  .evidence_cluster_by_rt(
     f_idx_vec = f_idx_vec,
     a_idx_vec = a_idx_vec,
     m_vec = m_vec,
     ppm_err = ppm_err,
+    s_id_vec = s_id_vec,
     rt_vec = rt_vec,
-    m_v = m_v,
-    m_cl_v = m_cl_v,
-    rt_cl = rt_cl,
-    n_clusters = n_clusters,
-    cid = cid
+    m_v = m_idx,
+    m_cl = m_cl,
+    tolerance_rt = tolerance_rt,
+    allow_na_mass_cluster = TRUE,
+    log_label = "RT clustering on exact-mass anchors"
   )
 }
 
@@ -471,50 +510,18 @@ build_evidence_supported_hypotheses <- function(
     as.numeric(Sys.time() - t_mc, units = "secs")
   )
 
-  t_rt <- Sys.time()
-  ord_rt <- order(s_id_vec, mc_v, rt_vec, method = "radix")
-  f_idx_vec <- f_idx_vec[ord_rt]
-  a_idx_vec <- a_idx_vec[ord_rt]
-  m_vec <- m_vec[ord_rt]
-  ppm_err <- ppm_err[ord_rt]
-  s_id_vec <- s_id_vec[ord_rt]
-  m_v <- mc_v[ord_rt]
-  m_cl_v <- m_v
-  rt_vec <- rt_vec[ord_rt]
-
-  n_h <- length(f_idx_vec)
-  same_sm <- if (n_h > 1L) {
-    c(FALSE, s_id_vec[-1L] == s_id_vec[-n_h] & m_v[-1L] == m_v[-n_h])
-  } else {
-    FALSE
-  }
-  prev_rt <- if (n_h > 1L) c(NA_real_, rt_vec[-n_h]) else NA_real_
-  step_rt <- !same_sm |
-    is.na(prev_rt) |
-    is.na(rt_vec) |
-    (rt_vec - prev_rt) > tolerance_rt
-  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
-  cs_step <- cumsum(step_rt)
-  grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
-  rt_cl <- cs_step - grp_base + 1L
-  n_clusters <- cs_step[n_h]
-  cid <- cs_step
-  log_debug(
-    "RT clustering: %d evidence clusters in %.2fs",
-    n_clusters,
-    as.numeric(Sys.time() - t_rt, units = "secs")
-  )
-  list(
+  .evidence_cluster_by_rt(
     f_idx_vec = f_idx_vec,
     a_idx_vec = a_idx_vec,
     m_vec = m_vec,
     ppm_err = ppm_err,
+    s_id_vec = s_id_vec,
     rt_vec = rt_vec,
-    m_v = m_v,
-    m_cl_v = m_cl_v,
-    rt_cl = rt_cl,
-    n_clusters = n_clusters,
-    cid = cid
+    m_v = mc_v,
+    m_cl = mc_v,
+    tolerance_rt = tolerance_rt,
+    allow_na_mass_cluster = FALSE,
+    log_label = "RT clustering"
   )
 }
 
