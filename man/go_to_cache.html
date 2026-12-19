@@ -600,6 +600,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#arguments" id="toc-arguments" class="nav-link" data-scroll-target="#arguments">Arguments</a></li>
   <li><a href="#details" id="toc-details" class="nav-link" data-scroll-target="#details">Details</a></li>
   <li><a href="#value" id="toc-value" class="nav-link" data-scroll-target="#value">Value</a></li>
+  <li><a href="#working-directory-contract" id="toc-working-directory-contract" class="nav-link" data-scroll-target="#working-directory-contract">Working-directory contract</a></li>
   <li><a href="#see-also" id="toc-see-also" class="nav-link" data-scroll-target="#see-also">See Also</a></li>
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
   </ul></li>
@@ -657,7 +658,11 @@ character Name of cache directory (default: ".tima"). Created in user’s home d
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
-<p>Path to cache directory (invisibly). Changes working directory as side effect.</p>
+<p>Path to cache directory (invisibly). Changes working directory as side effect, and does not restore it.</p>
+</section>
+<section id="working-directory-contract" class="level3">
+<h3 class="anchored" data-anchor-id="working-directory-contract">Working-directory contract</h3>
+<p><code>go_to_cache()</code> is the one exported function whose purpose is to move the R session into the cache, and the session stays there after it returns. The pipeline entry points <code>run_tima()</code> and <code>run_app()</code> also move into the cache on purpose, because the <code>targets</code> pipeline runs from it. Every other exported function that needs the cache, such as <code>change_params_small()</code> and <code>get_example_files()</code>, works inside it and restores the caller’s working directory when it returns, also on error. Call <code>go_to_cache()</code> first when later code uses paths relative to the cache.</p>
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
