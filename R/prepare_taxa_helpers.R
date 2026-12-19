@@ -632,7 +632,7 @@
     return(character(0L))
   }
   parts <- trimws(unlist(
-    strsplit(x_chr[ok], "|", fixed = TRUE),
+    strsplit(x_chr[ok], "[|$]"),
     use.names = FALSE
   ))
   parts[!is.na(parts) & nzchar(parts) & parts != "ND"]
