@@ -680,7 +680,51 @@ print.tima_weight_params <- function(x, ...) {
   candidates_neighbors,
   candidates_final
 ) {
-  assert_choice(minimal_ms1_condition, c("OR", "AND"), "minimal_ms1_condition")
+  .validate_param_specs(list(
+    list(
+      name = "minimal_ms1_condition",
+      value = minimal_ms1_condition,
+      rule = "choice",
+      choices = c("OR", "AND")
+    ),
+    list(
+      name = "minimal_consistency",
+      value = minimal_consistency,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(
+      name = "minimal_ms1_bio",
+      value = minimal_ms1_bio,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(
+      name = "minimal_ms1_chemo",
+      value = minimal_ms1_chemo,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(name = "ms1_only", value = ms1_only, rule = "flag"),
+    list(name = "compounds_names", value = compounds_names, rule = "flag"),
+    list(name = "high_evidence", value = high_evidence, rule = "flag"),
+    list(name = "remove_ties", value = remove_ties, rule = "flag"),
+    list(name = "summarize", value = summarize, rule = "flag"),
+    list(name = "force", value = force, rule = "flag"),
+    list(
+      name = "candidates_neighbors",
+      value = candidates_neighbors,
+      rule = "positive_integer"
+    ),
+    list(
+      name = "candidates_final",
+      value = candidates_final,
+      rule = "positive_integer"
+    )
+  ))
 
   weights <- c(
     spectral = weight_spectral,
@@ -723,30 +767,6 @@ print.tima_weight_params <- function(x, ...) {
       call = NULL
     )
   }
-
-  assert_scalar_numeric(
-    minimal_consistency,
-    "minimal_consistency",
-    min = 0,
-    max = 1
-  )
-  assert_scalar_numeric(minimal_ms1_bio, "minimal_ms1_bio", min = 0, max = 1)
-  assert_scalar_numeric(
-    minimal_ms1_chemo,
-    "minimal_ms1_chemo",
-    min = 0,
-    max = 1
-  )
-
-  assert_flag(ms1_only, "ms1_only")
-  assert_flag(compounds_names, "compounds_names")
-  assert_flag(high_evidence, "high_evidence")
-  assert_flag(remove_ties, "remove_ties")
-  assert_flag(summarize, "summarize")
-  assert_flag(force, "force")
-
-  assert_positive_integer(candidates_neighbors, "candidates_neighbors")
-  assert_positive_integer(candidates_final, "candidates_final")
 
   invisible(TRUE)
 }

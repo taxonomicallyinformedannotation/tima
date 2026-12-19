@@ -88,63 +88,46 @@ validate_clean_chemo_inputs <- function(
     )
   }
 
-  if (!is.numeric(candidates_final) || candidates_final < 1) {
-    tima_abort(
-      problem = paste0(
-        "candidates_final must be a positive integer, got: ",
-        candidates_final
-      ),
-      class = c("tima_validation_error", "tima_error")
+  .validate_param_specs(list(
+    list(
+      name = "candidates_final",
+      value = candidates_final,
+      rule = "positive_int_loose"
+    ),
+    list(
+      name = "best_percentile",
+      value = best_percentile,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(
+      name = "minimal_ms1_bio",
+      value = minimal_ms1_bio,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(
+      name = "minimal_ms1_chemo",
+      value = minimal_ms1_chemo,
+      rule = "numeric_range",
+      min = 0,
+      max = 1
+    ),
+    list(
+      name = "minimal_ms1_condition",
+      value = minimal_ms1_condition,
+      rule = "choice",
+      choices = c("OR", "AND"),
+      message = "minimal_ms1_condition must be 'OR' or 'AND', got: "
+    ),
+    list(
+      name = "max_per_score",
+      value = max_per_score,
+      rule = "positive_int_loose"
     )
-  }
-
-  if (
-    !is.numeric(best_percentile) || best_percentile < 0 || best_percentile > 1
-  ) {
-    tima_abort(
-      problem = paste0(
-        "best_percentile must be between 0 and 1, got: ",
-        best_percentile
-      ),
-      class = c("tima_validation_error", "tima_error")
-    )
-  }
-
-  if (
-    !is.numeric(minimal_ms1_bio) || minimal_ms1_bio < 0 || minimal_ms1_bio > 1
-  ) {
-    tima_abort(
-      problem = paste0(
-        "minimal_ms1_bio must be between 0 and 1, got: ",
-        minimal_ms1_bio
-      ),
-      class = c("tima_validation_error", "tima_error")
-    )
-  }
-
-  if (
-    !is.numeric(minimal_ms1_chemo) ||
-      minimal_ms1_chemo < 0 ||
-      minimal_ms1_chemo > 1
-  ) {
-    tima_abort(
-      problem = paste0(
-        "minimal_ms1_chemo must be between 0 and 1, got: ",
-        minimal_ms1_chemo
-      ),
-      class = c("tima_validation_error", "tima_error")
-    )
-  }
-
-  if (!minimal_ms1_condition %in% c("OR", "AND")) {
-    tima_abort(
-      problem = paste0(
-        "minimal_ms1_condition must be 'OR' or 'AND', got: ",
-        minimal_ms1_condition
-      ),
-      class = c("tima_validation_error", "tima_error")
-    )
-  }
+  ))
 
   logical_params <- list(
     compounds_names = compounds_names,
@@ -153,7 +136,7 @@ validate_clean_chemo_inputs <- function(
     summarize = summarize
   )
 
-  is_valid_logical <- vapply(X = logical_params, FUN = is.logical, logical(1))
+  is_valid_logical <- vapply(X = logical_params, FUN = is.logical, logical(1L))
   if (!all(is_valid_logical)) {
     invalid_params <- names(logical_params)[!is_valid_logical]
     tima_abort(
@@ -165,17 +148,7 @@ validate_clean_chemo_inputs <- function(
     )
   }
 
-  if (!is.numeric(max_per_score) || max_per_score < 1) {
-    tima_abort(
-      problem = paste0(
-        "max_per_score must be a positive integer, got: ",
-        max_per_score
-      ),
-      class = c("tima_validation_error", "tima_error")
-    )
-  }
-
-  weights <- c(
+  weights <- list(
     score_chemical_cla_kingdom,
     score_chemical_cla_superclass,
     score_chemical_cla_class,
@@ -188,7 +161,7 @@ validate_clean_chemo_inputs <- function(
     !all(vapply(
       X = weights,
       FUN = function(x) is.null(x) || is.numeric(x),
-      logical(1)
+      logical(1L)
     ))
   ) {
     tima_abort(
@@ -196,8 +169,11 @@ validate_clean_chemo_inputs <- function(
       class = c("tima_validation_error", "tima_error")
     )
   }
-  weights_num <- weights[!vapply(X = weights, FUN = is.null, logical(1))]
-  if (length(weights_num) > 0 && any(weights_num < 0 | weights_num > 1)) {
+  weights_num <- unlist(
+    weights[!vapply(X = weights, FUN = is.null, logical(1L))],
+    use.names = FALSE
+  )
+  if (length(weights_num) > 0L && any(weights_num < 0 | weights_num > 1)) {
     tima_abort(
       problem = "taxonomy weights must be within [0,1]",
       class = c("tima_validation_error", "tima_error")
