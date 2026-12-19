@@ -334,21 +334,20 @@ validate_filter_annotations_inputs <- function(
   tolerance_rt
 ) {
   if (
-    !is.numeric(tolerance_rt) ||
-      length(tolerance_rt) != 1L ||
-      is.na(tolerance_rt) ||
-      tolerance_rt <= 0
+    length(rts) > 0 &&
+      (!is.numeric(tolerance_rt) ||
+        length(tolerance_rt) != 1L ||
+        is.na(tolerance_rt) ||
+        tolerance_rt <= 0)
   ) {
-    if (length(rts) > 0) {
-      cli::cli_abort(
-        c(
-          "tolerance_rt must be a positive number when RT library is provided",
-          "x" = as.character(tolerance_rt)
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
+    cli::cli_abort(
+      c(
+        "tolerance_rt must be a positive number when RT library is provided",
+        "x" = as.character(tolerance_rt)
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
   }
 
   .assert_single_char(output, "output")

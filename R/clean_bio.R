@@ -706,11 +706,10 @@ clean_bio <- function(
     top_cons <- cons_vec[keep_top]
     top_sc <- score_vec[keep_top]
 
-    top_val <- ifelse(
-      !is.na(top_sc) & top_sc >= minimal_consistency,
-      top_tax,
-      ifelse(is.na(top_sc), NA_character_, "notConsistent")
-    )
+    top_val <- rep.int("notConsistent", length(top_sc))
+    top_val[is.na(top_sc)] <- NA_character_
+    consistent <- !is.na(top_sc) & top_sc >= minimal_consistency
+    top_val[consistent] <- top_tax[consistent]
 
     out <- tidytable::tidytable(
       feature_source = u_fids[top_src],

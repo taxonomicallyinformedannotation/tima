@@ -889,7 +889,13 @@ resolve_cross_rt_duplicate_candidates <- function(
     return(NULL)
   }
 
-  tier <- ifelse(is_target_row, 0L, ifelse(taken_by_other, 2L, 1L))
+  tier <- data.table::fcase(
+    is_target_row  ,
+    0L             ,
+    taken_by_other ,
+    2L             ,
+    default = 1L
+  )
   ord_f <- order(
     tier,
     col_rk[f_rows],

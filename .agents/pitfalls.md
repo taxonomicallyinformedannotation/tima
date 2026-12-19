@@ -33,7 +33,8 @@
 - `.lintr`: delegates formatting, object naming, and `object_usage` rules
   (handled separately by `air`, `jarl`, and `codetools::checkUsagePackage()`)
   while enforcing `commented_code_linter`, `cyclocomp_linter` (ratchet at 62),
-  and semantic lints on `R/` with zero findings.
+  `nested_ifelse_linter`, `unnecessary_nesting_linter`, and semantic lints on
+  `R/` with zero findings.
 
 ## Pre-Commit Hooks and Docs Parity
 
