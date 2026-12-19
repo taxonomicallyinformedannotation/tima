@@ -243,6 +243,10 @@ weight_bio <- function(
     structure_organism_pairs_table = structure_organism_pairs_table,
     active_subranks = active_subranks
   )
+  .log_weight_bio_sop_coverage(
+    annotation_table_taxed = annotation_table_taxed,
+    structure_organism_pairs_table = structure_organism_pairs_table
+  )
   rm(structure_organism_pairs_table)
 
   annot_table_wei_bio_init <- .weight_bio_score_ranks(

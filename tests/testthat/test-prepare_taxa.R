@@ -995,3 +995,108 @@ test_that(".prepare_taxa_filter_intensity returns input unchanged on empty or mi
     no_w
   )
 })
+
+test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species coverage", {
+  td <- withr::local_tempdir()
+  withr::local_envvar(TIMA_LOG_FILE = file.path(td, "taxa_test.log"))
+  ensure_logging_initialized()
+  old_thresh <- lgr::lgr$threshold
+  withr::defer(lgr::lgr$set_threshold(old_thresh))
+  lgr::lgr$set_threshold(400L)
+
+  feat_tsv <- file.path(td, "features.tsv")
+  writeLines(
+    c(
+      "feature_id\tsample\tintensity",
+      "F1\ts1\t1000",
+      "F2\ts2\t500"
+    ),
+    feat_tsv
+  )
+
+  meta_tsv <- file.path(td, "meta.tsv")
+  writeLines(
+    c(
+      "filename\torganism",
+      "s1\tMus musculus",
+      "s2\tBacteroides caecimuris"
+    ),
+    meta_tsv
+  )
+
+  ott_tsv <- file.path(td, "ott.tsv")
+  write_test_ott_tsv(
+    make_test_ott_taxonomy(
+      organism_name = c(
+        "Mus musculus",
+        "Bacteroides caecimuris",
+        "Arabidopsis thaliana"
+      ),
+      ottid = c("10090", "90001", "3702"),
+      kingdom = c("Metazoa", "Bacteria", "Plantae"),
+      phylum = c("Chordata", "Bacteroidota", "Streptophyta"),
+      class = c("Mammalia", "Bacteroidia", "Magnoliopsida"),
+      order = c("Rodentia", "Bacteroidales", "Brassicales"),
+      family = c("Muridae", "Bacteroidaceae", "Brassicaceae"),
+      genus = c("Mus", "Bacteroides", "Arabidopsis")
+    ),
+    path = ott_tsv
+  )
+
+  sop_tsv <- file.path(td, "sop_keys.tsv")
+  # 5 pairs for Mus musculus (low < 200), 0 for Bacteroides caecimuris, 250 for Arabidopsis
+  sop_df <- tidytable::tidytable(
+    structure_inchikey_connectivity_layer = paste0("IK", seq_len(255L)),
+    organism_name = c(
+      rep("Mus musculus", 5L),
+      rep("Arabidopsis thaliana", 250L)
+    )
+  )
+  data.table::fwrite(sop_df, sop_tsv, sep = "\t")
+
+  app <- lgr::AppenderBuffer$new()
+  lgr::lgr$add_appender(app, name = "test_mem_taxa")
+  withr::defer(lgr::lgr$remove_appender("test_mem_taxa"))
+
+  out_tsv <- file.path(td, "taxed.tsv")
+  prepare_taxa(
+    input = feat_tsv,
+    metadata = meta_tsv,
+    org_tax_ott = ott_tsv,
+    output = out_tsv,
+    name_filename = "filename",
+    colname = "organism",
+    sop_library = sop_tsv
+  )
+
+  logs_df <- app$data
+  info_msgs <- logs_df$msg[logs_df$level == 400L]
+  warn_msgs <- logs_df$msg[logs_df$level == 300L]
+  expect_true(any(grepl(
+    "Mus musculus.*5 species pair\\(s\\), 5 genus pair\\(s\\)",
+    info_msgs
+  )))
+  expect_true(any(grepl(
+    "Bacteroides caecimuris.*0 species pair\\(s\\), 0 genus pair\\(s\\)",
+    info_msgs
+  )))
+  expect_true(any(grepl(
+    "Low SOP taxonomy coverage.*1 with 0 species pairs.*0\\.4 at Class",
+    warn_msgs
+  )))
+
+  # High-coverage single taxon (>= 200 pairs) emits info without low-coverage warning
+  app2 <- lgr::AppenderBuffer$new()
+  lgr::lgr$add_appender(app2, name = "test_mem_taxa2")
+  withr::defer(lgr::lgr$remove_appender("test_mem_taxa2"))
+  out_ok <- file.path(td, "taxed_ok.tsv")
+  prepare_taxa(
+    input = feat_tsv,
+    org_tax_ott = ott_tsv,
+    output = out_ok,
+    taxon = "Arabidopsis thaliana",
+    sop_library = sop_tsv
+  )
+  warn_ok <- app2$data$msg[app2$data$level == 300L]
+  expect_false(any(grepl("Low SOP taxonomy coverage", warn_ok)))
+})

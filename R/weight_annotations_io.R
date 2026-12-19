@@ -351,6 +351,33 @@ load_structure_organism_pairs <- function(
     supp_tables[[1L]] <- supp_tables[[1L]][keep_st, ]
   }
 
+  sop_taxonomy_counts <- if (nrow(library_table) > 0L) {
+    if (
+      "organism_taxonomy_09species" %in%
+        names(library_table) &&
+        "organism_taxonomy_08genus" %in% names(library_table)
+    ) {
+      .count_sop_pairs_by_rank(
+        species_vec = library_table$organism_taxonomy_09species,
+        genus_vec = library_table$organism_taxonomy_08genus
+      )
+    } else if (
+      "organism_name" %in%
+        names(library_table) &&
+        nrow(supp_tables[[2L]]) > 0L &&
+        "organism_name" %in% names(supp_tables[[2L]])
+    ) {
+      .count_sop_pairs_by_rank(
+        sop_org_names = library_table$organism_name,
+        ott_table = supp_tables[[2L]]
+      )
+    } else {
+      NULL
+    }
+  } else {
+    NULL
+  }
+
   joined <- tidytable::as_tidytable(library_table)
   joined <- .join_one_supp_table(joined, supp_tables[[1L]])
   supp_tables[[1L]] <- tidytable::tidytable()
@@ -367,7 +394,11 @@ load_structure_organism_pairs <- function(
     joined <- joined[keep_j, ]
   }
   joined <- .join_one_supp_table(joined, supp_tables[[2L]])
-  select_structure_organism_pair_columns(joined)
+  out <- select_structure_organism_pair_columns(joined)
+  if (!is.null(sop_taxonomy_counts)) {
+    attr(out, "sop_taxonomy_counts") <- sop_taxonomy_counts
+  }
+  out
 }
 
 #' Load Edges Table with Neighbor Filtering
@@ -401,6 +432,17 @@ load_edges_table <- function(edges, candidates_neighbors) {
   )
 
   n_before <- nrow(edges_table)
+  if (n_before > 0L) {
+    is_cov <- .is_intensity_covariance_edge(edges_table)
+    if (any(is_cov)) {
+      log_info(
+        "Excluded %d intensity-covariance edge(s) when loading edges table",
+        sum(is_cov)
+      )
+      edges_table <- edges_table[which(!is_cov), , drop = FALSE]
+      n_before <- nrow(edges_table)
+    }
+  }
   if (n_before > 0L && "feature_source" %in% names(edges_table)) {
     # Columns are read as character; rank on the numeric value, not the text
     sim_num <- if ("candidate_score_similarity" %in% names(edges_table)) {
@@ -464,6 +506,8 @@ load_edges_table <- function(edges, candidates_neighbors) {
     tidyselect::any_of(c(
       "feature_source",
       "feature_target",
+      "edge_type",
+      "label",
       "candidate_score_similarity",
       "feature_spectrum_entropy",
       "feature_spectrum_peaks"

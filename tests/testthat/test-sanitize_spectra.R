@@ -410,18 +410,9 @@ test_that(".clean_noise_peak_matrix removes low-intensity values repeated > 5 ti
   expect_equal(nrow(kept), 11L)
 })
 
-test_that(".fast_median_no_na and .compute_dynamic_thresholds match base semantics", {
+test_that(".fast_median_no_na matches base semantics and low-noise cleanup runs", {
   expect_equal(.fast_median_no_na(c(5, 1, 9)), stats::median(c(5, 1, 9)))
   expect_equal(.fast_median_no_na(c(8, 2, 4, 6)), stats::median(c(8, 2, 4, 6)))
-
-  pm_const <- cbind(mz = c(100, 200, 300), intensity = c(50, 50, 50))
-  pm_all_nan <- cbind(mz = c(100, 200), intensity = c(NaN, NaN))
-  pm_mixed <- cbind(mz = c(100, 200, 300, 400), intensity = c(10, NaN, 20, 40))
-  th <- .compute_dynamic_thresholds(list(NULL, pm_const, pm_all_nan, pm_mixed))
-  expect_equal(th[[1L]], 0)
-  expect_equal(th[[2L]], 50)
-  expect_equal(th[[3L]], 0)
-  expect_true(th[[4L]] >= 0)
 
   expect_equal(
     nrow(.strip_nan_peak_rows(cbind(
@@ -462,18 +453,23 @@ test_that("sanitize_spectra drops zero-intensity peaks for any cutoff", {
   }
 })
 
-test_that(".compute_dynamic_thresholds and .strip_nan_peak_rows guard Inf/-Inf peaks", {
+test_that(".strip_nan_peak_rows guards Inf/-Inf peaks and adaptive denoiser handles edge inputs", {
   pm_inf <- cbind(mz = c(100, Inf, 200, 300), intensity = c(10, 20, -Inf, 40))
   stripped <- .strip_nan_peak_rows(pm_inf)
   expect_identical(nrow(stripped), 2L)
   expect_true(all(is.finite(stripped)))
 
-  th_inf <- .compute_dynamic_thresholds(list(
-    pm_inf,
-    cbind(mz = 100, intensity = Inf)
+  res_edge <- .apply_ms2_denoising(
+    list(NULL, matrix(numeric(0L), ncol = 2L), cbind(mz = 100, intensity = 0)),
+    adaptive_noise = TRUE,
+    relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY
+  )
+  expect_identical(res_edge$n_peaks_removed, 0L)
+  expect_null(.estimate_adaptive_noise_mask(
+    seq(50, 100, length.out = 10),
+    rep(10, 10),
+    10
   ))
-  expect_true(all(is.finite(th_inf)))
-  expect_identical(th_inf[[2L]], 0)
 })
 
 test_that(".remove_low_noise_and_normalize and .filter_spectra_min_fragments handle NULL peak matrices", {
@@ -493,4 +489,230 @@ test_that(".remove_low_noise_and_normalize and .filter_spectra_min_fragments han
   sp@backend@peaksData[1L] <- list(NULL)
   filtered <- .filter_spectra_min_fragments(sp, min_fragments = 1L)
   expect_identical(length(filtered), 1L)
+})
+
+test_that("sanitize_spectra enforces relative_intensity cutoff across intensity scales and disables at 0", {
+  sp <- Spectra::Spectra(data.frame(
+    spectrum_id = c("QTOF", "Orbitrap"),
+    msLevel = c(2L, 2L),
+    precursorMz = c(500, 600),
+    mz = I(list(c(100, 150, 200), c(110, 160, 210))),
+    intensity = I(list(c(5, 300, 1000), c(5e5, 2e7, 1e8)))
+  ))
+
+  out_rel <- sanitize_spectra(sp, cutoff = 0, relative_intensity = 0.01)
+  expect_identical(nrow(Spectra::peaksData(out_rel)[[1L]]), 2L)
+  expect_identical(nrow(Spectra::peaksData(out_rel)[[2L]]), 2L)
+
+  out_dis <- sanitize_spectra(sp, cutoff = 0, relative_intensity = 0)
+  expect_identical(nrow(Spectra::peaksData(out_dis)[[1L]]), 3L)
+  expect_identical(nrow(Spectra::peaksData(out_dis)[[2L]]), 3L)
+
+  expect_error(
+    sanitize_spectra(sp, relative_intensity = 1),
+    "relative_intensity",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    sanitize_spectra(sp, relative_intensity = -0.1),
+    "relative_intensity",
+    class = "tima_validation_error"
+  )
+})
+
+test_that("sanitize_spectra detects and optionally masks recurring flat electronic artifacts", {
+  n_spec <- 25L
+  precursors <- seq(150, 870, length.out = n_spec)
+  peaks <- lapply(seq_len(n_spec), function(i) {
+    mz_real <- c(120 + i * 3.1, 180 + i * 2.7)
+    int_real <- c(800, 1200)
+    mz_all <- c(53.14, 154.63, mz_real)
+    int_all <- c(100 + (i %% 3L), 150 - (i %% 4L), int_real)
+    ord <- order(mz_all)
+    cbind(mz = mz_all[ord], intensity = int_all[ord])
+  })
+  # Include a homologous ion only across first 5 close precursors (span < 20 Da)
+  for (i in seq_len(5L)) {
+    precursors[i] <- 500 + i * 0.5
+  }
+  sp <- Spectra::Spectra(data.frame(
+    spectrum_id = paste0("SP", seq_len(n_spec)),
+    msLevel = rep(2L, n_spec),
+    precursorMz = precursors
+  ))
+  sp@backend@peaksData <- peaks
+
+  expect_warning(
+    sp_warn <- sanitize_spectra(
+      sp,
+      cutoff = 0,
+      relative_intensity = 0,
+      mask_recurring_artifacts = FALSE
+    ),
+    class = "tima_recurring_artifact_warning"
+  )
+  art_tbl <- attr(sp_warn, "tima_recurring_artifacts")
+  expect_true(is.data.frame(art_tbl))
+  expect_true(all(c(53.14, 154.63) %in% round(art_tbl$mz, 2)))
+  expect_false(any(art_tbl$masked))
+  expect_true(any(abs(Spectra::mz(sp_warn)[[10L]] - 53.14) < 0.01))
+
+  expect_warning(
+    sp_masked <- sanitize_spectra(
+      sp,
+      cutoff = 0,
+      relative_intensity = 0,
+      mask_recurring_artifacts = TRUE
+    ),
+    class = "tima_recurring_artifact_warning"
+  )
+  art_masked <- attr(sp_masked, "tima_recurring_artifacts")
+  expect_true(all(art_masked$masked))
+  expect_false(any(abs(Spectra::mz(sp_masked)[[10L]] - 53.14) < 0.01))
+  expect_false(any(abs(Spectra::mz(sp_masked)[[10L]] - 154.63) < 0.01))
+
+  # Variable-intensity recurring fragment should NOT be flagged as flat artifact
+  peaks_var <- lapply(seq_len(n_spec), function(i) {
+    cbind(
+      mz = c(105.0, 120 + i * 3.1, 180 + i * 2.7),
+      intensity = c(50 * (i^2), 800, 1200)
+    )
+  })
+  sp_var <- sp
+  sp_var@backend@peaksData <- peaks_var
+  expect_no_warning(
+    sp_var_clean <- sanitize_spectra(
+      sp_var,
+      cutoff = 0,
+      relative_intensity = 0,
+      mask_recurring_artifacts = TRUE
+    )
+  )
+  expect_identical(nrow(attr(sp_var_clean, "tima_recurring_artifacts")), 0L)
+})
+
+test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real peaks", {
+  set.seed(2026)
+
+  # 1. Orbitrap flat FT noise (base 1e8, 400 grass peaks around 1e3)
+  mz_sig <- c(104.107, 125.0, 184.073, 250.2, 478.3, 496.3, 520.3, 544.3, 600.4)
+  int_sig <- c(4e5, 2e5, 1e8, 3e5, 1.5e5, 2.5e5, 8e5, 6e5, 1.8e5)
+  mz_noise <- sort(runif(400L, 50, 800))
+  int_noise <- 10^rnorm(400L, mean = 3.0, sd = 0.2)
+  ord <- order(c(mz_sig, mz_noise))
+  sp_orb_flat <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 850.0,
+    mz = I(list(c(mz_sig, mz_noise)[ord])),
+    intensity = I(list(c(int_sig, int_noise)[ord]))
+  ))
+  out_null <- sanitize_spectra(sp_orb_flat, cutoff = NULL)
+  out_zero <- sanitize_spectra(sp_orb_flat, cutoff = 0.0)
+  expect_identical(Spectra::mz(out_null)[[1L]], Spectra::mz(out_zero)[[1L]])
+  expect_identical(length(Spectra::mz(out_null)[[1L]]), length(mz_sig))
+
+  # 2. Orbitrap m/z^-0.75 decaying FT noise
+  int_decay <- (10^rnorm(400L, mean = 3.6, sd = 0.18)) *
+    (mz_noise / 100)^(-0.75)
+  int_sig_decay <- c(2e6, 1.2e6, 1e8, 8e5, 3e5, 4e5, 9e5, 7e5, 2e5)
+  ord_d <- order(c(mz_sig, mz_noise))
+  sp_decay <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 850.0,
+    mz = I(list(c(mz_sig, mz_noise)[ord_d])),
+    intensity = I(list(c(int_sig_decay, int_decay)[ord_d]))
+  ))
+  out_decay <- sanitize_spectra(sp_decay, cutoff = 0.0)
+  kept_decay <- Spectra::mz(out_decay)[[1L]]
+  expect_true(all(mz_sig %in% kept_decay))
+  expect_lte(length(kept_decay), length(mz_sig) + 5L)
+
+  # 3. Orbitrap low-SNR (base 5e4, 400 grass peaks around 1e3)
+  mz_lo <- c(100.05, 150.08, 220.12, 310.18)
+  int_lo <- c(1.2e4, 5e4, 8e3, 6e3)
+  ord_lo <- order(c(mz_lo, mz_noise))
+  sp_lo <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 450.0,
+    mz = I(list(c(mz_lo, mz_noise)[ord_lo])),
+    intensity = I(list(c(int_lo, int_noise)[ord_lo]))
+  ))
+  out_lo <- sanitize_spectra(sp_lo, cutoff = 0.0)
+  expect_identical(length(Spectra::mz(out_lo)[[1L]]), length(mz_lo))
+
+  # 4. Weak Q-TOF grass (0.1%-1% of base peak)
+  mz_q <- c(70.06, 95.08, 120.08, 165.05, 210.12, 280.15)
+  int_q <- c(500, 1200, 5000, 2500, 800, 400)
+  mz_qg <- sort(runif(300L, 50, 350))
+  int_qg <- 10^rnorm(300L, mean = log10(15), sd = 0.15)
+  ord_q <- order(c(mz_q, mz_qg))
+  sp_q <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 400.0,
+    mz = I(list(c(mz_q, mz_qg)[ord_q])),
+    intensity = I(list(c(int_q, int_qg)[ord_q]))
+  ))
+  out_q <- sanitize_spectra(sp_q, cutoff = 0.0)
+  expect_identical(length(Spectra::mz(out_q)[[1L]]), length(mz_q))
+
+  # 5. Quantized TOF grass (constant baseline)
+  mz_t <- seq(80, 290, by = 30)
+  int_t <- c(50, 100, 500, 200, 80, 150, 300, 60)
+  mz_tg <- seq(50.5, 348.5, length.out = 150L)
+  int_tg <- rep(10, 150L)
+  ord_t <- order(c(mz_t, mz_tg))
+  sp_t <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 400.0,
+    mz = I(list(c(mz_t, mz_tg)[ord_t])),
+    intensity = I(list(c(int_t, int_tg)[ord_t]))
+  ))
+  out_t <- sanitize_spectra(sp_t, cutoff = 0.0)
+  expect_identical(length(Spectra::mz(out_t)[[1L]]), length(mz_t))
+
+  # 6. Clean 60-peak flavonoid retains all peaks (no false clipping)
+  mz_flav <- seq(60, 414, by = 6)
+  int_flav <- 10^seq(log10(2e2), log10(1e6), length.out = 60L)
+  sp_flav <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 500.0,
+    mz = I(list(mz_flav)),
+    intensity = I(list(int_flav))
+  ))
+  out_flav <- sanitize_spectra(sp_flav, cutoff = 0.0)
+  expect_identical(length(Spectra::mz(out_flav)[[1L]]), 60L)
+
+  # 7. Bimodal grass + local +/-50 Da density cap protects >= 1% major peaks
+  mz_cap <- c(100, 150, 200, seq(110, 190, length.out = 60L))
+  int_cap <- c(1e5, 5e4, 2e4, seq(100, 900, length.out = 60L))
+  cap_keep <- .apply_minor_window_density_cap(mz_cap, int_cap, max_int = 1e5)
+  expect_true(all(cap_keep[1:3]))
+  expect_lt(sum(cap_keep), length(mz_cap))
+
+  # 8. Opt-out adaptive_noise = FALSE preserves grass when relative_intensity = 0
+  #    (a few random grass peaks may fall inside the 0.05 Da FT-artifact window)
+  out_off <- sanitize_spectra(
+    sp_orb_flat,
+    cutoff = 0.0,
+    relative_intensity = 0,
+    adaptive_noise = FALSE
+  )
+  expect_gt(length(Spectra::mz(out_off)[[1L]]), 350L)
+
+  # 9. Default relative_intensity = 0.0001 drops peaks < 0.01% of base peak even with adaptive_noise = FALSE
+  sp_floor <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 500.0,
+    mz = I(list(c(100, 150, 200, 250))),
+    intensity = I(list(c(0.5, 5, 50, 1e4)))
+  ))
+  out_floor <- sanitize_spectra(sp_floor, cutoff = 0.0, adaptive_noise = FALSE)
+  expect_identical(Spectra::mz(out_floor)[[1L]], c(150, 200, 250))
+
+  # 10. Invalid adaptive_noise errors loudly
+  expect_error(
+    sanitize_spectra(sp_floor, adaptive_noise = "yes"),
+    "adaptive_noise",
+    class = "tima_validation_error"
+  )
 })

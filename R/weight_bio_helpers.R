@@ -778,3 +778,41 @@
   )
   annot_table_wei_bio
 }
+
+#' @noRd
+.log_weight_bio_sop_coverage <- function(
+  annotation_table_taxed,
+  structure_organism_pairs_table,
+  low_coverage_min = DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS
+) {
+  counts <- attr(structure_organism_pairs_table, "sop_taxonomy_counts")
+  if (is.null(counts)) {
+    sp_v <- if (
+      is.data.frame(structure_organism_pairs_table) &&
+        "organism_taxonomy_09species" %in%
+          names(structure_organism_pairs_table)
+    ) {
+      structure_organism_pairs_table$organism_taxonomy_09species
+    } else {
+      NULL
+    }
+    ge_v <- if (
+      is.data.frame(structure_organism_pairs_table) &&
+        "organism_taxonomy_08genus" %in%
+          names(structure_organism_pairs_table)
+    ) {
+      structure_organism_pairs_table$organism_taxonomy_08genus
+    } else {
+      NULL
+    }
+    counts <- .count_sop_pairs_by_rank(species_vec = sp_v, genus_vec = ge_v)
+  }
+
+  .summarize_sop_taxon_coverage(
+    sample_taxa_df = annotation_table_taxed,
+    species_counts = counts$species,
+    genus_counts = counts$genus,
+    low_coverage_min = low_coverage_min,
+    stage = "weight_bio"
+  )
+}

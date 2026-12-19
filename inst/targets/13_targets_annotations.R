@@ -110,6 +110,11 @@ targets_section_annotations <- function() {
             ppm = par_ann_spe$ms$tolerances$mass$ppm$ms2,
             dalton = par_ann_spe$ms$tolerances$mass$dalton$ms2,
             cutoff = par_ann_spe$ms$thresholds$ms2$intensity,
+            min_fragments = par_ann_spe$ms$thresholds$ms2$min_fragments,
+            relative_intensity = par_ann_spe$ms$thresholds$ms2$relative_intensity,
+            adaptive_noise = par_ann_spe$ms$thresholds$ms2$adaptive_noise,
+            artifact_min_prevalence = par_ann_spe$ms$thresholds$ms2$artifact_min_prevalence,
+            mask_recurring_artifacts = par_ann_spe$ms$thresholds$ms2$mask_recurring_artifacts,
             approx = par_ann_spe$annotations$ms2approx
           ),
           list(

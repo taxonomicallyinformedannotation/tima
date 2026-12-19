@@ -126,7 +126,7 @@ DEFAULT_HE_SCORE_BIO_MIN <- 0.8
 
 #' Default minimum initial (pseudo) score threshold for high-evidence filter
 #' @keywords internal
-DEFAULT_HE_SCORE_INITIAL_MIN <- 0.9
+DEFAULT_HE_SCORE_INITIAL_MIN <- 0.7
 
 #' Default minimum final (weighted chemical) score threshold for high-evidence
 #'     filter
@@ -142,14 +142,71 @@ DEFAULT_HE_SCORE_SIRIUS_MIN <- 0.4
 #' @keywords internal
 DEFAULT_HE_SCORE_SPECTRAL_MIN <- 0.4
 
+#' Default minimum directional (forward or reverse) spectral similarity score
+#'     for analytical MS2 qualification in high-evidence filter
+#' @keywords internal
+DEFAULT_HE_SCORE_DIRECTIONAL_MIN <- 0.8
+
 #' Default minimum number of matched peaks for high-evidence filter
 #' @keywords internal
 DEFAULT_HE_SCORE_MIN_PEAKS <- 2L
 
+#' Default minimum normalized query spectral entropy for high-evidence filter
+#' @keywords internal
+DEFAULT_HE_SPECTRAL_ENTROPY_MIN <- 0.1
+
 #' Default maximum allowed retention time error (minutes) for high-evidence
 #'     filter
 #' @keywords internal
-DEFAULT_HE_MAX_RT_ERROR_MIN <- 0.15
+DEFAULT_HE_MAX_RT_ERROR_MIN <- 0.5
+
+#' Default flag controlling whether MS1-only hits without MS2 or SIRIUS
+#'     evidence may pass the high-evidence filter via biological prior alone
+#' @keywords internal
+DEFAULT_HE_ALLOW_MS1_ONLY <- FALSE
+
+#' Default flag controlling opt-in median MS2 RT offset correction in
+#'     high-evidence filtering
+#' @keywords internal
+DEFAULT_HE_RT_OFFSET_CORRECTION <- FALSE
+
+#' Default relative base-peak intensity cutoff for MS2 spectrum sanitization
+#' @keywords internal
+DEFAULT_MS2_RELATIVE_INTENSITY <- 0.0001
+
+#' Default flag enabling adaptive m/z-aware MS2 noise-floor denoising during
+#'     sanitization
+#' @keywords internal
+DEFAULT_MS2_ADAPTIVE_NOISE <- TRUE
+
+#' Default minimum precursor prevalence threshold for flagging recurring
+#'     electronic-artifact MS2 peaks
+#' @keywords internal
+DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE <- 0.25
+
+#' Default minimum spectrum corpus size before checking recurring MS2 artifacts
+#' @keywords internal
+DEFAULT_MS2_ARTIFACT_MIN_SPECTRA <- 20L
+
+#' Default maximum relative MAD of raw intensity for flagging recurring
+#'     flat-intensity MS2 artifacts
+#' @keywords internal
+DEFAULT_MS2_ARTIFACT_MAX_REL_MAD <- 0.5
+
+#' Default minimum precursor m/z span (Da) across spectra sharing a candidate
+#'     recurring artifact ion
+#' @keywords internal
+DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN <- 20
+
+#' Default flag controlling whether flagged recurring MS2 artifact peaks are
+#'     removed during sanitization
+#' @keywords internal
+DEFAULT_MS2_MASK_RECURRING_ARTIFACTS <- FALSE
+
+#' Default minimum species/genus SOP pair count below which TIMA emits a low
+#'     taxonomic coverage warning
+#' @keywords internal
+DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS <- 200L
 
 
 #' InChI stereochemistry layer pattern indicating no stereochemistry

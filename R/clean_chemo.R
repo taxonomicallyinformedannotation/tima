@@ -77,6 +77,8 @@
 #'   summarization.
 #' @param enforce_cluster_consensus Logical, apply cluster-consensus promotion
 #'   before candidate sampling and percentile filtering. Default TRUE.
+#' @param high_evidence_thresholds Optional named list of thresholds forwarded
+#'   to [filter_high_evidence_only()]. Default NULL uses package defaults.
 #'
 #' @return Named list with three data frames:
 #'   \describe{
@@ -131,7 +133,8 @@ clean_chemo <- function(
   score_chemical_npc_class = 0.75,
   max_per_score = 7L,
   xrefs_table = NULL,
-  enforce_cluster_consensus = TRUE
+  enforce_cluster_consensus = TRUE,
+  high_evidence_thresholds = NULL
 ) {
   ctx <- log_operation(
     "clean_chemo",
@@ -249,10 +252,14 @@ clean_chemo <- function(
   }
   rm(candidate_tables)
 
+  he_args <- .resolve_high_evidence_thresholds(high_evidence_thresholds)
+
   # The filtered tier (and the mini tier built from it) is always restricted
   # to high-evidence candidates; `high_evidence` only governs the full tier
-  df_filtered <- df_percentile |>
-    filter_high_evidence_only(context = "filtered") |>
+  df_filtered <- do.call(
+    filter_high_evidence_only,
+    c(list(df = df_percentile, context = "filtered"), he_args)
+  ) |>
     .slice_top_n_by_feature(n_keep = candidates_final)
 
   df_filtered <- retain_promoted_rank1_in_filtered(
@@ -311,8 +318,10 @@ clean_chemo <- function(
 
   # Tier 3: FULL - Optionally apply high-evidence filter
   df_full <- if (high_evidence) {
-    df_ranked |>
-      filter_high_evidence_only(context = "full")
+    do.call(
+      filter_high_evidence_only,
+      c(list(df = df_ranked, context = "full"), he_args)
+    )
   } else {
     df_ranked
   }

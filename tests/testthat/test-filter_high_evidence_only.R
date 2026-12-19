@@ -90,27 +90,36 @@ test_that("filter_high_evidence_only applies confidence and similarity with OR l
     candidate_score_similarity_reverse = c(0.8, 0.95, 0.6, NA_real_, NA_real_)
   )
   # With confidence >= 0.9 and similarity >= 0.75 (OR logic):
-  # F1: conf=0.95 ✓ OR sim=0.8 ✓ → PASS (both pass)
+  # F1: conf=0.95 ✓ OR sim=0.8 ✓ → PASS
   # F2: conf=0.7 ✗ OR sim=0.95 ✓ → PASS (spectral passes, uses OR)
   # F3: conf=0.99 ✓ OR sim=0.6 ✗ → PASS (SIRIUS passes, uses OR)
-  # F4: conf=NA ✓, sim=NA ✓ → PASS (both NA allowed)
-  # F5: conf=0.95 ✓, sim=NA ✓ → PASS (SIRIUS passes, spectral NA allowed)
+  # F4: MS1-only (conf=NA, sim=NA) → BLOCKED by default, PASS with allow_ms1_only=TRUE
+  # F5: conf=0.94 ✓, sim=NA ✓ → PASS (SIRIUS passes, spectral NA allowed)
   res <- filter_high_evidence_only(
     df,
     confidence_sirius_min = 0.9,
     similarity_spectral_min = 0.75
   )
-  expect_equal(nrow(res), 5L)
-  expect_setequal(res$feature_id, c("F1", "F2", "F3", "F4", "F5"))
+  expect_equal(nrow(res), 4L)
+  expect_setequal(res$feature_id, c("F1", "F2", "F3", "F5"))
+
+  res_ms1 <- filter_high_evidence_only(
+    df,
+    confidence_sirius_min = 0.9,
+    similarity_spectral_min = 0.75,
+    allow_ms1_only = TRUE
+  )
+  expect_equal(nrow(res_ms1), 5L)
+  expect_setequal(res_ms1$feature_id, c("F1", "F2", "F3", "F4", "F5"))
 })
 
-test_that("filter_high_evidence_only allows NA SIRIUS confidence when threshold set", {
+test_that("filter_high_evidence_only allows NA SIRIUS confidence on MS2 and handles MS1-only", {
   df <- tidytable::tidytable(
-    feature_id = c("F1", "F2", "F3"),
-    score_biological = c(0.2, 0.2, 0.2),
-    score_weighted_chemo = c(0.9, 0.9, 0.9),
-    candidate_score_pseudo_initial = c(0.95, 0.5, NA_real_),
-    candidate_score_sirius_confidence = c(0.95, 0.5, NA_real_)
+    feature_id = c("F1", "F2", "F3_ms2", "F4_ms1"),
+    score_biological = c(0.2, 0.2, 0.2, 0.9),
+    score_weighted_chemo = c(0.9, 0.9, 0.9, 0.9),
+    candidate_score_pseudo_initial = c(0.95, 0.5, 0.95, NA_real_),
+    candidate_score_sirius_confidence = c(0.95, 0.5, NA_real_, NA_real_)
   )
 
   res <- filter_high_evidence_only(
@@ -122,16 +131,27 @@ test_that("filter_high_evidence_only allows NA SIRIUS confidence when threshold 
 
   # F1: confidence ✓ → PASS
   # F2: confidence ✗ → FAIL
-  # F3: NA ✓ → PASS (NA allowed)
-  expect_setequal(res$feature_id, c("F1", "F3"))
+  # F3_ms2: MS2 + NA SIRIUS ✓ → PASS
+  # F4_ms1: MS1-only blocked by default → FAIL
+  expect_setequal(res$feature_id, c("F1", "F3_ms2"))
+
+  res_ms1 <- filter_high_evidence_only(
+    df,
+    confidence_sirius_min = 0.8,
+    similarity_spectral_min = NULL,
+    matched_peaks_min = NULL,
+    allow_ms1_only = TRUE
+  )
+  expect_setequal(res_ms1$feature_id, c("F1", "F3_ms2", "F4_ms1"))
 })
 
-test_that("filter_high_evidence_only allows NA spectral similarity when threshold set", {
+test_that("filter_high_evidence_only allows NA spectral similarity on SIRIUS hits and blocks MS1-only by default", {
   df <- tidytable::tidytable(
-    feature_id = c("F1", "F2", "F3"),
-    score_biological = c(0.2, 0.2, 0.2),
-    score_weighted_chemo = c(0.9, 0.9, 0.9),
-    candidate_score_pseudo_initial = c(0.85, 0.4, NA_real_)
+    feature_id = c("F1", "F2", "F3_sir", "F4_ms1"),
+    score_biological = c(0.2, 0.2, 0.2, 0.9),
+    score_weighted_chemo = c(0.9, 0.9, 0.9, 0.9),
+    candidate_score_pseudo_initial = c(0.85, 0.4, NA_real_, NA_real_),
+    candidate_score_sirius_confidence = c(0.5, 0.5, 0.85, NA_real_)
   )
 
   res <- filter_high_evidence_only(
@@ -143,8 +163,18 @@ test_that("filter_high_evidence_only allows NA spectral similarity when threshol
 
   # F1: similarity ✓ → PASS
   # F2: similarity ✗ → FAIL
-  # F3: NA ✓ → PASS (NA allowed)
-  expect_setequal(res$feature_id, c("F1", "F3"))
+  # F3_sir: SIRIUS + NA spectral ✓ → PASS
+  # F4_ms1: MS1-only blocked by default → FAIL
+  expect_setequal(res$feature_id, c("F1", "F3_sir"))
+
+  res_ms1 <- filter_high_evidence_only(
+    df,
+    similarity_spectral_min = 0.7,
+    confidence_sirius_min = NULL,
+    matched_peaks_min = NULL,
+    allow_ms1_only = TRUE
+  )
+  expect_setequal(res_ms1$feature_id, c("F1", "F3_sir", "F4_ms1"))
 })
 
 test_that("filter_high_evidence_only filters out spectral similarity = 0", {
@@ -162,10 +192,18 @@ test_that("filter_high_evidence_only filters out spectral similarity = 0", {
   )
 
   # Spec0: similarity=0 ✗ (always filtered) → FAIL
-  # SpecNA: similarity=NA ✓ → PASS
+  # SpecNA: MS1-only blocked unless opted in → FAIL
   # SpecValid: similarity=0.85 ✓ → PASS
-  expect_setequal(result$feature_id, c("SpecNA", "SpecValid"))
+  expect_setequal(result$feature_id, c("SpecValid"))
   expect_false("Spec0" %in% result$feature_id)
+
+  result_ms1 <- filter_high_evidence_only(
+    df,
+    similarity_spectral_min = 0.5,
+    allow_ms1_only = TRUE
+  )
+  expect_setequal(result_ms1$feature_id, c("SpecNA", "SpecValid"))
+  expect_false("Spec0" %in% result_ms1$feature_id)
 })
 
 test_that("filter_high_evidence_only SIRIUS OR spectral both fail", {
@@ -192,9 +230,7 @@ test_that("filter_high_evidence_only SIRIUS OR spectral both fail", {
 
 ## MS1-only hits handling ----
 
-test_that("filter_high_evidence_only retains MS1-only hits with NA initial score", {
-  # MS1-only candidates have candidate_score_pseudo_initial = NA (not 0, which means invalid)
-  # They should be kept if they pass biological or final score thresholds
+test_that("filter_high_evidence_only blocks MS1-only by default and allows opt-in", {
   df <- tidytable::tidytable(
     feature_id = c("MS1_bio", "MS1_final", "MS1_none", "MS2"),
     score_biological = c(0.9, 0.1, 0.1, 0.1),
@@ -202,23 +238,35 @@ test_that("filter_high_evidence_only retains MS1-only hits with NA initial score
     score_weighted_chemo = c(0.1, 0.8, 0.1, 0.1)
   )
 
-  result <- filter_high_evidence_only(
+  res_default <- filter_high_evidence_only(
     df,
     score_bio_min = 0.85,
     score_ini_min = 0.95,
     score_final_min = 0.75
   )
+  expect_identical(res_default$feature_id, "MS2")
+  expect_identical(res_default$candidate_high_evidence_tier, "ms2_analytical")
+  att <- attr(res_default, "high_evidence_attrition")
+  expect_identical(att$n_failed_ms1_only_blocked, 3L)
+  expect_identical(att$n_failed_ms1_only_high_bio, 2L)
 
-  # MS1_bio: ini=NA (MS1-only), bio=0.9 ✓ → PASS
-  # MS1_final: ini=NA (MS1-only), final=0.8 ✓ → PASS
-  # MS1_none: ini=NA (MS1-only), no other score passes → FAIL
-  # MS2: ini=0.98 ✓ → PASS
-  expect_setequal(result$feature_id, c("MS1_bio", "MS1_final", "MS2"))
-  expect_false("MS1_none" %in% result$feature_id)
+  res_optin <- filter_high_evidence_only(
+    df,
+    score_bio_min = 0.85,
+    score_ini_min = 0.95,
+    score_final_min = 0.75,
+    allow_ms1_only = TRUE
+  )
+  expect_setequal(res_optin$feature_id, c("MS1_bio", "MS1_final", "MS2"))
+  expect_false("MS1_none" %in% res_optin$feature_id)
+  expect_identical(
+    res_optin$candidate_high_evidence_tier[res_optin$feature_id == "MS1_bio"],
+    "ms1_only"
+  )
 })
 
 test_that("filter_high_evidence_only removes candidates with initial score = 0 (invalid)", {
-  # Score = 0 is considered invalid/missing data and should be filtered out
+  # Score = 0 is considered invalid/missing data and is always filtered out
   df <- tidytable::tidytable(
     feature_id = c("Score0_invalid", "Score0_lowbio", "ScoreNA_MS1"),
     score_biological = c(0.9, 0.5, 0.9),
@@ -226,7 +274,7 @@ test_that("filter_high_evidence_only removes candidates with initial score = 0 (
     score_weighted_chemo = c(0.1, 0.1, 0.1)
   )
 
-  result <- filter_high_evidence_only(
+  res_default <- filter_high_evidence_only(
     df,
     score_bio_min = 0.85,
     score_ini_min = 0.95,
@@ -235,12 +283,21 @@ test_that("filter_high_evidence_only removes candidates with initial score = 0 (
     similarity_spectral_min = NULL,
     matched_peaks_min = NULL
   )
+  expect_equal(nrow(res_default), 0L)
 
-  # Score0_invalid: ini=0 (invalid, filtered), bio=0.9 ✓ → PASS (bio still satisfies)
-  # Score0_lowbio: ini=0 (invalid, filtered), bio=0.5 ✗ → FAIL
-  # ScoreNA_MS1: ini=NA (MS1-only), bio=0.9 ✓ → PASS
-  expect_setequal(result$feature_id, c("Score0_invalid", "ScoreNA_MS1"))
-  expect_false("Score0_lowbio" %in% result$feature_id)
+  res_ms1 <- filter_high_evidence_only(
+    df,
+    score_bio_min = 0.85,
+    score_ini_min = 0.95,
+    score_final_min = 0.75,
+    confidence_sirius_min = NULL,
+    similarity_spectral_min = NULL,
+    matched_peaks_min = NULL,
+    allow_ms1_only = TRUE
+  )
+  expect_identical(res_ms1$feature_id, "ScoreNA_MS1")
+  expect_false("Score0_invalid" %in% res_ms1$feature_id)
+  expect_false("Score0_lowbio" %in% res_ms1$feature_id)
 })
 
 test_that("filter_high_evidence_only: MS1-only hits fail when no score passes", {
@@ -541,11 +598,25 @@ test_that("filter_high_evidence_only with all optional filters combined (OR logi
   # F1: conf=0.95 ✓ OR sim=0.8 ✓, peaks=12 ✓ → PASS
   # F2: conf=0.5 ✗ OR sim=0.95 ✓, peaks=15 ✓ → PASS (spectral passes)
   # F3: conf=0.99 ✓ OR sim=0.6 ✗, peaks=15 ✓ → PASS (SIRIUS passes)
-  # F4: conf=0.99 ✓ OR sim=0.85 ✓, peaks=8 ✗ → FAIL (peaks below threshold)
-  # F5: conf=NA ✓, sim=NA ✓, peaks=12 ✓ → PASS (both NA allowed)
-  # F6: conf=0.5 ✗ OR sim=0.6 ✗ → FAIL (both below threshold)
-  expect_setequal(res$feature_id, c("F1", "F2", "F3", "F5"))
-  expect_equal(nrow(res), 4L)
+  # F4: conf=0.99 OR sim=0.85, peaks=8 -> FAIL (peaks below threshold)
+  # F5: conf=NA, sim=NA -> FAIL under default allow_ms1_only = FALSE
+  # F6: conf=0.5 OR sim=0.6 -> FAIL (both below threshold)
+  expect_setequal(res$feature_id, c("F1", "F2", "F3"))
+  expect_equal(nrow(res), 3L)
+
+  res_ms1 <- filter_high_evidence_only(
+    df,
+    confidence_sirius_min = 0.9,
+    similarity_spectral_min = 0.75,
+    matched_peaks_min = 10,
+    allow_ms1_only = TRUE
+  )
+  expect_setequal(res_ms1$feature_id, c("F1", "F2", "F3", "F5"))
+  expect_equal(nrow(res_ms1), 4L)
+  expect_identical(
+    res_ms1$candidate_high_evidence_tier[res_ms1$feature_id == "F5"],
+    "ms1_only"
+  )
 })
 
 test_that("filter_high_evidence_only retains promoted MS1 candidates only when anchor passes", {
@@ -617,4 +688,195 @@ test_that("filter_high_evidence_only retains promoted MS1 candidates only when a
     context = "test"
   )
   expect_setequal(res_ab$feature_id, c("ANCHOR_PASS", "CHILD_PROM"))
+})
+
+test_that("filter_high_evidence_only qualifies analytical MS2 hits in taxonomy dead-zone", {
+  df <- tidytable::tidytable(
+    feature_id = c("ANA_INI", "ANA_DIR", "FAIL_PEAKS", "FAIL_ENTROPY"),
+    score_biological = c(0.4, 0.4, 0.4, 0.4),
+    score_chemical = c(1.0, 1.0, 1.0, 1.0),
+    score_weighted_chemo = c(0.68, 0.56, 0.68, 0.68),
+    candidate_score_pseudo_initial = c(0.72, 0.50, 0.72, 0.72),
+    candidate_score_similarity = c(0.72, 0.50, 0.72, 0.72),
+    candidate_score_similarity_forward = c(0.72, 0.85, 0.72, 0.72),
+    candidate_score_similarity_reverse = c(0.70, 0.50, 0.70, 0.70),
+    candidate_count_similarity_peaks_matched = c(2L, 4L, 1L, 3L),
+    feature_spectrum_entropy = c(0.35, 0.35, 0.35, 0.02)
+  )
+
+  res <- filter_high_evidence_only(df)
+  expect_setequal(res$feature_id, c("ANA_INI", "ANA_DIR"))
+  expect_true(all(res$candidate_high_evidence_tier == "ms2_analytical"))
+})
+
+test_that("filter_high_evidence_only handles RT tolerance and opt-in median RT offset correction", {
+  df_modest <- tidytable::tidytable(
+    feature_id = "RT_MODEST",
+    score_biological = 1.0,
+    score_weighted_chemo = 0.95,
+    candidate_score_pseudo_initial = 0.94,
+    candidate_score_similarity = 0.94,
+    candidate_count_similarity_peaks_matched = 5L,
+    feature_spectrum_entropy = 0.6,
+    candidate_structure_error_rt = -0.157
+  )
+  res_modest <- filter_high_evidence_only(df_modest)
+  expect_identical(res_modest$feature_id, "RT_MODEST")
+
+  df_offset <- tidytable::tidytable(
+    feature_id = paste0("RT_", seq_len(6L)),
+    score_biological = rep(1.0, 6L),
+    score_weighted_chemo = rep(0.95, 6L),
+    candidate_score_pseudo_initial = rep(0.92, 6L),
+    candidate_score_similarity = rep(0.92, 6L),
+    candidate_count_similarity_peaks_matched = rep(6L, 6L),
+    feature_spectrum_entropy = rep(0.5, 6L),
+    candidate_structure_error_rt = c(-0.60, -0.58, -0.62, -0.59, -0.61, -0.60)
+  )
+
+  res_uncorrected <- filter_high_evidence_only(df_offset)
+  expect_equal(nrow(res_uncorrected), 0L)
+  att_uncorr <- attr(res_uncorrected, "high_evidence_attrition")
+  expect_equal(att_uncorr$median_ms2_rt_offset_min, -0.60, tolerance = 0.01)
+  expect_identical(att_uncorr$n_failed_rt_only, 6L)
+  expect_false(att_uncorr$rt_offset_correction_applied)
+
+  res_corrected <- filter_high_evidence_only(
+    df_offset,
+    rt_offset_correction = TRUE
+  )
+  expect_equal(nrow(res_corrected), 6L)
+  att_corr <- attr(res_corrected, "high_evidence_attrition")
+  expect_true(att_corr$rt_offset_correction_applied)
+  expect_identical(att_corr$n_failed_rt_only, 0L)
+})
+
+test_that("filter_high_evidence_only reports accurate per-gate attrition without double-counting zero similarity", {
+  df <- tidytable::tidytable(
+    feature_id = c(
+      "R_CORR",
+      "R_ANA",
+      "R_MS1_HIBIO",
+      "R_ZERO_SIM",
+      "R_LOW_PEAKS",
+      "R_LOW_ENT",
+      "R_RT_ONLY"
+    ),
+    score_biological = c(0.9, 0.4, 0.95, 0.95, 0.4, 0.4, 0.4),
+    score_weighted_chemo = c(0.90, 0.68, 0.85, 0.85, 0.70, 0.70, 0.70),
+    candidate_score_pseudo_initial = c(
+      0.85,
+      0.75,
+      NA_real_,
+      0.0,
+      0.80,
+      0.80,
+      0.80
+    ),
+    candidate_score_similarity = c(
+      0.85,
+      0.75,
+      NA_real_,
+      0.0,
+      0.80,
+      0.80,
+      0.80
+    ),
+    candidate_count_similarity_peaks_matched = c(
+      4L,
+      3L,
+      NA_integer_,
+      3L,
+      1L,
+      3L,
+      3L
+    ),
+    feature_spectrum_entropy = c(0.5, 0.4, NA_real_, 0.4, 0.4, 0.02, 0.4),
+    candidate_structure_error_rt = c(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.85)
+  )
+
+  res <- filter_high_evidence_only(df)
+  expect_setequal(res$feature_id, c("R_CORR", "R_ANA"))
+
+  att <- attr(res, "high_evidence_attrition")
+  expect_identical(att$n_input, 7L)
+  expect_identical(att$n_retained, 2L)
+  expect_identical(att$n_removed, 5L)
+  expect_identical(att$n_tier_ms2_corroborated, 1L)
+  expect_identical(att$n_tier_ms2_analytical, 1L)
+  expect_identical(att$n_tier_ms1_only, 0L)
+  expect_identical(att$n_failed_ms1_only_blocked, 1L)
+  expect_identical(att$n_failed_ms1_only_high_bio, 1L)
+  expect_identical(att$n_failed_zero_similarity, 1L)
+  expect_identical(att$n_failed_matched_peaks, 1L)
+  expect_identical(att$n_failed_spectral_entropy, 1L)
+  expect_identical(att$n_failed_rt_only, 1L)
+})
+
+test_that(".resolve_high_evidence_thresholds preserves explicit NULL and clean_chemo propagates high_evidence_thresholds", {
+  resolved <- .resolve_high_evidence_thresholds(list(
+    spectral_entropy = NULL,
+    matched_peaks = NULL,
+    initial = 0.65
+  ))
+  expect_null(resolved$spectral_entropy_min)
+  expect_null(resolved$matched_peaks_min)
+  expect_equal(resolved$score_ini_min, 0.65)
+  expect_equal(resolved$score_bio_min, DEFAULT_HE_SCORE_BIO_MIN)
+
+  fixture <- make_clean_chemo_fixture(
+    n_features = 2L,
+    n_candidates = 1L,
+    with_ms2 = FALSE,
+    with_taxonomy = FALSE
+  )
+  ann <- fixture$annot_table_wei_chemo |>
+    tidytable::mutate(
+      score_biological = c(0.4, 0.4),
+      score_chemical = c(1.0, 1.0),
+      score_weighted_chemo = c(0.68, 0.68),
+      candidate_score_pseudo_initial = c(0.72, 0.72),
+      candidate_score_similarity = c(0.72, 0.72),
+      candidate_count_similarity_peaks_matched = c(3L, 3L),
+      feature_spectrum_entropy = c(0.02, 0.50),
+      candidate_structure_error_rt = c(0.05, 0.05)
+    )
+
+  res_strict <- clean_chemo(
+    annot_table_wei_chemo = ann,
+    components_table = fixture$components_table,
+    features_table = fixture$features_table,
+    structure_organism_pairs_table = fixture$structure_organism_pairs_table,
+    candidates_final = 5L,
+    best_percentile = 0.0,
+    minimal_ms1_bio = 0.1,
+    minimal_ms1_chemo = 0.1,
+    minimal_ms1_condition = "OR",
+    compounds_names = FALSE,
+    high_evidence = TRUE,
+    high_evidence_thresholds = list(spectral_entropy = 0.1),
+    remove_ties = FALSE,
+    summarize = FALSE
+  )
+  expect_identical(res_strict$filtered$feature_id, ann$feature_id[2L])
+  expect_identical(res_strict$full$feature_id, ann$feature_id[2L])
+
+  res_relaxed <- clean_chemo(
+    annot_table_wei_chemo = ann,
+    components_table = fixture$components_table,
+    features_table = fixture$features_table,
+    structure_organism_pairs_table = fixture$structure_organism_pairs_table,
+    candidates_final = 5L,
+    best_percentile = 0.0,
+    minimal_ms1_bio = 0.1,
+    minimal_ms1_chemo = 0.1,
+    minimal_ms1_condition = "OR",
+    compounds_names = FALSE,
+    high_evidence = TRUE,
+    high_evidence_thresholds = list(spectral_entropy = NULL),
+    remove_ties = FALSE,
+    summarize = FALSE
+  )
+  expect_setequal(res_relaxed$filtered$feature_id, ann$feature_id)
+  expect_setequal(res_relaxed$full$feature_id, ann$feature_id)
 })

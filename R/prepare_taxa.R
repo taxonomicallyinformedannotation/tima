@@ -41,6 +41,8 @@
 #'     (e.g., "Homo sapiens"). If provided, overrides metadata-based assignment.
 #' @param min_rel_intensity [numeric] Minimum relative intensity fraction
 #'     (default 0.01) to retain an organism attribution in aligned samples.
+#' @param sop_library [character] Optional path to merged SOP key library used
+#'     to log species/genus SOP coverage diagnostics (default: `NULL`).
 #'
 #' @return Character string path to the prepared taxa file
 #'
@@ -79,7 +81,8 @@ prepare_taxa <- function(
   org_tax_ott = NULL,
   output = NULL,
   taxon = NULL,
-  min_rel_intensity = 0.01
+  min_rel_intensity = 0.01,
+  sop_library = NULL
 ) {
   step_params <- .resolve_step_defaults(
     step = "prepare_taxa",
@@ -137,11 +140,30 @@ prepare_taxa <- function(
   colname <- inputs$colname
   rm(inputs)
 
-  biological_metadata <- .prepare_taxa_resolve_ott(
+  want_cov <- !is.null(sop_library) &&
+    is.character(sop_library) &&
+    length(sop_library) == 1L &&
+    !is.na(sop_library) &&
+    nzchar(sop_library) &&
+    file.exists(sop_library)
+  ott_res <- .prepare_taxa_resolve_ott(
     metadata_table = metadata_table,
     colname = colname,
-    org_tax_ott = org_tax_ott
+    org_tax_ott = org_tax_ott,
+    return_ott_lookup = want_cov
   )
+  if (isTRUE(want_cov)) {
+    biological_metadata <- ott_res$biological_metadata
+    .prepare_taxa_log_sop_coverage(
+      biological_metadata = biological_metadata,
+      ott_lookup = ott_res$ott_lookup,
+      sop_library = sop_library
+    )
+    rm(ott_res)
+  } else {
+    biological_metadata <- ott_res
+    rm(ott_res)
+  }
 
   if (
     is.null(taxon) &&

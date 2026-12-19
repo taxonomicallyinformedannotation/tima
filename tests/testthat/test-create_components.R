@@ -692,3 +692,51 @@ test_that("build_components_from_edges preserves caller .Random.seed", {
   build_components_from_edges(edges, seed = 42L)
   expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
 })
+
+test_that("create_components and build_components_from_edges exclude intensity-covariance edges", {
+  edges_df <- data.frame(
+    feature_source = c("A1", "B1", "A1", "A1", "A2", "B2"),
+    feature_target = c("A2", "B2", "B1", "B2", "B1", "B2"),
+    edge_type = c(
+      "spectral",
+      "ms1_structural",
+      "intensity_covariance",
+      "intensity_covariance",
+      "intensity_covariance",
+      "self"
+    ),
+    candidate_score_similarity = c(
+      0.9,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_,
+      NA_real_
+    ),
+    stringsAsFactors = FALSE
+  )
+
+  res_mem <- build_components_from_edges(edges_df)
+  comp_mem <- res_mem$components_table
+  c_a1 <- comp_mem$componentindex[comp_mem$`cluster index` == "A1"]
+  c_a2 <- comp_mem$componentindex[comp_mem$`cluster index` == "A2"]
+  c_b1 <- comp_mem$componentindex[comp_mem$`cluster index` == "B1"]
+  c_b2 <- comp_mem$componentindex[comp_mem$`cluster index` == "B2"]
+  expect_identical(c_a1, c_a2)
+  expect_identical(c_b1, c_b2)
+  expect_false(identical(c_a1, c_b1))
+
+  edge_file <- withr::local_tempfile(fileext = ".tsv")
+  comp_file <- withr::local_tempfile(fileext = ".tsv")
+  data.table::fwrite(edges_df, edge_file, sep = "\t")
+  create_components(input = edge_file, output = comp_file)
+  comp_disk <- safe_fread(comp_file)
+  expect_identical(
+    comp_disk$componentindex[comp_disk$`cluster index` == "A1"],
+    comp_disk$componentindex[comp_disk$`cluster index` == "A2"]
+  )
+  expect_false(identical(
+    comp_disk$componentindex[comp_disk$`cluster index` == "A1"],
+    comp_disk$componentindex[comp_disk$`cluster index` == "B1"]
+  ))
+})

@@ -57,6 +57,7 @@ columns_model <- function() {
     "candidate_adduct_origin",
     "candidate_annotation_level",
     "candidate_evidence_tier",
+    "candidate_high_evidence_tier",
     "adduct_support"
   )
 

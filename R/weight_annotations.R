@@ -545,7 +545,8 @@ weight_annotations <- function(params = NULL, ...) {
         remove_ties = options$remove_ties,
         summarize = options$summarize,
         max_per_score = 7L,
-        xrefs_table = xrefs_table
+        xrefs_table = xrefs_table,
+        high_evidence_thresholds = thresholds$high_evidence_thresholds
       ),
       .chemo_score_call_args(chemo_scores)
     ),

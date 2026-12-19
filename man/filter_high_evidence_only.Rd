@@ -13,111 +13,82 @@ filter_high_evidence_only(
   error_rt_max = DEFAULT_HE_MAX_RT_ERROR_MIN,
   confidence_sirius_min = DEFAULT_HE_SCORE_SIRIUS_MIN,
   similarity_spectral_min = DEFAULT_HE_SCORE_SPECTRAL_MIN,
+  similarity_directional_min = DEFAULT_HE_SCORE_DIRECTIONAL_MIN,
   matched_peaks_min = DEFAULT_HE_SCORE_MIN_PEAKS,
+  spectral_entropy_min = DEFAULT_HE_SPECTRAL_ENTROPY_MIN,
+  allow_ms1_only = DEFAULT_HE_ALLOW_MS1_ONLY,
+  rt_offset_correction = DEFAULT_HE_RT_OFFSET_CORRECTION,
   context = NULL
 )
 }
 \arguments{
-\item{df}{Data frame containing annotation results with score columns}
+\item{df}{Data frame containing annotation results with score columns.}
 
 \item{score_bio_min}{Numeric minimum biological score threshold (default:
-0.8). Range: 0-1}
+\code{DEFAULT_HE_SCORE_BIO_MIN}, \code{0.8}). Used for corroborated hits and opted-in
+MS1-only hits; not required for strong analytical MS2 matches. Range: 0-1.}
 
-\item{score_ini_min}{Numeric minimum initial score threshold (default: 0.9).
-Range: 0-1}
+\item{score_ini_min}{Numeric minimum initial (pseudo) MS2 score threshold for
+analytical qualification (default: \code{DEFAULT_HE_SCORE_INITIAL_MIN}, \code{0.7}).
+Range: 0-1.}
 
-\item{score_final_min}{Numeric minimum final (chemical) score threshold
-(default: 0.75). Range: 0-1}
+\item{score_final_min}{Numeric minimum final weighted score threshold for
+corroborated hits (default: \code{DEFAULT_HE_SCORE_FINAL_MIN}, \code{0.75}). Range: 0-1.}
 
 \item{error_rt_max}{Numeric maximum retention time error in minutes (default:
-0.15). Must be > 0}
+\code{DEFAULT_HE_MAX_RT_ERROR_MIN}, \code{0.5}). Must be > 0.}
 
 \item{confidence_sirius_min}{Numeric minimum SIRIUS confidence score
-threshold (optional).
-Range: 0-1. If provided, candidates WITH a evidence score below this
-threshold
-are filtered out, but candidates with NA/missing scores are retained.}
+threshold (default: \code{DEFAULT_HE_SCORE_SIRIUS_MIN}, \code{0.4}). Range: 0-1, or
+\code{NULL} to disable.}
 
 \item{similarity_spectral_min}{Numeric minimum spectral similarity threshold
-(optional).
-Range: 0-1. If provided, candidates WITH a similarity score below this
-threshold
-are filtered out, but candidates with NA/missing scores are retained.}
+(default: \code{DEFAULT_HE_SCORE_SPECTRAL_MIN}, \code{0.4}). Range: 0-1, or \code{NULL}
+to disable.}
 
-\item{matched_peaks_min}{Numeric minimum count of matched peaks threshold
-(optional).
-Must be >= 0 (typically a small integer). If provided, candidates WITH a
-matched
-peak count below this threshold are filtered out, but candidates with
-NA/missing
-peak counts are retained.}
+\item{similarity_directional_min}{Numeric minimum forward or reverse
+directional spectral similarity for analytical MS2 qualification when
+overall similarity meets \code{similarity_spectral_min} (default:
+\code{DEFAULT_HE_SCORE_DIRECTIONAL_MIN}, \code{0.8}). Range: 0-1, or \code{NULL} to
+disable.}
+
+\item{matched_peaks_min}{Numeric minimum count of matched MS2 fragment peaks
+(default: \code{DEFAULT_HE_SCORE_MIN_PEAKS}, \code{2L}). Must be >= 0, or \code{NULL}.}
+
+\item{spectral_entropy_min}{Numeric minimum normalized query spectral entropy
+(default: \code{DEFAULT_HE_SPECTRAL_ENTROPY_MIN}, \code{0.1}). Applied when
+\code{feature_spectrum_entropy} is non-NA on MS2 candidates. Must be >= 0, or
+\code{NULL} to disable.}
+
+\item{allow_ms1_only}{Logical flag controlling whether MS1-only candidates
+without MS2 spectral or SIRIUS evidence may pass solely via biological/final
+score (default: \code{DEFAULT_HE_ALLOW_MS1_ONLY}, \code{FALSE}).}
+
+\item{rt_offset_correction}{Logical flag controlling opt-in shifting of
+candidate RT errors by the median MS2 RT offset before applying
+\code{error_rt_max} (default: \code{DEFAULT_HE_RT_OFFSET_CORRECTION}, \code{FALSE}).}
 
 \item{context}{Optional character string to tag logs with a stage label
-(e.g.,
-"mini+filtered" or "full"). Defaults to NULL (no tag).}
+(e.g., \code{"filtered"} or \code{"full"}). Defaults to \code{NULL} (no tag).}
 }
 \value{
-Data frame containing only high-evidence annotations that meet
-at least one score threshold and pass RT error filtering
+Data frame containing retained high-evidence candidates with column
+\code{candidate_high_evidence_tier} (\code{"ms2_analytical"}, \code{"ms2_corroborated"},
+or \code{"ms1_only"}) and attribute \code{"high_evidence_attrition"} containing
+per-gate counts.
 }
 \description{
-This function filters annotation results to retain only
-high-evidence candidates based on multiple scoring criteria
-(biological, initial, chemical) and retention time accuracy.
-}
-\details{
-Columns used when present:
-\itemize{
-\item score_biological
-\item candidate_score_pseudo_initial
-\item score_weighted_chemo (contains combined final score)
-\item candidate_structure_error_rt (assumed in minutes; NA means unknown and is
-allowed)
-\item candidate_score_sirius_confidence (optional, NA values allowed)
-\item candidate_similarity (optional, NA values allowed, 0 always filtered)
-\item candidate_count_similarity_peaks_matched (optional, NA values allowed)
-}
-
-Missing score columns are treated as absent for that criterion and do not
-cause errors; at least one of the three primary scores must satisfy its
-threshold for a row to be retained.
-
-\strong{NA value handling:}
-\itemize{
-\item RT error: NA values (unknown RT) are allowed to pass
-\item SIRIUS confidence: NA values (no SIRIUS annotation) are allowed to pass
-\item Spectral similarity: NA values (no spectral match) are allowed to pass, but
-0 is ALWAYS filtered
-\item Matched peaks: NA values (no peak matching data) are allowed to pass
-}
-
-\strong{SIRIUS and Spectral filtering (OR logic):}
-When both \code{confidence_sirius_min} and \code{similarity_spectral_min} are set,
-candidates pass if EITHER the SIRIUS confidence OR spectral similarity meets
-its threshold. This allows candidates with good SIRIUS but poor spectral
-match
-(or vice versa) to pass. Spectral similarity = 0 is always filtered out as
-invalid.
-
-This means thresholds only apply when the corresponding value is present.
+Filters annotation candidates using independent analytical MS2
+qualification, biological/final score corroboration, MS1-only gating,
+quality thresholds (matched peaks, query spectral entropy, SIRIUS/spectral
+similarity), and retention time error tolerance with systematic offset
+diagnostics.
 }
 \examples{
 \dontrun{
-# Filter to high-evidence annotations only
 high_evi <- filter_high_evidence_only(
   df = annotations,
-  score_bio_min = 0.8,
-  score_ini_min = 0.9,
-  score_final_min = 0.75,
-  error_rt_max = 0.15,
-  context = "final_filtered"
-)
-
-# With SIRIUS confidence threshold
-high_evi <- filter_high_evidence_only(
-  df = annotations,
-  confidence_sirius_min = 0.8,
-  similarity_spectral_min = 0.7
+  context = "filtered"
 )
 }
 }

@@ -75,6 +75,15 @@
 #'     Non-negative numeric or NULL for dynamic thresholding.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained (default: 2).
+#' @param relative_intensity [numeric] Relative base-peak intensity cutoff in
+#'     `[0, 1)` applied before peak normalization during sanitization.
+#' @param adaptive_noise [logical] Whether to apply adaptive m/z-aware MS2
+#'     noise-floor denoising and local minor-peak density cap during
+#'     sanitization.
+#' @param artifact_min_prevalence [numeric] Minimum precursor prevalence fraction
+#'     before warning on recurring MS2 artifact peaks, or `NULL` to disable.
+#' @param mask_recurring_artifacts [logical] Remove flagged recurring MS2
+#'     artifact peaks during sanitization when `TRUE`.
 #' @param qutoff `r lifecycle::badge("deprecated")` Use `cutoff` instead.
 #' @param approx [logical] If TRUE perform matching ignoring precursor masses
 #'     (broader, slower); if FALSE restrict library to precursor-tolerant
@@ -122,6 +131,10 @@ annotate_spectra <- function(
   dalton = NULL,
   cutoff = NULL,
   min_fragments = NULL,
+  relative_intensity = NULL,
+  adaptive_noise = NULL,
+  artifact_min_prevalence = NULL,
+  mask_recurring_artifacts = NULL,
   approx = NULL,
   ms1_annotations = NULL,
   qutoff = deprecated()
@@ -134,6 +147,11 @@ annotate_spectra <- function(
     )
     cutoff <- qutoff
   }
+
+  missing_rel <- missing(relative_intensity)
+  missing_adapt <- missing(adaptive_noise)
+  missing_amp <- missing(artifact_min_prevalence)
+  missing_mask <- missing(mask_recurring_artifacts)
 
   step_params <- .resolve_step_defaults(
     step = "annotate_spectra",
@@ -148,9 +166,37 @@ annotate_spectra <- function(
       dalton = c("ms", "tolerances", "mass", "dalton", "ms2"),
       cutoff = c("ms", "thresholds", "ms2", "intensity"),
       min_fragments = c("ms", "thresholds", "ms2", "min_fragments"),
+      relative_intensity = c("ms", "thresholds", "ms2", "relative_intensity"),
+      adaptive_noise = c("ms", "thresholds", "ms2", "adaptive_noise"),
+      artifact_min_prevalence = c(
+        "ms",
+        "thresholds",
+        "ms2",
+        "artifact_min_prevalence"
+      ),
+      mask_recurring_artifacts = c(
+        "ms",
+        "thresholds",
+        "ms2",
+        "mask_recurring_artifacts"
+      ),
       approx = c("annotations", "ms2approx")
     )
   )
+  if (missing_rel) {
+    relative_intensity <- relative_intensity %||% DEFAULT_MS2_RELATIVE_INTENSITY
+  }
+  if (missing_adapt) {
+    adaptive_noise <- adaptive_noise %||% DEFAULT_MS2_ADAPTIVE_NOISE
+  }
+  if (missing_amp) {
+    artifact_min_prevalence <- artifact_min_prevalence %||%
+      DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE
+  }
+  if (missing_mask) {
+    mask_recurring_artifacts <- mask_recurring_artifacts %||%
+      DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
+  }
 
   cfg <- .validate_annotate_spectra_inputs(
     input = input,
@@ -196,7 +242,7 @@ annotate_spectra <- function(
     dalton
   )
 
-  query_sp <- import_spectra(
+  import_args <- list(
     input_vec,
     cutoff = cutoff,
     dalton = dalton,
@@ -204,6 +250,16 @@ annotate_spectra <- function(
     polarity = polarity,
     ppm = ppm
   )
+  import_formals <- names(formals(import_spectra))
+  if (any(c("...", "relative_intensity") %in% import_formals)) {
+    import_args$relative_intensity <- relative_intensity
+    import_args$artifact_min_prevalence <- artifact_min_prevalence
+    import_args$mask_recurring_artifacts <- mask_recurring_artifacts
+  }
+  if (any(c("...", "adaptive_noise") %in% import_formals)) {
+    import_args$adaptive_noise <- adaptive_noise
+  }
+  query_sp <- do.call(import_spectra, import_args)
   if (length(query_sp) == 0L) {
     return(annotate_spectra_handle_empty_result(
       output_path,

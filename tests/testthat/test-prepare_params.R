@@ -476,3 +476,66 @@ test_that(".prepare_params_extract_inputs and .prepare_params_update_advanced_ya
   expect_identical(adv_updated$files$pattern, "new_pat")
   expect_identical(adv_updated$files$spectral$raw, "new.mgf")
 })
+
+test_that("prepare_params and parse_cli_params propagate high_evidence and MS2 sanitization settings", {
+  adv <- yaml::read_yaml(
+    system.file("params", "prepare_params_advanced.yaml", package = "tima")
+  )
+  expect_identical(adv$annotations$thresholds$high_evidence$initial, 0.7)
+  expect_identical(adv$annotations$thresholds$high_evidence$rt_error_max, 0.5)
+  expect_false(adv$annotations$thresholds$high_evidence$allow_ms1_only)
+  expect_identical(adv$ms$thresholds$ms2$relative_intensity, 0.0001)
+  expect_true(adv$ms$thresholds$ms2$adaptive_noise)
+  expect_identical(adv$ms$thresholds$ms2$artifact_min_prevalence, 0.25)
+  expect_false(adv$ms$thresholds$ms2$mask_recurring_artifacts)
+
+  doc_wt <- paste(
+    readLines(system.file(
+      "scripts",
+      "docopt",
+      "weight_annotations.txt",
+      package = "tima"
+    )),
+    collapse = "\n"
+  )
+  args_wt <- docopt::docopt(
+    doc_wt,
+    args = c(
+      "--ann-thr-he-ini=0.68",
+      "--ann-thr-he-rt=0.4",
+      "--ann-thr-he-ms1=true",
+      "--ann-thr-he-rt-cor=true"
+    )
+  )
+  parsed_wt <- parse_cli_params(arguments = args_wt, parameters = adv)
+  expect_equal(parsed_wt$annotations$thresholds$high_evidence$initial, 0.68)
+  expect_equal(parsed_wt$annotations$thresholds$high_evidence$rt_error_max, 0.4)
+  expect_true(parsed_wt$annotations$thresholds$high_evidence$allow_ms1_only)
+  expect_true(
+    parsed_wt$annotations$thresholds$high_evidence$rt_offset_correction
+  )
+
+  doc_as <- paste(
+    readLines(system.file(
+      "scripts",
+      "docopt",
+      "annotate_spectra.txt",
+      package = "tima"
+    )),
+    collapse = "\n"
+  )
+  args_as <- docopt::docopt(
+    doc_as,
+    args = c(
+      "--ms-thr-ms2-rel-int=0.02",
+      "--ms-thr-ms2-ada-noi=false",
+      "--ms-thr-ms2-art-pre=0.3",
+      "--ms-thr-ms2-mas-art=true"
+    )
+  )
+  parsed_as <- parse_cli_params(arguments = args_as, parameters = adv)
+  expect_equal(parsed_as$ms$thresholds$ms2$relative_intensity, 0.02)
+  expect_false(parsed_as$ms$thresholds$ms2$adaptive_noise)
+  expect_equal(parsed_as$ms$thresholds$ms2$artifact_min_prevalence, 0.3)
+  expect_true(parsed_as$ms$thresholds$ms2$mask_recurring_artifacts)
+})

@@ -413,6 +413,7 @@ clean_bio <- function(
   src <- edges_table$feature_source
   tgt <- edges_table$feature_target
   not_self <- !is.na(src) & !is.na(tgt) & src != tgt
+  not_cov <- !.is_intensity_covariance_edge(edges_table)
 
   ent_raw <- edges_table$feature_spectrum_entropy
   if (is.numeric(ent_raw)) {
@@ -425,9 +426,9 @@ clean_bio <- function(
   }
 
   if ("label" %in% colnames(edges_table)) {
-    keep <- not_self & (ent_ok | !is.na(edges_table$label))
+    keep <- not_self & not_cov & (ent_ok | !is.na(edges_table$label))
   } else {
-    keep <- not_self & ent_ok
+    keep <- not_self & not_cov & ent_ok
   }
 
   has_sim_col <- "candidate_score_similarity" %in% colnames(edges_table)

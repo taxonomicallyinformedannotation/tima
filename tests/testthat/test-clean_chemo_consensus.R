@@ -293,11 +293,11 @@ test_that(".reorder_and_promote_consensus leaves non-participating features alon
   out <- ccc_promote(df)
   c_row <- out[out$feature_id == "C", ]
   expect_identical(c_row$rank_final, 1L)
-  # C anchors its own (C1, 300) group, so it is applied but never promoted
-  expect_true(c_row$cluster_consensus_applied)
+  # C is a singleton in (C1, 300), so cluster consensus does not apply
+  expect_false(c_row$cluster_consensus_applied)
   expect_false(c_row$cluster_consensus_promoted_from_anchor)
-  expect_identical(c_row$cluster_consensus_anchor_feature_id, "C")
-  expect_identical(c_row$cluster_consensus_group_id, "C1::300.0000")
+  expect_identical(c_row$cluster_consensus_anchor_feature_id, NA_character_)
+  expect_identical(c_row$cluster_consensus_group_id, NA_character_)
 })
 
 test_that(".reorder_and_promote_consensus keeps an existing group id", {

@@ -604,3 +604,49 @@ test_that(".prepare_features_edges_finalize renames, fills and dedups", {
   expect_identical(res$feature_source, c("A", "B"))
   expect_identical(res$feature_target, c("X", "B"))
 })
+
+test_that("prepare_features_edges tags edge_type distinctly and prioritizes structural/spectral over covariance", {
+  temp_ms1 <- withr::local_tempfile(fileext = ".tsv")
+  writeLines(
+    c(
+      "feature_source\tfeature_target\tlabel\tp_value\tcorrelation",
+      "F1\tF2\t[M+Na]+-[M+H]+\tNA\tNA",
+      "F1\tF3\tcovariance\t0.001\t0.95",
+      "F2\tF4\tcovariance\t0.002\t0.92",
+      "F2\tF4\t[M+K]+-[M+H]+\tNA\tNA",
+      "F5\tF5\tNA\tNA\tNA"
+    ),
+    temp_ms1
+  )
+
+  temp_spec <- withr::local_tempfile(fileext = ".tsv")
+  writeLines(
+    c(
+      "feature_source\tfeature_target\tcandidate_score_similarity\tcandidate_count_similarity_peaks_matched\tfeature_spectrum_entropy",
+      "F1\tF2\t0.88\t5\t1.2",
+      "F6\tF7\t0.75\t4\t0.9"
+    ),
+    temp_spec
+  )
+
+  out_file <- withr::local_tempfile(fileext = ".tsv")
+  prepare_features_edges(
+    input = list(ms1 = temp_ms1, spectral = temp_spec),
+    output = out_file,
+    name_source = "feature_source",
+    name_target = "feature_target"
+  )
+
+  res <- safe_fread(out_file)
+  expect_true("edge_type" %in% names(res))
+  et_of <- function(s, t) {
+    res$edge_type[res$feature_source == s & res$feature_target == t][[1L]]
+  }
+  expect_identical(et_of("F1", "F2"), "ms1_structural;spectral")
+  expect_identical(et_of("F1", "F3"), "intensity_covariance")
+  expect_identical(et_of("F2", "F4"), "ms1_structural")
+  expect_identical(et_of("F5", "F5"), "self")
+  expect_identical(et_of("F6", "F7"), "spectral")
+  expect_true("p_value" %in% names(res))
+  expect_true("correlation" %in% names(res))
+})

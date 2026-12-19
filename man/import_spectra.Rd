@@ -12,7 +12,11 @@ import_spectra(
   polarity = NA,
   ppm = 10,
   sanitize = TRUE,
-  combine = TRUE
+  combine = TRUE,
+  relative_intensity = DEFAULT_MS2_RELATIVE_INTENSITY,
+  adaptive_noise = DEFAULT_MS2_ADAPTIVE_NOISE,
+  artifact_min_prevalence = DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE,
+  mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 )
 }
 \arguments{
@@ -35,6 +39,22 @@ TRUE)}
 
 \item{combine}{Logical flag indicating whether to combine replicate spectra
 (default: TRUE)}
+
+\item{relative_intensity}{Numeric relative base-peak intensity cutoff in
+\verb{[0, 1)} applied before peak normalization during sanitization (default:
+\code{DEFAULT_MS2_RELATIVE_INTENSITY}, \code{0.0001}).}
+
+\item{adaptive_noise}{Logical flag enabling adaptive m/z-aware MS2
+noise-floor denoising and local minor-peak density cap during
+sanitization (default: \code{DEFAULT_MS2_ADAPTIVE_NOISE}, \code{TRUE}).}
+
+\item{artifact_min_prevalence}{Numeric minimum precursor prevalence fraction
+to flag recurring MS2 electronic-artifact peaks (default:
+\code{DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE}, \code{0.25}), or \code{NULL} to disable.}
+
+\item{mask_recurring_artifacts}{Logical flag indicating whether flagged
+recurring artifact peaks should be removed during sanitization (default:
+\code{DEFAULT_MS2_MASK_RECURRING_ARTIFACTS}, \code{FALSE}).}
 }
 \value{
 Spectra object containing the imported and processed spectra

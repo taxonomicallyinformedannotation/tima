@@ -175,6 +175,17 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   populate_edges = TRUE,
   max_edges = 200000L
 ) {
+  if (nrow(edges) > 0L) {
+    is_cov <- .is_intensity_covariance_edge(edges)
+    if (any(is_cov)) {
+      log_info(
+        "Excluded %d intensity-covariance edge(s) from component detection",
+        sum(is_cov)
+      )
+      edges <- edges[which(!is_cov), , drop = FALSE]
+    }
+  }
+
   if (nrow(edges) == 0L) {
     return(list(
       components_table = tidytable::tidytable(
@@ -549,6 +560,7 @@ create_components <- function(
     "feature_source",
     "feature_target",
     "componentindex",
+    intersect(c("edge_type", "label"), names(edges)),
     utils::head(intersect(EDGE_WEIGHT_COLUMNS, names(edges)), 1L),
     utils::head(intersect(EDGE_MATCHED_PEAKS_COLUMNS, names(edges)), 1L),
     intersect(
@@ -570,6 +582,17 @@ create_components <- function(
     ) |>
     tidytable::filter(feature_source != feature_target) |>
     tidytable::distinct()
+
+  if (nrow(edges) > 0L) {
+    is_cov <- .is_intensity_covariance_edge(edges)
+    if (any(is_cov)) {
+      log_info(
+        "Excluded %d intensity-covariance edge(s) before component detection",
+        sum(is_cov)
+      )
+      edges <- edges[which(!is_cov), , drop = FALSE]
+    }
+  }
 
   n_edges <- nrow(edges)
   n_unique_features <- length(unique(c(

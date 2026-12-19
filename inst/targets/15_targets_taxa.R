@@ -12,7 +12,8 @@ targets_section_taxa <- function() {
         metadata = par_pre_tax$files$metadata$raw,
         org_tax_ott = lib_mer_org_tax_ott,
         output = par_pre_tax$files$metadata$prepared,
-        taxon = par_pre_tax$organisms$taxon
+        taxon = par_pre_tax$organisms$taxon,
+        sop_library = lib_mer_key
       )
     },
     format = "file"

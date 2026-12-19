@@ -51,7 +51,9 @@
 #'   `best_percentile` (numeric in `[0, 1]`).
 #' @param thresholds Optional named list of filtering thresholds. Allowed keys:
 #'   `minimal_consistency`, `minimal_ms1_bio`, `minimal_ms1_chemo` (numeric in
-#'   `[0, 1]`), and `minimal_ms1_condition` (`"OR"` or `"AND"`).
+#'   `[0, 1]`), `minimal_ms1_condition` (`"OR"` or `"AND"`), and
+#'   `high_evidence_thresholds` (optional named list of high-evidence gate
+#'   thresholds, or `NULL`).
 #' @param options Optional named list of behavior flags and fusion settings.
 #'   Allowed keys: `ms1_only`, `compounds_names`, `high_evidence`,
 #'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags), and
@@ -328,7 +330,8 @@ print.tima_weight_params <- function(x, ...) {
   "minimal_consistency",
   "minimal_ms1_bio",
   "minimal_ms1_chemo",
-  "minimal_ms1_condition"
+  "minimal_ms1_condition",
+  "high_evidence_thresholds"
 )
 
 .WEIGHT_OPTIONS_KEYS <- c(
@@ -388,6 +391,7 @@ print.tima_weight_params <- function(x, ...) {
   minimal_ms1_bio = c("thresholds", "minimal_ms1_bio"),
   minimal_ms1_chemo = c("thresholds", "minimal_ms1_chemo"),
   minimal_ms1_condition = c("thresholds", "minimal_ms1_condition"),
+  high_evidence_thresholds = c("thresholds", "high_evidence_thresholds"),
   ms1_only = c("options", "ms1_only"),
   compounds_names = c("options", "compounds_names"),
   high_evidence = c("options", "high_evidence"),
@@ -398,7 +402,10 @@ print.tima_weight_params <- function(x, ...) {
   use_zodiac = c("options", "use_zodiac")
 )
 
-.WEIGHT_LEGACY_YAML_ARGS <- setdiff(names(.WEIGHT_LEGACY_ARG_MAP), "xrefs_file")
+.WEIGHT_LEGACY_YAML_ARGS <- setdiff(
+  names(.WEIGHT_LEGACY_ARG_MAP),
+  c("xrefs_file", "high_evidence_thresholds")
+)
 
 # Internal conversion, merging, and validation helpers ----
 
@@ -561,6 +568,10 @@ print.tima_weight_params <- function(x, ...) {
       minimal_ms1_condition = .pluck_path(
         yaml_params,
         c("annotations", "thresholds", "ms1", "condition")
+      ),
+      high_evidence_thresholds = .pluck_path(
+        yaml_params,
+        c("annotations", "thresholds", "high_evidence")
       )
     ),
     options = list(
@@ -857,6 +868,14 @@ print.tima_weight_params <- function(x, ...) {
     "spectral_fusion"
   )
   validate_logical(params$options$use_zodiac, param_name = "use_zodiac")
+  he_thr <- params$thresholds$high_evidence_thresholds
+  if (!is.null(he_thr) && (!is.list(he_thr) || is.data.frame(he_thr))) {
+    cli::cli_abort(
+      "thresholds$high_evidence_thresholds must be NULL or a named list",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
 
   .validate_score_ranges(
     params$bio_scores[.WEIGHT_BIO_CORE_RANKS],
