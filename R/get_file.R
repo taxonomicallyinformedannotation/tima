@@ -67,14 +67,12 @@ get_file <- function(url, export, limit = 3600L) {
 download_with_error_handling <- function(url, export) {
   tryCatch(
     with_retry(
-      expr = {
-        httr2::request(base_url = url) |>
-          httr2::req_headers(
-            `User-Agent` = "TIMA R package"
-          ) |>
-          httr2::req_progress() |>
-          httr2::req_perform(path = export)
-      },
+      expr = httr2::request(base_url = url) |>
+        httr2::req_headers(
+          `User-Agent` = "TIMA R package"
+        ) |>
+        httr2::req_progress() |>
+        httr2::req_perform(path = export),
       max_attempts = 3L,
       backoff = 2,
       operation_name = "file download"

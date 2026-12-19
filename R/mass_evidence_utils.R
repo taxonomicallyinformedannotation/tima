@@ -215,46 +215,35 @@ annotate_adduct_universe_metadata <- function(universe, polarity) {
       has_only_common_clusters = has_only_common_clusters,
       has_exotic_carrier = !has_only_common_carriers,
       is_baseline = adduct == baseline_name,
-      adduct_tier = as.integer(
-        ifelse(
-          is_baseline,
-          0L,
-          ifelse(
-            !has_loss &
-              !has_cluster &
-              has_only_common_carriers &
-              abs(z) == 1L &
-              n_mer <= 2L,
-            1L,
-            ifelse(
-              !has_cluster &
-                has_only_common_carriers &
-                has_only_common_losses &
-                n_loss_terms <= 1L &
-                abs(z) <= 2L &
-                n_mer <= 2L,
-              2L,
-              ifelse(
-                !has_exotic_carrier &
-                  n_loss_terms <= 2L &
-                  n_cluster_terms <= 1L &
-                  abs(z) <= 2L &
-                  n_mer <= 3L,
-                3L,
-                4L
-              )
-            )
-          )
-        )
-      ),
+      adduct_tier = as.integer(tidytable::case_when(
+        is.na(is_baseline) ~ NA_integer_,
+        is_baseline ~ 0L,
+        !has_loss &
+          !has_cluster &
+          has_only_common_carriers &
+          abs(z) == 1L &
+          n_mer <= 2L ~ 1L,
+        !has_cluster &
+          has_only_common_carriers &
+          has_only_common_losses &
+          n_loss_terms <= 1L &
+          abs(z) <= 2L &
+          n_mer <= 2L ~ 2L,
+        !has_exotic_carrier &
+          n_loss_terms <= 2L &
+          n_cluster_terms <= 1L &
+          abs(z) <= 2L &
+          n_mer <= 3L ~ 3L,
+        TRUE ~ 4L
+      )),
       requires_core_support = adduct_tier >= 2L,
-      min_cluster_support = as.integer(
-        ifelse(
-          adduct_tier <= 1L,
-          1L,
-          ifelse(adduct_tier == 2L, 2L, ifelse(adduct_tier == 3L, 3L, 4L))
-        )
-      ),
+      min_cluster_support = as.integer(tidytable::case_when(
+        is.na(adduct_tier) ~ NA_integer_,
+        adduct_tier <= 1L ~ 1L,
+        adduct_tier == 2L ~ 2L,
+        adduct_tier == 3L ~ 3L,
+        TRUE ~ 4L
+      )),
       is_core_adduct = adduct_tier <= 1L
     )
 

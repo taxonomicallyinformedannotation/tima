@@ -122,14 +122,7 @@
     requested_colname <- colname
     fallback_taxon <- setdiff(c("ATTRIBUTE_species", "organism"), colname)
     fallback_taxon <- fallback_taxon[fallback_taxon %in% names(metadata_table)]
-    if (length(fallback_taxon) > 0L) {
-      colname <- fallback_taxon[[1L]]
-      log_warn(
-        "Metadata column '%s' not found; using '%s' instead",
-        requested_colname,
-        colname
-      )
-    } else {
+    if (length(fallback_taxon) == 0L) {
       log_warn(
         "No organism column found in metadata; exporting ND taxonomy for all features"
       )
@@ -140,6 +133,12 @@
         nd_early = .prepare_taxa_make_nd_table(feature_table_0$feature_id)
       ))
     }
+    colname <- fallback_taxon[[1L]]
+    log_warn(
+      "Metadata column '%s' not found; using '%s' instead",
+      requested_colname,
+      colname
+    )
   }
 
   has_organism <- any(

@@ -197,13 +197,11 @@ validate_clean_chemo_inputs <- function(
     )
   }
   weights_num <- weights[!vapply(X = weights, FUN = is.null, logical(1))]
-  if (length(weights_num) > 0) {
-    if (any(weights_num < 0 | weights_num > 1)) {
-      tima_abort(
-        problem = "taxonomy weights must be within [0,1]",
-        class = c("tima_validation_error", "tima_error")
-      )
-    }
+  if (length(weights_num) > 0 && any(weights_num < 0 | weights_num > 1)) {
+    tima_abort(
+      problem = "taxonomy weights must be within [0,1]",
+      class = c("tima_validation_error", "tima_error")
+    )
   }
 
   invisible(NULL)

@@ -44,10 +44,7 @@ is_plain_monomer_ion <- function(adduct) {
 .hill_formula_from_counts <- function(counts) {
   counts <- Filter(function(x) x > 0L, counts)
   els <- names(counts)
-  ord <- order(
-    ifelse(els == "C", 0L, ifelse(els == "H", 1L, 2L)),
-    els
-  )
+  ord <- order(match(els, c("C", "H"), nomatch = 3L), els)
   paste0(
     vapply(
       els[ord],

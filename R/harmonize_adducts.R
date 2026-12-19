@@ -245,7 +245,7 @@ rebuild_hill_formula <- function(atom_counts) {
     return("")
   }
   els <- names(atom_counts)
-  ord <- order(ifelse(els == "C", 0L, ifelse(els == "H", 1L, 2L)), els)
+  ord <- order(match(els, c("C", "H"), nomatch = 3L), els)
   paste0(
     vapply(
       els[ord],
