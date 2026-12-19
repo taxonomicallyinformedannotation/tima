@@ -184,19 +184,25 @@ weight_bio <- function(
     )
   )
 
-  .validate_score_ranges(list(
-    score_biological_domain = score_biological_domain,
-    score_biological_kingdom = score_biological_kingdom,
-    score_biological_phylum = score_biological_phylum,
-    score_biological_class = score_biological_class,
-    score_biological_order = score_biological_order,
-    score_biological_family = score_biological_family,
-    score_biological_tribe = score_biological_tribe,
-    score_biological_genus = score_biological_genus,
-    score_biological_species = score_biological_species,
-    score_biological_variety = score_biological_variety,
-    score_biological_biota = score_biological_biota
-  ))
+  bio_scores <- list(
+    domain = score_biological_domain,
+    kingdom = score_biological_kingdom,
+    phylum = score_biological_phylum,
+    class = score_biological_class,
+    order = score_biological_order,
+    infraorder = score_biological_infraorder,
+    family = score_biological_family,
+    subfamily = score_biological_subfamily,
+    tribe = score_biological_tribe,
+    subtribe = score_biological_subtribe,
+    genus = score_biological_genus,
+    subgenus = score_biological_subgenus,
+    species = score_biological_species,
+    subspecies = score_biological_subspecies,
+    variety = score_biological_variety,
+    biota = score_biological_biota
+  )
+  .validate_bio_scores_map(bio_scores, allow_null_domain = FALSE)
 
   annotation_table_taxed <- select_weight_annotations_working_columns(
     annotation_table_taxed
@@ -213,17 +219,6 @@ weight_bio <- function(
     return(annotation_table_taxed)
   }
 
-  .validate_score_ranges(
-    list(
-      score_biological_infraorder = score_biological_infraorder,
-      score_biological_subfamily = score_biological_subfamily,
-      score_biological_subtribe = score_biological_subtribe,
-      score_biological_subgenus = score_biological_subgenus,
-      score_biological_subspecies = score_biological_subspecies
-    ),
-    allow_null = TRUE
-  )
-
   log_info("Weighting %d annotations by biological source", n_annotations)
   log_debug(
     "Weights - Spectral: %.2f, Biological: %.2f",
@@ -234,13 +229,13 @@ weight_bio <- function(
   active_subranks <- .weight_bio_active_subranks(
     structure_organism_pairs_table = structure_organism_pairs_table,
     annotation_table_taxed = annotation_table_taxed,
-    subrank_scores = list(
-      infraorder = score_biological_infraorder,
-      subfamily = score_biological_subfamily,
-      subtribe = score_biological_subtribe,
-      subgenus = score_biological_subgenus,
-      subspecies = score_biological_subspecies
-    )
+    subrank_scores = bio_scores[c(
+      "infraorder",
+      "subfamily",
+      "subtribe",
+      "subgenus",
+      "subspecies"
+    )]
   )
 
   prep <- .weight_bio_prepare_taxonomy(
@@ -252,19 +247,19 @@ weight_bio <- function(
 
   annot_table_wei_bio_init <- .weight_bio_score_ranks(
     df2 = prep$df2,
-    rank_scores = list(
-      domain = score_biological_domain,
-      kingdom = score_biological_kingdom,
-      phylum = score_biological_phylum,
-      class = score_biological_class,
-      order = score_biological_order,
-      family = score_biological_family,
-      tribe = score_biological_tribe,
-      genus = score_biological_genus,
-      species = score_biological_species,
-      variety = score_biological_variety,
-      biota = score_biological_biota
-    ),
+    rank_scores = bio_scores[c(
+      "domain",
+      "kingdom",
+      "phylum",
+      "class",
+      "order",
+      "family",
+      "tribe",
+      "genus",
+      "species",
+      "variety",
+      "biota"
+    )],
     active_subranks = active_subranks
   )
   df1 <- prep$df1
