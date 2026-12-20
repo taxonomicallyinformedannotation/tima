@@ -630,7 +630,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   ppm_tolerance,
   threshold = 0.1,
   matched_peaks = 1L,
-  assume_sanitized = FALSE
+  assume_sanitized = FALSE,
+  symmetric = FALSE
 )
 </code></pre>
 </section>
@@ -707,6 +708,14 @@ Minimum number of matched peaks required. Set to <code>NULL</code> to disable ma
 </td>
 <td>
 Boolean flag to assume if sanitize or not. FALSE
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="symmetric">symmetric</code>
+</td>
+<td>
+Logical flag; if <code>TRUE</code>, computes symmetric GNPS/cosine pairwise scores by averaging <code>score(i, j)</code> and <code>score(j, i)</code>. Default <code>FALSE</code> preserves exact <code>MsCoreUtils::join_gnps()</code> parity. Ignored for <code>“entropy”</code>, which is already symmetric.
 </td>
 </tr>
 </tbody></table>

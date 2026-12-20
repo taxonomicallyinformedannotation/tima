@@ -639,7 +639,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   mask_recurring_artifacts = NULL,
   resolution = 1,
   n_iterations = 2L,
-  seed = 42L
+  seed = 42L,
+  symmetric = FALSE
 )
 </code></pre>
 </section>
@@ -788,6 +789,14 @@ integer Number of iterations for the Leiden algorithm. Ignored for Louvain. Defa
 </td>
 <td>
 integer Random seed for the community detection. <code>NULL</code> uses the session RNG state, so results vary between runs. Default: 42.
+</td>
+</tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="symmetric">symmetric</code>
+</td>
+<td>
+logical If <code>TRUE</code>, computes symmetric GNPS/cosine pairwise scores by averaging both directions. Default <code>FALSE</code> preserves exact <code>MsCoreUtils::join_gnps()</code> parity.
 </td>
 </tr>
 </tbody></table>
