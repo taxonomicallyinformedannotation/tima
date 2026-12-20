@@ -28,7 +28,7 @@
 #'
 #' @return The input annotation table (unchanged), for pipeline compatibility
 #'
-#' @keywords internal
+#' @noRd
 #'
 #' @examples
 #' \dontrun{

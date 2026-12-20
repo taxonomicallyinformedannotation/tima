@@ -620,6 +620,7 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
 #'
 #' @param result List returned by [sanitize_mgf()].
 #' @return Character vector of *fatal* issues only (may be empty).
+#' @noRd
 .preflight_mgf_fatal_issues <- function(result) {
   if (isTRUE(result$valid)) {
     return(character(0L))

@@ -5,7 +5,7 @@
 #' @param ms_pol MS polarity parameter
 #'
 #' @return NULL (stops on validation error)
-#' @keywords internal
+#' @noRd
 validate_params_small_inputs <- function(ms_pol) {
   if (!is.null(ms_pol) && !ms_pol %in% c("pos", "neg")) {
     cli::cli_abort(
@@ -31,7 +31,7 @@ validate_params_small_inputs <- function(ms_pol) {
 #' @param file_description Character description for error messages
 #'
 #' @return Character path to the copied file
-#' @keywords internal
+#' @noRd
 copy_file_to_target <- function(file_path, target_dir, file_description) {
   if (!file.exists(file_path)) {
     cli::cli_abort(
@@ -68,7 +68,7 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
 #'     Extracted for clarity and testability.
 #'
 #' @return Function that converts NA to verbatim "null" for YAML
-#' @keywords internal
+#' @noRd
 create_yaml_null_handler <- function() {
   function(x) {
     if (!is.na(x)) {

@@ -26,6 +26,7 @@
   }
 }
 
+#' @noRd
 #' @title Copy backbone
 #'
 #' @description This function copies the package backbone (default directory

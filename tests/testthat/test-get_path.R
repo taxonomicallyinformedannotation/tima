@@ -16,14 +16,22 @@ test_that("get_path returns existing base path as-is", {
   expect_identical(get_path(p), p)
 })
 
-test_that("get_path resolves by removing inst prefix", {
+test_that("get_path resolves by removing inst prefix without corrupting substrings", {
   root <- temp_test_dir("get_path_without_inst")
   base_path <- file.path(root, "inst", "params", "default.yaml")
-  resolved <- gsub("inst", "", base_path, fixed = TRUE)
+  resolved <- file.path(root, "params", "default.yaml")
   dir.create(dirname(resolved), recursive = TRUE, showWarnings = FALSE)
   writeLines("a: 1", resolved)
 
   expect_identical(get_path(base_path), resolved)
+
+  install_dir <- file.path(root, "install_cache")
+  nested_base <- file.path(install_dir, "inst", "params", "nested.yaml")
+  nested_resolved <- file.path(install_dir, "params", "nested.yaml")
+  dir.create(dirname(nested_resolved), recursive = TRUE, showWarnings = FALSE)
+  writeLines("b: 2", nested_resolved)
+
+  expect_identical(get_path(nested_base), nested_resolved)
 })
 
 test_that("get_path resolves against installed package directory", {

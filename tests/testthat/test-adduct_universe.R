@@ -345,3 +345,20 @@ test_that(".adduct_carrier_state returns empty integer when active carriers canc
   expect_identical(res$carriers_named, integer())
   expect_equal(res$base_carrier_offset, 0)
 })
+
+test_that("build_annotate_masses_ion_tables supports structured adduct config", {
+  tbls <- build_annotate_masses_ion_tables(
+    adducts_list = list(
+      M = c(1L, 2L),
+      charge_carriers = list(pos = c("H", "Na")),
+      charges = list(pos = 1L)
+    ),
+    clusters_list = list(pos = character()),
+    solvents_list = list(pos = character()),
+    neutral_losses_list = list(pos = character()),
+    ms_mode = "pos"
+  )
+  expect_true(length(tbls$adducts) > 0L)
+  expect_true(nrow(tbls$adduct_diffs) > 0L)
+  expect_true(nrow(tbls$multi_adducts) > 0L)
+})

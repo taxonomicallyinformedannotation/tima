@@ -32,27 +32,31 @@ get_path <- function(base_path) {
     return(base_path)
   }
 
-  # Try 2: Remove "inst" prefix (for installed packages)
+  # Try 2: Remove leading or path-segment "inst/" (for installed packages)
   # In installed packages, files from inst/ are moved to package root
-  path_without_inst <- gsub(
-    pattern = "inst",
-    replacement = "",
-    x = base_path,
-    fixed = TRUE
-  )
+  path_without_inst <- if (grepl("^inst(?:/|$)", base_path, perl = TRUE)) {
+    sub("^inst/?", "", base_path, perl = TRUE)
+  } else if (grepl("/inst(?=/|$)", base_path, perl = TRUE)) {
+    sub("/inst(?=/|$)", "", base_path, perl = TRUE)
+  } else {
+    base_path
+  }
 
   if (file.exists(path_without_inst)) {
     return(path_without_inst)
   }
 
-  # Try 3: Replace "inst" with package installation directory
-  # This handles cases where files are in the installed package location
-  path_with_pkg_dir <- gsub(
-    pattern = "inst",
-    replacement = system.file(package = "tima"),
-    x = base_path,
-    fixed = TRUE
-  )
+  # Try 3: Replace leading or path-segment "inst" with package install dir
+  pkg_dir <- system.file(package = "tima")
+  path_with_pkg_dir <- if (grepl("^inst(?:/|$)", base_path, perl = TRUE)) {
+    rel <- sub("^inst/?", "", base_path, perl = TRUE)
+    if (nzchar(rel)) file.path(pkg_dir, rel) else pkg_dir
+  } else if (grepl("/inst(?=/|$)", base_path, perl = TRUE)) {
+    rel <- sub("^.*?/inst/?", "", base_path, perl = TRUE)
+    if (nzchar(rel)) file.path(pkg_dir, rel) else pkg_dir
+  } else {
+    base_path
+  }
 
   if (file.exists(path_with_pkg_dir)) {
     return(path_with_pkg_dir)

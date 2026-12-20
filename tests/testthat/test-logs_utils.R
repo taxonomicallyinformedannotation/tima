@@ -642,8 +642,7 @@ test_that("log_operation returns tima_log_context class", {
   expect_invisible(ensure_logging_initialized())
   expect_true(is_logging_initialized())
 
-  # log_fatal and add_percentage_column edge cases
-  expect_invisible(log_fatal("fatal %s", "test"))
+  # add_percentage_column edge cases
   expect_identical(add_percentage_column("not_df", "n"), "not_df")
   expect_identical(
     add_percentage_column(data.frame(a = 1), "missing_col"),

@@ -17,6 +17,10 @@ NULL
 
 .INTEGER_TOKEN_REGEX <- "^[+-]?\\d+$"
 
+#' Default fallback for NULL or zero-length values
+#' @noRd
+`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a
+
 #' Fast match with NA and factor fallback
 #' @noRd
 .fast_match <- function(x, table) {

@@ -137,6 +137,15 @@ test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
   expect_true(grepl("C7H11N3O2", sdf_txt, fixed = TRUE))
   expect_true(grepl("> <GENERIC_NAME>", sdf_txt, fixed = TRUE))
   expect_true(grepl("1-Methylhistidine", sdf_txt, fixed = TRUE))
+  expect_true(grepl("$$$$", sdf_txt, fixed = TRUE))
+
+  parsed <- parse_hmdb_like_input(sdf_path)
+  expect_identical(nrow(parsed), 1L)
+  expect_identical(parsed$id[[1L]], "HMDB0000001")
+  expect_false(grepl("\\s", parsed$smiles[[1L]]))
+  expect_identical(parsed$inchikey[[1L]], "BRMWTNUJHUMWMS-LURJTMIESA-N")
+  expect_identical(parsed$formula[[1L]], "C7H11N3O2")
+  expect_identical(parsed$name[[1L]], "1-Methylhistidine")
 })
 
 test_that("fake_hmdb detects uppercase .ZIP case-insensitively and creates target dirs", {

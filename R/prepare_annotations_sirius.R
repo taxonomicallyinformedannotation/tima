@@ -24,7 +24,7 @@
 #' @include columns_utils.R
 #' @include get_params.R
 #' @include harmonize_names_sirius.R
-#' @include pre_harmonize_names_sirius.R
+#' @include harmonize_names_sirius.R
 #' @include predicates_utils.R
 #' @include read_from_sirius_zip.R
 #' @include select_annotations_columns.R

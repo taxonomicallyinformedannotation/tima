@@ -358,9 +358,6 @@ log_warn <- .log_at("warn")
 log_error <- .log_at("error")
 
 #' @rdname logging_wrappers
-log_fatal <- .log_at("fatal")
-
-#' @rdname logging_wrappers
 log_success <- log_info
 
 #' @keywords internal

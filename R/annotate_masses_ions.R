@@ -1,3 +1,4 @@
+#' @include adduct_universe_config.R
 #' @include adduct_universe_matching.R
 #' @include adducts_utils.R
 #' @include coerce_utils.R
@@ -14,17 +15,35 @@ build_annotate_masses_ion_tables <- function(
   neutral_losses_list,
   ms_mode
 ) {
-  adducts <- resolve_annotate_masses_mode_terms(adducts_list, ms_mode)
-  adducts <- unique(harmonize_adduct_vector(adducts))
-  clusters <- resolve_annotate_masses_mode_terms(clusters_list, ms_mode)
+  adduct_cfg <- resolve_adduct_config(adducts_list, ms_mode)
+  if (isTRUE(adduct_cfg$structured)) {
+    clusters_cfg <- adduct_cfg$spec$clusters %||% clusters_list
+    losses_cfg <- adduct_cfg$spec$neutral_losses %||% neutral_losses_list
+    hyp <- generate_adduct_hypotheses(
+      spec = adduct_cfg$spec,
+      polarity = ms_mode,
+      clusters_list = clusters_cfg,
+      neutral_losses_list = losses_cfg
+    )
+    adducts <- unique(harmonize_adduct_vector(hyp$adduct))
+    clusters <- resolve_annotate_masses_mode_terms(clusters_cfg, ms_mode)
+    neutral_losses_mode <- resolve_annotate_masses_mode_terms(
+      losses_cfg,
+      ms_mode
+    )
+  } else {
+    adducts <- resolve_annotate_masses_mode_terms(adducts_list, ms_mode)
+    adducts <- unique(harmonize_adduct_vector(adducts))
+    clusters <- resolve_annotate_masses_mode_terms(clusters_list, ms_mode)
+    neutral_losses_mode <- resolve_annotate_masses_mode_terms(
+      neutral_losses_list,
+      ms_mode
+    )
+  }
   solvents <- resolve_annotate_masses_mode_terms(solvents_list, ms_mode)
   clusters <- normalize_modifier_terms(clusters)
   solvents <- normalize_modifier_terms(solvents)
   cluster_terms <- unique(c(clusters, solvents))
-  neutral_losses_mode <- resolve_annotate_masses_mode_terms(
-    neutral_losses_list,
-    ms_mode
-  )
 
   single_adducts <- select_single_charge_monomer_adducts(adducts, ms_mode)
   single_adduct_table <- build_single_legacy_adduct_mass_table(single_adducts)

@@ -41,14 +41,13 @@
 #' @return Character string with everything before and including the last
 #'     underscore removed, leaving only the meaningful column name portion
 #'
-#' @keywords internal
-#'
-#' @examples
-#' \dontrun{
-#' harmonize_names_sirius("1_compound_name") # Returns "name"
-#' harmonize_names_sirius("2_feature_id") # Returns "id"
-#' harmonize_names_sirius("score") # Returns "score" (no underscore)
-#' }
+#' @noRd
 harmonize_names_sirius <- function(x) {
   .strip_sirius_name_part(x, ".*_", "input {.arg x} must be provided")
+}
+
+#' Strip suffixes after the first forward slash from SIRIUS column names
+#' @noRd
+pre_harmonize_names_sirius <- function(x) {
+  .strip_sirius_name_part(x, "/.*", "input 'x' must be provided")
 }

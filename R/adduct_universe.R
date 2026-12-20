@@ -320,6 +320,3 @@ calculate_mz_from_neutral_mass <- function(
   }
   paste0(token, "-", z0 + 1L, "H")
 }
-
-# Tiny default helper for NULL or zero-length fallback.
-`%||%` <- function(a, b) if (is.null(a) || length(a) == 0L) b else a

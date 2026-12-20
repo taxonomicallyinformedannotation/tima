@@ -60,6 +60,6 @@
 ^tests/testthat/_snaps$
 ^vignettes/\.quarto$
 ^vignettes/articles$
-^vignettes/articles/*_files$
+^vignettes/articles/.*_files$
 ^vignettes/articles/\.quarto$
 _\.new\.png$
