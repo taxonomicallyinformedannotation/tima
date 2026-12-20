@@ -284,14 +284,17 @@ sanitize_spectra <- function(
       call = NULL
     )
   }
-  if (!is.null(cutoff) && (!is.numeric(cutoff) || cutoff < 0)) {
+  if (!is.null(cutoff) && !.is_valid_scalar_num(cutoff, min_val = 0)) {
     cli::cli_abort(
       "cutoff intensity must be non-negative or NULL, got {.val {cutoff}}",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
   }
-  if (!is.numeric(dalton) || dalton <= 0 || !is.numeric(ppm) || ppm <= 0) {
+  if (
+    !.is_valid_scalar_num(dalton, min_val = 0, strict_min = TRUE) ||
+      !.is_valid_scalar_num(ppm, min_val = 0, strict_min = TRUE)
+  ) {
     cli::cli_abort(
       "tolerance values must be positive (dalton: {.val {dalton}}, ppm: {.val {ppm}})",
       class = c("tima_validation_error", "tima_error"),
@@ -307,10 +310,7 @@ sanitize_spectra <- function(
     )
   }
   if (
-    !is.numeric(relative_intensity) ||
-      length(relative_intensity) != 1L ||
-      is.na(relative_intensity) ||
-      relative_intensity < 0 ||
+    !.is_valid_scalar_num(relative_intensity, min_val = 0) ||
       relative_intensity >= 1
   ) {
     cli::cli_abort(
@@ -720,7 +720,7 @@ sanitize_spectra <- function(
   }
   mz <- peak_matrix[, 1L]
   int <- peak_matrix[, 2L]
-  bad <- is.nan(mz) | is.nan(int) | is.infinite(mz) | is.infinite(int)
+  bad <- !is.finite(mz) | !is.finite(int)
   if (any(bad)) {
     return(peak_matrix[!bad, , drop = FALSE])
   }

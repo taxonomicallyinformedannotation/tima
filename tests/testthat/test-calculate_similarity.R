@@ -705,3 +705,58 @@ test_that("calculate_similarity returns safe fallbacks when backends error", {
     c(0, 0, 0, 0)
   )
 })
+
+test_that("entropy method normalizes integer matrices and guards matched-peak errors", {
+  q_int <- matrix(c(200L, 100L, 50L, 100L), ncol = 2L)
+  t_int <- matrix(c(100L, 200L, 100L, 50L), ncol = 2L)
+  res <- calculate_similarity(
+    method = "entropy",
+    query_spectrum = q_int,
+    target_spectrum = t_int,
+    query_precursor = 300,
+    target_precursor = 300,
+    dalton = 0.01,
+    ppm = 10,
+    return_matched_peaks = TRUE
+  )
+  expect_length(res, 2L)
+  expect_equal(res[[1L]], 1.0, tolerance = 1e-6)
+  expect_equal(res[[2L]], 2.0)
+
+  res_err <- with_mocked_bindings(
+    .gnps_chain_dp_call = function(...) stop("chain dp boom"),
+    log_warn = function(...) invisible(NULL),
+    calculate_similarity(
+      method = "entropy",
+      query_spectrum = q_int,
+      target_spectrum = t_int,
+      query_precursor = 300,
+      target_precursor = 300,
+      dalton = 0.01,
+      ppm = 10,
+      return_matched_peaks = TRUE
+    )
+  )
+  expect_equal(res_err[[1L]], 1.0, tolerance = 1e-6)
+  expect_equal(res_err[[2L]], 0.0)
+
+  # Pairwise helper normalizes unsorted integer matrices before C calls
+  pw <- .score_query_pairwise(
+    current_spectrum = q_int,
+    current_precursor = 300,
+    current_ion_precursor = 300,
+    current_id = "Q1",
+    lib_indices_sub = 1L,
+    lib_precursors = 300,
+    lib_spectra = list(t_int),
+    lib_mz_sorted_list = new.env(parent = emptyenv()),
+    method = "entropy",
+    dalton = 0.01,
+    ppm = 10,
+    threshold = 0.5,
+    compute_forward_reverse = TRUE
+  )
+  expect_equal(pw$candidate_score_similarity, 1.0, tolerance = 1e-6)
+  expect_equal(pw$candidate_score_similarity_forward, 1.0, tolerance = 1e-6)
+  expect_equal(pw$candidate_score_similarity_reverse, 1.0, tolerance = 1e-6)
+})

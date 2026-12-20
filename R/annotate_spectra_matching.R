@@ -299,24 +299,30 @@ get_precursors <- function(sp) {
 }
 
 
-#' @keywords internal
-convert_precursor_for_matching <- function(precursors, adducts) {
+.convert_precursor_neutral <- function(
+  precursors,
+  adducts,
+  fallback_to_precursor
+) {
   if (length(precursors) == 0L) {
-    return(precursors)
-  }
-
-  if (is.null(adducts) || length(adducts) != length(precursors)) {
-    return(precursors)
+    return(if (fallback_to_precursor) precursors else numeric(0L))
   }
 
   precursors_num <- as.numeric(precursors)
+  out <- if (fallback_to_precursor) {
+    precursors_num
+  } else {
+    rep(NA_real_, length(precursors_num))
+  }
+
+  if (is.null(adducts) || length(adducts) != length(precursors_num)) {
+    return(if (fallback_to_precursor) precursors else out)
+  }
 
   # Fast exit: nothing usable.
-  usable <- !is.na(precursors_num) &
-    !is.na(adducts) &
-    nzchar(adducts)
+  usable <- is.finite(precursors_num) & !is.na(adducts) & nzchar(adducts)
   if (!any(usable)) {
-    return(precursors_num)
+    return(out)
   }
 
   # Group by unique adduct string, parse once per unique string, then apply
@@ -325,7 +331,6 @@ convert_precursor_for_matching <- function(precursors, adducts) {
   # into O(unique(adducts)) parser calls — orders of magnitude faster on
   # real libraries where the same ~10-50 adduct strings repeat for 10^5+
   # spectra.
-  out <- precursors_num
   usable_idx <- which(usable)
   add_sub <- adducts[usable_idx]
   u_add <- unique(add_sub)
@@ -352,28 +357,21 @@ convert_precursor_for_matching <- function(precursors, adducts) {
 }
 
 #' @keywords internal
-convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
-  precursors_num <- as.numeric(precursors)
-  out <- rep(NA_real_, length(precursors_num))
-  if (
-    length(precursors_num) == 0L ||
-      is.null(adducts) ||
-      length(adducts) != length(precursors_num)
-  ) {
-    return(out)
-  }
-  usable <- !is.na(precursors_num) &
-    is.finite(precursors_num) &
-    !is.na(adducts) &
-    nzchar(adducts)
-  if (!any(usable)) {
-    return(out)
-  }
-  out[usable] <- convert_precursor_for_matching(
-    precursors = precursors_num[usable],
-    adducts = adducts[usable]
+convert_precursor_for_matching <- function(precursors, adducts) {
+  .convert_precursor_neutral(
+    precursors = precursors,
+    adducts = adducts,
+    fallback_to_precursor = TRUE
   )
-  out
+}
+
+#' @keywords internal
+convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
+  .convert_precursor_neutral(
+    precursors = precursors,
+    adducts = adducts,
+    fallback_to_precursor = FALSE
+  )
 }
 
 #' @keywords internal

@@ -570,7 +570,8 @@ calculate_entropy_and_similarity <- function(
   threshold,
   compute_forward_reverse
 ) {
-  q_mz <- current_spectrum[, 1L]
+  q_sp <- .normalize_spectrum_for_c(current_spectrum)
+  q_mz <- q_sp[, 1L]
   pair_mat <- vapply(
     seq_along(lib_indices_sub),
     function(pos_idx) {
@@ -584,11 +585,12 @@ calculate_entropy_and_similarity <- function(
         return(c(NA_real_, 0, NA_real_, NA_real_))
       }
 
+      lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
       target_ion_precursor <- lib_precursors[[lib_idx]]
       sc_val <- as.numeric(calculate_similarity(
         method = method,
-        query_spectrum = current_spectrum,
-        target_spectrum = lib_spectrum,
+        query_spectrum = q_sp,
+        target_spectrum = lib_sp,
         query_precursor = current_ion_precursor,
         target_precursor = target_ion_precursor,
         dalton = dalton,
@@ -601,7 +603,7 @@ calculate_entropy_and_similarity <- function(
       lib_key <- as.character(lib_idx)
       lib_mz_sorted <- lib_mz_sorted_list[[lib_key]]
       if (is.null(lib_mz_sorted)) {
-        mz_col <- lib_spectrum[, 1L]
+        mz_col <- lib_sp[, 1L]
         lib_mz_sorted <- if (is.unsorted(mz_col)) sort(mz_col) else mz_col
         lib_mz_sorted_list[[lib_key]] <- lib_mz_sorted
       }
@@ -609,8 +611,8 @@ calculate_entropy_and_similarity <- function(
 
       if (compute_forward_reverse) {
         fwd_rev <- gnps_chain_dp_wrapper(
-          current_spectrum,
-          lib_spectrum,
+          q_sp,
+          lib_sp,
           current_ion_precursor,
           target_ion_precursor,
           dalton,

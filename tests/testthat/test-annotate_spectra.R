@@ -1185,3 +1185,19 @@ test_that("update_ms1_zero_tracker handles duplicated library SMILES outside tol
   update_ms1_zero_tracker(tracker, lib_sp)
   expect_false(tracker$measured[[1L]])
 })
+
+test_that("convert_precursor_to_neutral_if_possible returns NA_real_ on unconvertible inputs", {
+  res <- convert_precursor_to_neutral_if_possible(
+    precursors = c(101.0073, 100.0, 0.5, NA_real_, Inf),
+    adducts = c("[M+H]+", "NOT_AN_ADDUCT", "[M+H]+", "[M+H]+", "[M+H]+")
+  )
+  expect_true(is.finite(res[[1L]]) && res[[1L]] > 99 && res[[1L]] < 101)
+  expect_identical(res[2:5], rep(NA_real_, 4L))
+
+  # convert_precursor_for_matching keeps precursor fallback on failures
+  fb <- convert_precursor_for_matching(
+    precursors = c(100.0, 0.5),
+    adducts = c("NOT_AN_ADDUCT", "[M+H]+")
+  )
+  expect_identical(fb, c(100.0, 0.5))
+})

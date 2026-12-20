@@ -636,3 +636,91 @@ test_that("weight_bio logs SOP coverage warnings and respects pre-pushdown sop_t
     info2
   )))
 })
+
+test_that(".weight_bio_score_ranks resolves equal rank scores, ties, and zero domain weight", {
+  rank_scores <- list(
+    domain = 0.0,
+    kingdom = 0.1,
+    phylum = 0.2,
+    class = 0.3,
+    order = 0.4,
+    family = 0.5,
+    tribe = 0.5,
+    genus = 0.5,
+    species = 0.9,
+    variety = 1.0,
+    biota = 0.05
+  )
+
+  df2 <- tidytable::tidytable(
+    sample_organism_name = c("S1", "S2", "S3"),
+    candidate_organism_name = c("C1", "C2", "C3"),
+    sample_organism_01_domain = c("Eukaryota", "Eukaryota", "Eukaryota"),
+    candidate_organism_01_domain = c("Eukaryota", "Eukaryota", "Eukaryota"),
+    sample_organism_02_kingdom = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_02_kingdom = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_03_phylum = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_03_phylum = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_04_class = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_04_class = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_05_order = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_05_order = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_06_family = c(NA_character_, "FamMatch", NA_character_),
+    candidate_organism_06_family = c(NA_character_, "FamMatch", NA_character_),
+    sample_organism_07_tribe = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_07_tribe = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_08_genus = c("GenusHit", "GenusTie", NA_character_),
+    candidate_organism_08_genus = c("GenusHit", "GenusTie", NA_character_),
+    sample_organism_09_species = c(NA_character_, NA_character_, NA_character_),
+    candidate_organism_09_species = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    sample_organism_10_varietas = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    ),
+    candidate_organism_10_varietas = c(
+      NA_character_,
+      NA_character_,
+      NA_character_
+    )
+  )
+
+  res <- .weight_bio_score_ranks(
+    df2 = df2,
+    rank_scores = rank_scores,
+    active_subranks = list()
+  )
+  # Row 1: tribe = NA with equal score (0.5) must not clobber genus match
+  # Row 2: equal fine/coarse tie (family = 0.5, genus = 0.5) picks finest (genus)
+  # Row 3: domain = 0.0 must not emit a bogus closest-occurrence match
+  expect_identical(res$sample_organism_name, c("S1", "S2"))
+  expect_identical(res$score_biological, c(0.5, 0.5))
+  expect_identical(
+    res$candidate_structure_organism_occurrence_closest,
+    c("GenusHit", "GenusTie")
+  )
+})

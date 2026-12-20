@@ -442,30 +442,30 @@
   sc_bio[is_biota] <- rank_scores$biota
 
   occ <- rep(NA_character_, n_df2)
-  occ <- Reduce(
-    function(cur_occ, i) {
-      sp <- core_specs[[i]]
-      m_i <- !is.na(sc_bio) & sc_bio == sp$score
-      cur_occ[m_i] <- as.character(df2[[sp$cand_col]][m_i])
-      cur_occ
-    },
-    rev(seq_along(core_specs)),
-    init = occ
+  subrank_order <- c(
+    candidate_organism_05_1_infraorder = 5.5,
+    candidate_organism_06_1_subfamily = 6.5,
+    candidate_organism_07_1_subtribe = 7.5,
+    candidate_organism_08_1_subgenus = 8.5,
+    candidate_organism_09_1_subspecies = 9.5
   )
-  occ <- Reduce(
-    function(cur_occ, sr_i) {
-      sp <- active_subranks[[sr_i]]
-      s_sr <- sr_scores[[sr_i]]
-      m_sr <- !is.na(sc_bio) &
-        sc_bio == sp$score &
-        !is.na(s_sr) &
-        s_sr == sp$score
-      cur_occ[m_sr] <- as.character(df2[[sp$cand_col]][m_sr])
-      cur_occ
-    },
-    seq_along(active_subranks),
-    init = occ
+  all_specs <- c(core_specs, active_subranks)
+  all_scores <- c(core_scores, sr_scores)
+  rank_keys <- c(
+    seq_along(core_specs),
+    unname(subrank_order[vapply(
+      active_subranks,
+      `[[`,
+      character(1L),
+      "cand_col"
+    )])
   )
+  for (idx in order(rank_keys)) {
+    sp <- all_specs[[idx]]
+    s_i <- all_scores[[idx]]
+    m_i <- !is.na(sc_bio) & !is.na(s_i) & s_i > 0 & s_i == sc_bio
+    occ[m_i] <- as.character(df2[[sp$cand_col]][m_i])
+  }
   occ[is_biota] <- "Biota"
 
   keep_occ <- which(!is.na(occ))
