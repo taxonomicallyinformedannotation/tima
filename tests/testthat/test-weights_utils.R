@@ -57,9 +57,17 @@ test_that("compute_weighted_sum rejects invalid inputs", {
 
   expect_error(
     compute_weighted_sum(1, 2, weights = c(1, -1)),
-    "weights must be numeric and non-negative",
+    "weights must be finite, numeric, and non-negative",
     class = "tima_validation_error"
   )
+
+  for (bad_w in list(c(1, NA_real_), c(1, NaN), c(1, Inf), c(1, -Inf))) {
+    expect_error(
+      compute_weighted_sum(1, 2, weights = bad_w),
+      "weights must be finite, numeric, and non-negative",
+      class = "tima_validation_error"
+    )
+  }
 })
 
 test_that("compute_weighted_sum treats missing evidence as zero", {
@@ -170,7 +178,7 @@ test_that("compute_weighted_components rejects invalid inputs", {
 
   expect_error(
     compute_weighted_components(1, 2, weights = c(1, -1)),
-    "weights must be numeric and non-negative",
+    "weights must be finite, numeric, and non-negative",
     class = "tima_validation_error"
   )
 

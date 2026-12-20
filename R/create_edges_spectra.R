@@ -394,13 +394,13 @@ create_edges_spectra <- function(
       class = "tima_validation_error"
     )
   }
-  if (!is.numeric(ppm) || ppm <= 0) {
+  if (!.is_valid_scalar_num(ppm, min_val = 0, strict_min = TRUE)) {
     cli::cli_abort(
       "{.arg ppm} must be a positive number, got {.val {ppm}}",
       class = "tima_validation_error"
     )
   }
-  if (!is.numeric(dalton) || dalton <= 0) {
+  if (!.is_valid_scalar_num(dalton, min_val = 0, strict_min = TRUE)) {
     cli::cli_abort(
       "{.arg dalton} must be a positive number, got {.val {dalton}}",
       class = "tima_validation_error"

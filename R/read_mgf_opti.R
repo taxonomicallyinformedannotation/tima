@@ -156,7 +156,12 @@ read_mgf_opti <- function(
       call = NULL
     )
   }
-  if (!is.numeric(msLevel) || msLevel < 1L) {
+  if (
+    !is.numeric(msLevel) ||
+      length(msLevel) != 1L ||
+      !is.finite(msLevel) ||
+      msLevel < 1L
+  ) {
     cli::cli_abort(
       c("msLevel must be a positive integer", "x" = as.character(msLevel)),
       class = c("tima_validation_error", "tima_error"),

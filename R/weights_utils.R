@@ -43,9 +43,9 @@ compute_weighted_components <- function(
     )
   }
 
-  if (!is.numeric(weights) || any(weights < 0)) {
+  if (!is.numeric(weights) || !all(is.finite(weights)) || any(weights < 0)) {
     cli::cli_abort(
-      "weights must be numeric and non-negative",
+      "weights must be finite, numeric, and non-negative",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )

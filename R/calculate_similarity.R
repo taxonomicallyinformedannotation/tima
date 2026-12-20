@@ -155,14 +155,20 @@ calculate_similarity <- function(
       return(score)
     }
     # msentropy reports no match count; count one-to-one unshifted matches
-    matched <- .gnps_chain_dp_call(
-      query_spectrum = query_spectrum,
-      target_spectrum = target_spectrum,
-      query_precursor = NA_real_,
-      target_precursor = NA_real_,
-      dalton = dalton,
-      ppm = ppm
-    )[[2L]]
+    matched <- tryCatch(
+      .gnps_chain_dp_call(
+        query_spectrum = .normalize_spectrum_for_c(query_spectrum),
+        target_spectrum = .normalize_spectrum_for_c(target_spectrum),
+        query_precursor = NA_real_,
+        target_precursor = NA_real_,
+        dalton = dalton,
+        ppm = ppm
+      )[[2L]],
+      error = function(e) {
+        log_warn("Matched-peak count failed: %s", e$message)
+        0
+      }
+    )
     return(c(score, matched))
   }
 

@@ -514,6 +514,9 @@ SEXP C_sparse_bipartite_max_weight(
                 }
             }
         }
+        if (target_r == -1) {
+            delta = best_dummy_delta;
+        }
 
         /* Update duals on touched vertices */
         for (int ti = 0; ti < n_tl; ++ti) {

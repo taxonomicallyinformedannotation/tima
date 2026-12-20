@@ -159,6 +159,7 @@
 #include <omp.h>
 #endif
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <float.h>
@@ -229,7 +230,14 @@ static void *xcalloc(size_t n, size_t s) {
 static int scratch_ensure(void **ptr, size_t *cap_bytes, size_t need_bytes) {
     if (need_bytes <= *cap_bytes) return 1;
     size_t new_cap = *cap_bytes ? *cap_bytes : (size_t) 256;
-    while (new_cap < need_bytes) new_cap = new_cap + new_cap / 2 + 256;
+    while (new_cap < need_bytes) {
+        size_t inc = new_cap / 2 + 256;
+        if (new_cap > SIZE_MAX - inc) {
+            new_cap = need_bytes;
+            break;
+        }
+        new_cap += inc;
+    }
     void *newp = realloc(*ptr, new_cap);
     if (!newp) {
 #if GNPS_HAS_R_API
@@ -390,6 +398,7 @@ static void solve_hungarian_max_square(const double *smat, int N,
     memset(u, 0, N1 * sizeof(double));
     memset(v, 0, N1 * sizeof(double));
     memset(p, 0, N1 * sizeof(int));
+    memset(way, 0, N1 * sizeof(int));
 
     for (int i = 1; i <= N; i++) {
         p[0] = i;
@@ -635,7 +644,11 @@ static double score_matched(
         if (!scratch_ensure((void **) &sc->scaled_x, &sc->scaled_x_cap, (size_t) nx * sizeof(double)))
             return -1.0;
         double *scaled_x_mut = sc->scaled_x;
-        for (int i = 0; i < nx; i++) scaled_x_mut[i] = sqrt(x_int[i]) * inv_sx;
+        for (int i = 0; i < nx; i++) {
+            scaled_x_mut[i] = (isfinite(x_int[i]) && x_int[i] > 0.0)
+                ? sqrt(x_int[i]) * inv_sx
+                : 0.0;
+        }
         scaled_x = scaled_x_mut;
     }
     const double *scaled_y = pre_scaled_y;
@@ -643,7 +656,11 @@ static double score_matched(
         if (!scratch_ensure((void **) &sc->scaled_y, &sc->scaled_y_cap, (size_t) ny * sizeof(double)))
             return -1.0;
         double *scaled_y_mut = sc->scaled_y;
-        for (int j = 0; j < ny; j++) scaled_y_mut[j] = sqrt(y_int[j]) * inv_sy;
+        for (int j = 0; j < ny; j++) {
+            scaled_y_mut[j] = (isfinite(y_int[j]) && y_int[j] > 0.0)
+                ? sqrt(y_int[j]) * inv_sy
+                : 0.0;
+        }
         scaled_y = scaled_y_mut;
     }
 
@@ -812,6 +829,7 @@ static double score_matched(
         }
     }
 
+    if (total > 1.0) total = 1.0;
     *out_matched = matched;
     *out_matched_xsum = matched_xsum;
     *out_matched_ysum = matched_ysum;
@@ -835,18 +853,23 @@ static int gnps_chain_dp_pair_prepared(
     out->score_forward = 0.0;
     out->score_reverse = 0.0;
 
-    if (nx == 0 || ny == 0 || xsum == 0.0) return 0;
+    if (nx == 0 || ny == 0 || !isfinite(xsum) || xsum <= 0.0 ||
+        !isfinite(inv_sx) || inv_sx <= 0.0) return 0;
 
     double ysum;
     double inv_sy;
     if (pre_ysum >= 0.0) {
         ysum = pre_ysum;
-        if (ysum == 0.0) return 0;
+        if (!isfinite(ysum) || ysum <= 0.0 ||
+            !isfinite(pre_inv_sy) || pre_inv_sy <= 0.0) return 0;
         inv_sy = pre_inv_sy;
     } else {
         ysum = 0.0;
-        for (int i = 0; i < ny; i++) ysum += y_int[i];
-        if (ysum == 0.0) return 0;
+        for (int i = 0; i < ny; i++) {
+            if (!isfinite(y_int[i]) || y_int[i] < 0.0) return 0;
+            ysum += y_int[i];
+        }
+        if (!isfinite(ysum) || ysum <= 0.0) return 0;
         inv_sy = 1.0 / sqrt(ysum);
     }
 
@@ -866,6 +889,8 @@ static int gnps_chain_dp_pair_prepared(
                                  pre_scaled_y,
                                  &matched, &matched_xsum, &matched_ysum);
     if (score < 0.0) return -1;
+    if (!isfinite(score)) return 0;
+    if (score > 1.0) score = 1.0;
 
     double score_fwd = 0.0;
     double score_rev = 0.0;
@@ -923,8 +948,11 @@ int gnps_chain_dp_core_api(
     if (nx == 0 || ny == 0) return 0;
 
     double xsum = 0.0;
-    for (int i = 0; i < nx; i++) xsum += x_int[i];
-    if (xsum == 0.0) return 0;
+    for (int i = 0; i < nx; i++) {
+        if (!isfinite(x_int[i]) || x_int[i] < 0.0) return 0;
+        xsum += x_int[i];
+    }
+    if (!isfinite(xsum) || xsum <= 0.0) return 0;
 
     double inv_sx = 1.0 / sqrt(xsum);
     return gnps_chain_dp_pair_prepared(
@@ -995,8 +1023,15 @@ int gnps_chain_dp_batch_core_api(
     }
 
     double xsum = 0.0;
-    for (int i = 0; i < nx; i++) xsum += x_int[i];
-    if (nx == 0 || xsum == 0.0) {
+    int bad_x = 0;
+    for (int i = 0; i < nx; i++) {
+        if (!isfinite(x_int[i]) || x_int[i] < 0.0) {
+            bad_x = 1;
+            break;
+        }
+        xsum += x_int[i];
+    }
+    if (nx == 0 || bad_x || !isfinite(xsum) || xsum <= 0.0) {
         int failures = 0;
         for (int k = 0; k < n_lib; k++) {
             if (!y_mz_arr[k] || !y_int_arr[k] || ny_arr[k] < 0) {
@@ -1119,7 +1154,14 @@ int gnps_aligned_core_api(
     if (m > 1) qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
     double xs_sum = 0.0;
     for (int i = 0; i < m; i++) {
-        if (i == 0 || buf[i].key != buf[i - 1].key) xs_sum += x_int[buf[i].pos];
+        if (i == 0 || buf[i].key != buf[i - 1].key) {
+            double v = x_int[buf[i].pos];
+            if (!isfinite(v) || v < 0.0) {
+                rc = 0;
+                goto cleanup;
+            }
+            xs_sum += v;
+        }
     }
 
     m = 0;
@@ -1133,12 +1175,20 @@ int gnps_aligned_core_api(
     if (m > 1) qsort(buf, (size_t) m, sizeof(KP), kp_cmp);
     double ys_sum = 0.0;
     for (int i = 0; i < m; i++) {
-        if (i == 0 || buf[i].key != buf[i - 1].key) ys_sum += y_int[buf[i].pos];
+        if (i == 0 || buf[i].key != buf[i - 1].key) {
+            double v = y_int[buf[i].pos];
+            if (!isfinite(v) || v < 0.0) {
+                rc = 0;
+                goto cleanup;
+            }
+            ys_sum += v;
+        }
     }
     free(buf);
     buf = NULL;
 
-    if (xs_sum == 0.0 || ys_sum == 0.0) {
+    if (!isfinite(xs_sum) || xs_sum <= 0.0 ||
+        !isfinite(ys_sum) || ys_sum <= 0.0) {
         rc = 0;
         goto cleanup;
     }
@@ -1207,6 +1257,11 @@ int gnps_aligned_core_api(
     sm = (double *) xcalloc((size_t) N * (size_t) N, sizeof(double));
     if (!sm) goto cleanup;
     for (int i = 0; i < l; i++) {
+        if (!isfinite(keep_xin[i]) || keep_xin[i] < 0.0 ||
+            !isfinite(keep_yin[i]) || keep_yin[i] < 0.0) {
+            rc = 0;
+            goto cleanup;
+        }
         size_t r = (size_t) (x_fac[i] - 1), c = (size_t) (y_fac[i] - 1);
         sm[r * (size_t) N + c] = sqrt(keep_xin[i]) * inv_sxs
                                  * sqrt(keep_yin[i]) * inv_sys;
@@ -1230,6 +1285,7 @@ int gnps_aligned_core_api(
         }
     }
 
+    if (total > 1.0) total = 1.0;
     out->score = total;
     out->matches = matched;
     out->score_forward = total;
@@ -1634,9 +1690,12 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
     if (!isInteger(y_idx)) error("y_idx must be an integer vector");
 
     const double *x_mz = REAL(x), *x_int = x_mz + nx;
+    if (nx > 0 && !isfinite(x_mz[0])) {
+        error("x m/z values must be finite and sorted in ascending order");
+    }
     for (int r = 1; r < nx; r++) {
-        if (x_mz[r] < x_mz[r - 1]) {
-            error("x m/z values must be sorted in ascending order");
+        if (!isfinite(x_mz[r]) || !isfinite(x_mz[r - 1]) || x_mz[r] < x_mz[r - 1]) {
+            error("x m/z values must be finite and sorted in ascending order");
         }
     }
     double x_pre = asReal(xPrecursorMz);
@@ -1671,9 +1730,13 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
         int nyk = check_spectrum_matrix_sexp_indexed(yk, "y_list", pos1);
         ny_arr[k] = nyk;
         y_mz_arr[k] = REAL(yk);
+        if (nyk > 0 && !isfinite(y_mz_arr[k][0])) {
+            error("y_list[[%d]] m/z values must be finite and sorted in ascending order", pos1);
+        }
         for (int r = 1; r < nyk; r++) {
-            if (y_mz_arr[k][r] < y_mz_arr[k][r - 1]) {
-                error("y_list[[%d]] m/z values must be sorted in ascending order", pos1);
+            if (!isfinite(y_mz_arr[k][r]) || !isfinite(y_mz_arr[k][r - 1]) ||
+                y_mz_arr[k][r] < y_mz_arr[k][r - 1]) {
+                error("y_list[[%d]] m/z values must be finite and sorted in ascending order", pos1);
             }
         }
         y_int_arr[k] = y_mz_arr[k] + nyk;
@@ -1863,7 +1926,15 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         const double *xm = mz_arr[i];
         const double *xi = int_arr[i];
         double s = 0.0;
-        for (int k = 0; k < ni; k++) s += xi[k];
+        int bad_s = 0;
+        for (int k = 0; k < ni; k++) {
+            if (!isfinite(xi[k]) || xi[k] < 0.0) {
+                bad_s = 1;
+                break;
+            }
+            s += xi[k];
+        }
+        if (bad_s || !isfinite(s) || s <= 0.0) s = 0.0;
         sum_arr[i] = s;
         inv_arr[i] = (s > 0.0) ? (1.0 / sqrt(s)) : 0.0;
         pre_arr[i] = use_precursors ? x_pre_ptr[i] : NA_REAL;
@@ -1989,6 +2060,17 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         err_msg = "gnps_chain_dp_all_pairs failed: too many edges";
         goto cleanup;
     }
+
+    free(all_tol);
+    all_tol = NULL;
+    free(all_scaled);
+    all_scaled = NULL;
+    free(t_bins);
+    t_bins = NULL;
+    free(t_err);
+    t_err = NULL;
+    free(t_oom);
+    t_oom = NULL;
 
     R_xlen_t r_len = (R_xlen_t) total_edges;
     SEXP rf = PROTECT(allocVector(INTSXP, r_len));

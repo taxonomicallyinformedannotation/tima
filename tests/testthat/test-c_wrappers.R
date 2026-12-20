@@ -1236,7 +1236,7 @@ test_that("C_gnps_chain_dp_batch_indexed and C_gnps_chain_dp_all_pairs validate 
       0.01,
       10.0
     ),
-    "x m/z values must be sorted in ascending order"
+    "x m/z values must be finite and sorted in ascending order"
   )
   expect_error(
     .Call(
@@ -1249,7 +1249,7 @@ test_that("C_gnps_chain_dp_batch_indexed and C_gnps_chain_dp_all_pairs validate 
       0.01,
       10.0
     ),
-    "y_list\\[\\[1\\]\\] m/z values must be sorted in ascending order"
+    "y_list\\[\\[1\\]\\] m/z values must be finite and sorted in ascending order"
   )
 
   # C_gnps_chain_dp_all_pairs guards
@@ -1435,5 +1435,178 @@ test_that("hungarian_max_weight_wrapper allows unmatched rows via dummy columns"
   expect_identical(
     hungarian_max_weight_wrapper(matrix(c(-5, -2), nrow = 1L, ncol = 2L))[[1L]],
     NA_integer_
+  )
+})
+
+test_that("sparse_bipartite_max_weight_wrapper handles stale best_dummy_delta and matches brute force", {
+  bf_opt <- function(n_l, n_r, rows, cols, w, tol = 1e-11) {
+    state <- new.env(parent = emptyenv())
+    state$best <- 0
+    state$all_sets <- list()
+    dfs <- function(i, used_r, cur_w, picked) {
+      if (i > n_l) {
+        if (cur_w > state$best + tol) {
+          state$best <- cur_w
+          state$all_sets <- list(picked)
+        } else if (abs(cur_w - state$best) <= tol) {
+          state$all_sets[[length(state$all_sets) + 1L]] <- picked
+        }
+        return(invisible(NULL))
+      }
+      dfs(i + 1L, used_r, cur_w, picked)
+      for (e in which(rows == i & w > 0)) {
+        j <- cols[[e]]
+        if (!used_r[[j]]) {
+          used_r[[j]] <- TRUE
+          dfs(i + 1L, used_r, cur_w + w[[e]], c(picked, e))
+          used_r[[j]] <- FALSE
+        }
+      }
+    }
+    dfs(1L, rep(FALSE, n_r), 0, integer(0L))
+    sort(unique(unlist(state$all_sets)))
+  }
+
+  # Deterministic 8-edge stale best_dummy_delta regression (target_r == -1)
+  r8 <- c(6L, 2L, 5L, 6L, 3L, 6L, 4L, 5L)
+  c8 <- c(2L, 4L, 3L, 5L, 3L, 4L, 6L, 4L)
+  w8 <- c(12, 12, 10, 12, 8, 10, 15, 8)
+  expect_identical(
+    sort(sparse_bipartite_max_weight_wrapper(6L, 6L, r8, c8, w8)),
+    c(1L, 2L, 3L, 4L, 7L)
+  )
+
+  # Deterministic 14-edge stale best_dummy_delta regression (target_r == -1)
+  r14 <- c(2L, 5L, 2L, 3L, 1L, 2L, 5L, 2L, 2L, 6L, 1L, 4L, 6L, 4L)
+  c14 <- c(4L, 2L, 2L, 4L, 3L, 1L, 6L, 6L, 3L, 1L, 5L, 6L, 2L, 1L)
+  w14 <- c(8, 12, 1, 15, 15, 20, 15, 2, 8, 20, 12, 12, 15, 10)
+  expect_identical(
+    sort(sparse_bipartite_max_weight_wrapper(6L, 6L, r14, c14, w14)),
+    c(4L, 5L, 6L, 7L, 13L)
+  )
+
+  # 300-trial adversarial 6x6 tie-heavy sparse fuzz against brute force
+  set.seed(20261220L)
+  wpool <- c(1, 2, 3, 5, 8, 10, 12, 15, 20)
+  for (trial in seq_len(300L)) {
+    m <- sample(7:14, 1L)
+    pairs <- sample(36L, m)
+    rr <- ((pairs - 1L) %% 6L) + 1L
+    cc <- ((pairs - 1L) %/% 6L) + 1L
+    ww <- sample(wpool, m, replace = TRUE)
+    expect_identical(
+      sort(sparse_bipartite_max_weight_wrapper(6L, 6L, rr, cc, ww)),
+      bf_opt(6L, 6L, rr, cc, ww),
+      info = paste("trial =", trial)
+    )
+  }
+})
+
+test_that("GNPS C kernels clamp scores to [0, 1], preserve scaling, and reject bad inputs", {
+  set.seed(42L)
+  for (k in seq_len(200L)) {
+    n <- sample(1:25, 1L)
+    mz <- sort(cumsum(runif(n, 0.5, 50)))
+    ints <- 10^runif(n, -2, 6)
+    sp <- cbind(mz = mz, intensity = ints)
+    res <- gnps_chain_dp_wrapper(
+      sp,
+      sp,
+      xPrecursorMz = 500.0,
+      yPrecursorMz = 500.0,
+      tolerance = 0.01,
+      ppm = 10,
+      matchedPeaksCount = TRUE
+    )
+    expect_true(all(is.finite(res)), info = paste("k =", k))
+    expect_lte(res[[1L]], 1.0)
+    expect_lte(res[[3L]], 1.0)
+    expect_lte(res[[4L]], 1.0)
+  }
+
+  # Intensity-scaling invariance
+  sp1 <- cbind(mz = c(100, 150, 200), intensity = c(10, 50, 25))
+  sp2 <- cbind(mz = c(100, 150.002, 220), intensity = c(8, 40, 12))
+  r_base <- gnps_chain_dp_wrapper(sp1, sp2, 300, 300, 0.01, 10, TRUE)
+  r_scaled <- gnps_chain_dp_wrapper(
+    cbind(mz = sp1[, 1L], intensity = sp1[, 2L] * 1e6),
+    cbind(mz = sp2[, 1L], intensity = sp2[, 2L] * 1e-4),
+    300,
+    300,
+    0.01,
+    10,
+    TRUE
+  )
+  expect_equal(r_scaled, r_base, tolerance = 1e-12)
+
+  # N=1 and N=2 NA / NaN / negative intensity safety across all C entry points
+  bad_specs <- list(
+    cbind(mz = 100.0, intensity = NA_real_),
+    cbind(mz = 100.0, intensity = NaN),
+    cbind(mz = 100.0, intensity = -5.0),
+    cbind(mz = c(100.0, 150.0), intensity = c(10.0, NA_real_)),
+    cbind(mz = c(100.0, 150.0), intensity = c(10.0, NaN)),
+    cbind(mz = c(100.0, 150.0), intensity = c(10.0, -1.0)),
+    cbind(mz = c(100.0, 150.0), intensity = c(10.0, Inf))
+  )
+  good_1 <- cbind(mz = 100.0, intensity = 10.0)
+  good_2 <- cbind(mz = c(100.0, 150.0), intensity = c(10.0, 20.0))
+  for (bs in bad_specs) {
+    ref <- if (nrow(bs) == 1L) good_1 else good_2
+    expect_identical(gnps_wrapper(bs, ref), c(0, 0, 0, 0))
+    expect_identical(gnps_wrapper(ref, bs), c(0, 0, 0, 0))
+    expect_identical(
+      gnps_chain_dp_wrapper(bs, ref, 300, 300, 0.01, 10, TRUE),
+      c(0, 0, 0, 0)
+    )
+    expect_identical(
+      gnps_chain_dp_wrapper(ref, bs, 300, 300, 0.01, 10, TRUE),
+      c(0, 0, 0, 0)
+    )
+    bmat <- gnps_chain_dp_batch_wrapper(
+      bs,
+      300,
+      list(ref, ref),
+      c(300, 300),
+      0.01,
+      10
+    )
+    expect_identical(unname(bmat), matrix(0, nrow = 2L, ncol = 4L))
+    ap <- gnps_chain_dp_all_pairs_wrapper(
+      list(bs, ref),
+      c(300, 300),
+      0.01,
+      10,
+      threshold = 0
+    )
+    expect_identical(ap$score, 0.0)
+    expect_identical(ap$matched_peaks, 0L)
+  }
+
+  # Indexed batch rejects non-finite m/z values in query and library
+  sp_na_mz <- cbind(mz = c(100.0, NA_real_), intensity = c(10.0, 20.0))
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      sp_na_mz,
+      300,
+      list(good_2),
+      300,
+      0.01,
+      10,
+      y_idx = 1L
+    ),
+    "finite and sorted"
+  )
+  expect_error(
+    gnps_chain_dp_batch_wrapper(
+      good_2,
+      300,
+      list(sp_na_mz),
+      300,
+      0.01,
+      10,
+      y_idx = 1L
+    ),
+    "finite and sorted"
   )
 })

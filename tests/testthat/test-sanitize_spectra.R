@@ -419,7 +419,7 @@ test_that(".fast_median_no_na matches base semantics and low-noise cleanup runs"
       mz = c(100, NA_real_),
       intensity = c(1, 2)
     ))),
-    2L
+    1L
   )
 
   # sanitize_spectra triggers low-noise removal log when >= 10 peaks have duplicated baseline intensity
@@ -713,6 +713,36 @@ test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real p
   expect_error(
     sanitize_spectra(sp_floor, adaptive_noise = "yes"),
     "adaptive_noise",
+    class = "tima_validation_error"
+  )
+
+  # 11. .strip_nan_peak_rows strips NA_real_, NaN, and Inf rows
+  pm <- cbind(
+    mz = c(100, NA_real_, 200, NaN, 300, Inf),
+    intensity = c(10, 20, NA_real_, 30, -Inf, 40)
+  )
+  cleaned <- .strip_nan_peak_rows(pm)
+  expect_identical(cleaned, cbind(mz = 100, intensity = 10))
+
+  # 12. Non-finite or non-scalar cutoff / dalton / ppm rejected
+  expect_error(
+    sanitize_spectra(sp_floor, cutoff = NA_real_),
+    "cutoff",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    sanitize_spectra(sp_floor, cutoff = c(0, 1)),
+    "cutoff",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    sanitize_spectra(sp_floor, dalton = Inf),
+    "tolerance",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    sanitize_spectra(sp_floor, ppm = NA_real_),
+    "tolerance",
     class = "tima_validation_error"
   )
 })

@@ -585,7 +585,7 @@ test_that(".weight_bio_score_ranks lets a subrank beat its parent rank", {
   )
 })
 
-test_that(".weight_bio_score_ranks labels ties between equal weights with the broadest rank", {
+test_that(".weight_bio_score_ranks labels ties between equal weights with the deepest matched rank", {
   df2 <- wbh_df2(
     samp_name = c("Gentiana lutea", "Gentiana lutea"),
     cand_name = c("Gentiana acaulis", "Gentiana acaulis"),
@@ -597,16 +597,17 @@ test_that(".weight_bio_score_ranks labels ties between equal weights with the br
     wbh_rank_scores(default_bio_scores(.all = 1)),
     list()
   )
-  # Current behaviour: the label loop runs from varietas up to domain and
-  # checks only `score == rank weight`, not whether that rank matched. With
-  # equal weights the domain value always wins the label, even though the
-  # genus is the deepest shared rank. When the candidate domain is NA the
-  # label becomes NA and the scored pair is dropped.
-  expect_identical(out$candidate_organism_name, "Gentiana acaulis")
-  expect_identical(out$score_biological, 1)
+  # Forward coarsest-to-finest pass checks that each rank actually matched,
+  # so equal weights report the deepest shared rank (genus) and NA domain
+  # does not drop the scored pair.
+  expect_identical(
+    out$candidate_organism_name,
+    c("Gentiana acaulis", "Gentiana acaulis")
+  )
+  expect_identical(out$score_biological, c(1, 1))
   expect_identical(
     out$candidate_structure_organism_occurrence_closest,
-    "Eukaryota"
+    c("Gentiana", "Gentiana")
   )
 })
 

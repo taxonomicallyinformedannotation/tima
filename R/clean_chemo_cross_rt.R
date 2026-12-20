@@ -69,7 +69,6 @@ NULL
   u_fids <- fids[first_f]
   u_rt <- row_rt[first_f]
   ord <- order(u_rt, u_fids, method = "radix")
-  u_fids_s <- u_rt_s <- NULL
   u_fids_s <- u_fids[ord]
   u_rt_s <- u_rt[ord]
   u_cid <- .cluster_1d_complete_linkage(u_rt_s, rt_tolerance)
