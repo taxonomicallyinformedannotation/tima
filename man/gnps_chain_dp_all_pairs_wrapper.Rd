@@ -10,8 +10,17 @@ gnps_chain_dp_all_pairs_wrapper(
   tolerance,
   ppm,
   threshold = NULL,
-  matched_peaks = NULL
+  matched_peaks = NULL,
+  symmetric = FALSE
 )
+}
+\arguments{
+\item{symmetric}{Logical flag; if \code{TRUE}, evaluates both directions via the
+C all-pairs kernel (without pre-filtering before averaging), averages the
+directional scores (\code{0.5 * (score(i, j) + score(j, i))}), takes the
+minimum matched-peak count across directions, and then applies \code{threshold}
+and \code{matched_peaks}. Default \code{FALSE} preserves exact
+\code{MsCoreUtils::join_gnps()} parity and single-pass filtering.}
 }
 \description{
 Wrapper for the C function "gnps_chain_dp_all_pairs"

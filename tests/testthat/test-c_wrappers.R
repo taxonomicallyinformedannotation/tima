@@ -289,6 +289,93 @@ test_that("chain DP score is symmetric and swaps forward with reverse", {
   }
 })
 
+test_that("symmetric = TRUE symmetrizes the (tol, 2*tol] counterexample", {
+  # Adjacent peaks separated by (tol, 2*tol] satisfy sanitization (gap > tol)
+  # yet yield strictly asymmetric one-sided closest-match scores in C_gnps_chain_dp.
+  x <- cbind(
+    mz = c(100.0107, 100.0258, 100.0420, 100.0563),
+    intensity = c(9.34, 39.20, 13.36, 58.57)
+  )
+  y <- cbind(
+    mz = c(100.0184, 100.0299, 100.0492, 100.0621),
+    intensity = c(24.77, 72.47, 15.45, 16.13)
+  )
+
+  fwd <- gnps_chain_dp_wrapper(
+    x,
+    y,
+    500.0,
+    500.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE,
+    symmetric = FALSE
+  )
+  rev <- gnps_chain_dp_wrapper(
+    y,
+    x,
+    500.0,
+    500.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE,
+    symmetric = FALSE
+  )
+  # One-sided closest-match is strictly asymmetric on this pair (2 vs 4 matches)
+  expect_false(isTRUE(all.equal(fwd[[1L]], rev[[1L]])))
+  expect_false(identical(fwd[[2L]], rev[[2L]]))
+
+  sym_xy <- gnps_chain_dp_wrapper(
+    x,
+    y,
+    500.0,
+    500.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE,
+    symmetric = TRUE
+  )
+  sym_yx <- gnps_chain_dp_wrapper(
+    y,
+    x,
+    500.0,
+    500.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE,
+    symmetric = TRUE
+  )
+  expect_equal(sym_xy[[1L]], 0.5 * (fwd[[1L]] + rev[[1L]]), tolerance = 1e-12)
+  expect_equal(sym_xy[[1L]], sym_yx[[1L]], tolerance = 1e-12)
+  expect_equal(sym_xy[[2L]], sym_yx[[2L]], tolerance = 1e-12)
+  expect_equal(sym_xy[[3L]], sym_yx[[4L]], tolerance = 1e-12)
+  expect_equal(sym_xy[[4L]], sym_yx[[3L]], tolerance = 1e-12)
+
+  # All-pairs wrapper matches pairwise symmetric score regardless of list order
+  ap_xy <- gnps_chain_dp_all_pairs_wrapper(
+    list(x, y),
+    xPrecursorMz = c(500.0, 500.0),
+    tolerance = 0.01,
+    ppm = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    symmetric = TRUE
+  )
+  ap_yx <- gnps_chain_dp_all_pairs_wrapper(
+    list(y, x),
+    xPrecursorMz = c(500.0, 500.0),
+    tolerance = 0.01,
+    ppm = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    symmetric = TRUE
+  )
+  expect_equal(ap_xy$score, sym_xy[[1L]], tolerance = 1e-12)
+  expect_equal(ap_xy$score, ap_yx$score, tolerance = 1e-12)
+  expect_identical(ap_xy$matched_peaks, ap_yx$matched_peaks)
+  expect_identical(sum(ap_xy$bin_counts), 1)
+})
+
 test_that("gnps_chain_dp_wrapper resolves direct/shifted conflict clusters and closer-peak ties", {
   # Conflict cluster + clean peaks (both direct-winning and shifted-winning clean peaks):
   # pdiff = 210 - 200 = +10

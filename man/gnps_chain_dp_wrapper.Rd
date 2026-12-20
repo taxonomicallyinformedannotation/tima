@@ -11,7 +11,8 @@ gnps_chain_dp_wrapper(
   yPrecursorMz,
   tolerance,
   ppm,
-  matchedPeaksCount = FALSE
+  matchedPeaksCount = FALSE,
+  symmetric = FALSE
 )
 }
 \arguments{
@@ -29,6 +30,11 @@ gnps_chain_dp_wrapper(
 
 \item{matchedPeaksCount}{Logical flag; if \code{TRUE}, return both score and
 matched-peak count, otherwise return score only.}
+
+\item{symmetric}{Logical flag; if \code{TRUE}, average forward and reverse calls
+(\code{0.5 * (score(x, y) + score(y, x))}) so the score is strictly symmetric
+even when peaks are between \code{tolerance} and \code{2 * tolerance} apart.
+Default \code{FALSE} preserves exact \code{MsCoreUtils::join_gnps()} parity.}
 }
 \value{
 A numeric vector of length 1 by default (score), or length 4 when

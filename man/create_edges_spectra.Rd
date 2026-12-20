@@ -22,7 +22,8 @@ create_edges_spectra(
   mask_recurring_artifacts = NULL,
   resolution = 1,
   n_iterations = 2L,
-  seed = 42L
+  seed = 42L,
+  symmetric = FALSE
 )
 }
 \arguments{
@@ -74,6 +75,10 @@ Ignored for Louvain. Default: 2.}
 
 \item{seed}{\link{integer} Random seed for the community detection. \code{NULL}
 uses the session RNG state, so results vary between runs. Default: 42.}
+
+\item{symmetric}{\link{logical} If \code{TRUE}, computes symmetric GNPS/cosine
+pairwise scores by averaging both directions. Default \code{FALSE} preserves
+exact \code{MsCoreUtils::join_gnps()} parity.}
 }
 \value{
 Character string path to the created spectral edges file.

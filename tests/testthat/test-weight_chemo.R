@@ -76,12 +76,12 @@ test_that("weight_chemo handles empty data frame", {
   expect_equal(nrow(result), 0L)
 })
 
-test_that("weight_chemo validates weight ranges and sum", {
+test_that("weight_chemo validates weight ranges and normalizes non-unit sums", {
   annot_table <- tidytable::tidytable(
     feature_id = "F1",
     candidate_structure_inchikey_connectivity_layer = "ABCDEFGHIJKLMN",
-    score_biological = 0.5,
-    candidate_score_pseudo_initial = 0
+    score_biological = 0.6,
+    candidate_score_pseudo_initial = 0.3
   )
 
   params <- default_weight_chemo_params()
@@ -100,21 +100,52 @@ test_that("weight_chemo validates weight ranges and sum", {
     "non-negative"
   )
 
-  # Weights don't sum to 1
-  params_bad_sum <- params
-  params_bad_sum$weight_spectral <- 0.5
-  params_bad_sum$weight_biological <- 0.5
-  params_bad_sum$weight_chemical <- 0.5
+  # Non-finite weight
+  params_inf <- params
+  params_inf$weight_spectral <- Inf
   expect_error(
     do.call(
       weight_chemo,
       c(
         list(annot_table_wei_bio_clean = annot_table),
-        params_bad_sum
+        params_inf
       )
     ),
-    "sum to 1"
+    "finite",
+    class = "tima_validation_error"
   )
+
+  # All-zero weights rejected
+  params_zero <- params
+  params_zero$weight_spectral <- 0
+  params_zero$weight_biological <- 0
+  params_zero$weight_chemical <- 0
+  expect_error(
+    do.call(
+      weight_chemo,
+      c(
+        list(annot_table_wei_bio_clean = annot_table),
+        params_zero
+      )
+    ),
+    "zero",
+    class = "tima_validation_error"
+  )
+
+  # Equal unnormalized weights (e.g. 1, 1, 1) match normalized (1/3, 1/3, 1/3)
+  res_raw <- call_weight_chemo(
+    annot_table,
+    weight_spectral = 1,
+    weight_biological = 1,
+    weight_chemical = 1
+  )
+  res_norm <- call_weight_chemo(
+    annot_table,
+    weight_spectral = 1 / 3,
+    weight_biological = 1 / 3,
+    weight_chemical = 1 / 3
+  )
+  expect_equal(res_raw$score_weighted_chemo, res_norm$score_weighted_chemo)
 })
 
 test_that("weight_chemo validates score ranges", {

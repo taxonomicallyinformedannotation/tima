@@ -265,6 +265,26 @@ sample_candidates_per_group <- function(
     0L
   }
 
+  if (!is.null(seed)) {
+    has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    old_seed <- if (has_seed) {
+      get(".Random.seed", envir = globalenv(), inherits = FALSE)
+    } else {
+      NULL
+    }
+    on.exit(
+      if (has_seed) {
+        assign(".Random.seed", old_seed, envir = globalenv())
+      } else if (
+        exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+      ) {
+        rm(".Random.seed", envir = globalenv())
+      },
+      add = TRUE
+    )
+    set.seed(as.integer(seed))
+  }
+
   idx_sampled <- .sample_oversized_tied_groups(
     df = df,
     idx_sample = idx_sample,
@@ -462,6 +482,19 @@ sample_candidates_per_group <- function(
     ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(mz_sub))
     ord_list[[length(ord_list) + 1L]] <- abs(mz_sub)
   }
+  ik_col <- if (
+    "candidate_structure_inchikey_connectivity_layer" %in% names(df)
+  ) {
+    "candidate_structure_inchikey_connectivity_layer"
+  } else if ("candidate_structure_inchikey" %in% names(df)) {
+    "candidate_structure_inchikey"
+  } else {
+    NULL
+  }
+  if (!is.null(ik_col)) {
+    ord_list[[length(ord_list) + 1L]] <- df[[ik_col]][idx_sample]
+  }
+  ord_list[[length(ord_list) + 1L]] <- sample.int(length(idx_sample))
 
   ord <- do.call(order, c(ord_list, list(na.last = TRUE, method = "radix")))
   idx_ns_ord <- idx_sample[ord]

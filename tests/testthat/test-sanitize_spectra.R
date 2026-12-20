@@ -408,6 +408,24 @@ test_that(".clean_noise_peak_matrix removes low-intensity values repeated > 5 ti
   )
   kept <- .clean_noise_peak_matrix(pm_keep)
   expect_equal(nrow(kept), 11L)
+
+  # Quantized spectrum (10 equal-intensity peaks) must never be wiped
+  pm_flat <- cbind(
+    mz = seq(100, 190, by = 10),
+    intensity = rep(100, 10)
+  )
+  cleaned_flat <- .clean_noise_peak_matrix(pm_flat)
+  expect_equal(nrow(cleaned_flat), 10L)
+  expect_equal(sum(cleaned_flat[, 2L]), 1.0, tolerance = 1e-8)
+
+  # Repeated base peaks equal to max(intensity) must be protected
+  pm_base <- cbind(
+    mz = seq(100, 190, by = 10),
+    intensity = c(10, 20, 30, 40, rep(100, 6))
+  )
+  cleaned_base <- .clean_noise_peak_matrix(pm_base)
+  expect_equal(nrow(cleaned_base), 10L)
+  expect_equal(sum(cleaned_base[, 2L]), 1.0, tolerance = 1e-8)
 })
 
 test_that(".fast_median_no_na matches base semantics and low-noise cleanup runs", {

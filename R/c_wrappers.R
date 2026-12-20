@@ -113,6 +113,10 @@ join_gnps_wrapper <- function(
 #' @param ppm Numeric value specifying the relative tolerance in ppm
 #' @param matchedPeaksCount Logical flag; if `TRUE`, return both score and
 #'   matched-peak count, otherwise return score only.
+#' @param symmetric Logical flag; if `TRUE`, average forward and reverse calls
+#'   (`0.5 * (score(x, y) + score(y, x))`) so the score is strictly symmetric
+#'   even when peaks are between `tolerance` and `2 * tolerance` apart.
+#'   Default `FALSE` preserves exact `MsCoreUtils::join_gnps()` parity.
 #'
 #' @return A numeric vector of length 1 by default (score), or length 4 when
 #'   `matchedPeaksCount = TRUE`
@@ -146,7 +150,8 @@ gnps_chain_dp_wrapper <- function(
   yPrecursorMz, # nolint: object_name_linter. C interface name.
   tolerance,
   ppm,
-  matchedPeaksCount = FALSE # nolint: object_name_linter. C interface name.
+  matchedPeaksCount = FALSE, # nolint: object_name_linter. C interface name.
+  symmetric = FALSE
 ) {
   res <- .Call(
     C_gnps_chain_dp,
@@ -157,6 +162,24 @@ gnps_chain_dp_wrapper <- function(
     tolerance,
     ppm
   )
+
+  if (isTRUE(symmetric)) {
+    res_rev <- .Call(
+      C_gnps_chain_dp,
+      y,
+      x,
+      yPrecursorMz,
+      xPrecursorMz,
+      tolerance,
+      ppm
+    )
+    res <- c(
+      0.5 * (res[1L] + res_rev[1L]),
+      0.5 * (res[2L] + res_rev[2L]),
+      0.5 * (res[3L] + res_rev[4L]),
+      0.5 * (res[4L] + res_rev[3L])
+    )
+  }
 
   if (matchedPeaksCount) res else res[1L]
 }
@@ -196,6 +219,13 @@ gnps_chain_dp_batch_wrapper <- function(
 }
 
 #' @title Wrapper for the C function "gnps_chain_dp_all_pairs"
+#'
+#' @param symmetric Logical flag; if `TRUE`, evaluates both directions via the
+#'   C all-pairs kernel (without pre-filtering before averaging), averages the
+#'   directional scores (`0.5 * (score(i, j) + score(j, i))`), takes the
+#'   minimum matched-peak count across directions, and then applies `threshold`
+#'   and `matched_peaks`. Default `FALSE` preserves exact
+#'   `MsCoreUtils::join_gnps()` parity and single-pass filtering.
 #' @keywords internal
 gnps_chain_dp_all_pairs_wrapper <- function(
   x_list,
@@ -203,16 +233,67 @@ gnps_chain_dp_all_pairs_wrapper <- function(
   tolerance,
   ppm,
   threshold = NULL,
-  matched_peaks = NULL
+  matched_peaks = NULL,
+  symmetric = FALSE
 ) {
-  .Call(
+  if (!isTRUE(symmetric) || length(x_list) < 2L) {
+    return(.Call(
+      C_gnps_chain_dp_all_pairs,
+      x_list,
+      xPrecursorMz,
+      tolerance,
+      ppm,
+      threshold,
+      matched_peaks
+    ))
+  }
+
+  n <- length(x_list)
+  ap_fwd <- .Call(
     C_gnps_chain_dp_all_pairs,
     x_list,
     xPrecursorMz,
     tolerance,
     ppm,
-    threshold,
-    matched_peaks
+    NULL,
+    NULL
+  )
+  rev_pre <- if (!is.null(xPrecursorMz)) rev(xPrecursorMz) else NULL
+  ap_rev <- .Call(
+    C_gnps_chain_dp_all_pairs,
+    rev(x_list),
+    rev_pre,
+    tolerance,
+    ppm,
+    NULL,
+    NULL
+  )
+
+  rev_f <- n + 1L - ap_rev$target_id
+  rev_t <- n + 1L - ap_rev$feature_id
+  key_fwd <- (as.double(ap_fwd$feature_id) - 1) * n + ap_fwd$target_id
+  key_rev <- (as.double(rev_f) - 1) * n + rev_t
+  m <- fastmatch::fmatch(key_fwd, key_rev)
+  s_sym <- 0.5 * (ap_fwd$score + ap_rev$score[m])
+  mp_sym <- as.integer(pmin(ap_fwd$matched_peaks, ap_rev$matched_peaks[m]))
+
+  bins <- pmin(9L, pmax(0L, as.integer(s_sym[is.finite(s_sym)] * 10)))
+  bin_counts <- as.double(tabulate(bins + 1L, nbins = 10L))
+
+  keep <- rep.int(TRUE, length(s_sym))
+  if (!is.null(threshold)) {
+    keep <- keep & !is.na(s_sym) & s_sym >= threshold
+  }
+  if (!is.null(matched_peaks)) {
+    keep <- keep & !is.na(mp_sym) & mp_sym >= matched_peaks
+  }
+
+  list(
+    feature_id = ap_fwd$feature_id[keep],
+    target_id = ap_fwd$target_id[keep],
+    score = s_sym[keep],
+    matched_peaks = mp_sym[keep],
+    bin_counts = bin_counts
   )
 }
 

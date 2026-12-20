@@ -545,16 +545,17 @@ test_that("parse_adduct handles completely invalid adduct strings", {
   ))
 })
 
-test_that("parse_adduct handles edge case adducts with missing components", {
-  # These parse partially but should still be handled gracefully
-  edge_cases <- c(
-    "[M+H]", # Missing charge sign - parses but incomplete
-    "[M++]+", # Double plus - parses with no modifications
-    "[M+]+" # No modification - parses with empty modifications
+test_that("parse_adduct rejects malformed adducts and missing charge signs", {
+  bad_cases <- c(
+    "[M?]+", # Invalid character inside brackets
+    "[M+H]", # Missing charge sign
+    "[M-H]", # Missing charge sign
+    "[M++]+", # Double plus / empty modification
+    "[M+]+" # Empty modification
   )
 
   invisible(vapply(
-    X = edge_cases,
+    X = bad_cases,
     FUN = function(adduct) {
       result <- parse_adduct(adduct)
       expect_length(result, 5)
@@ -562,6 +563,7 @@ test_that("parse_adduct handles edge case adducts with missing components", {
         result,
         c("n_mer", "n_iso", "los_add_clu", "n_charges", "charge")
       )
+      expect_identical(unname(result), c(0, 0, 0, 0, 0))
       TRUE
     },
     FUN.VALUE = logical(1L)
@@ -636,17 +638,10 @@ test_that("parse_adduct handles all test cases correctly", {
 test_that("parse_adduct is deterministic", {
   adduct <- "[M+H-H2O]+]+"
 
-  expect_warning(
-    result1 <- parse_adduct(adduct),
-    "The given formula '' contains invalid symbols.",
-    fixed = TRUE
-  )
-  expect_warning(
-    result2 <- parse_adduct(adduct),
-    "The given formula '' contains invalid symbols.",
-    fixed = TRUE
-  )
+  result1 <- parse_adduct(adduct)
+  result2 <- parse_adduct(adduct)
 
+  expect_identical(result1, create_failed_parse_result())
   expect_identical(result1, result2)
 })
 

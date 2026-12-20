@@ -160,6 +160,8 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   ord_r1 <- r1_idx[order(
     -as.integer(has_ms2[r1_idx]),
     -swc_r1,
+    fids[r1_idx],
+    iks[r1_idx],
     na.last = TRUE,
     method = "radix"
   )]
