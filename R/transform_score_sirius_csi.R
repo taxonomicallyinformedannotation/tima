@@ -1,3 +1,4 @@
+#' @noRd
 #' @title Transform SIRIUS CSI score
 #'
 #' @description This function transforms SIRIUS CSI (Compound Structure

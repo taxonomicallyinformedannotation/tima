@@ -179,7 +179,7 @@
 #' @include validations_utils.R
 #' @include predicates_utils.R
 #' @include harmonize_names_sirius.R
-#' @include pre_harmonize_names_sirius.R
+#' @include harmonize_names_sirius.R
 #' @include read_from_sirius_zip.R
 #' @include prepare_annotations_sirius_io.R
 #' @include prepare_annotations_sirius.R

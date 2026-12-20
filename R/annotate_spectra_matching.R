@@ -357,15 +357,6 @@ get_precursors <- function(sp) {
 }
 
 #' @keywords internal
-convert_precursor_for_matching <- function(precursors, adducts) {
-  .convert_precursor_neutral(
-    precursors = precursors,
-    adducts = adducts,
-    fallback_to_precursor = TRUE
-  )
-}
-
-#' @keywords internal
 convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
   .convert_precursor_neutral(
     precursors = precursors,
@@ -412,9 +403,7 @@ reduce_library_by_precursor <- function(
   # mass propagation is handled earlier at the MS1 candidate layer (see
   # sample_candidates_per_group in R/clean_chemo.R). Forcing M-space
   # matching here caused significant loss of true matches when either
-  # side had partial adduct metadata (asymmetric conversion). The
-  # `convert_precursor_for_matching()` helper and its tests are kept for
-  # future opt-in use and unit testing.
+  # side had partial adduct metadata (asymmetric conversion).
   lib_prec <- get_precursors(lib_sp)
   query_prec_match <- as.numeric(query_precursors)
   lib_prec_match <- as.numeric(lib_prec)

@@ -10,8 +10,8 @@ inst/python/__pycache__/*
 tests/python/__pycache__/
 .pytest_cache/
 vignettes/*.html
-vignettes/articles/*_files$
-vignettes/*_files$
+vignettes/articles/*_files/
+vignettes/*_files/
 /.quarto/
 altdoc/freeze.rds
 _quarto/*
@@ -29,6 +29,7 @@ pkg.lock
 
 data
 _targets
+_targets.yaml
 # {shinytest2}: Ignore new debug snapshots for `$expect_values()`
 *_.new.png
 .quarto

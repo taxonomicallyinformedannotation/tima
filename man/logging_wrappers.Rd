@@ -7,7 +7,6 @@
 \alias{log_info}
 \alias{log_warn}
 \alias{log_error}
-\alias{log_fatal}
 \alias{log_success}
 \title{Logging wrapper functions for lgr compatibility}
 \usage{
@@ -20,8 +19,6 @@ log_info(msg, ...)
 log_warn(msg, ...)
 
 log_error(msg, ...)
-
-log_fatal(msg, ...)
 
 log_success(msg, ...)
 }

@@ -256,30 +256,6 @@ test_that("compute_similarity_safe returns empty table on calculation error", {
   expect_equal(nrow(out), 0L)
 })
 
-test_that("convert_precursor_for_matching converts known adducts to neutral mass", {
-  expected_1 <- calculate_mass_of_m(mz = 123.4567, adduct_string = "[M+H]+")
-  expected_2 <- calculate_mass_of_m(mz = 145.4421, adduct_string = "[M+Na]+")
-
-  out <- convert_precursor_for_matching(
-    precursors = c(123.4567, 145.4421),
-    adducts = c("[M+H]+", "[M+Na]+")
-  )
-
-  expect_equal(out[[1L]], expected_1, tolerance = 1e-5)
-  expect_equal(out[[2L]], expected_2, tolerance = 1e-5)
-  expect_true(all(is.finite(out)))
-})
-
-test_that("convert_precursor_for_matching falls back to precursor m/z when adduct is missing", {
-  prec <- c(100.1, 200.2)
-  out <- convert_precursor_for_matching(
-    precursors = prec,
-    adducts = c(NA_character_, "")
-  )
-
-  expect_equal(out, prec)
-})
-
 test_that("annotate_spectra_handle_empty_result returns path and writes empty template", {
   withr::local_dir(new = temp_test_dir("ann_spe_mock_empty_result"))
   output_file <- temp_test_path("out.tsv")
@@ -580,43 +556,6 @@ test_that("get_precursors returns NA vector when precursor columns are missing",
   out <- get_precursors(sp)
   expect_equal(length(out), 2L)
   expect_true(all(is.na(out)))
-})
-
-test_that("convert_precursor_for_matching handles guard and invalid-conversion branches", {
-  expect_equal(
-    convert_precursor_for_matching(numeric(0), character(0)),
-    numeric(0)
-  )
-
-  expect_equal(
-    convert_precursor_for_matching(c(100, 200), c("[M+H]+")),
-    c(100, 200)
-  )
-
-  expect_equal(
-    convert_precursor_for_matching(c(100, 200), c("", NA_character_)),
-    c(100, 200)
-  )
-
-  local_mocked_bindings(
-    parse_adduct = function(x) {
-      force(x)
-      list(n_charges = 0L, n_mer = 1L, n_iso = 0L, los_add_clu = 0)
-    }
-  )
-  expect_equal(
-    convert_precursor_for_matching(c(100), c("[M+H]+")),
-    100
-  )
-
-  local_mocked_bindings(
-    parse_adduct = function(x) {
-      force(x)
-      list(n_charges = 1L, n_mer = 1L, n_iso = 0L, los_add_clu = 200)
-    }
-  )
-  out <- convert_precursor_for_matching(c(100), c("[M+H]+"))
-  expect_equal(out[[1L]], 100)
 })
 
 test_that("reduce_library_by_precursor keeps only overlapping precursor windows", {

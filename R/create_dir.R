@@ -14,16 +14,7 @@
 #'
 #' @return NULL (invisibly). Creates directory as a side effect.
 #'
-#' @keywords internal
-#'
-#' @examples
-#' \dontrun{
-#' # Create a directory
-#' create_dir(export = "path/to/directory")
-#'
-#' # Extract directory from file path and create
-#' create_dir(export = "path/to/file.txt")
-#' }
+#' @noRd
 create_dir <- function(export) {
   validate_character(
     value = export,
@@ -51,7 +42,7 @@ create_dir <- function(export) {
 }
 
 #' Extract directory path from file or directory path
-#' @keywords internal
+#' @noRd
 extract_directory_path <- function(path) {
   # Determine if this is a file path or directory path
   # Check for file extension (contains dot in basename)
@@ -72,7 +63,7 @@ extract_directory_path <- function(path) {
 }
 
 #' Ensure directory exists, creating it if necessary
-#' @keywords internal
+#' @noRd
 ensure_directory_exists <- function(dir_path) {
   if (dir.exists(dir_path)) {
     return(invisible(TRUE))
@@ -112,7 +103,7 @@ ensure_directory_exists <- function(dir_path) {
 }
 
 #' Verify that a directory is writable
-#' @keywords internal
+#' @noRd
 verify_directory_writable <- function(dir_path) {
   if (!dir.exists(dir_path)) {
     log_warn(
@@ -154,4 +145,49 @@ verify_directory_writable <- function(dir_path) {
   )
 
   invisible(write_ok)
+}
+
+#' Resolve package file paths via system.file()
+#' @noRd
+pkg_system_file <- function(..., package = "tima") {
+  system.file(..., package = package)
+}
+
+.move_file_exists <- function(path) {
+  file.exists(path)
+}
+
+.move_file_rename <- function(from, to) {
+  file.rename(from, to)
+}
+
+.move_file_copy <- function(from, to, overwrite = TRUE) {
+  file.copy(from = from, to = to, overwrite = overwrite)
+}
+
+.move_file_unlink <- function(path) {
+  unlink(path)
+}
+
+#' Move file safely across filesystems
+#' @noRd
+move_file_safely <- function(from, to) {
+  if (!.move_file_exists(from)) {
+    return(FALSE)
+  }
+
+  dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+
+  renamed <- .move_file_rename(from, to)
+  if (isTRUE(renamed)) {
+    return(TRUE)
+  }
+
+  copied <- .move_file_copy(from = from, to = to, overwrite = TRUE)
+  if (!isTRUE(copied) || !.move_file_exists(to)) {
+    return(FALSE)
+  }
+
+  .move_file_unlink(from)
+  TRUE
 }

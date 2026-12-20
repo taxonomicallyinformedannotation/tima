@@ -7,7 +7,7 @@
 #'
 #' @include get_default_paths.R
 #' @include get_path.R
-#' @include pkg_system_file.R
+#' @include create_dir.R
 #' @include parse_cli_params.R
 #' @include parse_yaml_params.R
 #' @include logs_utils.R
@@ -186,7 +186,10 @@ get_params <- function(step) {
 
   # Parse CLI arguments with error handling
   cli_args <- tryCatch(
-    docopt::docopt(doc = docopt_text, version = paths$version),
+    docopt::docopt(
+      doc = docopt_text,
+      version = paths$version %||% as.character(utils::packageVersion("tima"))
+    ),
     error = function(e) {
       cli::cli_abort(
         c(

@@ -1112,11 +1112,7 @@ test_that("annotate_spectra and helpers cover validation, preflight, RDS librari
     0L
   )
 
-  # 11. convert_precursor_for_matching with unparseable adduct and convert_precursor_to_neutral_if_possible empty
-  expect_identical(
-    convert_precursor_for_matching(c(100, 200), c("NOT_AN_ADDUCT", "[0M+H]+")),
-    c(100, 200)
-  )
+  # 11. convert_precursor_to_neutral_if_possible empty
   expect_identical(
     convert_precursor_to_neutral_if_possible(numeric(0), NULL),
     numeric(0)
@@ -1193,11 +1189,4 @@ test_that("convert_precursor_to_neutral_if_possible returns NA_real_ on unconver
   )
   expect_true(is.finite(res[[1L]]) && res[[1L]] > 99 && res[[1L]] < 101)
   expect_identical(res[2:5], rep(NA_real_, 4L))
-
-  # convert_precursor_for_matching keeps precursor fallback on failures
-  fb <- convert_precursor_for_matching(
-    precursors = c(100.0, 0.5),
-    adducts = c("NOT_AN_ADDUCT", "[M+H]+")
-  )
-  expect_identical(fb, c(100.0, 0.5))
 })

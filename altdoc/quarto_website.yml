@@ -67,6 +67,10 @@ website:
                 file: man/annotate_masses.qmd
               - text: annotate_spectra
                 file: man/annotate_spectra.qmd
+          - section: Build
+            contents:
+              - text: build_components_from_edges
+                file: man/build_components_from_edges.qmd
           - section: Calculate
             contents:
               - text: calculate_mass_of_m
@@ -93,14 +97,22 @@ website:
                 file: man/filter_annotations.qmd
           - section: Get
             contents:
+              - text: get_compounds_xrefs
+                file: man/get_compounds_xrefs.qmd
               - text: get_example_files
                 file: man/get_example_files.qmd
               - text: get_file
                 file: man/get_file.qmd
+              - text: get_gnps_tables
+                file: man/get_gnps_tables.qmd
               - text: get_last_version_from_zenodo
                 file: man/get_last_version_from_zenodo.qmd
               - text: get_organism_taxonomy_ott
                 file: man/get_organism_taxonomy_ott.qmd
+          - section: Go
+            contents:
+              - text: go_to_cache
+                file: man/go_to_cache.qmd
           - section: Harmonize
             contents:
               - text: harmonize_adducts
@@ -109,8 +121,14 @@ website:
             contents:
               - text: import_spectra
                 file: man/import_spectra.qmd
+          - section: Install
+            contents:
+              - text: install_tima
+                file: man/install_tima.qmd
           - section: Parse
             contents:
+              - text: adduct_to_string
+                file: man/adduct_to_string.qmd
               - text: parse_adduct
                 file: man/parse_adduct.qmd
           - section: Prepare
@@ -119,6 +137,10 @@ website:
                 contents:
                   - text: prepare_annotations_gnps
                     file: man/prepare_annotations_gnps.qmd
+                  - text: prepare_annotations_mzmine
+                    file: man/prepare_annotations_mzmine.qmd
+                  - text: prepare_annotations_mztab
+                    file: man/prepare_annotations_mztab.qmd
                   - text: prepare_annotations_sirius
                     file: man/prepare_annotations_sirius.qmd
                   - text: prepare_annotations_spectra
@@ -137,6 +159,8 @@ website:
                     file: man/prepare_libraries_rt.qmd
                   - section: Structure Organism Pairs
                     contents:
+                      - text: prepare_libraries_sop_bigg
+                        file: man/prepare_libraries_sop_bigg.qmd
                       - text: prepare_libraries_sop_closed
                         file: man/prepare_libraries_sop_closed.qmd
                       - text: prepare_libraries_sop_ecmdb
@@ -147,14 +171,24 @@ website:
                         file: man/prepare_libraries_sop_lotus.qmd
                       - text: prepare_libraries_sop_merged
                         file: man/prepare_libraries_sop_merged.qmd
+                      - text: prepare_libraries_sop_pubchemlite
+                        file: man/prepare_libraries_sop_pubchemlite.qmd
                   - text: prepare_libraries_spectra
                     file: man/prepare_libraries_spectra.qmd
+              - text: prepare_params
+                file: man/prepare_params.qmd
               - text: prepare_taxa
                 file: man/prepare_taxa.qmd
           - section: Process
             contents:
               - text: process_smiles
                 file: man/process_smiles.qmd
+          - section: Read / Write
+            contents:
+              - text: read_mztab
+                file: man/read_mztab.qmd
+              - text: write_mztab
+                file: man/write_mztab.qmd
           - section: Run
             contents:
               - text: run_app

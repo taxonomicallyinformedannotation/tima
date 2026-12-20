@@ -1,3 +1,4 @@
+#' @noRd
 #' @title Clean Chemical Annotations
 #'
 #' @description Cleans and filters chemically weighted annotation results

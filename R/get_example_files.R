@@ -5,7 +5,6 @@
 #'     annotations, mass spectra, and spectral libraries with retention times.
 #'
 #' @include get_default_paths.R
-#' @include get_example_sirius.R
 #' @include get_file.R
 #' @include go_to_cache.R
 #' @include logs_utils.R
@@ -112,7 +111,7 @@ get_example_files <- function(
 }
 
 #' Download selected example files using injected dependencies
-#' @keywords internal
+#' @noRd
 download_example_files_impl <- function(
   example,
   in_cache,
@@ -164,4 +163,44 @@ download_example_files_impl <- function(
   }
 
   invisible(NULL)
+}
+
+#' Download SIRIUS v5 and v6 example annotation files
+#' @noRd
+get_example_sirius <- function(
+  url = get_default_paths()$urls$examples$sirius,
+  export = get_default_paths()$data$interim$annotations$example_sirius
+) {
+  if (!is.list(url) || is.null(url$v5) || is.null(url$v6)) {
+    cli::cli_abort(
+      "{.arg url} must be a list with {.field v5} and {.field v6} elements",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+
+  if (!is.list(export) || is.null(export$v5) || is.null(export$v6)) {
+    cli::cli_abort(
+      "{.arg export} must be a list with {.field v5} and {.field v6} elements",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+
+  log_debug("Downloading SIRIUS example files (v5 and v6)")
+
+  # Download SIRIUS v5 example
+  get_file(url = url$v5, export = export$v5)
+
+  # Download SIRIUS v6 example (with path adjustment)
+  v6_export <- adjust_sirius_v6_export_path(export$v6)
+  get_file(url = url$v6, export = v6_export)
+
+  log_info("Downloaded SIRIUS examples")
+  invisible(NULL)
+}
+
+#' @noRd
+adjust_sirius_v6_export_path <- function(path) {
+  gsub(pattern = "_6", replacement = "", x = path, fixed = TRUE)
 }

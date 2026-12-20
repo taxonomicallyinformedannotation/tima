@@ -187,7 +187,7 @@
 - Split the mass and adduct parsing core (`calculate_mass_of_m()`,
   `parse_adduct()`, and the explicit loss and cluster checks) into small helpers
   with no change in results, warnings, or log messages, and lowered the code
-  complexity limit from 70 to 62
+  complexity limit from 70 to 55
 - Lifted the reference loader of `complement_metadata_structures()` out of its
   cache closure into a top-level function made of small readers, so it can be
   tested directly; the cache keeps only the key and the lookup
