@@ -1,7 +1,7 @@
 # TIMA Agent Guidelines
 
 TIMA (`tima`) is an R package with a C spectral-scoring extension (`src/`), a
-`targets` pipeline (`inst/targets/`), a Shiny app (`inst/app*.R`), 36 CLI
+`targets` pipeline (`inst/targets/`), a Shiny app (`inst/app*.R`), 35 CLI
 scripts (`inst/scripts/`), and Python helpers (`inst/python/`). R >= 4.4.0.
 
 ## Verified Commands
@@ -44,7 +44,7 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
 
 ## Repo Map
 
-- `R/` (163 files): package logic; entry points `R/run_tima.R`, `R/run_app.R`; C
+- `R/` (156 files): package logic; entry points `R/run_tima.R`, `R/run_app.R`; C
   `.Call()` wrappers in `R/c_wrappers.R`; matrix sanitization in
   `R/sanitize_spectrum_matrix.R`; rank column maps in `R/columns_utils.R`.
 - `src/`: C extensions (`gnps.c`, `gnps_portable.h`, `hungarian.c`,
@@ -53,9 +53,9 @@ TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=f
   (`_targets.R`, `targets/*.R`), CLI (`scripts/*.R`, `scripts/docopt/*.txt`),
   config (`params/`, `paths.yaml`), mzTab schemas (`contracts/`), Python helpers
   (`python/`).
-- `tests/testthat/`: 173 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
+- `tests/testthat/`: 174 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
   guardrails in `test-repo_integrity.R`.
-- `man/` (511 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
+- `man/` (463 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
   `.github/workflows/`.
 
 ## Non-Negotiable Invariants
