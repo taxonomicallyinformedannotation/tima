@@ -173,6 +173,38 @@ test_that("rank_candidates honours an existing promotion flag", {
   expect_false(any(out$cluster_consensus_promoted_from_anchor[-1L]))
 })
 
+test_that("rank_candidates breaks score ties in favor of promoted candidates", {
+  d <- data.frame(
+    feature_id = c("F1", "F1", "F1", "F1"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B", "A", "C"),
+    score_weighted_chemo = c(0.8, 0.8, 0.8, 0.5),
+    cluster_consensus_promoted_from_anchor = c(FALSE, TRUE, TRUE, FALSE),
+    stringsAsFactors = FALSE
+  )
+
+  out <- rank_candidates(d)
+  # Duplicate (F1, A) keeps the promoted row; both A and B are promoted at 0.8
+  # so they tie at rank 1 and C drops to rank 3.
+  expect_equal(nrow(out), 3L)
+  expect_true(
+    out$cluster_consensus_promoted_from_anchor[
+      out$candidate_structure_inchikey_connectivity_layer == "A"
+    ]
+  )
+  expect_equal(out$rank_final, c(1L, 1L, 3L))
+
+  # Single promoted candidate beats unpromoted candidate with identical score
+  d2 <- data.frame(
+    feature_id = c("F1", "F1"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B"),
+    score_weighted_chemo = c(0.8, 0.8),
+    cluster_consensus_promoted_from_anchor = c(FALSE, TRUE),
+    stringsAsFactors = FALSE
+  )
+  out2 <- rank_candidates(d2)
+  expect_equal(out2$rank_final, c(2L, 1L))
+})
+
 test_that("rank_candidates returns an empty input untouched", {
   d <- .rank_input()[0, ]
   out <- rank_candidates(d)

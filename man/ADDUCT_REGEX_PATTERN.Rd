@@ -24,11 +24,11 @@ lookahead (no digits followed by a letter) prevents matching digits
 that are part of element labels like "13C" in [M+13C+H]+. Per IUPAC
 and PSI-OBO conventions, such labels are adduct modifications, not
 nominal isotope shifts.}
-\item{\code{([+-][\\w\\d].*)?}}{Group 3: Optional modifications (e.g., "+H",
-"-H2O+Na")}
-\item{\code{.*\\]}}{Any characters until closing bracket}
+\item{\code{((?:[+-][A-Za-z0-9]+)*)}}{Group 3: Optional modifications
+(e.g., "+H", "-H2O+Na")}
+\item{\code{\\]}}{Closing bracket (literal)}
 \item{\code{(\\d*)}}{Group 4: Optional charge count (e.g., "2" in [M+H]2+)}
-\item{\code{([+-])?}}{Group 5: Optional charge sign (+ or -)}
+\item{\code{([+-])}}{Group 5: Required charge sign (+ or -)}
 }
 }
 \examples{

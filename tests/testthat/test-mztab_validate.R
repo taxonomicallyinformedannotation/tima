@@ -412,6 +412,8 @@ test_that(".mztab_missing_ref_ids handles all-null vectors and reference integri
     miss(c("null", "", NA_character_), c("1", "2")),
     character(0)
   )
+  expect_setequal(miss(c("1|2", "3"), character(0)), c("1", "2", "3"))
+  expect_setequal(miss(c("1|2", "3"), NULL), c("1", "2", "3"))
 
   fn <- get(".mztab_validate_reference_integrity", envir = asNamespace("tima"))
   expect_no_error(
@@ -472,6 +474,21 @@ test_that(".mztab_check_id_refs reports unknown IDs and skips missing inputs", {
   )
   expect_null(
     check(to, to, "SML", "SMF", "SMF_ID_REFS", "SMF_ID")
+  )
+
+  # Exact column lookup must not partially match SMF_ID_REFS as SMF_ID
+  to_partial <- tidytable::tidytable(SMF_ID_REFS = c("1", "2"))
+  issue_partial <- check(
+    from,
+    to_partial,
+    "SML",
+    "SMF",
+    "SMF_ID_REFS",
+    "SMF_ID"
+  )
+  expect_identical(
+    issue_partial$msg,
+    "SML references unknown SMF_ID(s): 9, 1, 7"
   )
 })
 

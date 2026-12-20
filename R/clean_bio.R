@@ -631,7 +631,6 @@ clean_bio <- function(
   ord_score <- order(scores_raw, decreasing = TRUE, na.last = TRUE)
   ann_fid_sorted <- ann_fid[ord_score]
   scores_sorted <- scores_raw[ord_score]
-  has_na_scores <- anyNA(scores_sorted)
 
   lapply(levels, function(lvl) {
     empty_result <- tidytable::tidytable(
@@ -667,10 +666,6 @@ clean_bio <- function(
     u_sc_pair <- sc_v[first_pair]
     u_pair_keys <- pair_key[first_pair]
 
-    if (has_na_scores && anyNA(u_sc_pair)) {
-      u_sc_pair[is.na(u_sc_pair)] <- -Inf
-    }
-
     deg_p <- tgt_deg[u_fid_pair]
     has_e <- deg_p > 0L
     if (!any(has_e)) {
@@ -698,8 +693,9 @@ clean_bio <- function(
     cons_vec <- c_cnt / n_targets_by_fid[c_src]
     src_sc <- u_sc_pair[fastmatch::fmatch(c_pair_key, u_pair_keys)]
     score_vec <- cons_vec * src_sc
+    score_vec[is.infinite(score_vec) & score_vec < 0] <- NA_real_
 
-    ord_res <- order(-score_vec)
+    ord_res <- order(-score_vec, na.last = TRUE)
     keep_top <- ord_res[!duplicated(c_src[ord_res])]
 
     top_src <- c_src[keep_top]

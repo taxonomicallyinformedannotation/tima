@@ -13,7 +13,8 @@ create_edges(
   ppm_tolerance,
   threshold = 0.1,
   matched_peaks = 1L,
-  assume_sanitized = FALSE
+  assume_sanitized = FALSE,
+  symmetric = FALSE
 )
 }
 \arguments{
@@ -38,6 +39,11 @@ to disable similarity thresholding and retain all pairwise comparisons.}
 to disable matched-peak filtering.}
 
 \item{assume_sanitized}{Boolean flag to assume if sanitize or not. FALSE}
+
+\item{symmetric}{Logical flag; if \code{TRUE}, computes symmetric GNPS/cosine
+pairwise scores by averaging \code{score(i, j)} and \code{score(j, i)}. Default
+\code{FALSE} preserves exact \code{MsCoreUtils::join_gnps()} parity. Ignored for
+\code{"entropy"}, which is already symmetric.}
 }
 \value{
 Data frame with columns: feature_id, target_id, score, matched_peaks.

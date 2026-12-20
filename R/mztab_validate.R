@@ -153,7 +153,7 @@ NULL
 
 #' @keywords internal
 .mztab_missing_ref_ids <- function(ref_values, known_ids) {
-  if (length(ref_values) == 0L || length(known_ids) == 0L) {
+  if (length(ref_values) == 0L) {
     return(character(0))
   }
   u_refs <- unique(as.character(ref_values))
@@ -184,6 +184,9 @@ NULL
   ]
   if (length(split_refs) == 0L) {
     return(character(0))
+  }
+  if (length(known_ids) == 0L) {
+    return(split_refs)
   }
 
   u_known <- unique(as.character(known_ids))
@@ -241,8 +244,7 @@ NULL
   if (nrow(from) == 0L || nrow(to) == 0L || !ref_col %in% names(from)) {
     return(NULL)
   }
-  ## `$` (not `[[`) keeps the original partial matching of the ID column.
-  known_ids <- do.call(`$`, list(to, id_col))
+  known_ids <- if (id_col %in% names(to)) to[[id_col]] else NULL
   bad <- .mztab_missing_ref_ids(from[[ref_col]], known_ids)
   if (length(bad) == 0L) {
     return(NULL)

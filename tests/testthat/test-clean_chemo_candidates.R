@@ -54,6 +54,32 @@ test_that("sample_candidates_per_group samples down when above cap", {
   # 6 ties > cap(3) -> sample to 3
   expect_equal(nrow(result$df), 3L)
   expect_equal(result$n_sampled_features, 1L)
+  # Canonical inchikey tie-breaker keeps identical candidates regardless of row order
+  res_rev <- sample_candidates_per_group(
+    df[rev(seq_len(nrow(df))), ],
+    max_per_score = 3L,
+    seed = 42L
+  )
+  expect_identical(
+    result$df$candidate_structure_inchikey_connectivity_layer,
+    res_rev$df$candidate_structure_inchikey_connectivity_layer
+  )
+})
+
+test_that("sample_candidates_per_group preserves caller .Random.seed", {
+  df <- tidytable::tidytable(
+    feature_id = rep("F1", 6L),
+    candidate_adduct = rep("[M+H]+", 6L),
+    rank_final = rep(1L, 6L),
+    score_weighted_chemo = rep(0.9, 6L),
+    candidate_score_pseudo_initial = rep(0.5, 6L),
+    candidate_structure_inchikey_connectivity_layer = paste0("IK", 1:6)
+  )
+  set.seed(123L)
+  seed_before <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  sample_candidates_per_group(df, max_per_score = 3L, seed = 999L)
+  seed_after <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  expect_identical(seed_after, seed_before)
 })
 
 test_that("sample_candidates_per_group stores annotation notes for sampled groups", {

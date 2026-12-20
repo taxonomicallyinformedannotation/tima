@@ -46,6 +46,9 @@
 #'    Ignored for Louvain. Default: 2.
 #' @param seed [integer] Random seed for the community detection. `NULL`
 #'    uses the session RNG state, so results vary between runs. Default: 42.
+#' @param symmetric [logical] If `TRUE`, computes symmetric GNPS/cosine
+#'    pairwise scores by averaging both directions. Default `FALSE` preserves
+#'    exact `MsCoreUtils::join_gnps()` parity.
 #'
 #' @return Character string path to the created spectral edges file.
 #'
@@ -86,7 +89,8 @@ create_edges_spectra <- function(
   mask_recurring_artifacts = NULL,
   resolution = 1,
   n_iterations = 2L,
-  seed = 42L
+  seed = 42L,
+  symmetric = FALSE
 ) {
   missing_rel <- missing(relative_intensity)
   missing_adapt <- missing(adaptive_noise)
@@ -154,7 +158,8 @@ create_edges_spectra <- function(
     cutoff = cutoff,
     resolution = resolution,
     n_iterations = n_iterations,
-    seed = seed
+    seed = seed,
+    symmetric = symmetric
   )
   source_col <- cols$source_col
   target_col <- cols$target_col
@@ -207,7 +212,8 @@ create_edges_spectra <- function(
     ppm_tolerance = ppm,
     threshold = threshold,
     matched_peaks = matched_peaks,
-    assume_sanitized = TRUE
+    assume_sanitized = TRUE,
+    symmetric = symmetric
   )
 
   entropy <- vapply(
@@ -362,7 +368,8 @@ create_edges_spectra <- function(
   cutoff,
   resolution,
   n_iterations,
-  seed
+  seed,
+  symmetric = FALSE
 ) {
   if (!method %in% VALID_SIMILARITY_METHODS) {
     cli::cli_abort(
@@ -407,6 +414,7 @@ create_edges_spectra <- function(
     )
   }
   .assert_single_char(output, "output")
+  validate_logical(symmetric, param_name = "symmetric")
   .validate_create_edges_input_files(input)
 
   list(

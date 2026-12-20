@@ -24,6 +24,10 @@
 #' @param matched_peaks Minimum number of matched peaks required. Set to `NULL`
 #'     to disable matched-peak filtering.
 #' @param assume_sanitized Boolean flag to assume if sanitize or not. FALSE
+#' @param symmetric Logical flag; if `TRUE`, computes symmetric GNPS/cosine
+#'     pairwise scores by averaging `score(i, j)` and `score(j, i)`. Default
+#'     `FALSE` preserves exact `MsCoreUtils::join_gnps()` parity. Ignored for
+#'     `"entropy"`, which is already symmetric.
 #'
 #' @return Data frame with columns: feature_id, target_id, score, matched_peaks.
 #'     Returns empty data frame with NA values if no edges pass thresholds.
@@ -54,7 +58,8 @@ create_edges <- function(
   ppm_tolerance,
   threshold = 0.1,
   matched_peaks = 1L,
-  assume_sanitized = FALSE
+  assume_sanitized = FALSE,
+  symmetric = FALSE
 ) {
   empty_result <- tidytable::tidytable(
     feature_id = NA_integer_,
@@ -72,6 +77,7 @@ create_edges <- function(
   )
 
   validate_choice(method, VALID_SIMILARITY_METHODS, param_name = "method")
+  validate_logical(symmetric, param_name = "symmetric")
   .create_edges_validate_threshold(threshold = threshold)
   .create_edges_validate_matched_peaks(matched_peaks = matched_peaks)
 
@@ -106,7 +112,8 @@ create_edges <- function(
       ms2_tolerance = ms2_tolerance,
       ppm_tolerance = ppm_tolerance,
       threshold = threshold,
-      matched_peaks = matched_peaks
+      matched_peaks = matched_peaks,
+      symmetric = symmetric
     )
   } else {
     .create_edges_score_pairs_r(
@@ -279,6 +286,7 @@ create_edges <- function(
 #' @param ppm_tolerance PPM tolerance.
 #' @param threshold Minimum similarity score or `NULL`.
 #' @param matched_peaks Minimum matched peaks or `NULL`.
+#' @param symmetric Logical flag to symmetrize directional scores.
 #'
 #' @return List with `bin_counts` (numeric, 10 bins) and the kept edges as
 #'     vectors `f`, `t`, `s`, `m`.
@@ -291,7 +299,8 @@ create_edges <- function(
   ms2_tolerance,
   ppm_tolerance,
   threshold,
-  matched_peaks
+  matched_peaks,
+  symmetric = FALSE
 ) {
   ap <- gnps_chain_dp_all_pairs_wrapper(
     x_list = frags,
@@ -299,7 +308,8 @@ create_edges <- function(
     tolerance = ms2_tolerance,
     ppm = ppm_tolerance,
     threshold = threshold,
-    matched_peaks = matched_peaks
+    matched_peaks = matched_peaks,
+    symmetric = symmetric
   )
   list(
     bin_counts = as.numeric(ap$bin_counts),

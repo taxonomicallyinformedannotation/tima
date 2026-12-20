@@ -52,6 +52,8 @@ test_that("test-constants ADDUCT_REGEX_PATTERN matches valid adducts", {
   # Should not match invalid patterns
   expect_false(grepl(ADDUCT_REGEX_PATTERN, "invalid", perl = TRUE))
   expect_false(grepl(ADDUCT_REGEX_PATTERN, "M+H", perl = TRUE))
+  expect_false(grepl(ADDUCT_REGEX_PATTERN, "[M?]+", perl = TRUE))
+  expect_false(grepl(ADDUCT_REGEX_PATTERN, "[M-H]", perl = TRUE))
   # Anchors prevent partial matches like trailing characters
   expect_false(grepl(ADDUCT_REGEX_PATTERN, "[M+H]+ garbage", perl = TRUE))
   expect_false(grepl(ADDUCT_REGEX_PATTERN, "garbage [M+H]+", perl = TRUE))

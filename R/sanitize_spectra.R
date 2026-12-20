@@ -733,22 +733,26 @@ sanitize_spectra <- function(
   }
 
   intensities <- peak_matrix[, 2L]
+  max_int <- max(intensities)
   if (length(intensities) >= 10L && anyDuplicated(intensities) > 0L) {
     dup_mask <- duplicated(intensities)
     if (sum(dup_mask) >= 5L) {
       u_int <- sort.int(unique(intensities))
-      smallest_10 <- u_int[seq_len(min(10L, length(u_int)))]
-      dup_vals <- unique(intensities[dup_mask])
-      cand_vals <- smallest_10[smallest_10 %in% dup_vals]
-      if (length(cand_vals) > 0L) {
-        counts <- tabulate(
-          match(intensities, cand_vals),
-          nbins = length(cand_vals)
-        )
-        noise_vals <- cand_vals[counts > 5L]
-        if (length(noise_vals) > 0L) {
-          keep_idx <- !intensities %in% noise_vals
-          peak_matrix <- peak_matrix[keep_idx, , drop = FALSE]
+      if (length(u_int) > 1L) {
+        smallest_10 <- u_int[seq_len(min(10L, length(u_int)))]
+        smallest_10 <- smallest_10[smallest_10 < max_int]
+        dup_vals <- unique(intensities[dup_mask])
+        cand_vals <- smallest_10[smallest_10 %in% dup_vals]
+        if (length(cand_vals) > 0L) {
+          counts <- tabulate(
+            match(intensities, cand_vals),
+            nbins = length(cand_vals)
+          )
+          noise_vals <- cand_vals[counts > 5L]
+          if (length(noise_vals) > 0L) {
+            keep_idx <- !intensities %in% noise_vals
+            peak_matrix <- peak_matrix[keep_idx, , drop = FALSE]
+          }
         }
       }
     }

@@ -791,3 +791,25 @@ test_that(".filter_edges_for_consistency and load_edges_table exclude intensity-
   expect_identical(nrow(loaded), 1L)
   expect_identical(loaded$feature_target, "F2")
 })
+
+test_that("clean_bio never leaks -Inf into prediction scores for NA bio scores", {
+  ann <- make_clean_bio_annot(
+    feature_id = c("F1", "F2", "F3"),
+    seed = 301,
+    score_weighted_bio = c(NA_real_, NA_real_, NA_real_)
+  )
+  edges <- tidytable::tidytable(
+    feature_source = c("F1", "F1"),
+    feature_target = c("F2", "F3"),
+    feature_spectrum_entropy = c(0.5, 0.6)
+  )
+  res <- clean_bio(
+    annot_table_wei_bio = ann,
+    edges_table = edges,
+    minimal_consistency = 0.5
+  )
+  f1 <- res[res$feature_id == "F1", ]
+  expect_false(any(is.infinite(f1$feature_pred_tax_cla_01kin_score)))
+  expect_true(is.na(f1$feature_pred_tax_cla_01kin_score[[1L]]))
+  expect_true(is.na(f1$feature_pred_tax_cla_01kin_val[[1L]]))
+})

@@ -717,6 +717,66 @@ test_that("create_edges enforces shifted gnps vs cosine dispatch, 1-peak entropy
   expect_identical(nrow(edge_1pk), 1L)
   expect_identical(edge_1pk$matched_peaks[[1L]], 1L)
 
+  # symmetric = TRUE produces identical scores regardless of spectrum order
+  x_asym <- cbind(
+    mz = c(100.0107, 100.0258, 100.0420, 100.0563),
+    intensity = c(9.34, 39.20, 13.36, 58.57)
+  )
+  y_asym <- cbind(
+    mz = c(100.0184, 100.0299, 100.0492, 100.0621),
+    intensity = c(24.77, 72.47, 15.45, 16.13)
+  )
+  e_xy_asym <- create_edges(
+    frags = list(x_asym, y_asym),
+    nspecs = 2L,
+    precs = c(500.0, 500.0),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    assume_sanitized = TRUE,
+    symmetric = FALSE
+  )
+  e_yx_asym <- create_edges(
+    frags = list(y_asym, x_asym),
+    nspecs = 2L,
+    precs = c(500.0, 500.0),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    assume_sanitized = TRUE,
+    symmetric = FALSE
+  )
+  expect_false(isTRUE(all.equal(e_xy_asym$score, e_yx_asym$score)))
+  e_xy <- create_edges(
+    frags = list(x_asym, y_asym),
+    nspecs = 2L,
+    precs = c(500.0, 500.0),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    assume_sanitized = TRUE,
+    symmetric = TRUE
+  )
+  e_yx <- create_edges(
+    frags = list(y_asym, x_asym),
+    nspecs = 2L,
+    precs = c(500.0, 500.0),
+    method = "gnps",
+    ms2_tolerance = 0.01,
+    ppm_tolerance = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    assume_sanitized = TRUE,
+    symmetric = TRUE
+  )
+  expect_equal(e_xy$score, e_yx$score, tolerance = 1e-12)
+
   rec <- new.env(parent = emptyenv())
   rec$counts <- NULL
   with_mocked_bindings(

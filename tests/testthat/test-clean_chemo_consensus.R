@@ -167,10 +167,13 @@ test_that(".compute_consensus_anchors prefers MS2-backed rank-1 rows", {
   expect_identical(anc$anchor_ik, "IK1")
 })
 
-test_that(".compute_consensus_anchors keeps input order on tied scores", {
+test_that(".compute_consensus_anchors breaks tied scores canonically by feature_id and inchikey", {
   df <- ccc_ranked()
   df$score_weighted_chemo <- c(0.9, 0.6, 0.9, 0.4)
   expect_identical(ccc_anchors(df)$anchor_fid, "A")
+  # Reversing row order must still select canonical feature_id "A"
+  df_rev <- df[c(3L, 4L, 1L, 2L), ]
+  expect_identical(ccc_anchors(df_rev)$anchor_fid, "A")
   # NA scores sort last
   df$score_weighted_chemo <- c(NA, 0.6, 0.1, 0.4)
   expect_identical(ccc_anchors(df)$anchor_fid, "B")

@@ -112,10 +112,10 @@ weight_chemo <- function(
     return(annot_table_wei_bio_clean)
   }
 
-  weight_sum <- weight_spectral + weight_biological + weight_chemical
-  if (abs(weight_sum - 1.0) > 0.01) {
+  weight_vec <- c(weight_spectral, weight_biological, weight_chemical)
+  if (!all(is.finite(weight_vec))) {
     cli::cli_abort(
-      "weights must sum to 1.0, got {.val {round(weight_sum, 4)}}",
+      "weights must be finite numeric values",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
