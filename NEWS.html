@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -44,7 +44,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -695,10 +695,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#data-updates-1" id="toc-data-updates-1" class="nav-link" data-scroll-target="#data-updates-1">Data updates</a></li>
   </ul></li>
   <li><a href="#tima-2.11.1-unreleased" id="toc-tima-2.11.1-unreleased" class="nav-link" data-scroll-target="#tima-2.11.1-unreleased">tima 2.11.1 (unreleased)</a></li>
-  <li><a href="#tima-2.11.0" id="toc-tima-2.11.0" class="nav-link" data-scroll-target="#tima-2.11.0">tima 2.11.0</a>
-  <ul class="collapse">
-  <li><a href="#bug-fixes-and-performance-improvements" id="toc-bug-fixes-and-performance-improvements" class="nav-link" data-scroll-target="#bug-fixes-and-performance-improvements">Bug fixes and performance improvements</a></li>
-  </ul></li>
+  <li><a href="#tima-2.11.0" id="toc-tima-2.11.0" class="nav-link" data-scroll-target="#tima-2.11.0">tima 2.11.0</a></li>
   <li><a href="#tima-2.10.0" id="toc-tima-2.10.0" class="nav-link" data-scroll-target="#tima-2.10.0">tima 2.10.0</a></li>
   <li><a href="#tima-2.9.6" id="toc-tima-2.9.6" class="nav-link" data-scroll-target="#tima-2.9.6">tima 2.9.6</a></li>
   <li><a href="#tima-2.9.5" id="toc-tima-2.9.5" class="nav-link" data-scroll-target="#tima-2.9.5">tima 2.9.5</a></li>
@@ -750,6 +747,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="new-features" class="level2">
 <h2 class="anchored" data-anchor-id="new-features">New features</h2>
 <ul>
+<li>Added Empirical-Bayes SOP-coverage taxonomic backoff in <code>weight_bio()</code> and <code>weight_annotations_params()</code> (<code>sop_coverage_pseudocount</code>, defaulting to <code>1000</code> in YAML templates and <code>0</code> in direct <code>weight_bio()</code> calls; <code>sop_coverage_min_rank = "class"</code>; <code>sop_coverage_residual = 0.10</code>), using full pre-filter SOP pair counts across <code>class</code>..<code>species</code>, isolating consortium members independently, and splitting <code>inst/Dockerfile</code> dependency installation into a cached layer (<code>dependencies = TRUE</code>)</li>
 <li>Cross-RT duplicate final candidate disambiguation (<code>resolve_cross_rt_duplicate_candidates()</code>, <code>drop_cross_rt_duplicate_final_candidates()</code>): peaks eluting at distinct retention times (<code>&gt; 0.05</code> min apart) no longer keep the same planar structure (<code>candidate_structure_inchikey_connectivity_layer</code>) at <code>rank_final = 1</code>. TIMA solves the global maximum-weight assignment (Hungarian algorithm) across RT clusters, preserves exact ties without random tie-breaking, and records promotions in <code>annotation_note</code> (<code>full</code>/<code>filtered</code>) and <code>note</code> (<code>mini</code>)</li>
 <li>Expanded MS1 neutral-loss defaults with PFAS-relevant losses (<code>HF</code>, <code>CF2</code>, <code>CF2O</code>, <code>CF3</code>, <code>CHF2</code>, <code>C2F2</code>, <code>C2F4</code>, <code>C3F6</code>, <code>C4F8</code>, <code>C5F10</code>, <code>C6F12</code>) and <code>SO2</code> / <code>SO3</code></li>
 <li>MS1 neutral losses no longer need adduct-graph support on the precursor: a loss edge to a precursor that only has baseline ions now gives the product ion the loss from the precursor’s plain baseline ions (single charge, monomer, no modifier), so a lone <code>[M-H]-</code> and its co-eluting water loss give <code>[M-H-H2O]-</code>. These hypotheses keep the <code>baseline</code> origin and tie with the primary baseline ion in conflict resolution, so a chance loss partner never evicts it. Previously such losses were detected as edges and then dropped</li>
@@ -811,11 +809,16 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li>Preserved the caller’s <code>.Random.seed</code> in <code>create_components()</code> and <code>benchmark_taxize_spectra()</code></li>
 <li>Replaced silent <code>tryCatch()</code> fallback handlers in <code>get_params()</code>, <code>mztab_parser</code>, <code>process_smiles()</code>, and <code>sanitize_data_utils</code> with structured <code>tima_*_error</code> conditions</li>
-<li>Hardened <code>src/gnps.c</code> against zero-byte allocations and degenerate peak inputs, and hardened Python helpers (<code>inst/python/process_smiles.py</code>, <code>inst/python/gnps_portable_demo.py</code>) with <code>pytest</code> coverage</li>
+<li>Hardened <code>src/gnps.c</code> against zero-byte allocations, degenerate peak inputs, and <code>longjmp</code>-with-live-<code>malloc</code> hazards (via <code>NULL</code>-returning allocation helpers and <code>R_ExecWithCleanup()</code>), added <code>check_mz_sorted_finite()</code>, <code>R_CheckUserInterrupt()</code>, <code>R_unload_tima()</code> scratch cleanup, and on-the-fly C-level <code>symmetric</code> all-pairs scoring, and hardened Python helpers (<code>inst/python/process_smiles.py</code>, <code>inst/python/gnps_portable_demo.py</code>) with <code>pytest</code> coverage</li>
+<li>Fixed <code>C_parse_mgf_peaks()</code> so spectra starting with <code>NA</code> m/z values are correctly detected as unsorted before sorting</li>
+<li>Fixed <code>complement_metadata_index()</code> to size newly added missing identifier columns from <code>nrow(df)</code> instead of <code>length(conn)</code></li>
+<li>Fixed <code>calculate_mass_of_m()</code> scalar fast-path guards for <code>NA</code> or non-character adduct inputs, and indexed parsed adduct components by position for lower allocation overhead</li>
+<li>Aligned <code>is_spectrum_sanitized()</code> duplicate-peak boundary (<code>&lt;=</code>) with <code>sanitize_spectrum_matrix()</code> and avoided redundant sorting/checking on already clean spectra</li>
+<li>Hardened <code>src/gnps.c</code> tolerance/precursor finite checks, allocation-size arithmetic, and R function-pointer registration casts (<code>src/init.c</code>)</li>
 </ul></li>
 <li><strong>Masses and spectra</strong>:
 <ul>
-<li>Applied signed electron-mass correction (<code>z * m_e</code>, CODATA 2018 <code>ELECTRON_MASS_DALTONS</code>) consistently across <code>calculate_mass_of_m()</code>, <code>calculate_mz_from_mass()</code>, and spectral neutral-mass calculations</li>
+<li>Applied signed electron-mass correction (<code>z * m_e</code>, CODATA 2022 <code>ELECTRON_MASS_DALTONS</code>) consistently across <code>calculate_mass_of_m()</code>, <code>calculate_mz_from_mass()</code>, and spectral neutral-mass calculations</li>
 <li>Separated <code>"cosine"</code> (unshifted direct cosine) from <code>"gnps"</code> (precursor-shifted modified cosine), passed actual precursor <code>m/z</code> for the GNPS neutral-loss shift during neutral-mass window matching in <code>annotate_spectra()</code>, and used adaptive per-community edge pruning and symmetric <code>min(N_source, N_target)</code> peak scaling in <code>create_components()</code></li>
 <li><code>annotate_spectra()</code> and <code>create_edges_spectra()</code> warn once and return valid empty outputs instead of aborting when an MGF has no MS2 spectra; hardened <code>get_spectra_ids()</code> on 0-row <code>Spectra</code></li>
 </ul></li>
@@ -1007,16 +1010,6 @@ ul.task-list li input[type="checkbox"] {
 <li>Simplified install and vignettes</li>
 <li>Switched from <code>base::lapply</code> to <code>purrr::map</code></li>
 </ul>
-<section id="bug-fixes-and-performance-improvements" class="level2">
-<h2 class="anchored" data-anchor-id="bug-fixes-and-performance-improvements">Bug fixes and performance improvements</h2>
-<ul>
-<li>Fixed <code>C_parse_mgf_peaks()</code> so spectra starting with <code>NA</code> m/z values are correctly detected as unsorted before sorting</li>
-<li>Fixed <code>complement_metadata_index()</code> to size newly added missing identifier columns from <code>nrow(df)</code> instead of <code>length(conn)</code></li>
-<li>Fixed <code>calculate_mass_of_m()</code> scalar fast-path guards for <code>NA</code> or non-character adduct inputs, and indexed parsed adduct components by position for lower allocation overhead</li>
-<li>Aligned <code>is_spectrum_sanitized()</code> duplicate-peak boundary (<code>&lt;=</code>) with <code>sanitize_spectrum_matrix()</code> and avoided redundant sorting/checking on already clean spectra</li>
-<li>Hardened <code>src/gnps.c</code> tolerance/precursor finite checks, allocation-size arithmetic, and R function-pointer registration casts (<code>src/init.c</code>)</li>
-</ul>
-</section>
 </section>
 <section id="tima-2.10.0" class="level1">
 <h1>tima 2.10.0</h1>

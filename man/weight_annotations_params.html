@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -806,7 +806,7 @@ Optional named list of filtering thresholds. Allowed keys: <code>minimal_consist
 <code id="options">options</code>
 </td>
 <td>
-Optional named list of behavior flags and fusion settings. Allowed keys: <code>ms1_only</code>, <code>compounds_names</code>, <code>high_evidence</code>, <code>remove_ties</code>, <code>summarize</code>, <code>force</code>, <code>use_zodiac</code> (logical flags), <code>spectral_fusion</code> (<code>“mean”</code>, <code>“corroborated”</code>, or <code>“noisy_or”</code>), <code>sop_coverage_pseudocount</code> (numeric <code style="white-space: pre;">&gt;= 0</code>; <code>0</code> disables Empirical-Bayes SOP-coverage taxonomic backoff), <code>sop_coverage_min_rank</code> (one of <code>“class”</code>, <code>“order”</code>, <code>“family”</code>, <code>“tribe”</code>, <code>“genus”</code>), and <code>sop_coverage_residual</code> (numeric in <code style="white-space: pre;">(0, 1]</code>).
+Optional named list of behavior flags and fusion settings. Allowed keys: <code>ms1_only</code>, <code>compounds_names</code>, <code>high_evidence</code>, <code>remove_ties</code>, <code>summarize</code>, <code>force</code>, <code>use_zodiac</code> (logical flags), <code>spectral_fusion</code> (<code>“mean”</code>, <code>“corroborated”</code>, or <code>“noisy_or”</code>), <code>sop_coverage_pseudocount</code> (numeric <code style="white-space: pre;">&gt;= 0</code>; <code>0</code> disables Empirical-Bayes SOP-coverage taxonomic backoff; YAML templates default to <code>DEFAULT_SOP_COVERAGE_PSEUDOCOUNT</code>), <code>sop_coverage_min_rank</code> (one of <code>“class”</code>, <code>“order”</code>, <code>“family”</code>, <code>“tribe”</code>, <code>“genus”</code>), and <code>sop_coverage_residual</code> (numeric in <code style="white-space: pre;">(0, 1]</code>).
 </td>
 </tr>
 <tr>
@@ -881,6 +881,7 @@ Additional arguments (unused).
   Candidates: neighbors=16, final=3, best_percentile=0
   Thresholds: consistency=0, ms1_bio=0, ms1_chemo=0 (OR)
   Options:    ms1_only=FALSE, high_evidence=TRUE, summarize=FALSE, fusion=mean, use_zodiac=FALSE
+  Backoff:    pseudocount=1000, min_rank=class, residual=0.1
   Files:      pattern=example, output=annotations.tsv (1 annotation file(s))</code></pre>
 </div>
 </div>
