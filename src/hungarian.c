@@ -36,8 +36,21 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
     }
 
     const int n_cols = m + k;
-    const double big_cost = 1e15;
     const double *w_ptr = REAL(weight_mat_sexp);
+    double max_w = 0.0;
+    const size_t n_entries = (size_t) k * (size_t) m;
+    for (size_t idx = 0; idx < n_entries; ++idx) {
+        if (R_FINITE(w_ptr[idx])) {
+            double aw = fabs(w_ptr[idx]);
+            if (aw > max_w) {
+                max_w = aw;
+            }
+        }
+    }
+    double big_cost = 1e4 * max_w + 1e4;
+    if (!R_FINITE(big_cost)) {
+        big_cost = 1e300;
+    }
 
     double *cost_rm = (double *) R_alloc((size_t) k * (size_t) n_cols, sizeof(double));
     double *u = (double *) R_alloc((size_t) (k + 1), sizeof(double));
@@ -158,70 +171,20 @@ typedef struct {
     int edge_idx;
 } sbm_dfs_frame;
 
-/**
- * Solve maximum-weight rectangular bipartite assignment on a sparse edge list
- * and return 1-based indices of all edges participating in at least one
- * maximum-weight matching (optimal tie sensitivity via Tarjan SCC on tight
- * residual edges).
- */
-SEXP C_sparse_bipartite_max_weight(
-    SEXP k_sexp,
-    SEXP m_sexp,
-    SEXP row_idx_sexp,
-    SEXP col_idx_sexp,
-    SEXP weights_sexp,
-    SEXP tol_sexp
+static int sbm_build_csr(
+    int k, int m, int e_raw,
+    const int *r_ptr, const int *c_ptr, const double *w_ptr,
+    int transpose, int nL,
+    int **out_row_ptr, int **out_adj_col, double **out_adj_w, int **out_adj_orig
 ) {
-    if (!Rf_isInteger(k_sexp) || LENGTH(k_sexp) != 1 ||
-        !Rf_isInteger(m_sexp) || LENGTH(m_sexp) != 1) {
-        Rf_error("k and m must be scalar integers");
-    }
-    const int k = INTEGER(k_sexp)[0];
-    const int m = INTEGER(m_sexp)[0];
-    if (k == NA_INTEGER || m == NA_INTEGER || k < 0 || m < 0) {
-        Rf_error("k and m must be non-negative integers");
-    }
-    if (!Rf_isInteger(row_idx_sexp) || !Rf_isInteger(col_idx_sexp) ||
-        !Rf_isReal(weights_sexp)) {
-        Rf_error("row_idx and col_idx must be integer vectors and weights must be numeric");
-    }
-    if (!Rf_isReal(tol_sexp) || LENGTH(tol_sexp) != 1) {
-        Rf_error("tol must be a scalar numeric");
-    }
-    const double tol = REAL(tol_sexp)[0];
-    if (!R_FINITE(tol) || tol < 0.0) {
-        Rf_error("tol must be finite and non-negative");
-    }
-
-    const R_xlen_t e_raw_len = XLENGTH(row_idx_sexp);
-    if (XLENGTH(col_idx_sexp) != e_raw_len || XLENGTH(weights_sexp) != e_raw_len) {
-        Rf_error("row_idx, col_idx, and weights must have equal length");
-    }
-    if (e_raw_len > (R_xlen_t) INT_MAX) {
-        Rf_error("edge count exceeds INT_MAX");
-    }
-    const int e_raw = (int) e_raw_len;
-    if (k == 0 || m == 0 || e_raw == 0) {
-        return Rf_allocVector(INTSXP, 0);
-    }
-
-    const int *r_ptr = INTEGER(row_idx_sexp);
-    const int *c_ptr = INTEGER(col_idx_sexp);
-    const double *w_ptr = REAL(weights_sexp);
-
-    const int transpose = (k > m);
-    const int nL = transpose ? m : k;
-    const int nR = transpose ? k : m;
-    if (nL > INT_MAX - nR - 1) {
-        Rf_error("bipartite vertex count overflow");
-    }
-
-    /* Count valid positive finite edges per Left vertex */
     int *row_ptr = (int *) R_alloc((size_t) (nL + 1), sizeof(int));
     memset(row_ptr, 0, (size_t) (nL + 1) * sizeof(int));
 
     int E = 0;
     for (int idx = 0; idx < e_raw; ++idx) {
+        if ((idx & 65535) == 0) {
+            R_CheckUserInterrupt();
+        }
         const int r = r_ptr[idx];
         const int c = c_ptr[idx];
         if (r == NA_INTEGER || c == NA_INTEGER || r < 1 || r > k || c < 1 || c > m) {
@@ -235,7 +198,7 @@ SEXP C_sparse_bipartite_max_weight(
         }
     }
     if (E == 0) {
-        return Rf_allocVector(INTSXP, 0);
+        return 0;
     }
 
     for (int i = 0; i < nL; ++i) {
@@ -262,12 +225,18 @@ SEXP C_sparse_bipartite_max_weight(
         }
     }
 
-    double *u = (double *) R_alloc((size_t) nL, sizeof(double));
-    double *v = (double *) R_alloc((size_t) nR, sizeof(double));
-    int *match_l = (int *) R_alloc((size_t) nL, sizeof(int));
-    int *match_edge_l = (int *) R_alloc((size_t) nL, sizeof(int));
-    int *match_r = (int *) R_alloc((size_t) nR, sizeof(int));
+    *out_row_ptr = row_ptr;
+    *out_adj_col = adj_col;
+    *out_adj_w = adj_w;
+    *out_adj_orig = adj_orig;
+    return E;
+}
 
+static void sbm_jv_warmstart(
+    int nL, int nR,
+    const int *row_ptr, const int *adj_col, const double *adj_w,
+    double *u, double *v, int *match_l, int *match_edge_l, int *match_r
+) {
     for (int j = 0; j < nR; ++j) {
         v[j] = 0.0;
         match_r[j] = -1;
@@ -364,8 +333,13 @@ SEXP C_sparse_bipartite_max_weight(
         }
         n_free = next_n_free;
     }
+}
 
-    /* Sparse primal-dual Dijkstra with touched-stack reset */
+static void sbm_dijkstra_augment(
+    int nL, int nR,
+    const int *row_ptr, const int *adj_col, const double *adj_w,
+    double *u, double *v, int *match_l, int *match_edge_l, int *match_r
+) {
     double *dist_l = (double *) R_alloc((size_t) nL, sizeof(double));
     double *dist_r = (double *) R_alloc((size_t) nR, sizeof(double));
     int *prev_l = (int *) R_alloc((size_t) nR, sizeof(int));
@@ -383,6 +357,9 @@ SEXP C_sparse_bipartite_max_weight(
     }
 
     for (int root = 0; root < nL; ++root) {
+        if ((root & 255) == 0) {
+            R_CheckUserInterrupt();
+        }
         if (match_l[root] != -1 || u[root] <= 0.0) {
             continue;
         }
@@ -395,7 +372,6 @@ SEXP C_sparse_bipartite_max_weight(
         double best_dummy_delta = u[root];
         int best_dummy_l = root;
 
-        /* Relax outgoing edges of root */
         const double ur = u[root];
         for (int e = row_ptr[root]; e < row_ptr[root + 1]; ++e) {
             const int j = adj_col[e];
@@ -410,7 +386,6 @@ SEXP C_sparse_bipartite_max_weight(
                 dist_r[j] = cand;
                 prev_l[j] = root;
                 prev_edge[j] = e;
-                /* Sift up */
                 int pos = heap_pos[j];
                 while (pos > 0) {
                     const int parent = (pos - 1) >> 1;
@@ -438,7 +413,6 @@ SEXP C_sparse_bipartite_max_weight(
                 target_r = -1;
                 break;
             }
-            /* Pop min from heap */
             heap_sz--;
             if (heap_sz > 0) {
                 const int last_j = heap[heap_sz];
@@ -518,7 +492,6 @@ SEXP C_sparse_bipartite_max_weight(
             delta = best_dummy_delta;
         }
 
-        /* Update duals on touched vertices */
         for (int ti = 0; ti < n_tl; ++ti) {
             const int i = touched_l[ti];
             if (dist_l[i] < delta) {
@@ -536,7 +509,6 @@ SEXP C_sparse_bipartite_max_weight(
             heap_pos[j] = -1;
         }
 
-        /* Augment along alternating path */
         int cur_r = target_r;
         if (cur_r == -1 && best_dummy_l != root) {
             cur_r = match_l[best_dummy_l];
@@ -553,8 +525,15 @@ SEXP C_sparse_bipartite_max_weight(
             cur_r = next_r;
         }
     }
+}
 
-    /* Exact tie sensitivity via iterative Tarjan SCC on tight residual digraph */
+static int *sbm_tarjan_scc(
+    int nL, int nR,
+    const int *row_ptr, const int *adj_col, const double *adj_w,
+    const double *u, const double *v,
+    const int *match_l, const int *match_edge_l, const int *match_r,
+    double tol
+) {
     const int S_node = nL + nR;
     const int n_nodes = S_node + 1;
     int *scc_ptr = (int *) R_alloc((size_t) (n_nodes + 1), sizeof(int));
@@ -682,8 +661,89 @@ SEXP C_sparse_bipartite_max_weight(
             }
         }
     }
+    return scc_id;
+}
 
-    /* Collect all optimal edges (matched or in same SCC on tight residual graph) */
+/**
+ * Solve maximum-weight rectangular bipartite assignment on a sparse edge list
+ * and return 1-based indices of all edges participating in at least one
+ * maximum-weight matching (optimal tie sensitivity via Tarjan SCC on tight
+ * residual edges).
+ */
+SEXP C_sparse_bipartite_max_weight(
+    SEXP k_sexp,
+    SEXP m_sexp,
+    SEXP row_idx_sexp,
+    SEXP col_idx_sexp,
+    SEXP weights_sexp,
+    SEXP tol_sexp
+) {
+    if (!Rf_isInteger(k_sexp) || LENGTH(k_sexp) != 1 ||
+        !Rf_isInteger(m_sexp) || LENGTH(m_sexp) != 1) {
+        Rf_error("k and m must be scalar integers");
+    }
+    const int k = INTEGER(k_sexp)[0];
+    const int m = INTEGER(m_sexp)[0];
+    if (k == NA_INTEGER || m == NA_INTEGER || k < 0 || m < 0) {
+        Rf_error("k and m must be non-negative integers");
+    }
+    if (!Rf_isInteger(row_idx_sexp) || !Rf_isInteger(col_idx_sexp) ||
+        !Rf_isReal(weights_sexp)) {
+        Rf_error("row_idx and col_idx must be integer vectors and weights must be numeric");
+    }
+    if (!Rf_isReal(tol_sexp) || LENGTH(tol_sexp) != 1) {
+        Rf_error("tol must be a scalar numeric");
+    }
+    const double tol = REAL(tol_sexp)[0];
+    if (!R_FINITE(tol) || tol < 0.0) {
+        Rf_error("tol must be finite and non-negative");
+    }
+
+    const R_xlen_t e_raw_len = XLENGTH(row_idx_sexp);
+    if (XLENGTH(col_idx_sexp) != e_raw_len || XLENGTH(weights_sexp) != e_raw_len) {
+        Rf_error("row_idx, col_idx, and weights must have equal length");
+    }
+    if (e_raw_len > (R_xlen_t) INT_MAX) {
+        Rf_error("edge count exceeds INT_MAX");
+    }
+    const int e_raw = (int) e_raw_len;
+    if (k == 0 || m == 0 || e_raw == 0) {
+        return Rf_allocVector(INTSXP, 0);
+    }
+
+    const int transpose = (k > m);
+    const int nL = transpose ? m : k;
+    const int nR = transpose ? k : m;
+    if (nL > INT_MAX - nR - 1) {
+        Rf_error("bipartite vertex count overflow");
+    }
+
+    int *row_ptr = NULL;
+    int *adj_col = NULL;
+    double *adj_w = NULL;
+    int *adj_orig = NULL;
+    const int E = sbm_build_csr(
+        k, m, e_raw,
+        INTEGER(row_idx_sexp), INTEGER(col_idx_sexp), REAL(weights_sexp),
+        transpose, nL,
+        &row_ptr, &adj_col, &adj_w, &adj_orig
+    );
+    if (E == 0) {
+        return Rf_allocVector(INTSXP, 0);
+    }
+
+    double *u = (double *) R_alloc((size_t) nL, sizeof(double));
+    double *v = (double *) R_alloc((size_t) nR, sizeof(double));
+    int *match_l = (int *) R_alloc((size_t) nL, sizeof(int));
+    int *match_edge_l = (int *) R_alloc((size_t) nL, sizeof(int));
+    int *match_r = (int *) R_alloc((size_t) nR, sizeof(int));
+
+    sbm_jv_warmstart(nL, nR, row_ptr, adj_col, adj_w, u, v, match_l, match_edge_l, match_r);
+    sbm_dijkstra_augment(nL, nR, row_ptr, adj_col, adj_w, u, v, match_l, match_edge_l, match_r);
+    int *scc_id = sbm_tarjan_scc(
+        nL, nR, row_ptr, adj_col, adj_w, u, v, match_l, match_edge_l, match_r, tol
+    );
+
     int n_opt = 0;
     for (int i = 0; i < nL; ++i) {
         const int si = scc_id[i];

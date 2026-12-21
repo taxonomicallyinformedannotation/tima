@@ -17,10 +17,12 @@ component).}
 coverage fraction in \verb{[0, 1]}.}
 }
 \value{
-List with \code{score} (weighted average over all components) and
-\code{coverage} (fraction of total weight backed by non-NA evidence in
-\verb{[0, 1]}, or \code{NULL} when \code{include_coverage = FALSE}).
-Rows where all weights are zero return NA.
+List with \code{score} (weighted average over all components, with
+missing/non-finite entries contributing \code{0}) and \code{coverage} (fraction of
+total weight backed by finite evidence in \verb{[0, 1]}, or \code{NULL} when
+\code{include_coverage = FALSE}). Rows with all missing/non-finite entries
+return \code{0} score and \code{0} coverage. Rows where all weights are zero
+return \code{NA}.
 }
 \description{
 Compute evidence-aware weighted sum (row-wise for data frames)

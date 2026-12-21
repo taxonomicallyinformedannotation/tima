@@ -61,9 +61,10 @@ Allowed keys: \code{ms1_only}, \code{compounds_names}, \code{high_evidence},
 \code{remove_ties}, \code{summarize}, \code{force}, \code{use_zodiac} (logical flags),
 \code{spectral_fusion} (\code{"mean"}, \code{"corroborated"}, or \code{"noisy_or"}),
 \code{sop_coverage_pseudocount} (numeric \verb{>= 0}; \code{0} disables Empirical-Bayes
-SOP-coverage taxonomic backoff), \code{sop_coverage_min_rank} (one of \code{"class"},
-\code{"order"}, \code{"family"}, \code{"tribe"}, \code{"genus"}), and \code{sop_coverage_residual}
-(numeric in \verb{(0, 1]}).}
+SOP-coverage taxonomic backoff; YAML templates default to
+\code{DEFAULT_SOP_COVERAGE_PSEUDOCOUNT}), \code{sop_coverage_min_rank} (one of
+\code{"class"}, \code{"order"}, \code{"family"}, \code{"tribe"}, \code{"genus"}), and
+\code{sop_coverage_residual} (numeric in \verb{(0, 1]}).}
 
 \item{defaults}{Optional base defaults: \code{NULL} (load once via
 \code{get_params("weight_annotations")}), an existing \code{tima_weight_params}

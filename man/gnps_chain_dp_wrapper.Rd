@@ -32,9 +32,10 @@ gnps_chain_dp_wrapper(
 matched-peak count, otherwise return score only.}
 
 \item{symmetric}{Logical flag; if \code{TRUE}, average forward and reverse calls
-(\code{0.5 * (score(x, y) + score(y, x))}) so the score is strictly symmetric
-even when peaks are between \code{tolerance} and \code{2 * tolerance} apart.
-Default \code{FALSE} preserves exact \code{MsCoreUtils::join_gnps()} parity.}
+(\code{0.5 * (score(x, y) + score(y, x))}) and take the minimum matched-peak
+count so results are strictly symmetric even when peaks are between
+\code{tolerance} and \code{2 * tolerance} apart. Default \code{FALSE} preserves exact
+\code{MsCoreUtils::join_gnps()} parity.}
 }
 \value{
 A numeric vector of length 1 by default (score), or length 4 when

@@ -29,7 +29,15 @@ normalize_rt_to_minutes <- function(
     return(rt_vec)
   }
   if (is.character(rt_vec)) {
-    rt_vec <- as.numeric(rt_vec)
+    n_na_before <- sum(is.na(rt_vec))
+    rt_vec <- suppressWarnings(as.numeric(rt_vec))
+    n_na_new <- sum(is.na(rt_vec)) - n_na_before
+    if (n_na_new > 0L && !quiet) {
+      log_warn(
+        "Retention time coercion introduced %d NA value(s)",
+        n_na_new
+      )
+    }
   }
 
   if (!is.numeric(rt_vec)) {
@@ -44,15 +52,15 @@ normalize_rt_to_minutes <- function(
   }
 
   rts <- rt_vec
-  rts_non_na <- rts[!is.na(rts)]
-  if (length(rts_non_na) == 0L) {
+  rts_finite <- rts[is.finite(rts)]
+  if (length(rts_finite) == 0L) {
     return(rts)
   }
 
   decided_unit <- unit
   if (unit == "auto") {
-    q95 <- stats::quantile(x = rts_non_na, probs = 0.95, na.rm = TRUE, type = 7)
-    min_val <- min(rts_non_na, na.rm = TRUE)
+    q95 <- stats::quantile(x = rts_finite, probs = 0.95, na.rm = TRUE, type = 7)
+    min_val <- min(rts_finite, na.rm = TRUE)
     if ((min_val > 120) || (q95 > 180)) {
       decided_unit <- "seconds"
     } else {

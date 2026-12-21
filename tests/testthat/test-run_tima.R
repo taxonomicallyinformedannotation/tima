@@ -474,3 +474,48 @@ test_that("execute_targets_pipeline preserves literal braces in upstream targets
     class = "tima_runtime_error"
   )
 })
+
+test_that("run_tima navigates to cache before cleaning/opening log_file and log_operation", {
+  tmp <- temp_test_dir("run_tima_order")
+  caller_dir <- file.path(tmp, "caller")
+  cache_dir <- file.path(tmp, "cache")
+  dir.create(caller_dir, recursive = TRUE)
+  dir.create(cache_dir, recursive = TRUE)
+  withr::local_dir(caller_dir)
+
+  events <- new.env(parent = emptyenv())
+  events$seq <- character(0)
+  with_mocked_bindings(
+    go_to_cache = function() {
+      events$seq <- c(events$seq, "go_to_cache")
+      setwd(cache_dir)
+      invisible(NULL)
+    },
+    setup_logger = function(filename, ...) {
+      events$seq <- c(events$seq, paste0("setup_logger:", getwd()))
+      invisible(NULL)
+    },
+    log_operation = function(...) {
+      events$seq <- c(events$seq, "log_operation")
+      "ctx"
+    },
+    log_info = function(...) invisible(NULL),
+    log_debug = function(...) invisible(NULL),
+    log_success = function(...) invisible(NULL),
+    log_complete = function(ctx) invisible(ctx),
+    ensure_targets_backbone = function() invisible(FALSE),
+    execute_targets_pipeline = function(...) invisible(NULL),
+    archive_log_file = function(...) TRUE,
+    {
+      run_tima(log_file = "tima.log", clean_old_logs = TRUE, log_level = "info")
+    }
+  )
+
+  expect_identical(events$seq[[1L]], "go_to_cache")
+  expect_identical(
+    events$seq[[2L]],
+    paste0("setup_logger:", normalizePath(cache_dir))
+  )
+  expect_identical(events$seq[[3L]], "log_operation")
+  expect_false(file.exists(file.path(caller_dir, "tima.log")))
+})

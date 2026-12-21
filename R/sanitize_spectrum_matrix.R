@@ -19,48 +19,44 @@
 #'
 #' @keywords internal
 is_spectrum_sanitized <- function(spectrum, tolerance = 0.01, ppm = 10) {
-  # Bulletproof: never produce NA, never error - only TRUE or FALSE
-  tryCatch(
-    {
-      if (is.null(spectrum)) {
-        return(TRUE)
-      }
-      if (!is.matrix(spectrum) || !is.double(spectrum)) {
-        return(FALSE)
-      }
-      if (ncol(spectrum) < 2L) {
-        return(FALSE)
-      }
-      if (nrow(spectrum) == 0L) {
-        return(TRUE)
-      }
+  if (is.null(spectrum) || !is.matrix(spectrum) || !is.double(spectrum)) {
+    return(FALSE)
+  }
+  if (ncol(spectrum) < 2L) {
+    return(FALSE)
+  }
+  if (nrow(spectrum) == 0L) {
+    return(TRUE)
+  }
 
-      mz <- spectrum[, 1L]
-      int <- spectrum[, 2L]
+  mz <- spectrum[, 1L]
+  int <- spectrum[, 2L]
 
-      if (!all(is.finite(mz)) || !all(is.finite(int)) || !all(int > 0)) {
-        return(FALSE)
-      }
-      if (nrow(spectrum) == 1L) {
-        return(TRUE)
-      }
+  if (
+    !all(is.finite(mz)) ||
+      !all(mz >= 0) ||
+      !all(is.finite(int)) ||
+      !all(int > 0)
+  ) {
+    return(FALSE)
+  }
+  if (nrow(spectrum) == 1L) {
+    return(TRUE)
+  }
 
-      # Check sorted
-      if (is.unsorted(mz, na.rm = FALSE)) {
-        return(FALSE)
-      }
+  # Check sorted
+  if (is.unsorted(mz, na.rm = FALSE)) {
+    return(FALSE)
+  }
 
-      # Check for duplicates within tolerance
-      diffs <- diff(mz)
-      allowed <- tolerance + ppm * mz[-length(mz)] * 1e-6
-      if (any(diffs <= allowed, na.rm = TRUE)) {
-        return(FALSE)
-      }
+  # Check for duplicates within tolerance
+  diffs <- diff(mz)
+  allowed <- tolerance + ppm * mz[-length(mz)] * 1e-6
+  if (any(diffs <= allowed, na.rm = TRUE)) {
+    return(FALSE)
+  }
 
-      TRUE
-    },
-    error = function(e) FALSE
-  )
+  TRUE
 }
 
 #' @title Sanitize a spectrum matrix for C-level scoring
@@ -93,6 +89,13 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
   if (!is.matrix(spectrum)) {
     return(spectrum)
   }
+  if (!is.numeric(spectrum) || ncol(spectrum) < 2L) {
+    return(matrix(
+      numeric(0L),
+      ncol = 2L,
+      dimnames = list(NULL, c("mz", "intensity"))
+    ))
+  }
   if (nrow(spectrum) == 0L) {
     if (is.double(spectrum)) {
       return(spectrum)
@@ -103,19 +106,12 @@ sanitize_spectrum_matrix <- function(spectrum, tolerance = 0.01, ppm = 10) {
       dimnames = list(NULL, c("mz", "intensity"))
     ))
   }
-  if (!is.numeric(spectrum) || ncol(spectrum) < 2L) {
-    return(matrix(
-      numeric(0L),
-      ncol = 2L,
-      dimnames = list(NULL, c("mz", "intensity"))
-    ))
-  }
 
   mz <- as.double(spectrum[, 1L])
   int <- as.double(spectrum[, 2L])
 
-  # 1. Remove NaN/NA rows and non-positive intensities
-  valid <- is.finite(mz) & is.finite(int) & (int > 0)
+  # 1. Remove NaN/NA/Inf rows, negative m/z, and non-positive intensities
+  valid <- is.finite(mz) & (mz >= 0) & is.finite(int) & (int > 0)
   if (!all(valid)) {
     mz <- mz[valid]
     int <- int[valid]

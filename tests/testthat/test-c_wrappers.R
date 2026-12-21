@@ -1697,3 +1697,45 @@ test_that("GNPS C kernels clamp scores to [0, 1], preserve scaling, and reject b
     "finite and sorted"
   )
 })
+
+test_that("symmetric all-pairs agrees with pairwise matched_peaks and C validates m/z order", {
+  x <- cbind(mz = c(100.0, 100.015, 200.0), intensity = c(50.0, 50.0, 100.0))
+  y <- cbind(mz = c(100.008, 100.025, 200.0), intensity = c(50.0, 50.0, 100.0))
+  sym_pw <- gnps_chain_dp_wrapper(
+    x,
+    y,
+    500.0,
+    500.0,
+    tolerance = 0.01,
+    ppm = 0,
+    matchedPeaksCount = TRUE,
+    symmetric = TRUE
+  )
+  sym_ap <- gnps_chain_dp_all_pairs_wrapper(
+    list(x, y),
+    xPrecursorMz = c(500.0, 500.0),
+    tolerance = 0.01,
+    ppm = 0,
+    threshold = 0,
+    matched_peaks = 0L,
+    symmetric = TRUE
+  )
+  expect_equal(sym_ap$score, sym_pw[[1L]], tolerance = 1e-12)
+  expect_equal(sym_ap$matched_peaks, sym_pw[[2L]])
+
+  # C_gnps_chain_dp and C_gnps_chain_dp_batch reject unsorted m/z
+  unsorted <- cbind(mz = c(200.0, 100.0), intensity = c(10.0, 20.0))
+  expect_error(
+    gnps_chain_dp_wrapper(unsorted, y, 500.0, 500.0, 0.01, 0),
+    "finite and sorted"
+  )
+  expect_error(
+    gnps_chain_dp_batch_wrapper(y, 500.0, list(unsorted), 500.0, 0.01, 0),
+    "finite and sorted"
+  )
+
+  # Dynamic big_cost in C_hungarian_max_weight handles weights > 1e15
+  big_w <- matrix(c(1e16, -Inf, 1e15, 2e16), nrow = 2L, byrow = TRUE)
+  res_big <- hungarian_max_weight_wrapper(big_w)
+  expect_identical(res_big[[1L]], c(1L, 2L))
+})

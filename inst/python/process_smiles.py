@@ -164,7 +164,7 @@ def validate_processing_params(
 ) -> tuple[int, int, int]:
     """Validate worker count, batch size, and progress reporting interval."""
     if num_workers is None:
-        num_workers = min(32, (os.cpu_count() or 1) * 2)
+        num_workers = max(1, os.cpu_count() or 1)
     if num_workers < 1:
         raise ValueError("num_workers must be >= 1")
     if batch_size < 1:
@@ -307,12 +307,19 @@ def process_smiles(
         batch: list[Any] = []
         originals: list[str] = []
 
-        with ThreadPoolExecutor(max_workers=num_workers) as executor:
+        with (
+            open(input_path, encoding="utf-8", errors="replace") as raw_f,
+            ThreadPoolExecutor(max_workers=num_workers) as executor,
+        ):
+            # Match RDKit SmilesMolSupplier default titleLine=True
+            raw_f.readline()
+            raw_lines = (line for line in raw_f if line.strip())
             try:
-                for i, mol in enumerate(supplier):
+                for mol in supplier:
+                    raw_line = next(raw_lines, "")
                     if mol:
                         batch.append(mol)
-                        originals.append(supplier.GetItemText(i).strip())
+                        originals.append(raw_line.strip())
 
                         if len(batch) >= batch_size:
                             molecules_processed += process_batch(

@@ -59,9 +59,10 @@
 #'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags),
 #'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`),
 #'   `sop_coverage_pseudocount` (numeric `>= 0`; `0` disables Empirical-Bayes
-#'   SOP-coverage taxonomic backoff), `sop_coverage_min_rank` (one of `"class"`,
-#'   `"order"`, `"family"`, `"tribe"`, `"genus"`), and `sop_coverage_residual`
-#'   (numeric in `(0, 1]`).
+#'   SOP-coverage taxonomic backoff; YAML templates default to
+#'   `DEFAULT_SOP_COVERAGE_PSEUDOCOUNT`), `sop_coverage_min_rank` (one of
+#'   `"class"`, `"order"`, `"family"`, `"tribe"`, `"genus"`), and
+#'   `sop_coverage_residual` (numeric in `(0, 1]`).
 #' @param defaults Optional base defaults: `NULL` (load once via
 #'   `get_params("weight_annotations")`), an existing `tima_weight_params`
 #'   object, or a raw YAML parameter list as returned by
@@ -221,6 +222,12 @@ print.tima_weight_params <- function(x, ...) {
     format(x$options$summarize),
     format(x$options$spectral_fusion),
     format(x$options$use_zodiac)
+  ))
+  cat(sprintf(
+    "  Backoff:    pseudocount=%s, min_rank=%s, residual=%s\n",
+    format(x$options$sop_coverage_pseudocount),
+    format(x$options$sop_coverage_min_rank),
+    format(x$options$sop_coverage_residual)
   ))
   cat(sprintf(
     "  Files:      pattern=%s, output=%s (%d annotation file(s))\n",

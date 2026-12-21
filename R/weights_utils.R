@@ -6,10 +6,12 @@
 #'     component).
 #' @param include_coverage [logical] Whether to compute the per-row weight
 #'     coverage fraction in `[0, 1]`.
-#' @return List with `score` (weighted average over all components) and
-#'     `coverage` (fraction of total weight backed by non-NA evidence in
-#'     `[0, 1]`, or `NULL` when `include_coverage = FALSE`).
-#'     Rows where all weights are zero return NA.
+#' @return List with `score` (weighted average over all components, with
+#'     missing/non-finite entries contributing `0`) and `coverage` (fraction of
+#'     total weight backed by finite evidence in `[0, 1]`, or `NULL` when
+#'     `include_coverage = FALSE`). Rows with all missing/non-finite entries
+#'     return `0` score and `0` coverage. Rows where all weights are zero
+#'     return `NA`.
 #' @keywords internal
 compute_weighted_components <- function(
   ...,
@@ -71,15 +73,15 @@ compute_weighted_components <- function(
       if (length(v) != n) {
         v <- rep_len(v, n)
       }
-      na_mask <- is.na(v)
+      bad_mask <- !is.finite(v)
       cov_next <- if (include_coverage) {
-        st$coverage + (!na_mask) * w
+        st$coverage + (!bad_mask) * w
       } else {
         NULL
       }
-      if (any(na_mask)) {
+      if (any(bad_mask)) {
         v <- as.double(v)
-        v[na_mask] <- 0
+        v[bad_mask] <- 0
       }
       term <- if (w == 1) as.double(v) else v * w
       list(score = st$score + term, coverage = cov_next)
@@ -104,7 +106,8 @@ compute_weighted_components <- function(
 #' @param weights [numeric] Vector of non-negative weights (one per
 #'   component).
 #'
-#' @return Numeric vector of weighted scores, or NA for rows with no evidence.
+#' @return Numeric vector of weighted scores (`0` for rows with all
+#'   missing/non-finite evidence, `NA` when all weights are zero).
 #' @keywords internal
 compute_weighted_sum <- function(..., weights) {
   compute_weighted_components(

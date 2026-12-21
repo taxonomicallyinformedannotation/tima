@@ -784,11 +784,11 @@
   # Drop internal bookkeeping columns (feature_id) before writing
   write_cols <- setdiff(colnames(tbl), c("feature_id"))
 
-  # ── Header line ──
+  # Header line
   header_vals <- c(header_prefix, write_cols)
   .mztab_write_lines(paste(header_vals, collapse = "\t"), con)
 
-  # ── Data rows ──
+  # Data rows
   if (length(write_cols) == 0L) {
     .mztab_write_lines(rep.int(row_prefix, n_rows), con)
     .mztab_write_lines("", con)
@@ -819,7 +819,7 @@
   invisible(NULL)
 }
 
-# ── Micro-helpers ─────────────────────────────────────────────────────────────
+# Micro-helpers
 
 #' Convert a source column name into an mzTab optional column name.
 #' @keywords internal

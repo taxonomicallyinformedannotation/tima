@@ -599,14 +599,15 @@ test_that("weight_bio logs SOP coverage warnings and respects pre-pushdown sop_t
   td <- withr::local_tempdir()
   withr::local_envvar(TIMA_LOG_FILE = file.path(td, "wb_test.log"))
   ensure_logging_initialized()
-  old_thresh <- lgr::lgr$threshold
-  withr::defer(lgr::lgr$set_threshold(old_thresh))
-  lgr::lgr$set_threshold(400L)
+  lg <- lgr::get_logger("tima")
+  old_thresh <- lg$threshold
+  withr::defer(lg$set_threshold(old_thresh))
+  lg$set_threshold(400L)
 
   # Direct call without pre-computed attribute sees 0 pairs for Mus musculus / Bacteroides
   app <- lgr::AppenderBuffer$new()
-  lgr::lgr$add_appender(app, name = "test_mem_wb")
-  withr::defer(lgr::lgr$remove_appender("test_mem_wb"))
+  lg$add_appender(app, name = "test_mem_wb")
+  withr::defer(lg$remove_appender("test_mem_wb"))
 
   out <- call_wb(ann, sop)
   expect_true(is.data.frame(out))
@@ -627,8 +628,8 @@ test_that("weight_bio logs SOP coverage warnings and respects pre-pushdown sop_t
     genus = c("Mus" = 130L, "Arabidopsis" = 6000L)
   )
   app2 <- lgr::AppenderBuffer$new()
-  lgr::lgr$add_appender(app2, name = "test_mem_wb2")
-  withr::defer(lgr::lgr$remove_appender("test_mem_wb2"))
+  lg$add_appender(app2, name = "test_mem_wb2")
+  withr::defer(lg$remove_appender("test_mem_wb2"))
   call_wb(ann, sop)
   info2 <- app2$data$msg[app2$data$level == 400L]
   expect_true(any(grepl(
@@ -996,4 +997,152 @@ test_that("load_structure_organism_pairs keeps full pre-filter multi-rank SOP co
   expect_identical(unname(cnts$class[["Mammalia"]]), 3L)
   expect_identical(unname(cnts$species[["Homo sapiens"]]), 2L)
   expect_identical(unname(cnts$species[["Mus musculus"]]), 1L)
+})
+
+test_that("weight_bio handles collapsed consortium ranks (1 < ln < n_members) and pipe tokens", {
+  base_scores <- list(
+    domain = 0.1,
+    kingdom = 0.2,
+    phylum = 0.3,
+    class = 0.4,
+    order = 0.5,
+    family = 0.6,
+    tribe = 0.7,
+    genus = 0.8,
+    species = 0.9,
+    variety = 1.0,
+    biota = 1.0
+  )
+  specs <- .weight_bio_backoff_spec(list())
+  s_row <- list(
+    sample_organism_name = "OrgA|OrgB|OrgC",
+    sample_organism_01_domain = "Eukaryota",
+    sample_organism_02_kingdom = "Plantae",
+    sample_organism_03_phylum = "Tracheophyta",
+    sample_organism_04_class = "Magnoliopsida",
+    sample_organism_05_order = "Ord1|Ord2",
+    sample_organism_06_family = "Fam1|Fam2",
+    sample_organism_07_tribe = NA_character_,
+    sample_organism_08_genus = "GenA|GenB|GenC",
+    sample_organism_09_species = "OrgA|OrgB|OrgC",
+    sample_organism_10_varietas = NA_character_
+  )
+  members <- .weight_bio_split_member_lineages(s_row, specs)
+  expect_length(members, 3L)
+  # Ambiguous collapsed ranks must NOT be pasted together into members
+  expect_true(all(vapply(
+    members,
+    function(m) is.na(m[["family"]]),
+    logical(1)
+  )))
+  amb <- attr(members, "ambiguous_ranks")
+  expect_identical(amb$family, c("Fam1", "Fam2"))
+
+  # Partial cached sop_taxonomy_counts preserves pre-filter counts for present ranks
+  sop_partial <- rbind(
+    sop_for(
+      "IK_F1",
+      organism = "Org1",
+      ottid = "1",
+      class_tax = "Magnoliopsida",
+      order_tax = "Ord1",
+      family = "Fam1",
+      genus = "Gen1",
+      species = "Org1"
+    ),
+    sop_for(
+      "IK_F2",
+      organism = "Org2",
+      ottid = "2",
+      class_tax = "Magnoliopsida",
+      order_tax = "Ord2",
+      family = "Fam2",
+      genus = "Gen2",
+      species = "Org2"
+    )
+  )
+  attr(sop_partial, "sop_taxonomy_counts") <- list(
+    class = c(Magnoliopsida = 99999L),
+    species = c(Org1 = 500L)
+  )
+  rc <- .weight_bio_extract_rank_counts(sop_partial, list())
+  expect_identical(unname(rc$class[["Magnoliopsida"]]), 99999L)
+  expect_true("family" %in% names(rc))
+
+  # Ambiguous collapsed family matches conservatively at base weight (0.60),
+  # never summing Fam1 + Fam2 or inheriting a sparse member's boosted weight
+  df2_amb <- tidytable::tidytable(
+    sample_organism_name = rep("OrgA|OrgB|OrgC", 2L),
+    candidate_organism_name = c("CandFam1", "CandFam2"),
+    sample_organism_01_domain = rep("Eukaryota", 2L),
+    candidate_organism_01_domain = rep("Eukaryota", 2L),
+    sample_organism_02_kingdom = rep("Plantae", 2L),
+    candidate_organism_02_kingdom = rep("Plantae", 2L),
+    sample_organism_03_phylum = rep("Tracheophyta", 2L),
+    candidate_organism_03_phylum = rep("Tracheophyta", 2L),
+    sample_organism_04_class = rep("Magnoliopsida", 2L),
+    candidate_organism_04_class = rep("Magnoliopsida", 2L),
+    sample_organism_05_order = rep("Ord1|Ord2", 2L),
+    candidate_organism_05_order = c(NA_character_, NA_character_),
+    sample_organism_06_family = rep("Fam1|Fam2", 2L),
+    candidate_organism_06_family = c("Fam1", "Fam2"),
+    sample_organism_07_tribe = rep(NA_character_, 2L),
+    candidate_organism_07_tribe = rep(NA_character_, 2L),
+    sample_organism_08_genus = rep("GenA|GenB|GenC", 2L),
+    candidate_organism_08_genus = rep(NA_character_, 2L),
+    sample_organism_09_species = rep("OrgA|OrgB|OrgC", 2L),
+    candidate_organism_09_species = rep(NA_character_, 2L),
+    sample_organism_10_varietas = rep(NA_character_, 2L),
+    candidate_organism_10_varietas = rep(NA_character_, 2L)
+  )
+  counts_amb <- list(
+    class = c(Magnoliopsida = 100000L),
+    order = integer(0L),
+    family = c(Fam1 = 10L, Fam2 = 50000L),
+    tribe = integer(0L),
+    genus = c(GenA = 1L, GenB = 1L, GenC = 50000L),
+    species = c(OrgA = 1L, OrgB = 1L, OrgC = 50000L)
+  )
+  res_amb <- .weight_bio_score_ranks_backoff(
+    df2 = df2_amb,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    rank_counts = counts_amb,
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.10
+  )
+  # Wait: class Magnoliopsida IS unambiguously shared (ln=1) and boosted by sparse member,
+  # so check directly that Fam1/Fam2 without shared class stay at base 0.60
+  df2_amb$sample_organism_04_class <- rep(NA_character_, 2L)
+  df2_amb$sample_organism_03_phylum <- rep(NA_character_, 2L)
+  df2_amb$sample_organism_02_kingdom <- rep(NA_character_, 2L)
+  df2_amb$sample_organism_01_domain <- rep(NA_character_, 2L)
+  res_amb2 <- .weight_bio_score_ranks_backoff(
+    df2 = df2_amb,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    rank_counts = counts_amb,
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.10
+  )
+  expect_equal(res_amb2$score_biological, c(0.60, 0.60))
+  expect_identical(
+    res_amb2$candidate_structure_organism_occurrence_closest,
+    c("Fam1", "Fam2")
+  )
+  # Pipe separator also works when pseudocount == 0
+  res_static <- .weight_bio_score_ranks(
+    df2 = df2_amb,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    sop_coverage_pseudocount = 0
+  )
+  expect_equal(res_static$score_biological, c(0.60, 0.60))
+  expect_identical(
+    res_static$candidate_structure_organism_occurrence_closest,
+    c("Fam1", "Fam2")
+  )
+  expect_true(all(is.finite(res_amb$score_biological)))
 })

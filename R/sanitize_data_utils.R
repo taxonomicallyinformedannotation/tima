@@ -82,8 +82,11 @@ sanitize_mgf <- function(file, file_type = "MGF file") {
         .lines_in_spectrum <- function(target_lines, starts, ends) {
           # spectrum index (0 = before first)
           idx <- findInterval(target_lines, starts)
-          in_range <- idx >= 1L & target_lines <= ends[idx]
-          idx[in_range] # spectrum indices that contain a matching line
+          pos <- which(idx >= 1L)
+          if (length(pos) == 0L) {
+            return(integer(0L))
+          }
+          idx[pos[target_lines[pos] <= ends[idx[pos]]]]
         }
 
         has_mslevel_line <- which(

@@ -1000,9 +1000,10 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
   td <- withr::local_tempdir()
   withr::local_envvar(TIMA_LOG_FILE = file.path(td, "taxa_test.log"))
   ensure_logging_initialized()
-  old_thresh <- lgr::lgr$threshold
-  withr::defer(lgr::lgr$set_threshold(old_thresh))
-  lgr::lgr$set_threshold(400L)
+  lg <- lgr::get_logger("tima")
+  old_thresh <- lg$threshold
+  withr::defer(lg$set_threshold(old_thresh))
+  lg$set_threshold(400L)
 
   feat_tsv <- file.path(td, "features.tsv")
   writeLines(
@@ -1055,8 +1056,8 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
   data.table::fwrite(sop_df, sop_tsv, sep = "\t")
 
   app <- lgr::AppenderBuffer$new()
-  lgr::lgr$add_appender(app, name = "test_mem_taxa")
-  withr::defer(lgr::lgr$remove_appender("test_mem_taxa"))
+  lgr::get_logger("tima")$add_appender(app, name = "test_mem_taxa")
+  withr::defer(lgr::get_logger("tima")$remove_appender("test_mem_taxa"))
 
   out_tsv <- file.path(td, "taxed.tsv")
   prepare_taxa(
@@ -1087,8 +1088,8 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
 
   # High-coverage single taxon (>= 200 pairs) emits info without low-coverage warning
   app2 <- lgr::AppenderBuffer$new()
-  lgr::lgr$add_appender(app2, name = "test_mem_taxa2")
-  withr::defer(lgr::lgr$remove_appender("test_mem_taxa2"))
+  lgr::get_logger("tima")$add_appender(app2, name = "test_mem_taxa2")
+  withr::defer(lgr::get_logger("tima")$remove_appender("test_mem_taxa2"))
   out_ok <- file.path(td, "taxed_ok.tsv")
   prepare_taxa(
     input = feat_tsv,

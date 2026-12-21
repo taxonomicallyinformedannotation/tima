@@ -1,4 +1,4 @@
-# ── Internal helpers ──
+# Internal helpers
 
 #' Expand summarized (pipe-separated) results to one row per candidate
 #' @include coerce_utils.R

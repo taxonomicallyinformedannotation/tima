@@ -29,4 +29,6 @@ extern SEXP C_sparse_bipartite_max_weight(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 extern SEXP C_parse_mgf_peaks(SEXP, SEXP, SEXP);
 
+extern void gnps_release_scratch(void);
+
 #endif /* end of TIMA_H */

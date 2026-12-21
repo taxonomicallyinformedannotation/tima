@@ -112,7 +112,8 @@ corroborate_spectral_scores <- function(
 #'     is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.
 #' @param sop_coverage_pseudocount [numeric] Empirical-Bayes pseudo-count `m` for
 #'     SOP-coverage taxonomic backoff (default `0`, disabling backoff; YAML
-#'     defaults set `1000`). When `m > 0`, for each sample organism lineage
+#'     defaults set `DEFAULT_SOP_COVERAGE_PSEUDOCOUNT`, currently `1000`). When
+#'     `m > 0`, for each sample organism lineage
 #'     \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
 #'     `[sop_coverage_min_rank, "species"]`, each rank-step penalty is scaled
 #'     by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
@@ -120,7 +121,12 @@ corroborate_spectral_scores <- function(
 #'     \deqn{w^{\text{eff}}_{i-1} = w^{\text{eff}}_i - \max(0, w_i - w_{i-1}) \cdot (\epsilon + (1 - \epsilon)\rho_i).}
 #'     Ranks coarser than `sop_coverage_min_rank`, finer than `"species"`, and
 #'     `"Biota"` keep their configured base scores. Multi-organism consortia
-#'     compute per-member effective weights independently.
+#'     compute per-member effective weights independently; collapsed ranks whose
+#'     token count is between `2` and `n_members - 1` are evaluated at their
+#'     conservative base rank score without summing counts. Note that
+#'     `decorate_bio()` counts candidates against the configured base rank
+#'     thresholds, and `filter_high_evidence_only()` compares the resulting
+#'     effective `score_biological` against `score_bio_min`.
 #' @param sop_coverage_min_rank [character] Coarsest rank eligible for backoff:
 #'     one of `"class"` (default), `"order"`, `"family"`, `"tribe"`, or
 #'     `"genus"`.

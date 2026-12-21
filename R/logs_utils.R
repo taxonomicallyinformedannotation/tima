@@ -1,3 +1,9 @@
+#' Retrieve the package-scoped lgr logger
+#' @noRd
+.tima_logger <- function() {
+  lgr::get_logger("tima")
+}
+
 #' Log with count and timing information
 #'
 #' @param msg Message to log
@@ -7,19 +13,20 @@
 #' @return NULL (invisibly)
 #' @keywords internal
 log_with_count <- function(msg, n = NULL, elapsed = NULL) {
+  lg <- .tima_logger()
   if (!is.null(n) && !is.null(elapsed)) {
-    lgr::lgr$info(sprintf(
+    lg$info(sprintf(
       "%s (%s in %s)",
       msg,
       format_count(n),
       format_time(elapsed)
     ))
   } else if (!is.null(n)) {
-    lgr::lgr$info(sprintf("%s (%s)", msg, format_count(n)))
+    lg$info(sprintf("%s (%s)", msg, format_count(n)))
   } else if (!is.null(elapsed)) {
-    lgr::lgr$info(sprintf("%s (%s)", msg, format_time(elapsed)))
+    lg$info(sprintf("%s (%s)", msg, format_time(elapsed)))
   } else {
-    lgr::lgr$info(msg)
+    lg$info(msg)
   }
   invisible(NULL)
 }
@@ -48,7 +55,7 @@ log_file_op <- function(action, path, size_bytes = NULL, n_rows = NULL) {
     msg <- paste0(msg, " (", paste(details, collapse = ", "), ")")
   }
 
-  lgr::lgr$info(msg)
+  .tima_logger()$info(msg)
   invisible(NULL)
 }
 
@@ -194,8 +201,10 @@ setup_logger <- function(filename = "tima.log", threshold = 600) {
     )
   }
 
-  # Configure logger threshold
-  lgr::lgr$set_threshold(lgr_threshold)
+  # Configure package-scoped logger so root lgr::lgr is never clobbered
+  lg <- .tima_logger()
+  lg$set_threshold(lgr_threshold)
+  lg$set_propagate(FALSE)
 
   # Create a custom layout that matches the logger format
   # Use LayoutGlue which supports glue-style formatting similar to logger
@@ -203,21 +212,21 @@ setup_logger <- function(filename = "tima.log", threshold = 600) {
     fmt = "[{format(timestamp, '%Y-%m-%d %H:%M:%OS3')}] [{pad_right(toupper(level_name), 5)}] {msg}"
   )
 
-  # Clear any existing appenders first (lgr has a console appender by default)
-  lgr::lgr$set_appenders(list())
+  # Clear any existing appenders on the tima logger
+  lg$set_appenders(list())
 
   log_to_console <- !identical(
     tolower(Sys.getenv("TIMA_LOG_CONSOLE", unset = "TRUE")),
     "false"
   )
   if (log_to_console) {
-    lgr::lgr$add_appender(
+    lg$add_appender(
       appender = lgr::AppenderConsole$new(layout = custom_layout),
       name = "console"
     )
   }
 
-  lgr::lgr$add_appender(
+  lg$add_appender(
     appender = lgr::AppenderFile$new(file = filename, layout = custom_layout),
     name = "file"
   )
@@ -279,8 +288,8 @@ init_logging <- function() {
 #' @keywords internal
 #' @noRd
 is_logging_initialized <- function() {
-  # Check if lgr has a file appender configured
-  appenders <- lgr::lgr$appenders
+  # Check if package logger has a file appender configured
+  appenders <- .tima_logger()$appenders
   if (length(appenders) == 0) {
     return(FALSE)
   }
@@ -337,7 +346,7 @@ NULL
     if (...length() > 0L) {
       msg <- sprintf(msg, ...)
     }
-    lgr::lgr[[level]](msg)
+    .tima_logger()[[level]](msg)
     invisible(NULL)
   }
 }
