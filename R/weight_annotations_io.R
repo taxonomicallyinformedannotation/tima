@@ -544,9 +544,12 @@ log_annotation_stats <- function(annotation_table) {
 
     n_libs <- max(1L, length(u_libs))
     n_iks <- max(1L, length(u_iks))
-    combo_key <- ((as.numeric(fid_id - 1L) * n_libs + (lib_id - 1L)) *
-      n_iks) +
-      ik_id
+    combo_key <- .make_composite_key(
+      fid_id,
+      lib_id,
+      ik_id,
+      dims = c(length(u_fids), n_libs, n_iks)
+    )
     first_occ <- !duplicated(combo_key)
     lib_counts <- tabulate(lib_id[first_occ], nbins = length(u_libs))
     ord_l <- order(lib_counts, decreasing = TRUE)

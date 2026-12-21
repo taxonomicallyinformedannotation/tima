@@ -258,4 +258,18 @@ test_that("normalize_rt_to_minutes enforces exact boundaries, singletons, and qu
   )
   expect_gte(length(logs_default_sec$debugs), 1L)
   expect_gte(length(logs_default_sec$infos), 1L)
+
+  # Inf/-Inf ignored during auto-detection; character coercion warns on new NAs
+  inf_res <- normalize_rt_to_minutes(
+    c(1.0, 5.0, Inf, -Inf),
+    unit = "auto",
+    quiet = TRUE
+  )
+  expect_equal(inf_res[1:2], c(1.0, 5.0))
+  expect_true(is.infinite(inf_res[3]))
+
+  logs_na <- run_with_logs(
+    normalize_rt_to_minutes(c("1.0", "bad", NA_character_), unit = "minutes")
+  )
+  expect_true(any(grepl("coercion introduced", logs_na$warns)))
 })

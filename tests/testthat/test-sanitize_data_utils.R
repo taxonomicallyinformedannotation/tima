@@ -695,3 +695,17 @@ test_that(".sanitize_metadata_features matches files and reports read errors", {
   expect_identical(res_err$n_matched, 0L)
   expect_identical(res_err$issues, "Failed to read features file: no header")
 })
+
+test_that("sanitize_mgf ignores peak-like lines appearing before first BEGIN IONS", {
+  mgf <- local_test_mgf(c(
+    "100.0 0.5",
+    "200.0 1.0",
+    "BEGIN IONS",
+    "PEPMASS=300.0",
+    "150.0 0.8",
+    "END IONS"
+  ))
+  res <- sanitize_mgf(mgf)
+  expect_true(res$valid)
+  expect_identical(res$n_spectra, 1L)
+})

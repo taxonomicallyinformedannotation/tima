@@ -224,7 +224,7 @@ write_mztab <- function(
     )
   )
 
-  # ── Write file ────────────────────────────────────────────────────────────
+  # Write file
 
   metadata_table <- .write_mztab_metadata(
     p = p,

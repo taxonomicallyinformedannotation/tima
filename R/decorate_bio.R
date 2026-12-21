@@ -2,9 +2,14 @@
 #'
 #' @description Logs summary statistics about biologically weighted annotations,
 #'     showing how many candidate rows and unique structures were reranked at
-#'     each taxonomic level based on organism occurrence data. Validates
-#'     required columns and handles empty inputs gracefully. Internal logging
-#'     helper for weight_annotations().
+#'     each taxonomic level based on organism occurrence data. Thresholds are
+#'     the configured base rank scores; when Empirical-Bayes SOP-coverage
+#'     backoff is active in `weight_bio()`, boosted coarser-rank matches are
+#'     counted under the highest base rank threshold their effective
+#'     `score_biological` reaches (matching how `filter_high_evidence_only()`
+#'     evaluates `score_biological >= score_bio_min`). Validates required
+#'     columns and handles empty inputs gracefully. Internal logging helper
+#'     for weight_annotations().
 #'
 #' @include predicates_utils.R
 #' @include validations_utils.R

@@ -61,7 +61,7 @@ get_compounds_xrefs <- function(
   max_age_hours = 24,
   output = get_default_paths()$data$interim$xrefs$compounds
 ) {
-  # ── 0. Check cache ─────────────────────────────────────────────────────────
+  # 0. Check cache
   if (file.exists(output)) {
     age_hours <- as.numeric(
       difftime(Sys.time(), file.mtime(output), units = "hours")
@@ -105,7 +105,7 @@ get_compounds_xrefs <- function(
   log_info("Fetching compound cross-references from Wikidata / QLever")
   ctx <- log_operation("get_compounds_xrefs")
 
-  # ── 1. Load bioregistry & match props to entry keys ────────────────────────
+  # 1. Load bioregistry & match props to entry keys
   bioregistry_json <- tryCatch(
     jsonlite::fromJSON(
       bioregistry_url,
@@ -151,7 +151,7 @@ get_compounds_xrefs <- function(
     )
   }
 
-  # ── 2. Fetch preferred prefix ("banana") per entry from Bioregistry API ────
+  # 2. Fetch preferred prefix ("banana") per entry from Bioregistry API
   .fetch_banana <- function(entry_key) {
     # Fall back to the entry key on HTTP errors and on connection failures
     resp <- tryCatch(
@@ -196,7 +196,7 @@ get_compounds_xrefs <- function(
     vapply(matched, `[[`, character(1L), "property")
   )
 
-  # ── 3. Build SPARQL query ───────────────────────────────────────────────────
+  # 3. Build SPARQL query
   wdt_values <- paste(
     vapply(
       matched,
@@ -221,7 +221,7 @@ SELECT ?item ?inchikey ?db ?id WHERE {
 }"
   )
 
-  # ── 4. Query QLever ─────────────────────────────────────────────────────────
+  # 4. Query QLever
   raw <- tryCatch(
     {
       resp_qlever <- httr2::request(qlever_url) |>
@@ -263,7 +263,7 @@ SELECT ?item ?inchikey ?db ?id WHERE {
     ))
   }
 
-  # ── 5. External DB rows ─────────────────────────────────────────────────────
+  # 5. External DB rows
   results_external <- raw |>
     tidytable::distinct(inchikey, db, id) |>
     tidytable::mutate(
@@ -273,7 +273,7 @@ SELECT ?item ?inchikey ?db ?id WHERE {
     ) |>
     tidytable::select(inchikey, prefix, id)
 
-  # ── 6. Wikidata QID rows ────────────────────────────────────────────────────
+  # 6. Wikidata QID rows
   results_qid <- raw |>
     tidytable::distinct(inchikey, item) |>
     tidytable::mutate(
@@ -283,7 +283,7 @@ SELECT ?item ?inchikey ?db ?id WHERE {
     ) |>
     tidytable::select(inchikey, prefix, id)
 
-  # ── 7. Combine, save & return ───────────────────────────────────────────────
+  # 7. Combine, save & return
   result <- tidytable::bind_rows(results_external, results_qid) |>
     tidytable::arrange(inchikey, prefix)
 

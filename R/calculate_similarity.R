@@ -9,7 +9,7 @@
     peaks_a = query_spectrum,
     peaks_b = target_spectrum,
     min_mz = 0,
-    max_mz = 5000,
+    max_mz = MAX_MASS_DALTONS,
     noise_threshold = 0,
     ms2_tolerance_in_da = dalton,
     ms2_tolerance_in_ppm = ppm,
@@ -69,10 +69,10 @@
 #' @return Scalar numeric similarity score (0-1) when
 #'     `return_matched_peaks = FALSE`. When `return_matched_peaks = TRUE`,
 #'     methods `"gnps"` and `"cosine"` return a numeric vector of length 4
-#'     `c(score, matches, score_forward, score_reverse)` (or `c(0.0, 0)` when
-#'     an input spectrum has zero rows), while `"entropy"` returns
-#'     `c(score, matches)`, with `matches` the number of one-to-one unshifted
-#'     peak matches.
+#'     `c(score, matches, score_forward, score_reverse)` (`c(0.0, 0, 0.0, 0.0)`
+#'     when an input spectrum has zero rows), while `"entropy"` returns
+#'     `c(score, matches)` (`c(0.0, 0)` when an input spectrum has zero rows),
+#'     with `matches` the number of one-to-one unshifted peak matches.
 #'     Falls back to `0.0` (or zero-vector) if calculation fails.
 #'
 #' @family mass-spectrometry
@@ -138,9 +138,10 @@ calculate_similarity <- function(
   assert_flag(return_matched_peaks, "return_matched_peaks")
 
   if (nrow(query_spectrum) == 0L || nrow(target_spectrum) == 0L) {
-    return(
-      if (return_matched_peaks) c(0.0, 0) else 0.0
-    )
+    if (!return_matched_peaks) {
+      return(0.0)
+    }
+    return(if (method == "entropy") c(0.0, 0) else c(0.0, 0, 0.0, 0.0))
   }
 
   if (method == "entropy") {
@@ -170,6 +171,13 @@ calculate_similarity <- function(
       }
     )
     return(c(score, matched))
+  }
+
+  if (is.integer(query_spectrum)) {
+    storage.mode(query_spectrum) <- "double"
+  }
+  if (is.integer(target_spectrum)) {
+    storage.mode(target_spectrum) <- "double"
   }
 
   if (method == "gnps") {

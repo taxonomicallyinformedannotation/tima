@@ -12,7 +12,7 @@
   f_id <- fastmatch::fmatch(f, u_f)
   k_id <- fastmatch::fmatch(k, u_k)
   n_k <- length(u_k)
-  pk <- as.double(f_id - 1L) * n_k + k_id
+  pk <- .make_composite_key(f_id, k_id, dims = c(length(u_f), n_k))
   anyDuplicated(pk) == 0L
 }
 

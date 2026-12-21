@@ -208,8 +208,9 @@ DEFAULT_MS2_MASK_RECURRING_ARTIFACTS <- FALSE
 #' @noRd
 DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS <- 200L
 
-#' Default Empirical-Bayes pseudocount for SOP-coverage taxonomic backoff in
-#'     `weight_bio()` (`0` disables backoff)
+#' Default YAML Empirical-Bayes pseudocount for SOP-coverage taxonomic backoff
+#'     (direct `weight_bio()` calls default to `0` to disable backoff unless
+#'     configured explicitly)
 #' @noRd
 DEFAULT_SOP_COVERAGE_PSEUDOCOUNT <- 1000
 

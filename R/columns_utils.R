@@ -701,51 +701,184 @@ normalize_chemontid <- function(x) {
   u[idx]
 }
 
-.OTT_RANK_COL_MAP <- c(
-  domain = "organism_taxonomy_01domain",
-  kingdom = "organism_taxonomy_02kingdom",
-  phylum = "organism_taxonomy_03phylum",
-  class = "organism_taxonomy_04class",
-  order = "organism_taxonomy_05order",
-  infraorder = "organism_taxonomy_05_1infraorder",
-  family = "organism_taxonomy_06family",
-  subfamily = "organism_taxonomy_06_1subfamily",
-  tribe = "organism_taxonomy_07tribe",
-  subtribe = "organism_taxonomy_07_1subtribe",
-  genus = "organism_taxonomy_08genus",
-  subgenus = "organism_taxonomy_08_1subgenus",
-  species = "organism_taxonomy_09species",
-  subspecies = "organism_taxonomy_09_1subspecies",
-  varietas = "organism_taxonomy_10varietas"
+.BIO_TAXONOMY_RANK_SPECS <- list(
+  list(
+    name = "domain",
+    ott_name = "domain",
+    ord = 1,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_01domain",
+    cand_col = "candidate_organism_01_domain",
+    samp_col = "sample_organism_01_domain"
+  ),
+  list(
+    name = "kingdom",
+    ott_name = "kingdom",
+    ord = 2,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_02kingdom",
+    cand_col = "candidate_organism_02_kingdom",
+    samp_col = "sample_organism_02_kingdom"
+  ),
+  list(
+    name = "phylum",
+    ott_name = "phylum",
+    ord = 3,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_03phylum",
+    cand_col = "candidate_organism_03_phylum",
+    samp_col = "sample_organism_03_phylum"
+  ),
+  list(
+    name = "class",
+    ott_name = "class",
+    ord = 4,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_04class",
+    cand_col = "candidate_organism_04_class",
+    samp_col = "sample_organism_04_class"
+  ),
+  list(
+    name = "order",
+    ott_name = "order",
+    ord = 5,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_05order",
+    cand_col = "candidate_organism_05_order",
+    samp_col = "sample_organism_05_order"
+  ),
+  list(
+    name = "infraorder",
+    ott_name = "infraorder",
+    ord = 5.5,
+    is_subrank = TRUE,
+    sop_col = "organism_taxonomy_05_1infraorder",
+    cand_col = "candidate_organism_05_1_infraorder",
+    samp_col = "sample_organism_05_1_infraorder"
+  ),
+  list(
+    name = "family",
+    ott_name = "family",
+    ord = 6,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_06family",
+    cand_col = "candidate_organism_06_family",
+    samp_col = "sample_organism_06_family"
+  ),
+  list(
+    name = "subfamily",
+    ott_name = "subfamily",
+    ord = 6.5,
+    is_subrank = TRUE,
+    sop_col = "organism_taxonomy_06_1subfamily",
+    cand_col = "candidate_organism_06_1_subfamily",
+    samp_col = "sample_organism_06_1_subfamily"
+  ),
+  list(
+    name = "tribe",
+    ott_name = "tribe",
+    ord = 7,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_07tribe",
+    cand_col = "candidate_organism_07_tribe",
+    samp_col = "sample_organism_07_tribe"
+  ),
+  list(
+    name = "subtribe",
+    ott_name = "subtribe",
+    ord = 7.5,
+    is_subrank = TRUE,
+    sop_col = "organism_taxonomy_07_1subtribe",
+    cand_col = "candidate_organism_07_1_subtribe",
+    samp_col = "sample_organism_07_1_subtribe"
+  ),
+  list(
+    name = "genus",
+    ott_name = "genus",
+    ord = 8,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_08genus",
+    cand_col = "candidate_organism_08_genus",
+    samp_col = "sample_organism_08_genus"
+  ),
+  list(
+    name = "subgenus",
+    ott_name = "subgenus",
+    ord = 8.5,
+    is_subrank = TRUE,
+    sop_col = "organism_taxonomy_08_1subgenus",
+    cand_col = "candidate_organism_08_1_subgenus",
+    samp_col = "sample_organism_08_1_subgenus"
+  ),
+  list(
+    name = "species",
+    ott_name = "species",
+    ord = 9,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_09species",
+    cand_col = "candidate_organism_09_species",
+    samp_col = "sample_organism_09_species"
+  ),
+  list(
+    name = "subspecies",
+    ott_name = "subspecies",
+    ord = 9.5,
+    is_subrank = TRUE,
+    sop_col = "organism_taxonomy_09_1subspecies",
+    cand_col = "candidate_organism_09_1_subspecies",
+    samp_col = "sample_organism_09_1_subspecies"
+  ),
+  list(
+    name = "variety",
+    ott_name = "varietas",
+    ord = 10,
+    is_subrank = FALSE,
+    sop_col = "organism_taxonomy_10varietas",
+    cand_col = "candidate_organism_10_varietas",
+    samp_col = "sample_organism_10_varietas"
+  )
 )
 
-.OTT_SUBRANK_COLS <- unname(
-  .OTT_RANK_COL_MAP[c(
-    "infraorder",
-    "subfamily",
-    "subtribe",
-    "subgenus",
-    "subspecies"
-  )]
+.OTT_RANK_COL_MAP <- stats::setNames(
+  vapply(.BIO_TAXONOMY_RANK_SPECS, `[[`, character(1L), "sop_col"),
+  vapply(.BIO_TAXONOMY_RANK_SPECS, `[[`, character(1L), "ott_name")
 )
 
-.SAMPLE_FROM_OTT_COLS <- c(
-  sample_organism_01_domain = "organism_taxonomy_01domain",
-  sample_organism_02_kingdom = "organism_taxonomy_02kingdom",
-  sample_organism_03_phylum = "organism_taxonomy_03phylum",
-  sample_organism_04_class = "organism_taxonomy_04class",
-  sample_organism_05_order = "organism_taxonomy_05order",
-  sample_organism_05_1_infraorder = "organism_taxonomy_05_1infraorder",
-  sample_organism_06_family = "organism_taxonomy_06family",
-  sample_organism_06_1_subfamily = "organism_taxonomy_06_1subfamily",
-  sample_organism_07_tribe = "organism_taxonomy_07tribe",
-  sample_organism_07_1_subtribe = "organism_taxonomy_07_1subtribe",
-  sample_organism_08_genus = "organism_taxonomy_08genus",
-  sample_organism_08_1_subgenus = "organism_taxonomy_08_1subgenus",
-  sample_organism_09_species = "organism_taxonomy_09species",
-  sample_organism_09_1_subspecies = "organism_taxonomy_09_1subspecies",
-  sample_organism_10_varietas = "organism_taxonomy_10varietas"
+.OTT_SUBRANK_COLS <- vapply(
+  Filter(function(sp) isTRUE(sp$is_subrank), .BIO_TAXONOMY_RANK_SPECS),
+  `[[`,
+  character(1L),
+  "sop_col"
 )
+
+.SAMPLE_FROM_OTT_COLS <- stats::setNames(
+  vapply(.BIO_TAXONOMY_RANK_SPECS, `[[`, character(1L), "sop_col"),
+  vapply(.BIO_TAXONOMY_RANK_SPECS, `[[`, character(1L), "samp_col")
+)
+
+.make_composite_key <- function(..., dims, sep = "\r") {
+  ids <- list(...)
+  if (length(ids) == 0L) {
+    return(numeric(0L))
+  }
+  if (length(ids) == 1L) {
+    return(ids[[1L]])
+  }
+  dims_d <- pmax(1, as.double(dims))
+  if (prod(dims_d) < 2^53) {
+    acc <- as.double(ids[[1L]] - 1L)
+    for (k in seq.int(2L, length(ids))) {
+      acc <- acc * dims_d[[k]] + ids[[k]]
+    }
+    return(acc)
+  }
+  out <- do.call(paste, c(ids, list(sep = sep)))
+  any_na <- Reduce(`|`, lapply(ids, is.na))
+  if (any(any_na)) {
+    out[any_na] <- NA_character_
+  }
+  out
+}
 
 .ensure_ott_subrank_cols <- function(df) {
   missing <- setdiff(.OTT_SUBRANK_COLS, names(df))

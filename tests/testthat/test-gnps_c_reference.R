@@ -857,17 +857,24 @@ test_that("the C core agrees with the reference on generated spectra", {
   zero_match_iterations <- 0L
 
   for (iter in seq_len(60L)) {
-    if (iter %% 2L == 1L) {
+    if (iter == 1L) {
+      # Guaranteed disjoint sorted pair so zero-match path is always covered
+      x <- cbind(mz = c(100.0, 120.0), intensity = c(50.0, 80.0))
+      y <- cbind(mz = c(300.0, 350.0), intensity = c(60.0, 90.0))
+      tol <- 0.01
+      ppm <- 10
+      pdiff <- 0
+    } else if (iter %% 2L == 1L) {
       # Random pair, peaks on a 5 Da grid so the sanitized-spectra assumptions
       # the chain algorithm depends on hold.
       base <- sample(seq(100, 200, by = 5), 1L)
       n <- sample(2:4, 1L)
       x <- cbind(
-        mz = as.double(base + 5 * sample(0:8, n)),
+        mz = as.double(sort(base + 5 * sample(0:8, n))),
         intensity = as.double(sample(1:200, n))
       )
       y <- cbind(
-        mz = as.double(base + 5 * sample(0:8, n)),
+        mz = as.double(sort(base + 5 * sample(0:8, n))),
         intensity = as.double(sample(1:200, n))
       )
       tol <- 5

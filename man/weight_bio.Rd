@@ -94,7 +94,8 @@ is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.}
 
 \item{sop_coverage_pseudocount}{\link{numeric} Empirical-Bayes pseudo-count \code{m} for
 SOP-coverage taxonomic backoff (default \code{0}, disabling backoff; YAML
-defaults set \code{1000}). When \code{m > 0}, for each sample organism lineage
+defaults set \code{DEFAULT_SOP_COVERAGE_PSEUDOCOUNT}, currently \code{1000}). When
+\code{m > 0}, for each sample organism lineage
 \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
 \verb{[sop_coverage_min_rank, "species"]}, each rank-step penalty is scaled
 by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
@@ -102,7 +103,12 @@ by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
 \deqn{w^{\text{eff}}_{i-1} = w^{\text{eff}}_i - \max(0, w_i - w_{i-1}) \cdot (\epsilon + (1 - \epsilon)\rho_i).}
 Ranks coarser than \code{sop_coverage_min_rank}, finer than \code{"species"}, and
 \code{"Biota"} keep their configured base scores. Multi-organism consortia
-compute per-member effective weights independently.}
+compute per-member effective weights independently; collapsed ranks whose
+token count is between \code{2} and \code{n_members - 1} are evaluated at their
+conservative base rank score without summing counts. Note that
+\code{decorate_bio()} counts candidates against the configured base rank
+thresholds, and \code{filter_high_evidence_only()} compares the resulting
+effective \code{score_biological} against \code{score_bio_min}.}
 
 \item{sop_coverage_min_rank}{\link{character} Coarsest rank eligible for backoff:
 one of \code{"class"} (default), \code{"order"}, \code{"family"}, \code{"tribe"}, or

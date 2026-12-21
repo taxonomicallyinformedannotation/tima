@@ -20,9 +20,9 @@
  * spectrum. An unsanitized spectrum won't error out, it'll just give you a
  * wrong score silently.
  *
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  * WHY THIS IS FASTER THAN THE ORIGINAL
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  *
  * 1. No more per-call heap traffic. score_matched() used to malloc/calloc
  *    its workspace fresh on every invocation and free it at the end - fine
@@ -58,9 +58,9 @@
  * long left-to-right chain). Expect agreement to ~1e-14 relative, not
  * necessarily bit-identical.
  *
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  * THREADING
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  *
  * All scratch state below is thread-local (_Thread_local / __thread), so
  * each OpenMP or pthread worker gets its own copy automatically - no locks,
@@ -89,9 +89,9 @@
  *   PKG_LIBS   += $(SHLIB_OPENMP_CFLAGS)
  * (per CRAN's portable-OpenMP recommendation in Writing R Extensions).
  *
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  * ALGORITHM - closest-match join with chain-DP conflict resolution
- * ─────────────────────────────────────────────────────────────────────────
+ * -------------------------------------------------------------------------
  *
  * Peak matching follows MsCoreUtils join_gnps(): each y-peak takes its
  * closest x-peak within tolerance. Sanitization guarantees that two peaks
@@ -210,21 +210,13 @@
 
 static void *xmalloc(size_t n) {
     size_t alloc_n = (n == 0) ? 1 : n;
-    void *p = malloc(alloc_n);
-#if GNPS_HAS_R_API
-    if (!p && GNPS_SAFE_R_ERROR()) error("gnps: memory allocation failed (%zu bytes)", n);
-#endif
-    return p;
+    return malloc(alloc_n);
 }
 
 static void *xcalloc(size_t n, size_t s) {
     size_t alloc_n = (n == 0 || s == 0) ? 1 : n;
     size_t alloc_s = (n == 0 || s == 0) ? 1 : s;
-    void *p = calloc(alloc_n, alloc_s);
-#if GNPS_HAS_R_API
-    if (!p && GNPS_SAFE_R_ERROR()) error("gnps: memory allocation failed (%zu bytes)", n * s);
-#endif
-    return p;
+    return calloc(alloc_n, alloc_s);
 }
 
 static int scratch_ensure(void **ptr, size_t *cap_bytes, size_t need_bytes) {
@@ -239,12 +231,7 @@ static int scratch_ensure(void **ptr, size_t *cap_bytes, size_t need_bytes) {
         new_cap += inc;
     }
     void *newp = realloc(*ptr, new_cap);
-    if (!newp) {
-#if GNPS_HAS_R_API
-        if (GNPS_SAFE_R_ERROR()) error("gnps: scratch allocation failed (%zu bytes)", new_cap);
-#endif
-        return 0;
-    }
+    if (!newp) return 0;
     *ptr = newp;
     *cap_bytes = new_cap;
     return 1;
@@ -310,11 +297,11 @@ static SEXP make_result(double score, int matches,
 }
 #endif
 
-/* ── per-thread scratch for the hot path ─────────────────────────────────
+/* Per-thread scratch for the hot path.
  *
  * Everything score_matched() needs across calls, sized to the largest
  * spectra seen so far and reused from then on. The conflict-cluster
- * fields (x_dirty onward) only ever get touched on the rare path where a
+ * fields (x_vis onward) only ever get touched on the rare path where a
  * shifted match collides with a direct match. */
 
 /**
@@ -358,6 +345,23 @@ typedef struct {
 
 /** @brief The scratch instance itself - one per thread, see GNPS_TLS. */
 static GNPS_TLS GnpsScratch g_scratch = {0};
+
+/** @brief Free all reusable thread-local scratch buffers on unload. */
+void gnps_release_scratch(void) {
+    free(g_scratch.idx_buf);
+    free(g_scratch.x_tol);
+    free(g_scratch.x_shift_val);
+    free(g_scratch.x_shift_tol);
+    free(g_scratch.scaled_x);
+    free(g_scratch.scaled_y);
+    free(g_scratch.x_vis);
+    free(g_scratch.edge_x);
+    free(g_scratch.edge_y);
+    free(g_scratch.edge_w);
+    free(g_scratch.dp_buf);
+    free(g_scratch.dp_take);
+    memset(&g_scratch, 0, sizeof(g_scratch));
+}
 
 /**
  * @brief Check whether a double should be treated as "missing".
@@ -442,9 +446,7 @@ static void solve_hungarian_max_square(const double *smat, int N,
     *out_p = p;
 }
 
-/* ══════════════════════════════════════════════════════════════════════
- * path / cycle chain-DP helpers for score_matched() conflict components
- * ══════════════════════════════════════════════════════════════════════ */
+/* Path / cycle chain-DP helpers for score_matched() conflict components. */
 
 static double solve_path_dp_score(
     const double *w, int len,
@@ -492,19 +494,17 @@ static void accumulate_path_dp(
     }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
- * score_matched - the actual matching + scoring work. Exact O(n+m) chain-DP
- * over disjoint paths and even cycles formed by direct + shifted matchings.
- * ══════════════════════════════════════════════════════════════════════ */
+/* score_matched - exact O(n+m) chain-DP over disjoint paths and even cycles
+ * formed by direct + shifted matchings. */
 
 /**
  * @brief Match and score two sanitized spectra (the chain-DP hot path).
  *
  * Implements Steps 1-3 of the algorithm described in the file header:
- * direct matching, shifted matching, then greedy or Hungarian scoring
- * depending on whether any conflict cluster arises. Produces the same
- * result as a naive re-implementation would for any sanitized input; see
- * the file header for what's different here (scratch reuse, precomputed
+ * direct matching, shifted matching, then fast-path max or exact O(n+m)
+ * chain-DP scoring depending on whether any conflict cluster arises. Produces
+ * the same result as a naive re-implementation would for any sanitized input;
+ * see the file header for what's different here (scratch reuse, precomputed
  * tolerances, precomputed scaled intensities) and why.
  *
  * @param x_mz, x_int   Query spectrum m/z and intensity arrays, length nx.
@@ -961,8 +961,7 @@ int gnps_chain_dp_core_api(
         xsum, inv_sx, NULL, NULL, -1.0, 0.0, NULL, out);
 }
 
-/* ══════════════════════════════════════════════════════════════════════
- * gnps_chain_dp_batch_core_api - one query spectrum against a batch of
+/* gnps_chain_dp_batch_core_api - one query spectrum against a batch of
  * library spectra, run in parallel across OpenMP threads if enabled.
  *
  * This is the "actually call it in a loop from R thousands of times"
@@ -970,8 +969,7 @@ int gnps_chain_dp_core_api(
  * rather than one per pair, which also cuts the R<->C marshaling overhead
  * that a per-pair loop in R pays every single time. Each thread gets its
  * own score_matched() scratch automatically (thread-local), so no locking
- * is needed here.
- * ══════════════════════════════════════════════════════════════════════ */
+ * is needed here. */
 
 /**
  * @brief Score one query spectrum against a batch of library spectra,
@@ -1091,12 +1089,10 @@ void gnps_free_ptr(void *ptr) {
     free(ptr);
 }
 
-/* ══════════════════════════════════════════════════════════════════════
- * gnps_aligned_core_api / gnps_join_core_api - backward-compat paths, not
+/* gnps_aligned_core_api / gnps_join_core_api - backward-compat paths, not
  * called in a tight per-pair loop the way gnps_chain_dp is, so left as
  * plain one-shot malloc/free like the original. Worth revisiting the same
- * way if profiling ever shows these matter too.
- * ══════════════════════════════════════════════════════════════════════ */
+ * way if profiling ever shows these matter too. */
 
 /**
  * @brief Score two already peak-aligned spectra (backward-compatible
@@ -1562,6 +1558,27 @@ static int check_spectrum_matrix_sexp_indexed(SEXP m, const char *list_name, int
     return check_spectrum_matrix_sexp(m, elem_name);
 }
 
+static void check_mz_sorted_finite(const double *mz, int n,
+                                   const char *name, int idx1) {
+    if (n <= 0) return;
+    int bad = !isfinite(mz[0]);
+    if (!bad) {
+        for (int r = 1; r < n; r++) {
+            if (!isfinite(mz[r]) || mz[r] < mz[r - 1]) {
+                bad = 1;
+                break;
+            }
+        }
+    }
+    if (bad) {
+        if (idx1 > 0) {
+            error("%s[[%d]] m/z values must be finite and sorted in ascending order",
+                  name, idx1);
+        }
+        error("%s m/z values must be finite and sorted in ascending order", name);
+    }
+}
+
 /**
  * @brief R entry point: score one query spectrum against one library
  *        spectrum (the hot path).
@@ -1581,6 +1598,8 @@ SEXP C_gnps_chain_dp(SEXP x, SEXP y,
     int ny = check_spectrum_matrix_sexp(y, "y");
     const double *x_mz = REAL(x), *x_int = x_mz + nx;
     const double *y_mz = REAL(y), *y_int = y_mz + ny;
+    check_mz_sorted_finite(x_mz, nx, "x", 0);
+    check_mz_sorted_finite(y_mz, ny, "y", 0);
     double x_pre = asReal(xPrecursorMz), y_pre = asReal(yPrecursorMz);
     double tol = asReal(tolerance), ppm_val = asReal(ppm);
 
@@ -1623,6 +1642,7 @@ SEXP C_gnps_chain_dp_batch(SEXP x, SEXP xPrecursorMz,
     if (!isReal(yPrecursorMz)) error("yPrecursorMz must be a numeric vector");
 
     const double *x_mz = REAL(x), *x_int = x_mz + nx;
+    check_mz_sorted_finite(x_mz, nx, "x", 0);
     double x_pre = asReal(xPrecursorMz);
     double tol = asReal(tolerance), ppm_val = asReal(ppm);
 
@@ -1645,10 +1665,12 @@ SEXP C_gnps_chain_dp_batch(SEXP x, SEXP xPrecursorMz,
     int *ny_arr = (int *) R_alloc((size_t) n_lib, sizeof(int));
 
     for (int k = 0; k < n_lib; k++) {
+        if ((k & 4095) == 0) R_CheckUserInterrupt();
         SEXP yk = VECTOR_ELT(y_list, k);
         int nyk = check_spectrum_matrix_sexp_indexed(yk, "y_list", k + 1);
         ny_arr[k] = nyk;
         y_mz_arr[k] = REAL(yk);
+        check_mz_sorted_finite(y_mz_arr[k], nyk, "y_list", k + 1);
         y_int_arr[k] = y_mz_arr[k] + nyk;
     }
 
@@ -1690,14 +1712,7 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
     if (!isInteger(y_idx)) error("y_idx must be an integer vector");
 
     const double *x_mz = REAL(x), *x_int = x_mz + nx;
-    if (nx > 0 && !isfinite(x_mz[0])) {
-        error("x m/z values must be finite and sorted in ascending order");
-    }
-    for (int r = 1; r < nx; r++) {
-        if (!isfinite(x_mz[r]) || !isfinite(x_mz[r - 1]) || x_mz[r] < x_mz[r - 1]) {
-            error("x m/z values must be finite and sorted in ascending order");
-        }
-    }
+    check_mz_sorted_finite(x_mz, nx, "x", 0);
     double x_pre = asReal(xPrecursorMz);
     double tol = asReal(tolerance), ppm_val = asReal(ppm);
 
@@ -1719,8 +1734,11 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
     const double **y_int_arr = (const double **) R_alloc((size_t) n_sub, sizeof(double *));
     int *ny_arr = (int *) R_alloc((size_t) n_sub, sizeof(int));
     double *y_pre_sub = (double *) R_alloc((size_t) n_sub, sizeof(double));
+    unsigned char *checked = (unsigned char *) R_alloc((size_t) n_total, sizeof(unsigned char));
+    memset(checked, 0, (size_t) n_total);
 
     for (int k = 0; k < n_sub; k++) {
+        if ((k & 4095) == 0) R_CheckUserInterrupt();
         int pos1 = idx_arr[k];
         if (pos1 == NA_INTEGER || pos1 < 1 || pos1 > n_total) {
             error("y_idx[%d] out of range [1, %d]", k + 1, n_total);
@@ -1730,14 +1748,9 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
         int nyk = check_spectrum_matrix_sexp_indexed(yk, "y_list", pos1);
         ny_arr[k] = nyk;
         y_mz_arr[k] = REAL(yk);
-        if (nyk > 0 && !isfinite(y_mz_arr[k][0])) {
-            error("y_list[[%d]] m/z values must be finite and sorted in ascending order", pos1);
-        }
-        for (int r = 1; r < nyk; r++) {
-            if (!isfinite(y_mz_arr[k][r]) || !isfinite(y_mz_arr[k][r - 1]) ||
-                y_mz_arr[k][r] < y_mz_arr[k][r - 1]) {
-                error("y_list[[%d]] m/z values must be finite and sorted in ascending order", pos1);
-            }
+        if (!checked[pos0]) {
+            check_mz_sorted_finite(y_mz_arr[k], nyk, "y_list", pos1);
+            checked[pos0] = 1u;
         }
         y_int_arr[k] = y_mz_arr[k] + nyk;
         y_pre_sub[k] = y_pre_full[pos0];
@@ -1818,15 +1831,96 @@ static void free_edge_bufs(GnpsEdgeBuf *bufs, int n_bufs) {
     free(bufs);
 }
 
+typedef struct {
+    GnpsEdgeBuf *t_bufs;
+    int max_threads;
+    GnpsEdgeRec *merged;
+    size_t total_edges;
+    int nonempty_bufs;
+    double bins[10];
+    SEXP result;
+} AllPairsCopyCtx;
+
+static SEXP all_pairs_copy_body(void *data) {
+    AllPairsCopyCtx *ctx = (AllPairsCopyCtx *) data;
+    R_xlen_t r_len = (R_xlen_t) ctx->total_edges;
+    SEXP rf = PROTECT(allocVector(INTSXP, r_len));
+    SEXP rt = PROTECT(allocVector(INTSXP, r_len));
+    SEXP rs = PROTECT(allocVector(REALSXP, r_len));
+    SEXP rm = PROTECT(allocVector(INTSXP, r_len));
+    int *fp = INTEGER(rf);
+    int *tp = INTEGER(rt);
+    double *sp = REAL(rs);
+    int *mp = INTEGER(rm);
+
+    if (ctx->total_edges > 0) {
+        #ifdef _OPENMP
+        if (ctx->nonempty_bufs > 1 && ctx->total_edges > 1) {
+            ctx->merged = (GnpsEdgeRec *) malloc(ctx->total_edges * sizeof(GnpsEdgeRec));
+            if (!ctx->merged) {
+                UNPROTECT(4);
+                error("gnps_chain_dp_all_pairs failed: merge buffer allocation failed");
+            }
+            size_t pos = 0;
+            for (int t = 0; t < ctx->max_threads; t++) {
+                if (ctx->t_bufs[t].len > 0) {
+                    memcpy(ctx->merged + pos, ctx->t_bufs[t].data,
+                           ctx->t_bufs[t].len * sizeof(GnpsEdgeRec));
+                    pos += ctx->t_bufs[t].len;
+                }
+            }
+            qsort(ctx->merged, ctx->total_edges, sizeof(GnpsEdgeRec), edge_rec_cmp);
+            for (size_t k = 0; k < ctx->total_edges; k++) {
+                fp[k] = ctx->merged[k].f;
+                tp[k] = ctx->merged[k].t;
+                sp[k] = ctx->merged[k].s;
+                mp[k] = ctx->merged[k].m;
+            }
+        } else {
+        #endif
+            size_t pos = 0;
+            for (int t = 0; t < ctx->max_threads; t++) {
+                for (size_t k = 0; k < ctx->t_bufs[t].len; k++) {
+                    fp[pos] = ctx->t_bufs[t].data[k].f;
+                    tp[pos] = ctx->t_bufs[t].data[k].t;
+                    sp[pos] = ctx->t_bufs[t].data[k].s;
+                    mp[pos] = ctx->t_bufs[t].data[k].m;
+                    pos++;
+                }
+            }
+        #ifdef _OPENMP
+        }
+        #endif
+    }
+
+    ctx->result = build_all_pairs_list(rf, rt, rs, rm, ctx->bins);
+    UNPROTECT(4);
+    return ctx->result;
+}
+
+static void all_pairs_copy_cleanup(void *data) {
+    AllPairsCopyCtx *ctx = (AllPairsCopyCtx *) data;
+    free(ctx->merged);
+    ctx->merged = NULL;
+    free_edge_bufs(ctx->t_bufs, ctx->max_threads);
+    ctx->t_bufs = NULL;
+}
+
 /**
  * @brief R entry point: compute all-pairs upper-triangle GNPS/cosine edges and
  *        10-bin score histogram in C (with OpenMP across queries when enabled).
+ *        An optional logical scalar attribute `symmetric` on `x_list` enables
+ *        on-the-fly symmetric averaging inside C without changing the 6-arg ABI.
  */
 SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                                SEXP tolerance, SEXP ppm,
                                SEXP threshold, SEXP matched_peaks) {
     if (!isNewList(x_list)) error("x_list must be a list of matrices");
     int n = LENGTH(x_list);
+
+    SEXP sym_attr = getAttrib(x_list, install("symmetric"));
+    int symmetric = (sym_attr != R_NilValue && isLogical(sym_attr) &&
+                     LENGTH(sym_attr) == 1 && LOGICAL(sym_attr)[0] == 1);
 
     double tol = asReal(tolerance);
     double ppm_val = asReal(ppm);
@@ -1861,7 +1955,9 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     double total_bins[10] = {0};
     if (n < 2) {
         if (n == 1) {
-            check_spectrum_matrix_sexp_indexed(VECTOR_ELT(x_list, 0), "x_list", 1);
+            SEXP x0 = VECTOR_ELT(x_list, 0);
+            int n0 = check_spectrum_matrix_sexp_indexed(x0, "x_list", 1);
+            check_mz_sorted_finite(REAL(x0), n0, "x_list", 1);
         }
         SEXP rf = PROTECT(allocVector(INTSXP, 0));
         SEXP rt = PROTECT(allocVector(INTSXP, 0));
@@ -1886,10 +1982,12 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
 
     size_t total_peaks = 0;
     for (int i = 0; i < n; i++) {
+        if ((i & 1023) == 0) R_CheckUserInterrupt();
         SEXP xi = VECTOR_ELT(x_list, i);
         int ni = check_spectrum_matrix_sexp_indexed(xi, "x_list", i + 1);
         len_arr[i] = ni;
         mz_arr[i] = REAL(xi);
+        check_mz_sorted_finite(mz_arr[i], ni, "x_list", i + 1);
         int_arr[i] = mz_arr[i] + ni;
         off_arr[i] = total_peaks;
         total_peaks += (size_t) ni;
@@ -1906,10 +2004,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     double *t_bins = NULL;
     int *t_err = NULL;
     int *t_oom = NULL;
-    GnpsEdgeRec *merged = NULL;
     const char *err_msg = NULL;
-    int n_prot = 0;
-    SEXP out = R_NilValue;
 
     if (total_peaks > 0) {
         all_tol = (double *) malloc(total_peaks * sizeof(double));
@@ -1922,6 +2017,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
 
     const double eps_tol = sqrt(DBL_EPSILON);
     for (int i = 0; i < n; i++) {
+        if ((i & 1023) == 0) R_CheckUserInterrupt();
         int ni = len_arr[i];
         const double *xm = mz_arr[i];
         const double *xi = int_arr[i];
@@ -2001,14 +2097,34 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                     t_err[tid] = 1;
                     break;
                 }
-                if (isfinite(res.score)) {
-                    int b = (int) (res.score * 10.0);
+                double edge_s = res.score;
+                int edge_m = res.matches;
+                if (symmetric) {
+                    const double *yt = (nj > 0 && sy > 0.0) ? (all_tol + off_arr[j]) : NULL;
+                    GnpsCoreResult res_rev;
+                    int rc_rev = gnps_chain_dp_pair_prepared(
+                        mz_arr[j], int_arr[j], nj,
+                        xm, xi, ni,
+                        pre_arr[j], x_pre,
+                        tol, ppm_val,
+                        sy, inv_arr[j], yt, ys,
+                        sx, inv_sx, xs,
+                        &res_rev);
+                    if (rc_rev != 0) {
+                        t_err[tid] = 1;
+                        break;
+                    }
+                    edge_s = 0.5 * (res.score + res_rev.score);
+                    edge_m = (res.matches < res_rev.matches) ? res.matches : res_rev.matches;
+                }
+                if (isfinite(edge_s)) {
+                    int b = (int) (edge_s * 10.0);
                     if (b < 0) b = 0;
                     if (b > 9) b = 9;
                     lbins[b] += 1.0;
                 }
-                if ((!has_thresh || (isfinite(res.score) && res.score >= thresh_val)) &&
-                    (!has_mp || res.matches >= mp_min)) {
+                if ((!has_thresh || (isfinite(edge_s) && edge_s >= thresh_val)) &&
+                    (!has_mp || edge_m >= mp_min)) {
                     if (buf->len == buf->cap) {
                         size_t new_cap = buf->cap ? (buf->cap * 2u) : 256u;
                         GnpsEdgeRec *np = (GnpsEdgeRec *) realloc(
@@ -2022,8 +2138,8 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                     }
                     buf->data[buf->len].f = i + 1;
                     buf->data[buf->len].t = j + 1;
-                    buf->data[buf->len].m = res.matches;
-                    buf->data[buf->len].s = res.score;
+                    buf->data[buf->len].m = edge_m;
+                    buf->data[buf->len].s = edge_s;
                     buf->len++;
                 }
             }
@@ -2032,17 +2148,13 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
 
     int any_err = 0, any_oom = 0;
     size_t total_edges = 0;
-    #ifdef _OPENMP
     int nonempty_bufs = 0;
-    #endif
     for (int t = 0; t < max_threads; t++) {
         if (t_err[t]) any_err = 1;
         if (t_oom[t]) any_oom = 1;
         if (t_bufs[t].len > 0) {
             total_edges += t_bufs[t].len;
-            #ifdef _OPENMP
             nonempty_bufs++;
-            #endif
         }
         for (int b = 0; b < 10; b++) {
             total_bins[b] += t_bins[(size_t) t * 10u + (size_t) b];
@@ -2072,69 +2184,26 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     free(t_oom);
     t_oom = NULL;
 
-    R_xlen_t r_len = (R_xlen_t) total_edges;
-    SEXP rf = PROTECT(allocVector(INTSXP, r_len));
-    SEXP rt = PROTECT(allocVector(INTSXP, r_len));
-    SEXP rs = PROTECT(allocVector(REALSXP, r_len));
-    SEXP rm = PROTECT(allocVector(INTSXP, r_len));
-    n_prot = 4;
-    int *fp = INTEGER(rf);
-    int *tp = INTEGER(rt);
-    double *sp = REAL(rs);
-    int *mp = INTEGER(rm);
-
-    if (total_edges > 0) {
-        #ifdef _OPENMP
-        if (nonempty_bufs > 1 && total_edges > 1) {
-            merged = (GnpsEdgeRec *) malloc(total_edges * sizeof(GnpsEdgeRec));
-            if (!merged) {
-                err_msg = "gnps_chain_dp_all_pairs failed: merge buffer allocation failed";
-                goto cleanup;
-            }
-            size_t pos = 0;
-            for (int t = 0; t < max_threads; t++) {
-                if (t_bufs[t].len > 0) {
-                    memcpy(merged + pos, t_bufs[t].data, t_bufs[t].len * sizeof(GnpsEdgeRec));
-                    pos += t_bufs[t].len;
-                }
-            }
-            qsort(merged, total_edges, sizeof(GnpsEdgeRec), edge_rec_cmp);
-            for (size_t k = 0; k < total_edges; k++) {
-                fp[k] = merged[k].f;
-                tp[k] = merged[k].t;
-                sp[k] = merged[k].s;
-                mp[k] = merged[k].m;
-            }
-        } else {
-        #endif
-            size_t pos = 0;
-            for (int t = 0; t < max_threads; t++) {
-                for (size_t k = 0; k < t_bufs[t].len; k++) {
-                    fp[pos] = t_bufs[t].data[k].f;
-                    tp[pos] = t_bufs[t].data[k].t;
-                    sp[pos] = t_bufs[t].data[k].s;
-                    mp[pos] = t_bufs[t].data[k].m;
-                    pos++;
-                }
-            }
-        #ifdef _OPENMP
-        }
-        #endif
-    }
-
-    out = build_all_pairs_list(rf, rt, rs, rm, total_bins);
+    AllPairsCopyCtx ctx;
+    ctx.t_bufs = t_bufs;
+    ctx.max_threads = max_threads;
+    ctx.merged = NULL;
+    ctx.total_edges = total_edges;
+    ctx.nonempty_bufs = nonempty_bufs;
+    memcpy(ctx.bins, total_bins, sizeof(total_bins));
+    ctx.result = R_NilValue;
+    /* Ownership transferred to ctx for R_ExecWithCleanup */
+    t_bufs = NULL;
+    return R_ExecWithCleanup(all_pairs_copy_body, &ctx, all_pairs_copy_cleanup, &ctx);
 
 cleanup:
-    free(merged);
     free(all_tol);
     free(all_scaled);
     free_edge_bufs(t_bufs, max_threads);
     free(t_bins);
     free(t_err);
     free(t_oom);
-    if (n_prot > 0) UNPROTECT(n_prot);
-    if (err_msg) error("%s", err_msg);
-    return out;
+    error("%s", err_msg);
 }
 
 /**
@@ -2171,6 +2240,35 @@ SEXP C_gnps(SEXP x, SEXP y) {
  * @return A list with elements `x` and `y`: parallel 1-based integer
  *         index vectors forming the outer join (NA on the missing side).
  */
+static SEXP join_gnps_copy_body(void *data) {
+    GnpsJoinResult *joined = (GnpsJoinResult *) data;
+    SEXP rx = PROTECT(allocVector(INTSXP, joined->n_rows));
+    SEXP ry = PROTECT(allocVector(INTSXP, joined->n_rows));
+    int *ox = INTEGER(rx), *oy = INTEGER(ry);
+    for (int i = 0; i < joined->n_rows; i++) {
+        ox[i] = (joined->x_idx[i] >= 0) ? (joined->x_idx[i] + 1) : NA_INTEGER;
+        oy[i] = (joined->y_idx[i] >= 0) ? (joined->y_idx[i] + 1) : NA_INTEGER;
+    }
+
+    SEXP result = PROTECT(allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(result, 0, rx);
+    SET_VECTOR_ELT(result, 1, ry);
+    SEXP names = PROTECT(allocVector(STRSXP, 2));
+    SET_STRING_ELT(names, 0, mkChar("x"));
+    SET_STRING_ELT(names, 1, mkChar("y"));
+    setAttrib(result, R_NamesSymbol, names);
+    UNPROTECT(4);
+    return result;
+}
+
+static void join_gnps_copy_cleanup(void *data) {
+    GnpsJoinResult *joined = (GnpsJoinResult *) data;
+    gnps_free_ptr(joined->x_idx);
+    gnps_free_ptr(joined->y_idx);
+    joined->x_idx = NULL;
+    joined->y_idx = NULL;
+}
+
 SEXP C_join_gnps(SEXP x, SEXP y,
                  SEXP xPrecursorMz, SEXP yPrecursorMz,
                  SEXP tolerance, SEXP ppm) {
@@ -2186,24 +2284,6 @@ SEXP C_join_gnps(SEXP x, SEXP y,
     int rc = gnps_join_core_api(xp, nx, yp, ny, x_pre, y_pre, tol, ppm_val, &joined);
     if (rc != 0) error("gnps_join_core_api failed");
 
-    SEXP rx = PROTECT(allocVector(INTSXP, joined.n_rows));
-    SEXP ry = PROTECT(allocVector(INTSXP, joined.n_rows));
-    int *ox = INTEGER(rx), *oy = INTEGER(ry);
-    for (int i = 0; i < joined.n_rows; i++) {
-        ox[i] = (joined.x_idx[i] >= 0) ? (joined.x_idx[i] + 1) : NA_INTEGER;
-        oy[i] = (joined.y_idx[i] >= 0) ? (joined.y_idx[i] + 1) : NA_INTEGER;
-    }
-    gnps_free_ptr(joined.x_idx);
-    gnps_free_ptr(joined.y_idx);
-
-    SEXP result = PROTECT(allocVector(VECSXP, 2));
-    SET_VECTOR_ELT(result, 0, rx);
-    SET_VECTOR_ELT(result, 1, ry);
-    SEXP names = PROTECT(allocVector(STRSXP, 2));
-    SET_STRING_ELT(names, 0, mkChar("x"));
-    SET_STRING_ELT(names, 1, mkChar("y"));
-    setAttrib(result, R_NamesSymbol, names);
-    UNPROTECT(4);
-    return result;
+    return R_ExecWithCleanup(join_gnps_copy_body, &joined, join_gnps_copy_cleanup, &joined);
 }
 #endif

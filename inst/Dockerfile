@@ -25,7 +25,7 @@ RUN Rscript -e "install.packages('pak')"
 # Install R/Bioconductor dependencies from DESCRIPTION (cached across code-only commits)
 COPY --chown=tima-user:tima-user DESCRIPTION /home/tima-user/app/DESCRIPTION
 WORKDIR /home/tima-user/app
-RUN Rscript -e "options(timeout = 600); pak::local_install_deps('/home/tima-user/app', ask = FALSE); pak::cache_clean()"
+RUN Rscript -e "options(timeout = 600); pak::local_install_deps('/home/tima-user/app', dependencies = TRUE, ask = FALSE); pak::cache_clean()"
 
 # Invalidate layer cache and embed metadata when a new Git commit is pushed
 ARG GIT_COMMIT=unknown

@@ -456,7 +456,7 @@ read_mztab <- function(
   abundance_cols <- grep("^abundance_assay\\[", names(src), value = TRUE)
   out <- .mztab_features_add_abundance(out, src, abundance_cols, tabs$metadata)
 
-  # ── Pass-through: preserve optional mzTab columns ────────────────────────
+  # Pass-through: preserve optional mzTab columns
   .mztab_features_add_passthrough(out, src, id_col, abundance_cols)
 }
 

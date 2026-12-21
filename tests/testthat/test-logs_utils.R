@@ -195,7 +195,7 @@ test_that("setup_logger can silence console output", {
   withr::local_envvar(TIMA_LOG_CONSOLE = "FALSE")
   expect_silent(setup_logger(filename = log_file, threshold = 400))
 
-  appenders <- lgr::lgr$appenders
+  appenders <- lgr::get_logger("tima")$appenders
   has_console <- any(vapply(
     appenders,
     inherits,
@@ -637,7 +637,7 @@ test_that("log_operation returns tima_log_context class", {
   )
 
   # is_logging_initialized and ensure_logging_initialized when appenders empty
-  lgr::lgr$set_appenders(list())
+  lgr::get_logger("tima")$set_appenders(list())
   expect_false(is_logging_initialized())
   expect_invisible(ensure_logging_initialized())
   expect_true(is_logging_initialized())

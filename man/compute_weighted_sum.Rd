@@ -14,7 +14,8 @@ separate arguments).}
 component).}
 }
 \value{
-Numeric vector of weighted scores, or NA for rows with no evidence.
+Numeric vector of weighted scores (\code{0} for rows with all
+missing/non-finite evidence, \code{NA} when all weights are zero).
 }
 \description{
 Convenience wrapper around \code{\link[=compute_weighted_components]{compute_weighted_components()}} that

@@ -434,7 +434,13 @@ test_that("calculate_similarity returns 0 for empty spectra", {
         ppm = 10,
         return_matched_peaks = rmp
       )
-      expected <- if (rmp) c(0, 0) else 0
+      expected <- if (!rmp) {
+        0
+      } else if (m == "entropy") {
+        c(0, 0)
+      } else {
+        c(0, 0, 0, 0)
+      }
       expect_equal(res_q, expected)
       expect_equal(res_t, expected)
     }

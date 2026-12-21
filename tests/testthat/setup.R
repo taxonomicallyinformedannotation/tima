@@ -34,13 +34,14 @@ options(tima.test.interim_params_dir = file.path(.test_root, "params"))
 
 # Reduce log noise in tests
 # Set threshold to ERROR level (200) to minimize test output
-lgr::lgr$set_threshold(200)
+lgr::get_logger("tima")$set_threshold(200)
 
 # Ensure lazy-init logger stays quiet and does not emit to console.
 if (isTRUE(requireNamespace("tima", quietly = TRUE))) {
   getFromNamespace("init_logging", "tima")()
-  appenders <- lgr::lgr$appenders
+  tima_lg <- lgr::get_logger("tima")
+  appenders <- tima_lg$appenders
   is_file <- vapply(appenders, inherits, logical(1), what = "AppenderFile")
-  lgr::lgr$set_appenders(appenders[is_file])
-  lgr::lgr$set_threshold(200)
+  tima_lg$set_appenders(appenders[is_file])
+  tima_lg$set_threshold(200)
 }

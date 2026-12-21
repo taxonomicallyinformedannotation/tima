@@ -10,8 +10,18 @@ test_that("is_spectrum_sanitized returns TRUE for a clean sorted matrix", {
   expect_true(is_spectrum_sanitized(sp))
 })
 
-test_that("is_spectrum_sanitized returns TRUE for NULL (no matrix → trivially ok)", {
-  expect_true(is_spectrum_sanitized(NULL))
+test_that("is_spectrum_sanitized returns FALSE for NULL and rejects negative mz", {
+  expect_false(is_spectrum_sanitized(NULL))
+  expect_false(is_spectrum_sanitized(cbind(mz = -1, intensity = 1)))
+  out <- sanitize_spectrum_matrix(cbind(mz = c(-5, 100), intensity = c(1, 2)))
+  expect_equal(nrow(out), 1L)
+  expect_equal(unname(out[1L, "mz"]), 100)
+})
+
+test_that("sanitize_spectrum_matrix rejects 0-row single-column matrices", {
+  sp1_empty <- matrix(numeric(0L), nrow = 0L, ncol = 1L)
+  out <- sanitize_spectrum_matrix(sp1_empty)
+  expect_equal(dim(out), c(0L, 2L))
 })
 
 test_that("is_spectrum_sanitized returns FALSE for unsorted mz", {

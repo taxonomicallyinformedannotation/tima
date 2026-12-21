@@ -179,9 +179,10 @@ local_quiet_logging <- function(
   threshold = "ERROR",
   .local_envir = parent.frame()
 ) {
-  old_thresh <- lgr::lgr$threshold
+  lg <- lgr::get_logger("tima")
+  old_thresh <- lg$threshold
   withr::defer(
-    lgr::lgr$set_threshold(level = old_thresh),
+    lg$set_threshold(level = old_thresh),
     envir = .local_envir
   )
   # Convert character to numeric level if needed
@@ -198,7 +199,7 @@ local_quiet_logging <- function(
   } else {
     threshold
   }
-  lgr::lgr$set_threshold(level = lvl)
+  lg$set_threshold(level = lvl)
   invisible(NULL)
 }
 
@@ -208,14 +209,15 @@ local_quiet_logging <- function(
 #' @return NULL invisibly.
 #' @noRd
 local_restore_lgr <- function(.local_envir = parent.frame()) {
-  old_thresh <- lgr::lgr$threshold
-  old_appenders <- lgr::lgr$appenders
-  old_prop <- lgr::lgr$propagate
+  lg <- lgr::get_logger("tima")
+  old_thresh <- lg$threshold
+  old_appenders <- lg$appenders
+  old_prop <- lg$propagate
   withr::defer(
     {
-      lgr::lgr$set_appenders(old_appenders)
-      lgr::lgr$set_propagate(old_prop)
-      lgr::lgr$set_threshold(level = old_thresh)
+      lg$set_appenders(old_appenders)
+      lg$set_propagate(old_prop)
+      lg$set_threshold(level = old_thresh)
     },
     envir = .local_envir
   )

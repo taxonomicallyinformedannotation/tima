@@ -134,6 +134,9 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
     int warn_na = 0;
 
     for (R_xlen_t i = 0; i < n_lines; ++i) {
+        if ((i & 65535) == 0) {
+            R_CheckUserInterrupt();
+        }
         SEXP s_elem = STRING_ELT(pk_lines_sexp, i);
         if (s_elem == NA_STRING) {
             continue;
@@ -240,6 +243,9 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
         double *sort_mz = (double *) R_alloc((size_t) max_sort_n, sizeof(double));
         double *sort_int = (double *) R_alloc((size_t) max_sort_n, sizeof(double));
         for (int s = 0; s < n_sp; ++s) {
+            if ((s & 1023) == 0) {
+                R_CheckUserInterrupt();
+            }
             if (unsorted[s]) {
                 sort_spectrum_peaks(
                     mz_ptrs[s], int_ptrs[s], sp_counts[s],

@@ -293,21 +293,35 @@ run_tima <- function(
 
   start_time <- Sys.time()
 
+  tryCatch(
+    {
+      go_to_cache()
+    },
+    error = function(e) {
+      cli::cli_abort(
+        c(
+          "failed to navigate to cache directory",
+          "x" = "{conditionMessage(e)}"
+        ),
+        class = c("tima_runtime_error", "tima_error")
+      )
+    }
+  )
+
+  # Clean up previous log file if requested (now inside cache directory)
+  if (isTRUE(clean_old_logs) && file.exists(log_file)) {
+    file.remove(log_file)
+  }
+
+  # Setup logger with specified threshold before first log call
+  setup_logger(filename = log_file, threshold = log_threshold)
+
   # Start operation logging
   ctx <- log_operation(
     "run_tima",
     target_pattern = target_pattern,
     log_level = log_level
   )
-
-  # Clean up previous log file if requested
-  if (isTRUE(clean_old_logs) && file.exists(log_file)) {
-    log_debug("Removing old log file: %s", log_file)
-    file.remove(log_file)
-  }
-
-  # Setup logger with specified threshold
-  setup_logger(filename = log_file, threshold = log_threshold)
 
   log_info(strrep("=", 60L))
   log_info("Starting Complete TIMA Annotation Workflow")
@@ -316,6 +330,7 @@ run_tima <- function(
   log_info("Authors: Adriano Rutz (AR)")
   log_info("Contributors: Pierre-Marie Allard (PMA)")
   log_info(strrep("=", 60L))
+  log_debug("Working directory: %s", getwd())
 
   # Note: Individual functions also validate their inputs
   # This is just for early detection of major issues
@@ -323,8 +338,6 @@ run_tima <- function(
 
   tryCatch(
     {
-      go_to_cache()
-      log_debug("Working directory: %s", getwd())
       ensure_targets_backbone()
     },
     error = function(e) {

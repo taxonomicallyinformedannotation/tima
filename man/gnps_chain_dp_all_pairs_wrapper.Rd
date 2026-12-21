@@ -15,11 +15,11 @@ gnps_chain_dp_all_pairs_wrapper(
 )
 }
 \arguments{
-\item{symmetric}{Logical flag; if \code{TRUE}, evaluates both directions via the
-C all-pairs kernel (without pre-filtering before averaging), averages the
-directional scores (\code{0.5 * (score(i, j) + score(j, i))}), takes the
-minimum matched-peak count across directions, and then applies \code{threshold}
-and \code{matched_peaks}. Default \code{FALSE} preserves exact
+\item{symmetric}{Logical flag; if \code{TRUE}, evaluates both directions inside
+the C all-pairs kernel (without materializing all pairs twice in R),
+averages the directional scores (\code{0.5 * (score(i, j) + score(j, i))}),
+takes the minimum matched-peak count across directions, and then applies
+\code{threshold} and \code{matched_peaks}. Default \code{FALSE} preserves exact
 \code{MsCoreUtils::join_gnps()} parity and single-pass filtering.}
 }
 \description{

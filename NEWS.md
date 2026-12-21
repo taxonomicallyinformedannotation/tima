@@ -12,6 +12,13 @@
 
 ## New features
 
+- Added Empirical-Bayes SOP-coverage taxonomic backoff in `weight_bio()` and
+  `weight_annotations_params()` (`sop_coverage_pseudocount`, defaulting to
+  `1000` in YAML templates and `0` in direct `weight_bio()` calls;
+  `sop_coverage_min_rank = "class"`; `sop_coverage_residual = 0.10`), using full
+  pre-filter SOP pair counts across `class`..`species`, isolating consortium
+  members independently, and splitting `inst/Dockerfile` dependency installation
+  into a cached layer (`dependencies = TRUE`)
 - Cross-RT duplicate final candidate disambiguation
   (`resolve_cross_rt_duplicate_candidates()`,
   `drop_cross_rt_duplicate_final_candidates()`): peaks eluting at distinct
@@ -144,11 +151,27 @@
   - Replaced silent `tryCatch()` fallback handlers in `get_params()`,
     `mztab_parser`, `process_smiles()`, and `sanitize_data_utils` with
     structured `tima_*_error` conditions
-  - Hardened `src/gnps.c` against zero-byte allocations and degenerate peak
-    inputs, and hardened Python helpers (`inst/python/process_smiles.py`,
-    `inst/python/gnps_portable_demo.py`) with `pytest` coverage
+  - Hardened `src/gnps.c` against zero-byte allocations, degenerate peak inputs,
+    and `longjmp`-with-live-`malloc` hazards (via `NULL`-returning allocation
+    helpers and `R_ExecWithCleanup()`), added `check_mz_sorted_finite()`,
+    `R_CheckUserInterrupt()`, `R_unload_tima()` scratch cleanup, and on-the-fly
+    C-level `symmetric` all-pairs scoring, and hardened Python helpers
+    (`inst/python/process_smiles.py`, `inst/python/gnps_portable_demo.py`) with
+    `pytest` coverage
+  - Fixed `C_parse_mgf_peaks()` so spectra starting with `NA` m/z values are
+    correctly detected as unsorted before sorting
+  - Fixed `complement_metadata_index()` to size newly added missing identifier
+    columns from `nrow(df)` instead of `length(conn)`
+  - Fixed `calculate_mass_of_m()` scalar fast-path guards for `NA` or
+    non-character adduct inputs, and indexed parsed adduct components by
+    position for lower allocation overhead
+  - Aligned `is_spectrum_sanitized()` duplicate-peak boundary (`<=`) with
+    `sanitize_spectrum_matrix()` and avoided redundant sorting/checking on
+    already clean spectra
+  - Hardened `src/gnps.c` tolerance/precursor finite checks, allocation-size
+    arithmetic, and R function-pointer registration casts (`src/init.c`)
 - **Masses and spectra**:
-  - Applied signed electron-mass correction (`z * m_e`, CODATA 2018
+  - Applied signed electron-mass correction (`z * m_e`, CODATA 2022
     `ELECTRON_MASS_DALTONS`) consistently across `calculate_mass_of_m()`,
     `calculate_mz_from_mass()`, and spectral neutral-mass calculations
   - Separated `"cosine"` (unshifted direct cosine) from `"gnps"`
@@ -390,21 +413,6 @@
   <https://taxonomicallyinformedannotation.github.io/tima-shinylive/>
 - Simplified install and vignettes
 - Switched from `base::lapply` to `purrr::map`
-
-## Bug fixes and performance improvements
-
-- Fixed `C_parse_mgf_peaks()` so spectra starting with `NA` m/z values are
-  correctly detected as unsorted before sorting
-- Fixed `complement_metadata_index()` to size newly added missing identifier
-  columns from `nrow(df)` instead of `length(conn)`
-- Fixed `calculate_mass_of_m()` scalar fast-path guards for `NA` or
-  non-character adduct inputs, and indexed parsed adduct components by position
-  for lower allocation overhead
-- Aligned `is_spectrum_sanitized()` duplicate-peak boundary (`<=`) with
-  `sanitize_spectrum_matrix()` and avoided redundant sorting/checking on already
-  clean spectra
-- Hardened `src/gnps.c` tolerance/precursor finite checks, allocation-size
-  arithmetic, and R function-pointer registration casts (`src/init.c`)
 
 # tima 2.10.0
 

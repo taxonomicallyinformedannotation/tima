@@ -664,19 +664,16 @@
 }
 
 #' @noRd
-.SOP_RANK_COL_MAP <- c(
-  class = "organism_taxonomy_04class",
-  order = "organism_taxonomy_05order",
-  infraorder = "organism_taxonomy_05_1infraorder",
-  family = "organism_taxonomy_06family",
-  subfamily = "organism_taxonomy_06_1subfamily",
-  tribe = "organism_taxonomy_07tribe",
-  subtribe = "organism_taxonomy_07_1subtribe",
-  genus = "organism_taxonomy_08genus",
-  subgenus = "organism_taxonomy_08_1subgenus",
-  species = "organism_taxonomy_09species",
-  subspecies = "organism_taxonomy_09_1subspecies"
-)
+.SOP_RANK_COL_MAP <- {
+  specs <- Filter(
+    function(sp) sp$ord >= 4 && sp$ord <= 9.5,
+    .BIO_TAXONOMY_RANK_SPECS
+  )
+  stats::setNames(
+    vapply(specs, `[[`, character(1L), "sop_col"),
+    vapply(specs, `[[`, character(1L), "name")
+  )
+}
 
 #' @noRd
 .count_sop_pairs_by_rank <- function(

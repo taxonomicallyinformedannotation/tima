@@ -20,3 +20,9 @@ void R_init_tima(DllInfo *dll) {
     R_useDynamicSymbols(dll, FALSE);
     R_forceSymbols(dll, TRUE);
 }
+
+/* Package teardown: release thread-local GNPS scratch buffers */
+void R_unload_tima(DllInfo *dll) {
+    (void) dll;
+    gnps_release_scratch();
+}
