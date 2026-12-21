@@ -724,3 +724,276 @@ test_that(".weight_bio_score_ranks resolves equal rank scores, ties, and zero do
     c("GenusHit", "GenusTie")
   )
 })
+
+# ---- SOP-coverage taxonomic backoff ------------------------------------------
+
+test_that("SOP-coverage backoff leaves pseudocount=0 identical and keeps well-sampled species near static", {
+  base_scores <- list(
+    domain = 0.1,
+    kingdom = 0.2,
+    phylum = 0.3,
+    class = 0.4,
+    order = 0.5,
+    family = 0.6,
+    tribe = 0.7,
+    genus = 0.8,
+    species = 0.9,
+    variety = 1.0,
+    biota = 1.0
+  )
+  lin_well <- c(
+    domain = "Eukaryota",
+    kingdom = "Metazoa",
+    phylum = "Chordata",
+    class = "Mammalia",
+    order = "Primates",
+    family = "Hominidae",
+    tribe = NA_character_,
+    genus = "Homo",
+    species = "Homo sapiens",
+    variety = NA_character_
+  )
+  counts_well <- list(
+    class = c(Mammalia = 200000L),
+    order = c(Primates = 180000L),
+    family = c(Hominidae = 180000L),
+    tribe = integer(0L),
+    genus = c(Homo = 180000L),
+    species = c("Homo sapiens" = 180000L)
+  )
+
+  # Disabled (m = 0)
+  eff_off <- .compute_effective_bio_rank_scores(
+    member_lineage = lin_well,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    rank_counts = counts_well,
+    pseudocount = 0,
+    min_rank = "class",
+    residual = 0.10
+  )
+  expect_equal(eff_off[["class"]], 0.4)
+  expect_equal(eff_off[["genus"]], 0.8)
+  expect_equal(eff_off[["species"]], 0.9)
+
+  # Well-sampled organism (n = 180000, m = 1000) stays within < 0.01 of static,
+  # and NA tribe does NOT inflate scores.
+  eff_well <- .compute_effective_bio_rank_scores(
+    member_lineage = lin_well,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    rank_counts = counts_well,
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.10
+  )
+  expect_lt(abs(eff_well[["class"]] - 0.4), 0.01)
+  expect_lt(abs(eff_well[["order"]] - 0.5), 0.01)
+  expect_lt(abs(eff_well[["family"]] - 0.6), 0.01)
+  expect_lt(abs(eff_well[["genus"]] - 0.8), 0.01)
+  expect_equal(eff_well[["species"]], 0.9)
+})
+
+test_that("SOP-coverage backoff lifts sparse organism class match while keeping monotonicity and coarse ranks fixed", {
+  base_scores <- list(
+    domain = 0.1,
+    kingdom = 0.2,
+    phylum = 0.3,
+    class = 0.4,
+    order = 0.5,
+    family = 0.6,
+    tribe = 0.7,
+    genus = 0.8,
+    species = 0.9,
+    variety = 1.0,
+    biota = 1.0
+  )
+  lin_sparse <- c(
+    domain = "Eukaryota",
+    kingdom = "Metazoa",
+    phylum = "Chordata",
+    class = "Mammalia",
+    order = "Rodentia",
+    family = "Muridae",
+    tribe = NA_character_,
+    genus = "Mus",
+    species = "Mus musculus",
+    variety = NA_character_
+  )
+  counts_sparse <- list(
+    class = c(Mammalia = 200000L),
+    order = c(Rodentia = 150L),
+    family = c(Muridae = 120L),
+    tribe = integer(0L),
+    genus = c(Mus = 100L),
+    species = c("Mus musculus" = 100L)
+  )
+
+  eff <- .compute_effective_bio_rank_scores(
+    member_lineage = lin_sparse,
+    rank_scores = base_scores,
+    active_subranks = list(),
+    rank_counts = counts_sparse,
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.10
+  )
+  expect_gt(eff[["class"]], 0.75)
+  expect_lt(eff[["class"]], eff[["order"]])
+  expect_lt(eff[["order"]], eff[["family"]])
+  expect_lt(eff[["family"]], eff[["genus"]])
+  expect_lt(eff[["genus"]], eff[["species"]])
+  expect_equal(eff[["species"]], 0.9)
+  # Coarser than min_rank = "class" stays untouched
+  expect_equal(eff[["phylum"]], 0.3)
+  expect_equal(eff[["kingdom"]], 0.2)
+  expect_equal(eff[["domain"]], 0.1)
+})
+
+test_that("weight_bio isolates consortium backoff per member and validates backoff args", {
+  sop_tbl <- rbind(
+    sop_for(
+      "IK_MAMMAL",
+      organism = "Homo sapiens",
+      ottid = "770315",
+      kingdom = "Metazoa",
+      phylum = "Chordata",
+      class_tax = "Mammalia",
+      order_tax = "Primates",
+      family = "Hominidae",
+      genus = "Homo",
+      species = "Homo sapiens"
+    ),
+    sop_for(
+      "IK_CHORDATE",
+      organism = "Danio rerio",
+      ottid = "68500",
+      kingdom = "Metazoa",
+      phylum = "Chordata",
+      class_tax = "Actinopteri",
+      order_tax = "Cypriniformes",
+      family = "Danionidae",
+      genus = "Danio",
+      species = "Danio rerio"
+    ),
+    sop_for(
+      "IK_WELL_FAM",
+      organism = "Shigella flexneri",
+      ottid = "2",
+      domain = "Bacteria",
+      kingdom = "Bacteria",
+      phylum = "Pseudomonadota",
+      class_tax = "Gammaproteobacteria",
+      order_tax = "Enterobacterales",
+      family = "Enterobacteriaceae",
+      genus = "Shigella",
+      species = "Shigella flexneri"
+    )
+  )
+  # Pre-filter SOP counts: Mus musculus sparse, E. coli heavily covered
+  attr(sop_tbl, "sop_taxonomy_counts") <- list(
+    class = c(Mammalia = 200000L, Gammaproteobacteria = 50000L),
+    order = c(Rodentia = 10L, Enterobacterales = 50000L),
+    family = c(Muridae = 10L, Enterobacteriaceae = 50000L),
+    tribe = integer(0L),
+    genus = c(Mus = 10L, Escherichia = 50000L),
+    species = c("Mus musculus" = 10L, "Escherichia coli" = 50000L)
+  )
+
+  ann_cons <- create_test_annotation(
+    feature_ids = c("F1", "F2", "F3"),
+    inchikeys = c("IK_MAMMAL", "IK_CHORDATE", "IK_WELL_FAM"),
+    sample_organism = "Mus musculus|Escherichia coli",
+    domain = "Eukaryota|Bacteria",
+    kingdom = "Metazoa|Bacteria",
+    phylum = "Chordata|Pseudomonadota",
+    class_tax = "Mammalia|Gammaproteobacteria",
+    order_tax = "Rodentia|Enterobacterales",
+    family = "Muridae|Enterobacteriaceae",
+    tribe = NA_character_,
+    genus = "Mus|Escherichia",
+    species = "Mus musculus|Escherichia coli"
+  )
+
+  res <- call_wb(
+    ann_cons,
+    sop_tbl,
+    sop_coverage_pseudocount = 1000,
+    sop_coverage_min_rank = "class",
+    sop_coverage_residual = 0.10
+  )
+  # Sparse mouse backs off strongly at class (Mammalia > 0.80)
+  expect_gt(res$score_biological[res$feature_id == "F1"], 0.80)
+  expect_identical(
+    res$candidate_structure_organism_occurrence_closest[res$feature_id == "F1"],
+    "Mammalia"
+  )
+  # Phylum match stays untouched at 0.30
+  expect_equal(res$score_biological[res$feature_id == "F2"], 0.30)
+  # Heavily covered E. coli co-member stays near static family weight (0.60)
+  expect_lt(res$score_biological[res$feature_id == "F3"], 0.62)
+  expect_gte(res$score_biological[res$feature_id == "F3"], 0.60)
+
+  # Validation errors
+  expect_error(
+    call_wb(ann_cons, sop_tbl, sop_coverage_pseudocount = -1),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    call_wb(ann_cons, sop_tbl, sop_coverage_min_rank = "phylum"),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    call_wb(ann_cons, sop_tbl, sop_coverage_residual = 0),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    call_wb(ann_cons, sop_tbl, sop_coverage_residual = 1.5),
+    class = "tima_validation_error"
+  )
+})
+
+test_that("load_structure_organism_pairs keeps full pre-filter multi-rank SOP counts", {
+  td <- temp_test_dir("sop_full_counts")
+  dir.create(td, recursive = TRUE, showWarnings = FALSE)
+  lib_path <- file.path(td, "lib.tsv")
+  df <- rbind(
+    sop_for(
+      "IK1",
+      class_tax = "Mammalia",
+      order_tax = "Primates",
+      family = "Hominidae",
+      genus = "Homo",
+      species = "Homo sapiens"
+    ),
+    sop_for(
+      "IK2",
+      class_tax = "Mammalia",
+      order_tax = "Primates",
+      family = "Hominidae",
+      genus = "Homo",
+      species = "Homo sapiens"
+    ),
+    sop_for(
+      "IK3",
+      class_tax = "Mammalia",
+      order_tax = "Rodentia",
+      family = "Muridae",
+      genus = "Mus",
+      species = "Mus musculus"
+    )
+  )
+  utils::write.table(df, lib_path, sep = "\t", row.names = FALSE, quote = FALSE)
+
+  loaded <- load_structure_organism_pairs(
+    library = lib_path,
+    str_stereo = NULL,
+    org_tax_ott = NULL,
+    needed_structures = "IK3"
+  )
+  expect_identical(nrow(loaded), 1L)
+  cnts <- attr(loaded, "sop_taxonomy_counts")
+  expect_identical(unname(cnts$class[["Mammalia"]]), 3L)
+  expect_identical(unname(cnts$species[["Homo sapiens"]]), 2L)
+  expect_identical(unname(cnts$species[["Mus musculus"]]), 1L)
+})

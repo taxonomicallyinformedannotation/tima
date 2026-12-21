@@ -110,6 +110,22 @@ corroborate_spectral_scores <- function(
 #'     `"corroborated"` (synergistic monotone fusion), or `"noisy_or"`.
 #' @param use_zodiac [logical] If `TRUE` and `candidate_score_sirius_zodiac`
 #'     is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.
+#' @param sop_coverage_pseudocount [numeric] Empirical-Bayes pseudo-count `m` for
+#'     SOP-coverage taxonomic backoff (default `0`, disabling backoff; YAML
+#'     defaults set `1000`). When `m > 0`, for each sample organism lineage
+#'     \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
+#'     `[sop_coverage_min_rank, "species"]`, each rank-step penalty is scaled
+#'     by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
+#'     \eqn{\epsilon = \text{sop\_coverage\_residual}}:
+#'     \deqn{w^{\text{eff}}_{i-1} = w^{\text{eff}}_i - \max(0, w_i - w_{i-1}) \cdot (\epsilon + (1 - \epsilon)\rho_i).}
+#'     Ranks coarser than `sop_coverage_min_rank`, finer than `"species"`, and
+#'     `"Biota"` keep their configured base scores. Multi-organism consortia
+#'     compute per-member effective weights independently.
+#' @param sop_coverage_min_rank [character] Coarsest rank eligible for backoff:
+#'     one of `"class"` (default), `"order"`, `"family"`, `"tribe"`, or
+#'     `"genus"`.
+#' @param sop_coverage_residual [numeric] Residual step-penalty fraction in
+#'     `(0, 1]` (default `0.10`), guaranteeing strict rank monotonicity.
 #'
 #' @return Data frame with biologically weighted annotations including
 #'     biological
@@ -160,9 +176,35 @@ weight_bio <- function(
   score_biological_subgenus = NULL,
   score_biological_subspecies = NULL,
   spectral_fusion = c("mean", "corroborated", "noisy_or"),
-  use_zodiac = FALSE
+  use_zodiac = FALSE,
+  sop_coverage_pseudocount = 0,
+  sop_coverage_min_rank = DEFAULT_SOP_COVERAGE_MIN_RANK,
+  sop_coverage_residual = DEFAULT_SOP_COVERAGE_RESIDUAL
 ) {
   spectral_fusion <- match.arg(spectral_fusion)
+  assert_scalar_numeric(
+    sop_coverage_pseudocount,
+    "sop_coverage_pseudocount",
+    min = 0
+  )
+  assert_choice(
+    sop_coverage_min_rank,
+    .SOP_BACKOFF_ALLOWED_MIN_RANKS,
+    "sop_coverage_min_rank"
+  )
+  if (
+    !is.numeric(sop_coverage_residual) ||
+      length(sop_coverage_residual) != 1L ||
+      !is.finite(sop_coverage_residual) ||
+      sop_coverage_residual <= 0 ||
+      sop_coverage_residual > 1
+  ) {
+    cli::cli_abort(
+      "sop_coverage_residual must be a finite numeric scalar in (0, 1]",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
   ctx <- log_operation(
     "weight_bio",
     n_annotations = nrow(annotation_table_taxed),
@@ -204,12 +246,20 @@ weight_bio <- function(
   )
   .validate_bio_scores_map(bio_scores, allow_null_domain = FALSE)
 
+  sop_counts_attr <- attr(
+    structure_organism_pairs_table,
+    "sop_taxonomy_counts"
+  )
   annotation_table_taxed <- select_weight_annotations_working_columns(
     annotation_table_taxed
   )
   structure_organism_pairs_table <- select_structure_organism_pair_columns(
     structure_organism_pairs_table
   )
+  if (!is.null(sop_counts_attr)) {
+    attr(structure_organism_pairs_table, "sop_taxonomy_counts") <-
+      sop_counts_attr
+  }
 
   n_annotations <- nrow(annotation_table_taxed)
   if (n_annotations == 0L) {
@@ -238,6 +288,15 @@ weight_bio <- function(
     )]
   )
 
+  rank_counts <- if (sop_coverage_pseudocount > 0) {
+    .weight_bio_extract_rank_counts(
+      structure_organism_pairs_table = structure_organism_pairs_table,
+      active_subranks = active_subranks
+    )
+  } else {
+    NULL
+  }
+
   prep <- .weight_bio_prepare_taxonomy(
     annotation_table_taxed = annotation_table_taxed,
     structure_organism_pairs_table = structure_organism_pairs_table,
@@ -257,14 +316,23 @@ weight_bio <- function(
       "phylum",
       "class",
       "order",
+      "infraorder",
       "family",
+      "subfamily",
       "tribe",
+      "subtribe",
       "genus",
+      "subgenus",
       "species",
+      "subspecies",
       "variety",
       "biota"
     )],
-    active_subranks = active_subranks
+    active_subranks = active_subranks,
+    rank_counts = rank_counts,
+    sop_coverage_pseudocount = sop_coverage_pseudocount,
+    sop_coverage_min_rank = sop_coverage_min_rank,
+    sop_coverage_residual = sop_coverage_residual
   )
   df1 <- prep$df1
   single_so_fast <- prep$single_so_fast

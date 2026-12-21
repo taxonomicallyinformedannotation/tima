@@ -26,7 +26,10 @@ weight_bio(
   score_biological_subgenus = NULL,
   score_biological_subspecies = NULL,
   spectral_fusion = c("mean", "corroborated", "noisy_or"),
-  use_zodiac = FALSE
+  use_zodiac = FALSE,
+  sop_coverage_pseudocount = 0,
+  sop_coverage_min_rank = DEFAULT_SOP_COVERAGE_MIN_RANK,
+  sop_coverage_residual = DEFAULT_SOP_COVERAGE_RESIDUAL
 )
 }
 \arguments{
@@ -88,6 +91,25 @@ and SIRIUS scores when both are present: \code{"mean"} (default),
 
 \item{use_zodiac}{\link{logical} If \code{TRUE} and \code{candidate_score_sirius_zodiac}
 is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.}
+
+\item{sop_coverage_pseudocount}{\link{numeric} Empirical-Bayes pseudo-count \code{m} for
+SOP-coverage taxonomic backoff (default \code{0}, disabling backoff; YAML
+defaults set \code{1000}). When \code{m > 0}, for each sample organism lineage
+\eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
+\verb{[sop_coverage_min_rank, "species"]}, each rank-step penalty is scaled
+by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
+\eqn{\epsilon = \text{sop\_coverage\_residual}}:
+\deqn{w^{\text{eff}}_{i-1} = w^{\text{eff}}_i - \max(0, w_i - w_{i-1}) \cdot (\epsilon + (1 - \epsilon)\rho_i).}
+Ranks coarser than \code{sop_coverage_min_rank}, finer than \code{"species"}, and
+\code{"Biota"} keep their configured base scores. Multi-organism consortia
+compute per-member effective weights independently.}
+
+\item{sop_coverage_min_rank}{\link{character} Coarsest rank eligible for backoff:
+one of \code{"class"} (default), \code{"order"}, \code{"family"}, \code{"tribe"}, or
+\code{"genus"}.}
+
+\item{sop_coverage_residual}{\link{numeric} Residual step-penalty fraction in
+\verb{(0, 1]} (default \code{0.10}), guaranteeing strict rank monotonicity.}
 }
 \value{
 Data frame with biologically weighted annotations including

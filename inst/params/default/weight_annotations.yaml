@@ -195,6 +195,16 @@ weights:
     #' Score for a biological Biota match. FLOAT
     biota: 1.00
 
+    #' Empirical-Bayes pseudocount for SOP-coverage taxonomic backoff (0 disables). FLOAT
+    sop_coverage_pseudocount: 1000
+
+    #' Coarsest rank eligible for SOP-coverage taxonomic backoff
+    #' ("class", "order", "family", "tribe", or "genus"). STRING
+    sop_coverage_min_rank: class
+
+    #' Residual step-penalty fraction preserving strict rank monotonicity (0 < x <= 1). FLOAT
+    sop_coverage_residual: 0.10
+
   #' Weights for the chemical part.
   chemical:
     #' Score for a classyfire match.

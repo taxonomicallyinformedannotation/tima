@@ -338,7 +338,416 @@
   list(single_so_fast = FALSE, df1 = built$df1, df2 = built$df2)
 }
 
-.weight_bio_score_ranks <- function(df2, rank_scores, active_subranks) {
+.weight_bio_extract_rank_counts <- function(
+  structure_organism_pairs_table,
+  active_subranks = list()
+) {
+  req_ranks <- c("class", "order", "family", "tribe", "genus", "species")
+  if (length(active_subranks) > 0L) {
+    sub_names <- sub(
+      "^candidate_organism_[0-9_]+",
+      "",
+      vapply(active_subranks, `[[`, character(1L), "cand_col")
+    )
+    req_ranks <- c(req_ranks, sub_names)
+  }
+  cached <- attr(structure_organism_pairs_table, "sop_taxonomy_counts")
+  if (is.list(cached) && all(req_ranks %in% names(cached))) {
+    return(cached)
+  }
+  .count_sop_pairs_by_rank(sop_table = structure_organism_pairs_table)
+}
+
+.weight_bio_split_rank_tokens <- function(val) {
+  if (is.null(val) || length(val) == 0L || is.na(val)) {
+    return(character(0L))
+  }
+  s <- trimws(as.character(val[[1L]]))
+  if (!nzchar(s)) {
+    return(character(0L))
+  }
+  parts <- trimws(unlist(
+    strsplit(s, "\\s*\\$\\s*|\\|"),
+    use.names = FALSE
+  ))
+  parts
+}
+
+.weight_bio_token_count <- function(val, cnt_vec) {
+  if (is.null(val) || is.na(val) || is.null(cnt_vec) || length(cnt_vec) == 0L) {
+    return(0)
+  }
+  toks <- .weight_bio_split_rank_tokens(val)
+  toks <- toks[nzchar(toks) & toks != "ND" & toks != "notClassified"]
+  if (length(toks) == 0L) {
+    return(0)
+  }
+  idx <- fastmatch::fmatch(toks, names(cnt_vec))
+  hit <- !is.na(idx)
+  if (!any(hit)) {
+    return(0)
+  }
+  sum(as.numeric(cnt_vec[idx[hit]]))
+}
+
+.weight_bio_backoff_spec <- function(active_subranks) {
+  base_specs <- list(
+    list(
+      name = "domain",
+      ord = 1,
+      samp_col = "sample_organism_01_domain",
+      cand_col = "candidate_organism_01_domain"
+    ),
+    list(
+      name = "kingdom",
+      ord = 2,
+      samp_col = "sample_organism_02_kingdom",
+      cand_col = "candidate_organism_02_kingdom"
+    ),
+    list(
+      name = "phylum",
+      ord = 3,
+      samp_col = "sample_organism_03_phylum",
+      cand_col = "candidate_organism_03_phylum"
+    ),
+    list(
+      name = "class",
+      ord = 4,
+      samp_col = "sample_organism_04_class",
+      cand_col = "candidate_organism_04_class"
+    ),
+    list(
+      name = "order",
+      ord = 5,
+      samp_col = "sample_organism_05_order",
+      cand_col = "candidate_organism_05_order"
+    ),
+    list(
+      name = "family",
+      ord = 6,
+      samp_col = "sample_organism_06_family",
+      cand_col = "candidate_organism_06_family"
+    ),
+    list(
+      name = "tribe",
+      ord = 7,
+      samp_col = "sample_organism_07_tribe",
+      cand_col = "candidate_organism_07_tribe"
+    ),
+    list(
+      name = "genus",
+      ord = 8,
+      samp_col = "sample_organism_08_genus",
+      cand_col = "candidate_organism_08_genus"
+    ),
+    list(
+      name = "species",
+      ord = 9,
+      samp_col = "sample_organism_09_species",
+      cand_col = "candidate_organism_09_species"
+    ),
+    list(
+      name = "variety",
+      ord = 10,
+      samp_col = "sample_organism_10_varietas",
+      cand_col = "candidate_organism_10_varietas"
+    )
+  )
+  if (length(active_subranks) > 0L) {
+    sub_ord <- c(
+      candidate_organism_05_1_infraorder = 5.5,
+      candidate_organism_06_1_subfamily = 6.5,
+      candidate_organism_07_1_subtribe = 7.5,
+      candidate_organism_08_1_subgenus = 8.5,
+      candidate_organism_09_1_subspecies = 9.5
+    )
+    sub_name <- c(
+      candidate_organism_05_1_infraorder = "infraorder",
+      candidate_organism_06_1_subfamily = "subfamily",
+      candidate_organism_07_1_subtribe = "subtribe",
+      candidate_organism_08_1_subgenus = "subgenus",
+      candidate_organism_09_1_subspecies = "subspecies"
+    )
+    for (sp in active_subranks) {
+      base_specs[[length(base_specs) + 1L]] <- list(
+        name = unname(sub_name[[sp$cand_col]]),
+        ord = unname(sub_ord[[sp$cand_col]]),
+        samp_col = sp$samp_col,
+        cand_col = sp$cand_col
+      )
+    }
+  }
+  base_specs[order(vapply(base_specs, `[[`, numeric(1L), "ord"))]
+}
+
+.compute_effective_bio_rank_scores <- function(
+  member_lineage,
+  rank_scores,
+  active_subranks,
+  rank_counts,
+  pseudocount,
+  min_rank = DEFAULT_SOP_COVERAGE_MIN_RANK,
+  residual = DEFAULT_SOP_COVERAGE_RESIDUAL
+) {
+  specs <- .weight_bio_backoff_spec(active_subranks)
+  n_specs <- length(specs)
+  base_w <- vapply(
+    specs,
+    function(sp) {
+      val <- rank_scores[[sp$name]]
+      if (is.null(val)) NA_real_ else as.numeric(val)
+    },
+    numeric(1L)
+  )
+  names(base_w) <- vapply(specs, `[[`, character(1L), "name")
+  eff_w <- base_w
+
+  if (!is.finite(pseudocount) || pseudocount <= 0) {
+    return(eff_w)
+  }
+
+  min_ord <- switch(
+    min_rank,
+    class = 4,
+    order = 5,
+    family = 6,
+    tribe = 7,
+    genus = 8,
+    4
+  )
+  ords <- vapply(specs, `[[`, numeric(1L), "ord")
+  eligible <- integer(0L)
+  for (i in seq_len(n_specs)) {
+    if (ords[[i]] < min_ord || ords[[i]] > 9 || is.na(base_w[[i]])) {
+      next
+    }
+    nm <- specs[[i]]$name
+    val <- member_lineage[[nm]]
+    if (
+      !is.null(val) &&
+        !is.na(val) &&
+        nzchar(trimws(as.character(val))) &&
+        val != "ND" &&
+        val != "notClassified"
+    ) {
+      eligible <- c(eligible, i)
+    }
+  }
+
+  if (length(eligible) >= 2L) {
+    eff_w[eligible[length(eligible)]] <- base_w[eligible[length(eligible)]]
+    for (k in seq(from = length(eligible), to = 2L, by = -1L)) {
+      i_hi <- eligible[[k]]
+      i_lo <- eligible[[k - 1L]]
+      nm_hi <- specs[[i_hi]]$name
+      n_hi <- .weight_bio_token_count(
+        member_lineage[[nm_hi]],
+        rank_counts[[nm_hi]]
+      )
+      rho_hi <- n_hi / (n_hi + pseudocount)
+      delta <- max(0, base_w[[i_hi]] - base_w[[i_lo]])
+      eff_w[[i_lo]] <- eff_w[[i_hi]] -
+        delta * (residual + (1 - residual) * rho_hi)
+    }
+  }
+  eff_w
+}
+
+.weight_bio_split_member_lineages <- function(sample_row, specs) {
+  rank_names <- vapply(specs, `[[`, character(1L), "name")
+  toks_list <- stats::setNames(
+    lapply(specs, function(sp) {
+      .weight_bio_split_rank_tokens(sample_row[[sp$samp_col]])
+    }),
+    rank_names
+  )
+  org_toks <- .weight_bio_split_rank_tokens(sample_row[[
+    "sample_organism_name"
+  ]])
+  lens <- lengths(toks_list)
+  n_members <- max(1L, length(org_toks), max(lens))
+  members <- vector("list", n_members)
+  for (m in seq_len(n_members)) {
+    lin <- stats::setNames(rep(NA_character_, length(rank_names)), rank_names)
+    for (nm in rank_names) {
+      tk <- toks_list[[nm]]
+      ln <- length(tk)
+      if (ln == 1L) {
+        lin[[nm]] <- tk[[1L]]
+      } else if (ln == n_members) {
+        lin[[nm]] <- tk[[m]]
+      } else if (ln > 1L) {
+        raw_v <- sample_row[[specs[[which(rank_names == nm)]]$samp_col]]
+        lin[[nm]] <- if (is.null(raw_v) || is.na(raw_v)) {
+          NA_character_
+        } else {
+          as.character(raw_v[[1L]])
+        }
+      }
+    }
+    members[[m]] <- lin
+  }
+  members
+}
+
+.weight_bio_score_ranks_backoff <- function(
+  df2,
+  rank_scores,
+  active_subranks,
+  rank_counts,
+  pseudocount,
+  min_rank,
+  residual
+) {
+  n_df2 <- nrow(df2)
+  specs <- .weight_bio_backoff_spec(active_subranks)
+  n_specs <- length(specs)
+  rank_names <- vapply(specs, `[[`, character(1L), "name")
+  cand_cols <- vapply(specs, `[[`, character(1L), "cand_col")
+  samp_cols <- vapply(specs, `[[`, character(1L), "samp_col")
+
+  valid_pair <- !is.na(df2$sample_organism_name) &
+    df2$sample_organism_name != "ND" &
+    !is.na(df2$candidate_organism_name) &
+    df2$candidate_organism_name != "notClassified"
+  is_biota <- valid_pair &
+    !is.na(df2$candidate_organism_01_domain) &
+    df2$candidate_organism_01_domain == "Biota"
+
+  sc_bio <- rep(NA_real_, n_df2)
+  occ <- rep(NA_character_, n_df2)
+
+  # Precompute effective weights per unique sample_organism_name
+  u_so <- unique(df2$sample_organism_name[valid_pair & !is_biota])
+  base_min_w <- as.numeric(rank_scores[[min_rank]])
+  for (so in u_so) {
+    rows_so <- which(valid_pair & !is_biota & df2$sample_organism_name == so)
+    if (length(rows_so) == 0L) {
+      next
+    }
+    r1 <- rows_so[[1L]]
+    s_row <- c(
+      list(sample_organism_name = so),
+      stats::setNames(
+        lapply(samp_cols, function(cn) df2[[cn]][[r1]]),
+        samp_cols
+      )
+    )
+    members <- .weight_bio_split_member_lineages(s_row, specs)
+    eff_list <- lapply(members, function(mem) {
+      .compute_effective_bio_rank_scores(
+        member_lineage = mem,
+        rank_scores = rank_scores,
+        active_subranks = active_subranks,
+        rank_counts = rank_counts,
+        pseudocount = pseudocount,
+        min_rank = min_rank,
+        residual = residual
+      )
+    })
+
+    # Log notable backoff shifts once per sample organism
+    max_min_w <- max(vapply(
+      eff_list,
+      function(ew) {
+        v <- ew[[min_rank]]
+        if (is.na(v)) -Inf else v
+      },
+      numeric(1L)
+    ))
+    if (
+      is.finite(max_min_w) &&
+        is.finite(base_min_w) &&
+        (max_min_w - base_min_w) >= 0.05
+    ) {
+      best_m <- which.max(vapply(
+        eff_list,
+        function(ew) {
+          v <- ew[[min_rank]]
+          if (is.na(v)) -Inf else v
+        },
+        numeric(1L)
+      ))
+      ew_b <- eff_list[[best_m]]
+      log_info(
+        "[weight_bio] SOP-coverage backoff for %s (m=%g, min_rank=%s, eps=%g): class=%.3f, order=%.3f, family=%.3f, genus=%.3f, species=%.3f",
+        so,
+        pseudocount,
+        min_rank,
+        residual,
+        ew_b[["class"]],
+        ew_b[["order"]],
+        ew_b[["family"]],
+        ew_b[["genus"]],
+        ew_b[["species"]]
+      )
+    }
+
+    n_so <- length(rows_so)
+    best_sc <- rep.int(0, n_so)
+    best_occ <- rep.int(NA_character_, n_so)
+
+    for (m in seq_along(members)) {
+      mem <- members[[m]]
+      ew <- eff_list[[m]]
+      for (idx in seq_len(n_specs)) {
+        nm <- rank_names[[idx]]
+        w_val <- ew[[nm]]
+        s_val <- mem[[nm]]
+        if (
+          is.na(w_val) ||
+            w_val <= 0 ||
+            is.na(s_val) ||
+            !nzchar(s_val) ||
+            s_val == "ND" ||
+            s_val == "notClassified"
+        ) {
+          next
+        }
+        c_vec <- df2[[cand_cols[[idx]]]][rows_so]
+        c_ok <- which(!is.na(c_vec) & c_vec != "notClassified")
+        if (length(c_ok) == 0L) {
+          next
+        }
+        hit_rel <- stri_detect_token(str = s_val, pattern = c_vec[c_ok])
+        if (!any(hit_rel)) {
+          next
+        }
+        hit_pos <- c_ok[hit_rel]
+        # Upgrade strictly higher score, or tie at finer rank (specs sorted coarse -> fine)
+        better <- w_val >= best_sc[hit_pos]
+        if (any(better)) {
+          upd <- hit_pos[better]
+          best_sc[upd] <- w_val
+          best_occ[upd] <- as.character(c_vec[upd])
+        }
+      }
+    }
+    sc_bio[rows_so] <- best_sc
+    occ[rows_so] <- best_occ
+  }
+
+  sc_bio[is_biota] <- rank_scores$biota
+  occ[is_biota] <- "Biota"
+
+  keep_occ <- which(!is.na(occ))
+  tidytable::tidytable(
+    sample_organism_name = df2$sample_organism_name[keep_occ],
+    candidate_organism_name = df2$candidate_organism_name[keep_occ],
+    score_biological = sc_bio[keep_occ],
+    candidate_structure_organism_occurrence_closest = occ[keep_occ]
+  )
+}
+
+.weight_bio_score_ranks <- function(
+  df2,
+  rank_scores,
+  active_subranks,
+  rank_counts = NULL,
+  sop_coverage_pseudocount = 0,
+  sop_coverage_min_rank = DEFAULT_SOP_COVERAGE_MIN_RANK,
+  sop_coverage_residual = DEFAULT_SOP_COVERAGE_RESIDUAL
+) {
   n_df2 <- nrow(df2)
   if (n_df2 == 0L) {
     return(tidytable::tidytable(
@@ -346,6 +755,22 @@
       candidate_organism_name = character(0L),
       score_biological = numeric(0L),
       candidate_structure_organism_occurrence_closest = character(0L)
+    ))
+  }
+
+  if (
+    is.finite(sop_coverage_pseudocount) &&
+      sop_coverage_pseudocount > 0 &&
+      !is.null(rank_counts)
+  ) {
+    return(.weight_bio_score_ranks_backoff(
+      df2 = df2,
+      rank_scores = rank_scores,
+      active_subranks = active_subranks,
+      rank_counts = rank_counts,
+      pseudocount = sop_coverage_pseudocount,
+      min_rank = sop_coverage_min_rank,
+      residual = sop_coverage_residual
     ))
   }
 

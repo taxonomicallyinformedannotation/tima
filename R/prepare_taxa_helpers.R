@@ -664,16 +664,49 @@
 }
 
 #' @noRd
+.SOP_RANK_COL_MAP <- c(
+  class = "organism_taxonomy_04class",
+  order = "organism_taxonomy_05order",
+  infraorder = "organism_taxonomy_05_1infraorder",
+  family = "organism_taxonomy_06family",
+  subfamily = "organism_taxonomy_06_1subfamily",
+  tribe = "organism_taxonomy_07tribe",
+  subtribe = "organism_taxonomy_07_1subtribe",
+  genus = "organism_taxonomy_08genus",
+  subgenus = "organism_taxonomy_08_1subgenus",
+  species = "organism_taxonomy_09species",
+  subspecies = "organism_taxonomy_09_1subspecies"
+)
+
+#' @noRd
 .count_sop_pairs_by_rank <- function(
   sop_org_names = NULL,
   ott_table = NULL,
   species_vec = NULL,
-  genus_vec = NULL
+  genus_vec = NULL,
+  sop_table = NULL
 ) {
+  empty_int <- stats::setNames(integer(0L), character(0L))
   empty_counts <- list(
-    species = stats::setNames(integer(0L), character(0L)),
-    genus = stats::setNames(integer(0L), character(0L))
+    species = empty_int,
+    genus = empty_int
   )
+  if (is.data.frame(sop_table) && nrow(sop_table) > 0L) {
+    out <- list()
+    for (rk in names(.SOP_RANK_COL_MAP)) {
+      col_nm <- .SOP_RANK_COL_MAP[[rk]]
+      if (col_nm %in% names(sop_table)) {
+        out[[rk]] <- .fast_rank_freq(sop_table[[col_nm]])
+      }
+    }
+    if (!"species" %in% names(out)) {
+      out$species <- empty_int
+    }
+    if (!"genus" %in% names(out)) {
+      out$genus <- empty_int
+    }
+    return(out)
+  }
   if (!is.null(species_vec) || !is.null(genus_vec)) {
     return(list(
       species = .fast_rank_freq(species_vec),
@@ -713,31 +746,26 @@
   if (!any(hit)) {
     return(empty_counts)
   }
-
-  sp_col <- if ("organism_taxonomy_09species" %in% names(ott_table)) {
-    as.character(ott_table$organism_taxonomy_09species)[m_ott[hit]]
-  } else {
-    character(0L)
-  }
-  ge_col <- if ("organism_taxonomy_08genus" %in% names(ott_table)) {
-    as.character(ott_table$organism_taxonomy_08genus)[m_ott[hit]]
-  } else {
-    character(0L)
-  }
+  hit_idx <- m_ott[hit]
   w_hit <- org_freq[hit]
 
-  list(
-    species = if (length(sp_col) > 0L) {
-      .fast_rank_freq(sp_col, w_hit)
-    } else {
-      empty_counts$species
-    },
-    genus = if (length(ge_col) > 0L) {
-      .fast_rank_freq(ge_col, w_hit)
-    } else {
-      empty_counts$genus
+  out <- list()
+  for (rk in names(.SOP_RANK_COL_MAP)) {
+    col_nm <- .SOP_RANK_COL_MAP[[rk]]
+    if (col_nm %in% names(ott_table)) {
+      out[[rk]] <- .fast_rank_freq(
+        as.character(ott_table[[col_nm]])[hit_idx],
+        w_hit
+      )
     }
-  )
+  }
+  if (!"species" %in% names(out)) {
+    out$species <- empty_int
+  }
+  if (!"genus" %in% names(out)) {
+    out$genus <- empty_int
+  }
+  out
 }
 
 #' @noRd

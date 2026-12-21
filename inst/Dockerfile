@@ -22,6 +22,11 @@ WORKDIR /home/tima-user
 # Base dependency installation (cached across builds)
 RUN Rscript -e "install.packages('pak')"
 
+# Install R/Bioconductor dependencies from DESCRIPTION (cached across code-only commits)
+COPY --chown=tima-user:tima-user DESCRIPTION /home/tima-user/app/DESCRIPTION
+WORKDIR /home/tima-user/app
+RUN Rscript -e "options(timeout = 600); pak::local_install_deps('/home/tima-user/app', ask = FALSE); pak::cache_clean()"
+
 # Invalidate layer cache and embed metadata when a new Git commit is pushed
 ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=${GIT_COMMIT}
@@ -31,11 +36,11 @@ LABEL org.opencontainers.image.revision="${GIT_COMMIT}"
 COPY --chown=tima-user:tima-user . /home/tima-user/app
 WORKDIR /home/tima-user/app
 
-# Clean pak cache, install package locally from the current commit, then run
-# the post-install setup (Python env and ~/.tima workspace with _targets.R).
+# Install package locally from the current commit without reinstalling deps,
+# then run the post-install setup (Python env and ~/.tima workspace with _targets.R).
 # install_tima() is not used here because it would reinstall tima from
 # r-universe instead of keeping the current commit.
-RUN Rscript -e "pak::cache_clean(); options(timeout = 600); pak::pkg_install('.', ask = FALSE)" && \
+RUN Rscript -e "options(timeout = 600); pak::local_install('/home/tima-user/app', dependencies = FALSE, ask = FALSE)" && \
     Rscript -e "tima:::setup_virtualenv(); tima:::copy_backbone()"
 
 # Expose the necessary ports for Shiny

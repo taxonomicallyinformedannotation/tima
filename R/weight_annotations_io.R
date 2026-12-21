@@ -357,10 +357,7 @@ load_structure_organism_pairs <- function(
         names(library_table) &&
         "organism_taxonomy_08genus" %in% names(library_table)
     ) {
-      .count_sop_pairs_by_rank(
-        species_vec = library_table$organism_taxonomy_09species,
-        genus_vec = library_table$organism_taxonomy_08genus
-      )
+      .count_sop_pairs_by_rank(sop_table = library_table)
     } else if (
       "organism_name" %in%
         names(library_table) &&

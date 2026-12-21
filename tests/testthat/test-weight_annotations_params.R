@@ -467,3 +467,42 @@ test_that("weight_annotations_params handles high_evidence_thresholds YAML extra
     class = "tima_validation_error"
   )
 })
+
+test_that("weight_annotations_params parses and validates sop_coverage_* backoff options", {
+  raw_yaml <- get_params(step = "weight_annotations")
+  p_default <- as_weight_annotations_params(raw_yaml)
+  expect_equal(p_default$options$sop_coverage_pseudocount, 1000)
+  expect_identical(p_default$options$sop_coverage_min_rank, "class")
+  expect_equal(p_default$options$sop_coverage_residual, 0.10)
+
+  p_legacy <- as_weight_annotations_params(within(raw_yaml, {
+    weights$biological$sop_coverage_pseudocount <- NULL
+    weights$biological$sop_coverage_min_rank <- NULL
+    weights$biological$sop_coverage_residual <- NULL
+  }))
+  expect_equal(p_legacy$options$sop_coverage_pseudocount, 0)
+  expect_identical(p_legacy$options$sop_coverage_min_rank, "class")
+  expect_equal(p_legacy$options$sop_coverage_residual, 0.10)
+
+  expect_error(
+    weight_annotations_params(
+      options = list(sop_coverage_pseudocount = -5),
+      defaults = p_default
+    ),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    weight_annotations_params(
+      options = list(sop_coverage_min_rank = "kingdom"),
+      defaults = p_default
+    ),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    weight_annotations_params(
+      options = list(sop_coverage_residual = 0),
+      defaults = p_default
+    ),
+    class = "tima_validation_error"
+  )
+})
