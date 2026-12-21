@@ -242,13 +242,21 @@ test_that("harmonize_names_sirius scales linearly", {
   small <- replicate(1E4, paste0(sample(1:10, 1), "_name"))
   large <- replicate(1E5, paste0(sample(1:10, 1), "_name"))
 
-  # Benchmark a single call for each size
-  time_small <- system.time(harmonize_names_sirius(small))
-  time_large <- system.time(harmonize_names_sirius(large))
+  # Repeat enough times to clear Windows ~15ms clock granularity
+  time_small <- system.time(
+    for (i in seq_len(20L)) {
+      harmonize_names_sirius(small)
+    }
+  )
+  time_large <- system.time(
+    for (i in seq_len(20L)) {
+      harmonize_names_sirius(large)
+    }
+  )
 
-  # Should scale roughly linearly (within 20x for 10x data; guard 1ms timer resolution)
+  # Should scale roughly linearly (within 20x for 10x data)
   ratio <- unname(time_large["elapsed"]) /
-    max(unname(time_small["elapsed"]), 1e-3)
+    max(unname(time_small["elapsed"]), 1e-2)
   expect_lt(ratio, 20)
 })
 

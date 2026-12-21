@@ -492,7 +492,13 @@ test_that("run_tima navigates to cache before cleaning/opening log_file and log_
       invisible(NULL)
     },
     setup_logger = function(filename, ...) {
-      events$seq <- c(events$seq, paste0("setup_logger:", getwd()))
+      events$seq <- c(
+        events$seq,
+        paste0(
+          "setup_logger:",
+          normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+        )
+      )
       invisible(NULL)
     },
     log_operation = function(...) {
@@ -514,7 +520,10 @@ test_that("run_tima navigates to cache before cleaning/opening log_file and log_
   expect_identical(events$seq[[1L]], "go_to_cache")
   expect_identical(
     events$seq[[2L]],
-    paste0("setup_logger:", normalizePath(cache_dir))
+    paste0(
+      "setup_logger:",
+      normalizePath(cache_dir, winslash = "/", mustWork = TRUE)
+    )
   )
   expect_identical(events$seq[[3L]], "log_operation")
   expect_false(file.exists(file.path(caller_dir, "tima.log")))
