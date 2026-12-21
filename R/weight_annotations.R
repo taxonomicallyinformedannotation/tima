@@ -217,7 +217,10 @@ weight_annotations <- function(params = NULL, ...) {
         weight_spectral = weights$spectral,
         weight_biological = weights$biological,
         spectral_fusion = options$spectral_fusion,
-        use_zodiac = options$use_zodiac
+        use_zodiac = options$use_zodiac,
+        sop_coverage_pseudocount = options$sop_coverage_pseudocount,
+        sop_coverage_min_rank = options$sop_coverage_min_rank,
+        sop_coverage_residual = options$sop_coverage_residual
       ),
       .bio_score_call_args(bio_scores)
     ),

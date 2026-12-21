@@ -56,8 +56,12 @@
 #'   thresholds, or `NULL`).
 #' @param options Optional named list of behavior flags and fusion settings.
 #'   Allowed keys: `ms1_only`, `compounds_names`, `high_evidence`,
-#'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags), and
-#'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`).
+#'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags),
+#'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`),
+#'   `sop_coverage_pseudocount` (numeric `>= 0`; `0` disables Empirical-Bayes
+#'   SOP-coverage taxonomic backoff), `sop_coverage_min_rank` (one of `"class"`,
+#'   `"order"`, `"family"`, `"tribe"`, `"genus"`), and `sop_coverage_residual`
+#'   (numeric in `(0, 1]`).
 #' @param defaults Optional base defaults: `NULL` (load once via
 #'   `get_params("weight_annotations")`), an existing `tima_weight_params`
 #'   object, or a raw YAML parameter list as returned by
@@ -342,7 +346,10 @@ print.tima_weight_params <- function(x, ...) {
   "summarize",
   "force",
   "spectral_fusion",
-  "use_zodiac"
+  "use_zodiac",
+  "sop_coverage_pseudocount",
+  "sop_coverage_min_rank",
+  "sop_coverage_residual"
 )
 
 .WEIGHT_LEGACY_ARG_MAP <- list(
@@ -399,12 +406,21 @@ print.tima_weight_params <- function(x, ...) {
   summarize = c("options", "summarize"),
   force = c("options", "force"),
   spectral_fusion = c("options", "spectral_fusion"),
-  use_zodiac = c("options", "use_zodiac")
+  use_zodiac = c("options", "use_zodiac"),
+  sop_coverage_pseudocount = c("options", "sop_coverage_pseudocount"),
+  sop_coverage_min_rank = c("options", "sop_coverage_min_rank"),
+  sop_coverage_residual = c("options", "sop_coverage_residual")
 )
 
 .WEIGHT_LEGACY_YAML_ARGS <- setdiff(
   names(.WEIGHT_LEGACY_ARG_MAP),
-  c("xrefs_file", "high_evidence_thresholds")
+  c(
+    "xrefs_file",
+    "high_evidence_thresholds",
+    "sop_coverage_pseudocount",
+    "sop_coverage_min_rank",
+    "sop_coverage_residual"
+  )
 )
 
 # Internal conversion, merging, and validation helpers ----
@@ -443,7 +459,10 @@ print.tima_weight_params <- function(x, ...) {
       summarize = NULL,
       force = NULL,
       spectral_fusion = "mean",
-      use_zodiac = FALSE
+      use_zodiac = FALSE,
+      sop_coverage_pseudocount = 0,
+      sop_coverage_min_rank = DEFAULT_SOP_COVERAGE_MIN_RANK,
+      sop_coverage_residual = DEFAULT_SOP_COVERAGE_RESIDUAL
     )
   )
 }
@@ -590,7 +609,22 @@ print.tima_weight_params <- function(x, ...) {
       ) %||%
         "mean",
       use_zodiac = .pluck_path(yaml_params, c("options", "use_zodiac")) %||%
-        FALSE
+        FALSE,
+      sop_coverage_pseudocount = .pluck_path(
+        yaml_params,
+        c("weights", "biological", "sop_coverage_pseudocount")
+      ) %||%
+        0,
+      sop_coverage_min_rank = .pluck_path(
+        yaml_params,
+        c("weights", "biological", "sop_coverage_min_rank")
+      ) %||%
+        DEFAULT_SOP_COVERAGE_MIN_RANK,
+      sop_coverage_residual = .pluck_path(
+        yaml_params,
+        c("weights", "biological", "sop_coverage_residual")
+      ) %||%
+        DEFAULT_SOP_COVERAGE_RESIDUAL
     )
   )
 }
@@ -868,6 +902,30 @@ print.tima_weight_params <- function(x, ...) {
     "spectral_fusion"
   )
   validate_logical(params$options$use_zodiac, param_name = "use_zodiac")
+  assert_scalar_numeric(
+    params$options$sop_coverage_pseudocount,
+    "sop_coverage_pseudocount",
+    min = 0
+  )
+  assert_choice(
+    params$options$sop_coverage_min_rank,
+    .SOP_BACKOFF_ALLOWED_MIN_RANKS,
+    "sop_coverage_min_rank"
+  )
+  res_v <- params$options$sop_coverage_residual
+  if (
+    !is.numeric(res_v) ||
+      length(res_v) != 1L ||
+      !is.finite(res_v) ||
+      res_v <= 0 ||
+      res_v > 1
+  ) {
+    cli::cli_abort(
+      "options$sop_coverage_residual must be a finite numeric scalar in (0, 1]",
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
   he_thr <- params$thresholds$high_evidence_thresholds
   if (!is.null(he_thr) && (!is.list(he_thr) || is.data.frame(he_thr))) {
     cli::cli_abort(
@@ -964,6 +1022,15 @@ print.tima_weight_params <- function(x, ...) {
   }
   if (is.null(base$options$use_zodiac)) {
     base$options$use_zodiac <- FALSE
+  }
+  if (is.null(base$options$sop_coverage_pseudocount)) {
+    base$options$sop_coverage_pseudocount <- 0
+  }
+  if (is.null(base$options$sop_coverage_min_rank)) {
+    base$options$sop_coverage_min_rank <- DEFAULT_SOP_COVERAGE_MIN_RANK
+  }
+  if (is.null(base$options$sop_coverage_residual)) {
+    base$options$sop_coverage_residual <- DEFAULT_SOP_COVERAGE_RESIDUAL
   }
 
   resolved <- structure(base, class = "tima_weight_params")

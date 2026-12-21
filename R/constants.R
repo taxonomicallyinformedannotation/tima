@@ -208,6 +208,30 @@ DEFAULT_MS2_MASK_RECURRING_ARTIFACTS <- FALSE
 #' @noRd
 DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS <- 200L
 
+#' Default Empirical-Bayes pseudocount for SOP-coverage taxonomic backoff in
+#'     `weight_bio()` (`0` disables backoff)
+#' @noRd
+DEFAULT_SOP_COVERAGE_PSEUDOCOUNT <- 1000
+
+#' Default coarsest rank eligible for SOP-coverage taxonomic backoff
+#' @noRd
+DEFAULT_SOP_COVERAGE_MIN_RANK <- "class"
+
+#' Default residual step-penalty fraction preserving strict rank monotonicity
+#'     under SOP-coverage taxonomic backoff
+#' @noRd
+DEFAULT_SOP_COVERAGE_RESIDUAL <- 0.10
+
+#' Allowed values for `sop_coverage_min_rank`
+#' @noRd
+.SOP_BACKOFF_ALLOWED_MIN_RANKS <- c(
+  "class",
+  "order",
+  "family",
+  "tribe",
+  "genus"
+)
+
 
 #' InChI stereochemistry layer pattern indicating no stereochemistry
 #' Structures with "-UHFFFAOYSA-" in their InChIKey have no defined
