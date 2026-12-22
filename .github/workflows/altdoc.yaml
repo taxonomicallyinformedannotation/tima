@@ -48,7 +48,7 @@ jobs:
         run: |
           if (!requireNamespace("mztabm", quietly = TRUE)) {
             if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
-            pak::local_install_deps(".", dependencies = FALSE, ask = FALSE)
+            pak::local_install_deps(".", dependencies = NA, ask = FALSE)
           }
           # If parallel = TRUE in render_docs()
           # future::plan(future::multicore)
