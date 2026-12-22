@@ -46,10 +46,29 @@ NULL
     return(character(0))
   }
 
-  # Split on commas that are NOT preceded by a backslash (escaped commas),
-  # then unescape: a backslash makes the following character literal.
-  # (A strsplit + gsub pass avoids the O(n^2) per-character c() growth of the
-  # previous char-loop implementation.)
+  if (!grepl("\\", x, fixed = TRUE)) {
+    parsed <- tryCatch(
+      mztabm::parse_param(paste0("[", x, "]")),
+      error = function(e) NULL
+    )
+    if (!is.null(parsed)) {
+      vals <- vapply(
+        parsed[c("cv_label", "accession", "name", "value")],
+        function(v) {
+          if (is.null(v) || length(v) == 0L || is.na(v[[1L]])) {
+            ""
+          } else {
+            trimws(as.character(v[[1L]]))
+          }
+        },
+        character(1L),
+        USE.NAMES = FALSE
+      )
+      return(vals)
+    }
+  }
+
+  # Fallback for legacy backslash-escaped commas (`\,`).
   parts <- strsplit(x, "(?<!\\\\),", perl = TRUE)[[1L]]
   vapply(
     parts,
@@ -452,6 +471,46 @@ NULL
   )
 }
 
+#' Convert a data.frame returned by `mztabm` into a normalized `tidytable`
+#' @noRd
+.mztabm_df_to_tidytable <- function(df) {
+  if (is.null(df) || !is.data.frame(df) || nrow(df) == 0L || ncol(df) == 0L) {
+    return(tidytable::tidytable())
+  }
+  col_names <- trimws(colnames(df))
+  empty_idx <- which(is.na(col_names) | !nzchar(col_names))
+  if (length(empty_idx) > 0L) {
+    col_names[empty_idx] <- paste0("opt_global_unnamed_col_", empty_idx)
+  }
+  col_names <- make.unique(col_names, sep = "_dup")
+  names(df) <- col_names
+  tidytable::as_tidytable(df)
+}
+
+#' Convert an `mztabm::read_mztab*()` result to TIMA's table list
+#' @noRd
+.mztabm_parsed_to_tables <- function(parsed) {
+  meta_df <- parsed$metadata
+  meta_tt <- if (
+    is.null(meta_df) || !is.data.frame(meta_df) || nrow(meta_df) == 0L
+  ) {
+    tidytable::tidytable(key = character(0), value = character(0))
+  } else {
+    tidytable::tidytable(
+      key = trimws(as.character(meta_df$key)),
+      value = .normalize_mztab_value(as.character(meta_df$value))
+    )
+  }
+  out <- list(
+    metadata = meta_tt,
+    sml = .mztabm_df_to_tidytable(parsed$sml),
+    smf = .mztabm_df_to_tidytable(parsed$smf),
+    sme = .mztabm_df_to_tidytable(parsed$sme)
+  )
+  attr(out, ".mztab_findings") <- parsed$findings
+  out
+}
+
 #' @keywords internal
 read_mztab_tables <- function(input, include_raw_lines = FALSE) {
   validate_character(input, param_name = "input")
@@ -470,40 +529,94 @@ read_mztab_tables <- function(input, include_raw_lines = FALSE) {
       )
     }
   )
-  lines <- .normalize_mztab_prefix_sep(lines)
+  lines_norm <- .normalize_mztab_prefix_sep(lines)
 
-  nonblank_idx <- grep("\\S", lines, perl = TRUE)
+  nonblank_idx <- grep("\\S", lines_norm, perl = TRUE)
   first_nonblank <- if (length(nonblank_idx) > 0L) {
-    trimws(lines[[nonblank_idx[[1L]]]])
+    trimws(lines_norm[[nonblank_idx[[1L]]]])
   } else {
     ""
   }
   is_json <- grepl("\\.json$", tolower(input)) ||
     startsWith(first_nonblank, "{")
   if (is_json) {
+    parsed_json <- tryCatch(
+      mztabm::read_mztab_file(input, format = "json"),
+      error = function(e) NULL
+    )
+    if (!is.null(parsed_json)) {
+      res <- .mztabm_parsed_to_tables(parsed_json)
+      has_content <- nrow(res$metadata) > 0L ||
+        nrow(res$sml) > 0L ||
+        nrow(res$smf) > 0L ||
+        nrow(res$sme) > 0L
+      if (has_content) {
+        return(res)
+      }
+    }
     return(.read_mztab_json_tables(input))
   }
 
-  out <- list(
-    metadata = .parse_mztab_metadata(lines),
-    sml = .parse_mztab_section_table(
-      lines,
-      MZTAB_SECTION_PREFIX$small_molecule_summary_header,
-      MZTAB_SECTION_PREFIX$small_molecule_summary
-    ),
-    smf = .parse_mztab_section_table(
-      lines,
-      MZTAB_SECTION_PREFIX$small_molecule_feature_header,
-      MZTAB_SECTION_PREFIX$small_molecule_feature
-    ),
-    sme = .parse_mztab_section_table(
-      lines,
-      MZTAB_SECTION_PREFIX$small_molecule_evidence_header,
-      MZTAB_SECTION_PREFIX$small_molecule_evidence
-    )
+  has_header_typo <- any(grepl(
+    "best_id_confidence_measurebest_id_(confidence|evidence)_value",
+    lines_norm,
+    perl = TRUE
+  ))
+  has_malformed_mtd <- any(
+    grepl("^MTD\t[^\t]*\t[^\t]*\t", lines_norm, perl = TRUE) |
+      grepl("^MTD\t[^\t]+$", lines_norm, perl = TRUE)
   )
+  has_prefix_fix <- !identical(lines_norm, lines)
+  parsed <- if (has_header_typo || has_prefix_fix) {
+    fixed <- if (has_header_typo) {
+      gsub(
+        "best_id_confidence_measurebest_id_(confidence|evidence)_value",
+        "best_id_confidence_measure\tbest_id_\\1_value",
+        lines_norm,
+        perl = TRUE
+      )
+    } else {
+      lines_norm
+    }
+    tryCatch(
+      mztabm::read_mztab(paste(fixed, collapse = "\n"), validate = FALSE),
+      error = function(e) NULL
+    )
+  } else {
+    tryCatch(
+      mztabm::read_mztab_file(input, validate = FALSE),
+      error = function(e) NULL
+    )
+  }
+
+  out <- if (!is.null(parsed)) {
+    tabs <- .mztabm_parsed_to_tables(parsed)
+    if (has_malformed_mtd) {
+      tabs$metadata <- .parse_mztab_metadata(lines_norm)
+    }
+    tabs
+  } else {
+    list(
+      metadata = .parse_mztab_metadata(lines_norm),
+      sml = .parse_mztab_section_table(
+        lines_norm,
+        MZTAB_SECTION_PREFIX$small_molecule_summary_header,
+        MZTAB_SECTION_PREFIX$small_molecule_summary
+      ),
+      smf = .parse_mztab_section_table(
+        lines_norm,
+        MZTAB_SECTION_PREFIX$small_molecule_feature_header,
+        MZTAB_SECTION_PREFIX$small_molecule_feature
+      ),
+      sme = .parse_mztab_section_table(
+        lines_norm,
+        MZTAB_SECTION_PREFIX$small_molecule_evidence_header,
+        MZTAB_SECTION_PREFIX$small_molecule_evidence
+      )
+    )
+  }
   if (isTRUE(include_raw_lines)) {
-    attr(out, ".raw_lines") <- lines
+    attr(out, ".raw_lines") <- lines_norm
   }
   out
 }

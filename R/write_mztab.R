@@ -616,6 +616,52 @@ write_mztab <- function(
 #'
 #' @return `NULL`, invisibly.
 #' @noRd
+#'
+#' @keywords internal
+.mztab_mark_utf8 <- function(x) {
+  x <- if (is.character(x)) x else as.character(x)
+  is_lat1 <- !is.na(x) & Encoding(x) == "latin1"
+  if (any(is_lat1)) {
+    x[is_lat1] <- enc2utf8(x[is_lat1])
+  }
+  is_unk <- !is.na(x) &
+    Encoding(x) == "unknown" &
+    grepl("[^\x01-\x7f]", x, useBytes = TRUE)
+  if (any(is_unk)) {
+    Encoding(x[is_unk]) <- "UTF-8"
+  }
+  x
+}
+
+#' Prepare an mzTab table for `mztabm::write_mztab_file()`
+#' @noRd
+.mztab_prepare_df_for_write <- function(tbl) {
+  if (is.null(tbl) || !is.data.frame(tbl) || nrow(tbl) == 0L) {
+    return(NULL)
+  }
+  write_cols <- setdiff(colnames(tbl), c("feature_id"))
+  if (length(write_cols) == 0L) {
+    return(NULL)
+  }
+  out <- lapply(write_cols, function(col) {
+    v <- tbl[[col]]
+    if (is.integer(v)) {
+      return(v)
+    }
+    if (is.numeric(v)) {
+      return(round(as.double(v), 6L))
+    }
+    v_chr <- .mztab_mark_utf8(v)
+    bad <- is.na(v_chr) | !nzchar(v_chr)
+    if (any(bad)) {
+      v_chr[bad] <- "null"
+    }
+    v_chr
+  })
+  names(out) <- write_cols
+  as.data.frame(out, stringsAsFactors = FALSE, check.names = FALSE)
+}
+
 .write_mztab_write_text <- function(
   output,
   results,
@@ -625,47 +671,88 @@ write_mztab <- function(
   edges_file
 ) {
   create_dir(output)
-  con <- file(output, open = "wb")
-  on.exit(close(con), add = TRUE)
   export_comments <- .mztab_build_export_comments(results)
   ambiguity_comments <- .mztab_build_ambiguity_comments(results)
   rm(results)
 
-  .mztab_write_metadata(con = con, meta = metadata_table)
-  rm(metadata_table)
-  .mztab_write_section(con, "SMH", "SML", tables$sml)
-  .mztab_write_section(con, "SFH", "SMF", tables$smf)
-  .mztab_write_section(con, "SEH", "SME", tables$sme)
-  rm(tables)
-
-  # Emit COM and unmanaged passthrough lines after tables so MTD mzTab-version
-  # remains on line 1 as required by mzTab-M 2.1.
-  if (length(passthrough_lines) > 0L) {
-    .mztab_write_lines(passthrough_lines, con)
-    .mztab_write_lines("", con)
+  meta_df <- if (is.data.frame(metadata_table) && nrow(metadata_table) > 0L) {
+    vals <- .mztab_mark_utf8(metadata_table$value)
+    bad <- is.na(vals) | vals == "NA" | !nzchar(vals)
+    if (any(bad)) {
+      vals[bad] <- "null"
+    }
+    data.frame(
+      key = .mztab_mark_utf8(metadata_table$key),
+      value = vals,
+      stringsAsFactors = FALSE
+    )
+  } else {
+    data.frame(
+      key = character(0),
+      value = character(0),
+      stringsAsFactors = FALSE
+    )
   }
 
+  sml_df <- .mztab_prepare_df_for_write(tables$sml)
+  smf_df <- .mztab_prepare_df_for_write(tables$smf)
+  sme_df <- .mztab_prepare_df_for_write(tables$sme)
+  rm(metadata_table, tables)
+
+  com_blocks <- character(0)
+  extra_passthrough <- character(0)
+  if (length(passthrough_lines) > 0L) {
+    is_com <- startsWith(passthrough_lines, "COM\t") |
+      passthrough_lines == "COM"
+    if (all(is_com)) {
+      com_blocks <- c(com_blocks, sub("^COM\t?", "", passthrough_lines))
+    } else {
+      extra_passthrough <- passthrough_lines
+    }
+  }
   if (
     !is.null(export_comments) &&
       length(export_comments) > 0L &&
       !all(export_comments %in% passthrough_lines)
   ) {
-    .mztab_write_lines(export_comments, con)
-    .mztab_write_lines("", con)
+    com_blocks <- c(com_blocks, sub("^COM\t?", "", export_comments))
   }
-
   if (
     length(ambiguity_comments) > 0L &&
       !any(grepl("^COM\tTIMA ambiguity\t", passthrough_lines))
   ) {
-    .mztab_write_lines(ambiguity_comments, con)
-    .mztab_write_lines("", con)
+    com_blocks <- c(com_blocks, sub("^COM\t?", "", ambiguity_comments))
   }
 
-  .mztab_write_edges_comments(
-    con = con,
-    edges_file = edges_file,
-    passthrough_lines = passthrough_lines
+  mztabm::write_mztab_file(
+    path = output,
+    metadata = meta_df,
+    sml = sml_df,
+    smf = smf_df,
+    sme = sme_df,
+    trailing_comments = if (length(extra_passthrough) == 0L) {
+      com_blocks
+    } else {
+      character(0)
+    }
   )
+
+  if (length(extra_passthrough) > 0L || !is.null(edges_file)) {
+    con <- file(output, open = "ab")
+    on.exit(close(con), add = TRUE)
+    if (length(extra_passthrough) > 0L) {
+      .mztab_write_lines(extra_passthrough, con)
+      .mztab_write_lines("", con)
+      if (length(com_blocks) > 0L) {
+        .mztab_write_lines(paste0("COM\t", com_blocks), con)
+        .mztab_write_lines("", con)
+      }
+    }
+    .mztab_write_edges_comments(
+      con = con,
+      edges_file = edges_file,
+      passthrough_lines = passthrough_lines
+    )
+  }
   invisible(NULL)
 }

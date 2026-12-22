@@ -19,24 +19,25 @@
     ))
   }
 
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
-  if (length(lines) > 0L) {
-    lines[[1L]] <- .strip_utf8_bom(lines[[1L]])
+  tabs <- read_mztab_tables(path, include_raw_lines = TRUE)
+  lines_norm <- attr(tabs, ".raw_lines", exact = TRUE)
+  attr(tabs, ".raw_lines") <- NULL
+  lines_raw <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  if (length(lines_raw) > 0L) {
+    lines_raw[[1L]] <- .strip_utf8_bom(lines_raw[[1L]])
   }
-
-  lines_norm <- .normalize_mztab_prefix_sep(lines)
   managed <- grepl("^(MTD|SMH|SML|SFH|SMF|SEH|SME)(\\t|$)", lines_norm)
 
   # Preserve all non-managed non-blank lines in original order, regardless of
   # whether they occur before or after managed sections.
-  passthrough_idx <- which(!managed & nzchar(lines))
+  passthrough_idx <- which(!managed & nzchar(lines_raw))
 
   list(
-    metadata = .parse_mztab_metadata(lines_norm),
-    sml = .parse_mztab_section_table(lines_norm, "SMH", "SML"),
-    smf = .parse_mztab_section_table(lines_norm, "SFH", "SMF"),
-    sme = .parse_mztab_section_table(lines_norm, "SEH", "SME"),
-    passthrough = lines[passthrough_idx]
+    metadata = tabs$metadata,
+    sml = tabs$sml,
+    smf = tabs$smf,
+    sme = tabs$sme,
+    passthrough = lines_raw[passthrough_idx]
   )
 }
 

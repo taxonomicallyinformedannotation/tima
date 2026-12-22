@@ -42,6 +42,7 @@ Imports:
     lifecycle (>= 1.0.5),
     methods,
     msentropy (>= 0.1.4),
+    mztabm (>= 0.1.0),
     reticulate (>= 1.48.0),
     rotl (>= 3.1.1),
     Spectra (>= 1.20.1),
@@ -51,6 +52,8 @@ Imports:
     tidytable (>= 0.11.2),
     utils,
     yaml (>= 2.3.12)
+Remotes:
+    zamboni-lab/mztab-m-rs/bindings/r@2aa955ced2dbd8733073314f2306e839ae3a4aa2
 Suggests:
     altdoc (>= 0.7.3),
     codetools,

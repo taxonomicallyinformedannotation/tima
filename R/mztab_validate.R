@@ -499,5 +499,27 @@ validate_mztab_tables <- function(mztab_tables, strict = FALSE) {
     strict = strict
   )
 
+  findings <- attr(mztab_tables, ".mztab_findings", exact = TRUE)
+  if (is.data.frame(findings) && nrow(findings) > 0L) {
+    syntax_struct_errs <- findings[
+      findings$severity == "error" &
+        findings$layer %in% c("syntax", "structure"),
+      ,
+      drop = FALSE
+    ]
+    if (nrow(syntax_struct_errs) > 0L) {
+      msg <- sprintf(
+        "mztabm reported %d syntax/structure error(s); first: %s (%s): %s",
+        nrow(syntax_struct_errs),
+        syntax_struct_errs$code[[1L]],
+        syntax_struct_errs$location[[1L]],
+        syntax_struct_errs$summary[[1L]]
+      )
+      if (isTRUE(strict)) {
+        log_warn("%s", msg)
+      }
+    }
+  }
+
   invisible(TRUE)
 }
