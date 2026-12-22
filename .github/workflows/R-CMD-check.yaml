@@ -47,6 +47,21 @@ jobs:
         if: runner.os == 'Linux' && matrix.config.r != 'devel'
         uses: ./.github/actions/resolve-bioc
 
+      - name: Set up Rust toolchain for mztabm
+        shell: bash
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.1 --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          else
+            rustup toolchain install 1.100.1 --profile minimal
+            rustup default 1.100.1
+          fi
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            rustup target add x86_64-pc-windows-gnu
+          fi
+
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         with:
           extra-packages: any::rcmdcheck ${{ steps.bioc.outputs.extra-packages }}

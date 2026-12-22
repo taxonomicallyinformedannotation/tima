@@ -53,7 +53,7 @@ Imports:
     utils,
     yaml (>= 2.3.12)
 Remotes:
-    zamboni-lab/mztab-m-rs/bindings/r@2aa955ced2dbd8733073314f2306e839ae3a4aa2
+    mztabm=zamboni-lab/mztab-m-rs/bindings/r@ca6eb034510d17288b1bf90511f9a04e94a3180e
 Suggests:
     altdoc (>= 0.7.3),
     codetools,

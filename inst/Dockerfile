@@ -19,13 +19,18 @@ ENV R_BIOC_VERSION=${BIOCONDUCTOR_VERSION}
 USER tima-user
 WORKDIR /home/tima-user
 
+# Install Rust toolchain needed to compile the mztabm dependency from source
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.1 --profile minimal
+ENV PATH="/home/tima-user/.cargo/bin:${PATH}"
+
 # Base dependency installation (cached across builds)
 RUN Rscript -e "install.packages('pak')"
 
 # Install R/Bioconductor dependencies from DESCRIPTION (cached across code-only commits)
 COPY --chown=tima-user:tima-user DESCRIPTION /home/tima-user/app/DESCRIPTION
 WORKDIR /home/tima-user/app
-RUN Rscript -e "options(timeout = 600); pak::local_install_deps('/home/tima-user/app', dependencies = TRUE, ask = FALSE); pak::cache_clean()"
+RUN Rscript -e "options(timeout = 600); pak::local_install_deps('/home/tima-user/app', dependencies = TRUE, ask = FALSE); pak::cache_clean()" && \
+    rm -rf /home/tima-user/.cargo/registry/cache /home/tima-user/.cargo/registry/src
 
 # Invalidate layer cache and embed metadata when a new Git commit is pushed
 ARG GIT_COMMIT=unknown

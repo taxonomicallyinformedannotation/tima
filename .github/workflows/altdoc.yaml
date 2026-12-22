@@ -33,11 +33,27 @@ jobs:
         run: ./run.sh bootstrap
       - name: Dependencies
         run: ./run.sh install_all
+      - name: Set up Rust toolchain for mztabm
+        shell: bash
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.1 --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          else
+            rustup toolchain install 1.100.1 --profile minimal
+            rustup default 1.100.1
+          fi
       - name: Build site
         run: |
+          if (!requireNamespace("mztabm", quietly = TRUE)) {
+            if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
+            pak::local_install_deps(".", dependencies = FALSE, ask = FALSE)
+          }
           # If parallel = TRUE in render_docs()
           # future::plan(future::multicore)
           install.packages(".", repos = NULL, type = "source")
+          stopifnot(requireNamespace("tima", quietly = TRUE))
           install.packages(c("altdoc", "pkgload"))
           gc()
           altdoc::render_docs(parallel = FALSE, freeze = FALSE, verbose = TRUE)
