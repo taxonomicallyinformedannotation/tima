@@ -661,3 +661,42 @@ test_that(".slice_top_n_by_feature does not depend on input row order", {
   expect_identical(pick(df[c(2L, 3L, 1L), ]), c("A", "B"))
   expect_identical(pick(df[c(3L, 1L, 2L), ]), c("A", "B"))
 })
+
+test_that("sample_candidates_per_group restores absent RNG seed and breaks ties by full inchikey", {
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) {
+    get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  } else {
+    NULL
+  }
+  on.exit(
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    },
+    add = TRUE
+  )
+
+  if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+    rm(".Random.seed", envir = globalenv())
+  }
+  df <- tidytable::tidytable(
+    feature_id = rep("F1", 4L),
+    candidate_adduct = rep("[M+H]+", 4L),
+    rank_final = rep(1L, 4L),
+    candidate_structure_inchikey = c("IK_D", "IK_B", "IK_A", "IK_C")
+  )
+  out1 <- sample_candidates_per_group(df = df, max_per_score = 2L, seed = 42L)
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+  out2 <- sample_candidates_per_group(df = df, max_per_score = 2L, seed = 42L)
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+  expect_identical(
+    out1$df$candidate_structure_inchikey,
+    c("IK_A", "IK_B")
+  )
+  expect_identical(
+    out2$df$candidate_structure_inchikey,
+    out1$df$candidate_structure_inchikey
+  )
+})

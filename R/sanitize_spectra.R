@@ -373,12 +373,7 @@ sanitize_spectra <- function(
 
 #' @noRd
 .compute_upper_residual_scale <- function(rb, mr) {
-  r_hi <- rb[rb >= mr]
-  if (length(r_hi) >= 5L) {
-    1.4826 * .fast_median_no_na(r_hi - mr)
-  } else {
-    1.4826 * .fast_median_no_na(abs(rb - mr))
-  }
+  1.4826 * .fast_median_no_na(rb[rb >= mr] - mr)
 }
 
 #' @noRd
@@ -578,11 +573,6 @@ sanitize_spectra <- function(
   mz_s <- mz_all[ord]
   int_s <- int_all[ord]
   spec_s <- spec_all[ord]
-  n_tot <- length(mz_s)
-
-  if (n_tot == 1L) {
-    return(list(spectra = spectra, artifacts = empty_df))
-  }
 
   tol_steps <- pmax(dalton, mz_s[-1L] * ppm * 1e-6)
   grp_id <- cumsum(c(TRUE, diff(mz_s) > tol_steps))

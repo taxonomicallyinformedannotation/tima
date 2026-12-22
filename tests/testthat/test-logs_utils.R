@@ -113,6 +113,49 @@ test_that("log_file_op handles missing size and rows", {
   expect_no_error(log_file_op("Action", tmp, size_bytes = 1024))
 })
 
+test_that("log level wrappers emit formatted and plain messages and return NULL invisibly", {
+  state <- new.env(parent = emptyenv())
+  state$calls <- list()
+  fake_logger <- list(
+    trace = function(m) {
+      state$calls <- c(state$calls, list(c("trace", m)))
+    },
+    debug = function(m) {
+      state$calls <- c(state$calls, list(c("debug", m)))
+    },
+    info = function(m) {
+      state$calls <- c(state$calls, list(c("info", m)))
+    },
+    warn = function(m) {
+      state$calls <- c(state$calls, list(c("warn", m)))
+    },
+    error = function(m) {
+      state$calls <- c(state$calls, list(c("error", m)))
+    }
+  )
+  local_mocked_bindings(
+    ensure_logging_initialized = function() invisible(NULL),
+    .tima_logger = function() fake_logger
+  )
+  expect_null(expect_invisible(log_trace("plain trace")))
+  expect_null(expect_invisible(log_debug("dbg %d", 1L)))
+  expect_null(expect_invisible(log_info("info %s", "ok")))
+  expect_null(expect_invisible(log_warn("warn %s", "careful")))
+  expect_null(expect_invisible(log_error("err %d", 2L)))
+  expect_null(expect_invisible(log_success("done")))
+  expect_identical(
+    state$calls,
+    list(
+      c("trace", "plain trace"),
+      c("debug", "dbg 1"),
+      c("info", "info ok"),
+      c("warn", "warn careful"),
+      c("error", "err 2"),
+      c("info", "done")
+    )
+  )
+})
+
 ## Integration tests ----
 
 test_that("formatters work together", {

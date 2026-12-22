@@ -56,6 +56,10 @@ test_that(".simplify_adduct_after_modifier leaves unparsable input alone", {
     .simplify_adduct_after_modifier(c("NOT", "[M]+", "[M+H?]+", "[M+Zz9+H]+")),
     c("NOT", "[M]+", "[M+H?]+", "[M+Zz9+H]+")
   )
+  expect_identical(
+    .simplify_adduct_after_modifier(c("M+H", "plain")),
+    c("M+H", "plain")
+  )
 })
 
 ## Stage helpers ----

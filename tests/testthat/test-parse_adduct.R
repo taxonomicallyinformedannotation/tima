@@ -905,6 +905,13 @@ test_that("parse_modification_components handles stri_split_regex errors and exc
       expect_identical(res2$elements, c("H", "Na"))
     }
   )
+
+  # Fewer extracted elements than signs pads with "" so lengths match.
+  res_short <- parse_modification_components("+H +Na")
+  expect_true(res_short$valid)
+  expect_identical(res_short$elements, c("H", ""))
+  expect_identical(res_short$signs, c(1L, 1L))
+  expect_identical(res_short$multiplicities, c(1L, 1L))
 })
 
 test_that("parse_adduct keeps the sign of a nominal isotope shift", {

@@ -50,3 +50,18 @@ test_that("get_path resolves against installed package directory", {
 
   expect_identical(get_path("inst/paths.yaml"), expected)
 })
+
+test_that("get_path Try 3 resolves bare inst and nested inst prefixes against installed package", {
+  pkg_dir <- system.file(package = "tima")
+  skip_if(
+    pkg_dir == "",
+    "Installed package path unavailable in this test context"
+  )
+
+  withr::local_dir(temp_test_dir("get_path_pkg_try3"))
+  expect_identical(get_path("inst"), pkg_dir)
+  expect_identical(get_path("prefix/inst"), pkg_dir)
+  expected_yaml <- file.path(pkg_dir, "paths.yaml")
+  expect_identical(get_path("prefix/inst/paths.yaml"), expected_yaml)
+  expect_identical(get_path("inst/paths.yaml"), expected_yaml)
+})

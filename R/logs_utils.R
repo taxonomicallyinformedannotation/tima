@@ -337,34 +337,31 @@ ensure_logging_initialized <- function() {
 #' @name logging_wrappers
 NULL
 
-#' Factory for lgr logging wrappers
+#' Emit a formatted log message at the given level
 #' @noRd
-.log_at <- function(level) {
-  force(level)
-  function(msg, ...) {
-    ensure_logging_initialized()
-    if (...length() > 0L) {
-      msg <- sprintf(msg, ...)
-    }
-    .tima_logger()[[level]](msg)
-    invisible(NULL)
+.log_emit <- function(level, msg, ...) {
+  ensure_logging_initialized()
+  if (...length() > 0L) {
+    msg <- sprintf(msg, ...)
   }
+  .tima_logger()[[level]](msg)
+  invisible(NULL)
 }
 
 #' @rdname logging_wrappers
-log_trace <- .log_at("trace")
+log_trace <- function(msg, ...) .log_emit("trace", msg, ...)
 
 #' @rdname logging_wrappers
-log_debug <- .log_at("debug")
+log_debug <- function(msg, ...) .log_emit("debug", msg, ...)
 
 #' @rdname logging_wrappers
-log_info <- .log_at("info")
+log_info <- function(msg, ...) .log_emit("info", msg, ...)
 
 #' @rdname logging_wrappers
-log_warn <- .log_at("warn")
+log_warn <- function(msg, ...) .log_emit("warn", msg, ...)
 
 #' @rdname logging_wrappers
-log_error <- .log_at("error")
+log_error <- function(msg, ...) .log_emit("error", msg, ...)
 
 #' @rdname logging_wrappers
 log_success <- log_info

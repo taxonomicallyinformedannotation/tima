@@ -94,20 +94,20 @@ fetch_zenodo_record <- function(record, doi, timeout_s) {
           httr2::req_retry(max_tries = req_retry_max_tries) |>
           httr2::req_perform()
       },
-      httr2_http_404 = function(e) {
-        cli::cli_abort(
-          c(
-            "Zenodo record not found",
-            "x" = doi,
-            "i" = conditionMessage(e)
-          ),
-          class = c("tima_validation_error", "tima_error"),
-          call = NULL
-        )
-      },
-      httr2_http = function(e) e,
       error = function(e) e
     )
+
+    if (inherits(response, "httr2_http_404")) {
+      cli::cli_abort(
+        c(
+          "Zenodo record not found",
+          "x" = doi,
+          "i" = conditionMessage(response)
+        ),
+        class = c("tima_validation_error", "tima_error"),
+        call = NULL
+      )
+    }
 
     if (!inherits(response, "error")) {
       return(response)

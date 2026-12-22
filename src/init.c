@@ -21,8 +21,10 @@ void R_init_tima(DllInfo *dll) {
     R_forceSymbols(dll, TRUE);
 }
 
+/* # nocov start: DLL unload teardown hook (cannot unload instrumented .so mid-test; teardown exercised in subprocess test) */
 /* Package teardown: release thread-local GNPS scratch buffers */
 void R_unload_tima(DllInfo *dll) {
     (void) dll;
     gnps_release_scratch();
 }
+/* # nocov end */

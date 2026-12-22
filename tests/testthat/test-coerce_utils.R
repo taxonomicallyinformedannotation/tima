@@ -208,3 +208,8 @@ test_that("coerce_utils helpers enforce exact int max, NA sentinel non-warnings,
     "^Invalid integer value\\(s\\): 1\\.5$"
   )
 })
+
+test_that(".is_intensity_covariance_edge returns empty logical for NULL and empty tables", {
+  expect_identical(.is_intensity_covariance_edge(NULL), logical(0L))
+  expect_identical(.is_intensity_covariance_edge(data.frame()), logical(0L))
+})

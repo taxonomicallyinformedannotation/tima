@@ -1996,3 +1996,47 @@ test_that(".write_mztab_metadata and .write_mztab_export write a text file", {
   expect_true(any(startsWith(lines, "SEH\t")))
   expect_true("COM\tx" %in% lines)
 })
+
+test_that(".mztab_mark_utf8, .mztab_prepare_df_for_write, and .write_mztab_write_text handle edge inputs", {
+  lat1 <- iconv("caf\u00e9", from = "UTF-8", to = "latin1")
+  utf8_out <- .mztab_mark_utf8(lat1)
+  expect_identical(Encoding(utf8_out), "UTF-8")
+  expect_identical(utf8_out, "caf\u00e9")
+
+  expect_null(.mztab_prepare_df_for_write(data.frame(feature_id = "F1")))
+  prep <- .mztab_prepare_df_for_write(data.frame(
+    feature_id = c("F1", "F2"),
+    num_col = c(1.12345678, 2.5),
+    int_col = c(1L, 2L),
+    chr_col = c(NA_character_, ""),
+    stringsAsFactors = FALSE
+  ))
+  expect_identical(names(prep), c("num_col", "int_col", "chr_col"))
+  expect_equal(prep$num_col, c(1.123457, 2.5), tolerance = 1e-12)
+  expect_identical(prep$int_col, c(1L, 2L))
+  expect_identical(prep$chr_col, c("null", "null"))
+
+  out_empty_meta <- withr::local_tempfile(fileext = ".mztab")
+  empty_res <- tidytable::tidytable(
+    feature_id = character(0),
+    feature_mz = character(0),
+    feature_rt = character(0)
+  )
+  expect_null(.write_mztab_write_text(
+    output = out_empty_meta,
+    results = empty_res,
+    metadata_table = data.frame(
+      key = character(0),
+      value = character(0),
+      stringsAsFactors = FALSE
+    ),
+    tables = list(
+      sml = tidytable::tidytable(),
+      smf = tidytable::tidytable(),
+      sme = tidytable::tidytable()
+    ),
+    passthrough_lines = character(0),
+    edges_file = NULL
+  ))
+  expect_true(file.exists(out_empty_meta))
+})

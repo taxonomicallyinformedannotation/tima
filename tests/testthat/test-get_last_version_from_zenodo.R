@@ -843,6 +843,36 @@ test_that("get_last_version_from_zenodo skips download when local file is curren
   )
   expect_identical(state$attempts_seen, 2L)
 
+  # HTTP 404 aborts immediately without retrying
+  state$attempts_404 <- 0L
+  withr::local_options(
+    tima.zenodo.max_attempts = 3L,
+    tima.zenodo.req_retry_max_tries = 1L,
+    tima.zenodo.backoff_cap_s = 0
+  )
+  expect_error(
+    testthat::with_mocked_bindings(
+      req_perform = function(req) {
+        state$attempts_404 <- state$attempts_404 + 1L
+        stop(structure(
+          list(message = "HTTP 404 Not Found"),
+          class = c(
+            "httr2_http_404",
+            "httr2_http",
+            "httr2_error",
+            "error",
+            "condition"
+          )
+        ))
+      },
+      .package = "httr2",
+      fetch_zenodo_record("999999", "10.5281/zenodo.999999", timeout_s = 1)
+    ),
+    "Zenodo record not found",
+    class = "tima_validation_error"
+  )
+  expect_identical(state$attempts_404, 1L)
+
   # Self link fallback when download link is absent and missing recid/id
   resp_self_link <- make_zenodo_response(
     paste0(

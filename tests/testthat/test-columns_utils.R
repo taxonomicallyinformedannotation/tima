@@ -442,3 +442,34 @@ test_that(".drop_empty_feature_ids strips NA, empty, and whitespace-only rows", 
   expect_identical(ncol(out_one_col), 1L)
   expect_identical(out_one_col$feature_id, "1")
 })
+
+# ---- .make_composite_key -----------------------------------------------------
+
+test_that(".make_composite_key handles empty, single, numeric, and overflow fallback keys", {
+  expect_identical(.make_composite_key(dims = numeric(0)), numeric(0L))
+  expect_identical(.make_composite_key(c(1L, 3L), dims = 3L), c(1L, 3L))
+
+  num_key <- .make_composite_key(
+    c(1L, 2L, NA_integer_),
+    c(3L, 1L, 2L),
+    dims = c(2^26, 2^26)
+  )
+  expect_type(num_key, "double")
+  expect_identical(num_key, c(3, 2^26 + 1, NA_real_))
+
+  chr_key <- .make_composite_key(
+    c(1L, 2L, NA_integer_),
+    c(3L, 1L, 2L),
+    dims = c(1e9, 1e9)
+  )
+  expect_type(chr_key, "character")
+  expect_identical(chr_key, c("1\r3", "2\r1", NA_character_))
+
+  chr_exact_pow <- .make_composite_key(
+    c(1L, 2L),
+    c(3L, 4L),
+    dims = c(2^26, 2^27)
+  )
+  expect_type(chr_exact_pow, "character")
+  expect_identical(chr_exact_pow, c("1\r3", "2\r4"))
+})

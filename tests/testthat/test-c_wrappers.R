@@ -1738,4 +1738,44 @@ test_that("symmetric all-pairs agrees with pairwise matched_peaks and C validate
   big_w <- matrix(c(1e16, -Inf, 1e15, 2e16), nrow = 2L, byrow = TRUE)
   res_big <- hungarian_max_weight_wrapper(big_w)
   expect_identical(res_big[[1L]], c(1L, 2L))
+
+  # big_cost overflow clamps cleanly to 1e300 without producing NaN/Inf
+  huge_w <- matrix(c(1e306, 0, 0, 1e306), nrow = 2L, byrow = TRUE)
+  expect_identical(hungarian_max_weight_wrapper(huge_w)[[1L]], c(1L, 2L))
+
+  # Duplicate m/z where the second row has negative or NaN intensity returns 0
+  x_dup_neg <- cbind(mz = c(100.0, 100.0), intensity = c(10.0, -1.0))
+  x_dup_nan <- cbind(mz = c(100.0, 100.0), intensity = c(10.0, NaN))
+  y_dup_ok <- cbind(mz = c(100.0, 100.0), intensity = c(10.0, 10.0))
+  expect_identical(gnps_wrapper(x_dup_neg, y_dup_ok), c(0, 0, 0, 0))
+  expect_identical(gnps_wrapper(x_dup_nan, y_dup_ok), c(0, 0, 0, 0))
+})
+
+test_that("R_unload_tima releases thread-local GNPS scratch buffers cleanly", {
+  pkg_dir <- system.file(package = "tima")
+  skip_if(
+    !nzchar(pkg_dir) || !dir.exists(file.path(pkg_dir, "libs")),
+    "Installed tima DLL unavailable in this test context"
+  )
+  script_file <- withr::local_tempfile(fileext = ".R")
+  writeLines(
+    c(
+      sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
+      "q <- cbind(mz = c(100.0, 120.0, 150.0), intensity = c(100.0, 60.0, 40.0))",
+      "y <- cbind(mz = c(100.0, 120.0, 150.0), intensity = c(50.0, 80.0, 40.0))",
+      "r <- tima:::gnps_chain_dp_wrapper(q, y, 300.0, 320.0, 0.01, 10, TRUE)",
+      "stopifnot(all(is.finite(r)))",
+      "p <- getLoadedDLLs()[[\"tima\"]][[\"path\"]]",
+      "dyn.unload(p)",
+      "stopifnot(!\"tima\" %in% names(getLoadedDLLs()))"
+    ),
+    script_file
+  )
+  status <- system2(
+    file.path(R.home("bin"), "Rscript"),
+    c("--vanilla", shQuote(script_file)),
+    stdout = FALSE,
+    stderr = FALSE
+  )
+  expect_identical(status, 0L)
 })

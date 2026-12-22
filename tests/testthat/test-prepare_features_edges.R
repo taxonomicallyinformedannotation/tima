@@ -650,3 +650,48 @@ test_that("prepare_features_edges tags edge_type distinctly and prioritizes stru
   expect_true("p_value" %in% names(res))
   expect_true("correlation" %in% names(res))
 })
+
+test_that("edge tagging helpers handle missing columns and source-based covariance", {
+  ms1_src_cov <- tidytable::tidytable(
+    ID1 = "F1",
+    ID2 = "F2",
+    source = "intensity_covariance"
+  )
+  expect_identical(
+    .prepare_features_edges_tag_ms1(ms1_src_cov, "ID1", "ID2")$.edge_type_ms1,
+    "intensity_covariance"
+  )
+  ms1_no_src <- tidytable::tidytable(ID2 = "F2")
+  expect_identical(
+    .prepare_features_edges_tag_ms1(ms1_no_src, "ID1", "ID2")$.edge_type_ms1,
+    "ms1_structural"
+  )
+  ms1_no_tgt <- tidytable::tidytable(ID1 = "F1")
+  expect_identical(
+    .prepare_features_edges_tag_ms1(ms1_no_tgt, "ID1", "ID2")$.edge_type_ms1,
+    "self"
+  )
+  ms2_no_tgt <- tidytable::tidytable(ID1 = "F1")
+  expect_identical(
+    .prepare_features_edges_tag_ms2(ms2_no_tgt, "ID1", "ID2")$.edge_type_ms2,
+    "self"
+  )
+
+  only_ms2 <- tidytable::tidytable(
+    feature_source = "F1",
+    feature_target = "F2",
+    .edge_type_ms2 = "spectral"
+  )
+  out_ms2 <- .prepare_features_edges_assign_edge_type(only_ms2)
+  expect_identical(out_ms2$edge_type, "spectral")
+  expect_false(".edge_type_ms2" %in% names(out_ms2))
+
+  only_ms1 <- tidytable::tidytable(
+    feature_source = "F1",
+    feature_target = "F2",
+    .edge_type_ms1 = "ms1_structural"
+  )
+  out_ms1 <- .prepare_features_edges_assign_edge_type(only_ms1)
+  expect_identical(out_ms1$edge_type, "ms1_structural")
+  expect_false(".edge_type_ms1" %in% names(out_ms1))
+})

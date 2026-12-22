@@ -472,9 +472,6 @@ enforce_graph_adduct_consistency <- function(df_add) {
   ambig_comps <- unique(node_comp_id[ambig_f_ids])
   edge_comp_id <- node_comp_id[ix$f1_id]
   in_ambig_comp <- which(!is.na(fastmatch::fmatch(edge_comp_id, ambig_comps)))
-  if (length(in_ambig_comp) == 0L) {
-    return(assign_state_id)
-  }
   inc <- .enforce_graph_incidence(
     ix,
     init,
