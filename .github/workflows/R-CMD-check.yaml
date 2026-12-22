@@ -62,7 +62,7 @@ jobs:
             rustup target add x86_64-pc-windows-gnu
           fi
 
-      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a
         with:
           extra-packages: any::rcmdcheck ${{ steps.bioc.outputs.extra-packages }}
           needs: check
