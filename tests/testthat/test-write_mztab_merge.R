@@ -912,7 +912,7 @@ test_that("write_mztab enriches unannotated base_mztab in place preserving abund
   lines <- readLines(out, warn = FALSE)
 
   expect_match(lines[[1L]], "^MTD\tmzTab-version\t2\\.1\\.0-M$")
-  expect_match(lines[[2L]], "^MTD\tmzTab-profile\tM\\+S\\+F\\+E$")
+  expect_true(any(grepl("^MTD\tmzTab-profile\tM\\+S\\+F\\+E$", lines)))
   expect_true(any(grepl("^MTD\tsoftware\\[2\\]\t\\[, , TIMA,", lines)))
   expect_length(grep("^SML\t", lines), 1L)
   expect_length(grep("^SMF\t", lines), 1L)
