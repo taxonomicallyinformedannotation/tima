@@ -430,6 +430,15 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     ),
     c("E1", "E2")
   )
+  # SML present but lacking SME_ID_REFS and SMF_ID_REFS: fall back to evidence_input_id
+  sml_no_refs <- tidytable::tidytable(SML_ID = "10")
+  expect_identical(
+    .prepare_annotations_mztab_feature_ids(
+      tabs = list(sme = sme, sml = sml_no_refs, smf = empty),
+      src = sme
+    ),
+    c("E1", "E2")
+  )
   # SMF-only source
   smf <- tidytable::tidytable(SMF_ID = 7L)
   expect_identical(

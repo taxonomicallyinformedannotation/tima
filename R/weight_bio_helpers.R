@@ -649,16 +649,13 @@
 
   active_rows <- which(valid_pair & !is_biota)
   rows_by_so <- if (length(active_rows) > 0L) {
-    split(active_rows, df2$sample_organism_name[active_rows])
+    split(active_rows, as.character(df2$sample_organism_name[active_rows]))
   } else {
     list()
   }
   base_min_w <- as.numeric(rank_scores[[min_rank]])
   for (so in names(rows_by_so)) {
     rows_so <- rows_by_so[[so]]
-    if (length(rows_so) == 0L) {
-      next
-    }
     r1 <- rows_so[[1L]]
     s_row <- c(
       list(sample_organism_name = so),

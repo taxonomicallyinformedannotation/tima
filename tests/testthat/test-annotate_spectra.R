@@ -1189,4 +1189,26 @@ test_that("convert_precursor_to_neutral_if_possible returns NA_real_ on unconver
   )
   expect_true(is.finite(res[[1L]]) && res[[1L]] > 99 && res[[1L]] < 101)
   expect_identical(res[2:5], rep(NA_real_, 4L))
+  expect_identical(
+    convert_precursor_to_neutral_if_possible(c(101.0073, 201.0073), NULL),
+    c(NA_real_, NA_real_)
+  )
+  expect_identical(
+    convert_precursor_to_neutral_if_possible(c(101.0073, 201.0073), "[M+H]+"),
+    c(NA_real_, NA_real_)
+  )
+})
+
+test_that(".adduct_simplicity_rank handles empty input and orders adduct tiers", {
+  expect_identical(.adduct_simplicity_rank(character(0)), integer(0L))
+  expect_identical(
+    .adduct_simplicity_rank(c(
+      " [M+H]+ ",
+      "[M-H]-",
+      "[M+Na]+",
+      "[M+H-H2O]+",
+      "[2M+Na]+"
+    )),
+    c(1L, 1L, 2L, 3L, 4L)
+  )
 })

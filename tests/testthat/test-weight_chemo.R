@@ -662,6 +662,10 @@ test_that(".weight_chemo_level_hits matches whole $-delimited tokens", {
     integer(0L)
   )
   expect_identical(.weight_chemo_level_hits("A", "B"), integer(0L))
+  expect_identical(
+    .weight_chemo_level_hits(c("Flavonoids", NA), c(NA, "Flavonoids")),
+    integer(0L)
+  )
 })
 
 test_that(".weight_chemo_level_column assigns and scales level weights", {

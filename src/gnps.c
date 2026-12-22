@@ -225,8 +225,10 @@ static int scratch_ensure(void **ptr, size_t *cap_bytes, size_t need_bytes) {
     while (new_cap < need_bytes) {
         size_t inc = new_cap / 2 + 256;
         if (new_cap > SIZE_MAX - inc) {
+            /* # nocov start: unreachable SIZE_MAX overflow guard */
             new_cap = need_bytes;
             break;
+            /* # nocov end */
         }
         new_cap += inc;
     }
@@ -346,6 +348,7 @@ typedef struct {
 /** @brief The scratch instance itself - one per thread, see GNPS_TLS. */
 static GNPS_TLS GnpsScratch g_scratch = {0};
 
+/* # nocov start: DLL unload teardown hook (cannot unload instrumented .so mid-test; teardown exercised in subprocess test) */
 /** @brief Free all reusable thread-local scratch buffers on unload. */
 void gnps_release_scratch(void) {
     free(g_scratch.idx_buf);
@@ -362,6 +365,7 @@ void gnps_release_scratch(void) {
     free(g_scratch.dp_take);
     memset(&g_scratch, 0, sizeof(g_scratch));
 }
+/* # nocov end */
 
 /**
  * @brief Check whether a double should be treated as "missing".
@@ -540,7 +544,9 @@ static double score_matched(
 
     size_t int_need = ((size_t) nx * 2u + (size_t) ny * 2u) * sizeof(int);
     if (!scratch_ensure((void **) &sc->idx_buf, &sc->idx_buf_cap, int_need))
+        /* # nocov start: unreachable OOM guard */
         return -1.0;
+        /* # nocov end */
     int *dm_arr = sc->idx_buf;
     int *sm_arr = dm_arr + nx;
     int *bd_arr = sm_arr + nx;
@@ -552,7 +558,9 @@ static double score_matched(
     const double *x_tol = pre_x_tol;
     if (!x_tol) {
         if (!scratch_ensure((void **) &sc->x_tol, &sc->x_tol_cap, (size_t) nx * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         double *x_tol_mut = sc->x_tol;
         for (int i = 0; i < nx; i++)
             x_tol_mut[i] = tol + ppm_val * x_mz[i] * 1e-6 + eps_tol;
@@ -595,10 +603,14 @@ static double score_matched(
     if (do_shift) {
         if (!scratch_ensure((void **) &sc->x_shift_val, &sc->x_shift_val_cap,
                             (size_t) nx * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->x_shift_tol, &sc->x_shift_tol_cap,
                             (size_t) nx * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         double *shift_val = sc->x_shift_val;
         double *shift_tol = sc->x_shift_tol;
         for (int i = 0; i < nx; i++) {
@@ -642,7 +654,9 @@ static double score_matched(
     const double *scaled_x = pre_scaled_x;
     if (!scaled_x) {
         if (!scratch_ensure((void **) &sc->scaled_x, &sc->scaled_x_cap, (size_t) nx * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         double *scaled_x_mut = sc->scaled_x;
         for (int i = 0; i < nx; i++) {
             scaled_x_mut[i] = (isfinite(x_int[i]) && x_int[i] > 0.0)
@@ -654,7 +668,9 @@ static double score_matched(
     const double *scaled_y = pre_scaled_y;
     if (!scaled_y) {
         if (!scratch_ensure((void **) &sc->scaled_y, &sc->scaled_y_cap, (size_t) ny * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         double *scaled_y_mut = sc->scaled_y;
         for (int j = 0; j < ny; j++) {
             scaled_y_mut[j] = (isfinite(y_int[j]) && y_int[j] > 0.0)
@@ -702,17 +718,29 @@ static double score_matched(
         size_t max_edges = (size_t) nx * 2u;
         size_t x_bs = (size_t) (((unsigned) nx + 7u) >> 3);
         if (!scratch_ensure((void **) &sc->x_vis, &sc->x_vis_cap, x_bs))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->edge_x, &sc->edge_x_cap, max_edges * sizeof(int)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->edge_y, &sc->edge_y_cap, max_edges * sizeof(int)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->edge_w, &sc->edge_w_cap, max_edges * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->dp_buf, &sc->dp_buf_cap, (max_edges + 1u) * sizeof(double)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
         if (!scratch_ensure((void **) &sc->dp_take, &sc->dp_take_cap, max_edges * sizeof(unsigned char)))
+            /* # nocov start: unreachable OOM guard */
             return -1.0;
+            /* # nocov end */
 
         unsigned char *x_vis = sc->x_vis;
         memset(x_vis, 0, x_bs);
@@ -1033,8 +1061,10 @@ int gnps_chain_dp_batch_core_api(
         int failures = 0;
         for (int k = 0; k < n_lib; k++) {
             if (!y_mz_arr[k] || !y_int_arr[k] || ny_arr[k] < 0) {
+                /* # nocov start: portable-C null/negative-length guard */
                 failures++;
                 continue;
+                /* # nocov end */
             }
             out[k].score = 0.0;
             out[k].matches = 0;
@@ -1207,7 +1237,9 @@ int gnps_aligned_core_api(
     kpb = (KP *) xmalloc((size_t) l * sizeof(KP));
     if (!keep_xmz || !keep_ymz || !keep_xin || !keep_yin ||
         !x_fac || !y_fac || !kpb) {
+        /* # nocov start: unreachable OOM guard */
         goto cleanup;
+        /* # nocov end */
     }
     {
         int k = 0;
@@ -2010,8 +2042,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
         all_tol = (double *) malloc(total_peaks * sizeof(double));
         all_scaled = (double *) malloc(total_peaks * sizeof(double));
         if (!all_tol || !all_scaled) {
+            /* # nocov start: unreachable OOM guard */
             err_msg = "gnps_chain_dp_all_pairs failed: memory allocation failed";
             goto cleanup;
+            /* # nocov end */
         }
     }
 
@@ -2051,8 +2085,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     t_err = (int *) calloc((size_t) max_threads, sizeof(int));
     t_oom = (int *) calloc((size_t) max_threads, sizeof(int));
     if (!t_bufs || !t_bins || !t_err || !t_oom) {
+        /* # nocov start: unreachable OOM guard */
         err_msg = "gnps_chain_dp_all_pairs failed: thread workspace allocation failed";
         goto cleanup;
+        /* # nocov end */
     }
 
     #ifdef _OPENMP
@@ -2094,8 +2130,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                     sy, inv_arr[j], ys,
                     &res);
                 if (rc != 0) {
+                    /* # nocov start: unreachable OOM propagation guard */
                     t_err[tid] = 1;
                     break;
+                    /* # nocov end */
                 }
                 double edge_s = res.score;
                 int edge_m = res.matches;
@@ -2111,8 +2149,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                         sx, inv_sx, xs,
                         &res_rev);
                     if (rc_rev != 0) {
+                        /* # nocov start: unreachable OOM propagation guard */
                         t_err[tid] = 1;
                         break;
+                        /* # nocov end */
                     }
                     edge_s = 0.5 * (res.score + res_rev.score);
                     edge_m = (res.matches < res_rev.matches) ? res.matches : res_rev.matches;
@@ -2130,8 +2170,10 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
                         GnpsEdgeRec *np = (GnpsEdgeRec *) realloc(
                             buf->data, new_cap * sizeof(GnpsEdgeRec));
                         if (!np) {
+                            /* # nocov start: unreachable OOM guard */
                             t_oom[tid] = 1;
                             break;
+                            /* # nocov end */
                         }
                         buf->data = np;
                         buf->cap = new_cap;
@@ -2162,15 +2204,19 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     }
 
     if (any_err || any_oom) {
+        /* # nocov start: unreachable OOM/overflow cleanup path */
         err_msg = any_oom
             ? "gnps_chain_dp_all_pairs failed: edge buffer allocation failed"
             : "gnps_chain_dp_all_pairs failed";
         goto cleanup;
+        /* # nocov end */
     }
 
     if (total_edges > (size_t) R_XLEN_T_MAX) {
+        /* # nocov start: unreachable R_XLEN_T_MAX overflow guard */
         err_msg = "gnps_chain_dp_all_pairs failed: too many edges";
         goto cleanup;
+        /* # nocov end */
     }
 
     free(all_tol);
@@ -2196,6 +2242,7 @@ SEXP C_gnps_chain_dp_all_pairs(SEXP x_list, SEXP xPrecursorMz,
     t_bufs = NULL;
     return R_ExecWithCleanup(all_pairs_copy_body, &ctx, all_pairs_copy_cleanup, &ctx);
 
+/* # nocov start: unreachable OOM/overflow cleanup path */
 cleanup:
     free(all_tol);
     free(all_scaled);
@@ -2204,6 +2251,7 @@ cleanup:
     free(t_err);
     free(t_oom);
     error("%s", err_msg);
+/* # nocov end */
 }
 
 /**

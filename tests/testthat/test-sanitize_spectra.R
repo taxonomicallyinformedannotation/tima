@@ -764,3 +764,240 @@ test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real p
     class = "tima_validation_error"
   )
 })
+
+test_that("sanitize_spectra validates artifact parameters and handles boundary rejections", {
+  sp_min <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 300.0,
+    mz = I(list(c(100.0, 150.0))),
+    intensity = I(list(c(50.0, 100.0)))
+  ))
+
+  for (bad_prev in list(0, 1.5, NA_real_, "bad")) {
+    expect_error(
+      sanitize_spectra(sp_min, artifact_min_prevalence = bad_prev),
+      "artifact_min_prevalence",
+      class = "tima_validation_error"
+    )
+  }
+  for (bad_sp in list(0L, NA_integer_)) {
+    expect_error(
+      sanitize_spectra(sp_min, artifact_min_spectra = bad_sp),
+      "artifact_min_spectra",
+      class = "tima_validation_error"
+    )
+  }
+  for (bad_mad in list(-0.1, NA_real_)) {
+    expect_error(
+      sanitize_spectra(sp_min, artifact_max_rel_mad = bad_mad),
+      "artifact_max_rel_mad",
+      class = "tima_validation_error"
+    )
+  }
+  for (bad_span in list(-1, NA_real_)) {
+    expect_error(
+      sanitize_spectra(sp_min, artifact_min_precursor_span = bad_span),
+      "artifact_min_precursor_span",
+      class = "tima_validation_error"
+    )
+  }
+
+  # Legal boundary values succeed.
+  expect_no_error(sanitize_spectra(
+    sp_min,
+    artifact_min_prevalence = 1,
+    artifact_min_spectra = 1L,
+    artifact_max_rel_mad = 0,
+    artifact_min_precursor_span = 0
+  ))
+
+  # Adaptive noise mask returns NULL for high flat baseline (>10% max) or uniform peaks.
+  mz25 <- seq(60, 300, length.out = 25L)
+  expect_null(.estimate_adaptive_noise_mask(mz25, rep(100, 25L), 100))
+  expect_null(.estimate_adaptive_noise_mask(mz25, c(rep(50, 24L), 100), 100))
+  # Spread baseline passing all guards where no peak exceeds cut_off -> NULL.
+  y_all_base <- c(
+    seq(-0.6, -0.05, length.out = 12L),
+    0.0,
+    rep(0.29, 10L),
+    1.01,
+    1.01
+  )
+  ints_all_base <- 10^y_all_base
+  expect_null(.estimate_adaptive_noise_mask(
+    mz25,
+    ints_all_base,
+    max(ints_all_base)
+  ))
+
+  # .detect_and_mask_recurring_artifacts early exits and cluster rejection filters.
+  res_null <- .detect_and_mask_recurring_artifacts(
+    sp_min,
+    dalton = 0.01,
+    ppm = 10,
+    min_prevalence = NULL,
+    min_spectra = 1L,
+    max_rel_mad = 0.5,
+    min_precursor_span = 0,
+    mask = TRUE
+  )
+  expect_identical(nrow(res_null$artifacts), 0L)
+
+  sp_one <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 300.0,
+    mz = I(list(100.0)),
+    intensity = I(list(50.0))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_one,
+        dalton = 0.01,
+        ppm = 10,
+        min_prevalence = 0.5,
+        min_spectra = 1L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 0,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Disjoint peaks -> no candidate groups.
+  sp_disjoint <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L, 2L),
+    precursorMz = c(200, 300, 400),
+    mz = I(list(100.0, 200.0, 300.0)),
+    intensity = I(list(50.0, 50.0, 50.0))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_disjoint,
+        dalton = 0.01,
+        ppm = 10,
+        min_prevalence = 0.5,
+        min_spectra = 2L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 0,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Duplicate nearby peaks in one spectrum inflate grp_counts without prevalence.
+  sp_dup_one <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L, 2L, 2L),
+    precursorMz = c(200, 300, 400, 500),
+    mz = I(list(c(100.0, 100.001, 100.002), 200.0, 300.0, 400.0)),
+    intensity = I(list(c(50, 50, 50), 50, 50, 50))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_dup_one,
+        dalton = 0.01,
+        ppm = 0,
+        min_prevalence = 0.5,
+        min_spectra = 2L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 0,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Chained peaks whose MAD exceeds mz_tol are rejected.
+  sp_chain <- Spectra::Spectra(data.frame(
+    msLevel = rep(2L, 5L),
+    precursorMz = seq(200, 600, by = 100),
+    mz = I(list(100.000, 100.009, 100.018, 100.027, 100.036)),
+    intensity = I(list(50, 50, 50, 50, 50))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_chain,
+        dalton = 0.01,
+        ppm = 0,
+        min_prevalence = 0.8,
+        min_spectra = 2L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 0,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Zero median intensity cluster is rejected.
+  sp_zero <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L),
+    precursorMz = c(200, 400),
+    mz = I(list(100.0, 100.0)),
+    intensity = I(list(0.0, 0.0))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_zero,
+        dalton = 0.01,
+        ppm = 0,
+        min_prevalence = 0.5,
+        min_spectra = 2L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 0,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Narrow precursor span below min_precursor_span is rejected.
+  sp_narrow <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L),
+    precursorMz = c(300.0, 301.0),
+    mz = I(list(100.0, 100.0)),
+    intensity = I(list(50.0, 50.0))
+  ))
+  expect_identical(
+    nrow(
+      .detect_and_mask_recurring_artifacts(
+        sp_narrow,
+        dalton = 0.01,
+        ppm = 0,
+        min_prevalence = 0.5,
+        min_spectra = 2L,
+        max_rel_mad = 0.5,
+        min_precursor_span = 10,
+        mask = FALSE
+      )$artifacts
+    ),
+    0L
+  )
+
+  # Exact boundary: prev == min_prevalence and prec_span == min_precursor_span is kept.
+  sp_exact <- Spectra::Spectra(data.frame(
+    msLevel = c(2L, 2L, 2L, 2L),
+    precursorMz = c(300.0, 310.0, 400.0, 500.0),
+    mz = I(list(100.0, 100.0, 200.0, 300.0)),
+    intensity = I(list(50.0, 50.0, 50.0, 50.0))
+  ))
+  exact_res <- .detect_and_mask_recurring_artifacts(
+    sp_exact,
+    dalton = 0.01,
+    ppm = 0,
+    min_prevalence = 0.5,
+    min_spectra = 2L,
+    max_rel_mad = 0.5,
+    min_precursor_span = 10,
+    mask = FALSE
+  )
+  expect_identical(nrow(exact_res$artifacts), 1L)
+  expect_equal(exact_res$artifacts$prevalence, 0.5)
+  expect_equal(exact_res$artifacts$precursor_span, 10.0)
+})

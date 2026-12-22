@@ -44,10 +44,7 @@ OUTPUT_COLUMNS: list[str] = [
 
 def _resolve_log_level_from_env(default: int = logging.INFO) -> int:
     """Resolve TIMA log level from the TIMA_LOG_LEVEL environment variable."""
-    level_name = os.getenv("TIMA_LOG_LEVEL", "INFO")
-    if not isinstance(level_name, str):
-        return default
-    level_name = level_name.strip().upper()
+    level_name = os.getenv("TIMA_LOG_LEVEL", "INFO").strip().upper()
     level_map = {
         "TRACE": logging.DEBUG,
         "DEBUG": logging.DEBUG,

@@ -869,6 +869,20 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
   )
   expect_identical(nrow(sop_1key), 2L)
 
+  # 0-row library returns 0-row table with NULL sop_taxonomy_counts attr
+  empty_lib_path <- file.path(tmp_dir, "empty_lib.tsv")
+  writeLines(
+    "structure_inchikey_connectivity_layer\tstructure_inchikey\torganism_name",
+    empty_lib_path
+  )
+  sop_empty <- load_structure_organism_pairs(
+    library = empty_lib_path,
+    str_stereo = NULL,
+    org_tax_ott = NULL
+  )
+  expect_identical(nrow(sop_empty), 0L)
+  expect_null(attr(sop_empty, "sop_taxonomy_counts"))
+
   # Direct validate_weight_annotations_inputs happy path (with missing optional str_stereo), missing required file, negative weight, and sum != 1 errors
   expect_null(
     validate_weight_annotations_inputs(

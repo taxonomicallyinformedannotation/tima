@@ -20,7 +20,9 @@ static double parse_mgf_double(const char *start, const char *end, int *warn_na)
     if (len >= sizeof(stack_buf)) {
         buf = (char *) malloc(len + 1);
         if (buf == NULL) {
+            /* # nocov start: unreachable OOM guard */
             Rf_error("out of memory parsing MGF numeric token");
+            /* # nocov end */
         }
     }
     memcpy(buf, start, len);

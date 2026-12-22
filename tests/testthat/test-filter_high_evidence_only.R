@@ -897,3 +897,63 @@ test_that(".evaluate_rt_gate anchors median RT offset on quality MS2 matches", {
   )
   expect_equal(res$median_offset, -0.02, tolerance = 1e-9)
 })
+
+test_that("filter_high_evidence_only validates spectral_entropy_min and handles missing score columns", {
+  df_min <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_score_similarity = c(0.85, 0.2),
+    candidate_count_similarity_peaks_matched = c(4L, 4L),
+    candidate_score_similarity_forward = c(0.95, 0.95)
+  )
+  for (bad in list(-0.01, NA_real_, "x", c(0, 1))) {
+    expect_error(
+      filter_high_evidence_only(df_min, spectral_entropy_min = bad),
+      "spectral_entropy_min",
+      class = "tima_validation_error"
+    )
+  }
+  out_zero <- filter_high_evidence_only(
+    df_min,
+    spectral_entropy_min = 0,
+    similarity_directional_min = NULL
+  )
+  # Without any primary score column or directional threshold, no row passes.
+  expect_identical(out_zero$feature_id, character(0))
+
+  # Directional qualification when similarity_directional_min is NULL
+  expect_identical(
+    .compute_directional_qualification(
+      n = 2L,
+      score_ini = c(0.9, 0.9),
+      csim1 = c(0.9, 0.9),
+      fwd_v = c(0.95, 0.95),
+      rev_v = c(0.95, 0.95),
+      similarity_spectral_min = 0.7,
+      similarity_directional_min = NULL
+    ),
+    c(FALSE, FALSE)
+  )
+
+  # Directional qualification when only score_ini or only csim1 is supplied
+  res_ini <- .compute_directional_qualification(
+    n = 3L,
+    score_ini = c(0.7, 0.5, NA_real_),
+    csim1 = NULL,
+    fwd_v = c(0.95, 0.95, 0.95),
+    rev_v = NULL,
+    similarity_spectral_min = 0.7,
+    similarity_directional_min = 0.9
+  )
+  expect_identical(res_ini, c(TRUE, FALSE, TRUE))
+
+  res_csim <- .compute_directional_qualification(
+    n = 3L,
+    score_ini = NULL,
+    csim1 = c(0.7, 0.69, NA_real_),
+    fwd_v = NULL,
+    rev_v = c(0.9, 0.9, 0.9),
+    similarity_spectral_min = 0.7,
+    similarity_directional_min = 0.9
+  )
+  expect_identical(res_csim, c(TRUE, FALSE, TRUE))
+})

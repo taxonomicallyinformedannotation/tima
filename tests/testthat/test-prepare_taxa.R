@@ -1101,3 +1101,167 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
   warn_ok <- app2$data$msg[app2$data$level == 300L]
   expect_false(any(grepl("Low SOP taxonomy coverage", warn_ok)))
 })
+
+test_that("SOP coverage helpers handle empty, missing, pipe-delimited, and >25 taxa cases", {
+  expect_identical(.split_pipe_taxa(character(0L)), character(0L))
+  expect_identical(
+    .fast_rank_freq(c("A", "B"), weights = c(0, -1)),
+    stats::setNames(integer(0L), character(0L))
+  )
+
+  # sop_table missing species and genus columns fills empty named integers
+  sop_only_fam <- data.frame(
+    organism_taxonomy_06family = c("Fam1", "Fam1", "Fam2"),
+    stringsAsFactors = FALSE
+  )
+  c_fam <- .count_sop_pairs_by_rank(sop_table = sop_only_fam)
+  expect_identical(c_fam$species, stats::setNames(integer(0L), character(0L)))
+  expect_identical(c_fam$genus, stats::setNames(integer(0L), character(0L)))
+  expect_identical(c_fam$family, c(Fam1 = 2L, Fam2 = 1L))
+
+  # Empty/NULL/ND/unmatched/pipe-separated inputs to .count_sop_pairs_by_rank
+  empty_cnt <- list(
+    species = stats::setNames(integer(0L), character(0L)),
+    genus = stats::setNames(integer(0L), character(0L))
+  )
+  ott <- make_test_ott_taxonomy(
+    organism_name = c("OrgA", "OrgB"),
+    ottid = c("1", "2"),
+    kingdom = c("Plantae", "Plantae"),
+    phylum = c("P1", "P1"),
+    class = c("C1", "C1"),
+    order = c("O1", "O1"),
+    family = c("F1", "F1"),
+    genus = c("GenA", "GenB")
+  )
+  expect_identical(.count_sop_pairs_by_rank(NULL, ott), empty_cnt)
+  expect_identical(.count_sop_pairs_by_rank("OrgA", data.frame()), empty_cnt)
+  expect_identical(.count_sop_pairs_by_rank(c("ND", NA), ott), empty_cnt)
+  expect_identical(.count_sop_pairs_by_rank("NoMatch", ott), empty_cnt)
+  c_pipe <- .count_sop_pairs_by_rank(c("OrgA | OrgB", "OrgA | ND"), ott)
+  expect_identical(c_pipe$species, c(OrgA = 2L, OrgB = 1L))
+  expect_identical(c_pipe$genus, c(GenA = 2L, GenB = 1L))
+
+  # .extract_sample_species_genus_pairs edge shapes
+  expect_identical(nrow(.extract_sample_species_genus_pairs(NULL)), 0L)
+  expect_identical(nrow(.extract_sample_species_genus_pairs(data.frame())), 0L)
+  ge_only <- .extract_sample_species_genus_pairs(data.frame(
+    sample_organism_08_genus = c("GenA", "ND"),
+    stringsAsFactors = FALSE
+  ))
+  expect_identical(ge_only$species, "GenA")
+  expect_identical(ge_only$genus, "GenA")
+  sp_only <- .extract_sample_species_genus_pairs(data.frame(
+    sample_organism_09_species = "GenA sp1",
+    stringsAsFactors = FALSE
+  ))
+  expect_identical(sp_only$species, "GenA sp1")
+  expect_identical(sp_only$genus, "GenA")
+  shared_ge <- .extract_sample_species_genus_pairs(data.frame(
+    sample_organism_09_species = "TaxonA sp1 | TaxonB sp2",
+    sample_organism_08_genus = "SharedGenus",
+    stringsAsFactors = FALSE
+  ))
+  expect_identical(shared_ge$species, c("TaxonA sp1", "TaxonB sp2"))
+  expect_identical(shared_ge$genus, c("SharedGenus", "SharedGenus"))
+  expect_identical(
+    nrow(.extract_sample_species_genus_pairs(data.frame(
+      sample_organism_09_species = c(NA_character_, "ND"),
+      stringsAsFactors = FALSE
+    ))),
+    0L
+  )
+
+  # .summarize_sop_taxon_coverage empty and >25 taxa truncation log
+  empty_cov <- .summarize_sop_taxon_coverage(
+    data.frame(),
+    species_counts = integer(0L),
+    genus_counts = integer(0L)
+  )
+  expect_identical(nrow(empty_cov), 0L)
+  expect_identical(
+    names(empty_cov),
+    c(
+      "species",
+      "genus",
+      "species_sop_pairs",
+      "genus_sop_pairs",
+      "low_coverage"
+    )
+  )
+
+  td <- withr::local_tempdir()
+  withr::local_envvar(TIMA_LOG_FILE = file.path(td, "taxa_cov.log"))
+  ensure_logging_initialized()
+  lg <- lgr::get_logger("tima")
+  old_thresh <- lg$threshold
+  withr::defer(lg$set_threshold(old_thresh))
+  lg$set_threshold(400L)
+  app <- lgr::AppenderBuffer$new()
+  lg$add_appender(app, name = "test_mem_taxa_cap")
+  withr::defer(lg$remove_appender("test_mem_taxa_cap"))
+
+  sp26 <- paste("Gen", sprintf("sp%02d", seq_len(26L)))
+  df26 <- data.frame(
+    sample_organism_09_species = sp26,
+    sample_organism_08_genus = rep("Gen", 26L),
+    stringsAsFactors = FALSE
+  )
+  cov26 <- .summarize_sop_taxon_coverage(
+    df26,
+    species_counts = stats::setNames(rep(300L, 26L), sp26),
+    genus_counts = c(Gen = 7800L)
+  )
+  expect_identical(nrow(cov26), 26L)
+  expect_true(any(grepl(
+    "Logged SOP coverage for top 25 of 26 configured sample taxa",
+    app$data$msg
+  )))
+
+  # Exactly 25 taxa does NOT emit the truncation summary line.
+  app25 <- lgr::AppenderBuffer$new()
+  lg$add_appender(app25, name = "test_mem_taxa_25")
+  withr::defer(lg$remove_appender("test_mem_taxa_25"))
+  cov25 <- .summarize_sop_taxon_coverage(
+    df26[seq_len(25L), , drop = FALSE],
+    species_counts = stats::setNames(rep(300L, 25L), sp26[seq_len(25L)]),
+    genus_counts = c(Gen = 7500L)
+  )
+  expect_identical(nrow(cov25), 25L)
+  expect_false(any(grepl(
+    "Logged SOP coverage for top",
+    app25$data$msg
+  )))
+
+  # .prepare_taxa_log_sop_coverage guard paths and explicit taxonomy columns
+  expect_null(.prepare_taxa_log_sop_coverage(df26, ott, NULL))
+  expect_null(.prepare_taxa_log_sop_coverage(
+    df26,
+    ott,
+    file.path(td, "missing.tsv")
+  ))
+  sop_cols <- file.path(td, "sop_cols.tsv")
+  writeLines(
+    c(
+      "organism_taxonomy_09species\torganism_taxonomy_08genus",
+      "OrgA\tGenA",
+      "OrgA\tGenA"
+    ),
+    sop_cols
+  )
+  expect_null(.prepare_taxa_log_sop_coverage(data.frame(), ott, sop_cols))
+  sop_other <- file.path(td, "sop_other.tsv")
+  writeLines("unrelated_col\nfoo", sop_other)
+  expect_null(.prepare_taxa_log_sop_coverage(df26, ott, sop_other))
+  res_cov <- .prepare_taxa_log_sop_coverage(
+    data.frame(
+      sample_organism_09_species = "OrgA",
+      sample_organism_08_genus = "GenA",
+      stringsAsFactors = FALSE
+    ),
+    ott,
+    sop_cols
+  )
+  expect_identical(res_cov$species_sop_pairs, 2L)
+  expect_identical(res_cov$genus_sop_pairs, 2L)
+})

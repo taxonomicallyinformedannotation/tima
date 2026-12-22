@@ -592,3 +592,54 @@ test_that(".mztab_validate_reference_integrity aborts on the first issue in orde
     class = "tima_validation_error"
   )
 })
+
+test_that("validate_mztab_tables warns on mztabm syntax/structure errors only in strict mode", {
+  mztab_file <- resolve_fixture_path("mztab/example_study_variable_group.mztab")
+  tabs <- read_mztab_tables(mztab_file)
+  attr(tabs, ".mztab_findings") <- data.frame(
+    code = c("MZT-S001", "MZT-W001", "MZT-M001"),
+    severity = c("error", "warning", "error"),
+    layer = c("syntax", "structure", "semantic"),
+    location = c("line 3", "line 4", "line 5"),
+    summary = c("bad syntax", "minor note", "semantic note"),
+    stringsAsFactors = FALSE
+  )
+
+  rec <- new.env(parent = emptyenv())
+  rec$msgs <- character(0)
+  capture_warn <- function(msg, ...) {
+    rec$msgs <- c(rec$msgs, if (...length() > 0L) sprintf(msg, ...) else msg)
+    invisible(NULL)
+  }
+
+  with_mocked_bindings(
+    log_warn = capture_warn,
+    validate_mztab_tables(tabs, strict = TRUE)
+  )
+  expect_true(any(grepl(
+    "mztabm reported 1 syntax/structure error\\(s\\); first: MZT-S001 \\(line 3\\): bad syntax",
+    rec$msgs
+  )))
+
+  rec$msgs <- character(0)
+  with_mocked_bindings(
+    log_warn = capture_warn,
+    validate_mztab_tables(tabs, strict = FALSE)
+  )
+  expect_false(any(grepl("mztabm reported", rec$msgs, fixed = TRUE)))
+
+  attr(tabs, ".mztab_findings") <- data.frame(
+    code = c("MZT-W001", "MZT-M001"),
+    severity = c("warning", "error"),
+    layer = c("structure", "semantic"),
+    location = c("line 4", "line 5"),
+    summary = c("minor note", "semantic note"),
+    stringsAsFactors = FALSE
+  )
+  rec$msgs <- character(0)
+  with_mocked_bindings(
+    log_warn = capture_warn,
+    validate_mztab_tables(tabs, strict = TRUE)
+  )
+  expect_false(any(grepl("mztabm reported", rec$msgs, fixed = TRUE)))
+})

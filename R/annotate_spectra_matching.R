@@ -299,24 +299,17 @@ get_precursors <- function(sp) {
 }
 
 
-.convert_precursor_neutral <- function(
-  precursors,
-  adducts,
-  fallback_to_precursor
-) {
+#' @keywords internal
+convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
   if (length(precursors) == 0L) {
-    return(if (fallback_to_precursor) precursors else numeric(0L))
+    return(numeric(0L))
   }
 
   precursors_num <- as.numeric(precursors)
-  out <- if (fallback_to_precursor) {
-    precursors_num
-  } else {
-    rep(NA_real_, length(precursors_num))
-  }
+  out <- rep(NA_real_, length(precursors_num))
 
   if (is.null(adducts) || length(adducts) != length(precursors_num)) {
-    return(if (fallback_to_precursor) precursors else out)
+    return(out)
   }
 
   # Fast exit: nothing usable.
@@ -354,15 +347,6 @@ get_precursors <- function(sp) {
   }
 
   out
-}
-
-#' @keywords internal
-convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
-  .convert_precursor_neutral(
-    precursors = precursors,
-    adducts = adducts,
-    fallback_to_precursor = FALSE
-  )
 }
 
 #' @keywords internal

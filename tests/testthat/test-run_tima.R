@@ -528,3 +528,21 @@ test_that("run_tima navigates to cache before cleaning/opening log_file and log_
   expect_identical(events$seq[[3L]], "log_operation")
   expect_false(file.exists(file.path(caller_dir, "tima.log")))
 })
+
+test_that("run_tima wraps ensure_targets_backbone errors as tima_runtime_error", {
+  with_mocked_bindings(
+    log_operation = function(...) "ctx",
+    setup_logger = function(...) invisible(NULL),
+    log_info = function(...) invisible(NULL),
+    log_debug = function(...) invisible(NULL),
+    go_to_cache = function() invisible(NULL),
+    ensure_targets_backbone = function() stop("backbone copy failed"),
+    {
+      expect_error(
+        run_tima(log_level = "info"),
+        "failed to navigate to cache directory.*backbone copy failed",
+        class = "tima_runtime_error"
+      )
+    }
+  )
+})

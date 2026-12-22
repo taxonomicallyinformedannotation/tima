@@ -200,3 +200,78 @@ test_that(".strip_utf8_bom removes the BOM regardless of LC_CTYPE", {
     c("mzTab-version", "k")
   )
 })
+
+test_that(".parse_mztab_section_table handles blank headers and uniform normalization fast path", {
+  parsed <- .parse_mztab_section_table(
+    lines = c(
+      "SMH\tSML_ID\t\tchemical_name",
+      "SML\t1\t\tAlpha",
+      "SML\t2\tnull\tNULL"
+    ),
+    header_prefix = "SMH",
+    row_prefix = "SML"
+  )
+  expect_identical(
+    names(parsed),
+    c("SML_ID", "opt_global_unnamed_col_2", "chemical_name")
+  )
+  expect_identical(parsed$SML_ID, c("1", "2"))
+  expect_identical(
+    parsed$opt_global_unnamed_col_2,
+    c(NA_character_, NA_character_)
+  )
+  expect_identical(parsed$chemical_name, c("Alpha", NA_character_))
+})
+
+test_that(".mztabm_df_to_tidytable renames empty and NA column names", {
+  df <- data.frame(a = "1", b = "2", c = "3", stringsAsFactors = FALSE)
+  names(df) <- c("SML_ID", "", NA_character_)
+  out <- .mztabm_df_to_tidytable(df)
+  expect_identical(
+    names(out),
+    c("SML_ID", "opt_global_unnamed_col_2", "opt_global_unnamed_col_3")
+  )
+  expect_identical(out$opt_global_unnamed_col_2, "2")
+  expect_identical(out$opt_global_unnamed_col_3, "3")
+})
+
+test_that("read_mztab_tables repairs glued confidence headers and falls back when mztabm fails", {
+  glued_file <- withr::local_tempfile(fileext = ".mztab")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.1.0-M",
+      "SMH\tSML_ID\tbest_id_confidence_measurebest_id_confidence_value",
+      "SML\t1\t[MS, MS:1001, score, ]\t0.9"
+    ),
+    glued_file
+  )
+  glued_out <- read_mztab_tables(glued_file)
+  expect_true(all(
+    c("best_id_confidence_measure", "best_id_confidence_value") %in%
+      names(glued_out$sml)
+  ))
+  expect_identical(glued_out$sml$best_id_confidence_value, "0.9")
+
+  fb_file <- withr::local_tempfile(fileext = ".mztab")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.1.0-M",
+      "SMH\tSML_ID\tchemical_name",
+      "SML\t1\tAlpha",
+      "SFH\tSMF_ID\tcharge",
+      "SMF\t10\t1",
+      "SEH\tSME_ID\trank",
+      "SME\t100\t1"
+    ),
+    fb_file
+  )
+  fb_out <- with_mocked_bindings(
+    read_mztab_file = function(...) stop("mztabm unavailable"),
+    .package = "mztabm",
+    read_mztab_tables(fb_file)
+  )
+  expect_identical(fb_out$metadata$key, "mzTab-version")
+  expect_identical(fb_out$sml$chemical_name, "Alpha")
+  expect_identical(fb_out$smf$SMF_ID, "10")
+  expect_identical(fb_out$sme$SME_ID, "100")
+})

@@ -17,7 +17,9 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
     const int k = Rf_nrows(weight_mat_sexp);
     const int m = Rf_ncols(weight_mat_sexp);
     if (k < 0 || m < 0 || m > INT_MAX - k) {
+        /* # nocov start: unreachable INT_MAX dimension overflow guard */
         Rf_error("weight_mat dimensions overflow");
+        /* # nocov end */
     }
     if (k == 0 || m == 0) {
         SEXP match_col = PROTECT(Rf_allocVector(INTSXP, k));
@@ -704,7 +706,9 @@ SEXP C_sparse_bipartite_max_weight(
         Rf_error("row_idx, col_idx, and weights must have equal length");
     }
     if (e_raw_len > (R_xlen_t) INT_MAX) {
+        /* # nocov start: unreachable >INT_MAX edge count guard */
         Rf_error("edge count exceeds INT_MAX");
+        /* # nocov end */
     }
     const int e_raw = (int) e_raw_len;
     if (k == 0 || m == 0 || e_raw == 0) {

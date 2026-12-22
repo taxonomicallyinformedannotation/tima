@@ -270,6 +270,19 @@ def test_process_smiles_additional_error_and_logging_branches(
     ):
         process_smiles_mod.process_smiles(str(f_in), str(tmp_path / "y.csv"))
 
+    # RDKit raises RuntimeError("ran out of lines") on empty/header-only files
+    class _RanOutIter:
+        def __iter__(self):
+            raise RuntimeError("ran out of lines")
+
+    monkeypatch.setattr(
+        process_smiles_mod, "SmilesMolSupplier", lambda *_a, **_kw: _RanOutIter()
+    )
+    ran_out_csv = tmp_path / "ran_out.csv"
+    assert process_smiles_mod.process_smiles(str(f_in), str(ran_out_csv)) == 0
+    with ran_out_csv.open("r", encoding="utf-8", newline="") as fh:
+        assert list(csv.reader(fh)) == [process_smiles_mod.OUTPUT_COLUMNS]
+
 
 def test_process_smiles_mutation_boundaries(
     process_smiles_mod, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog

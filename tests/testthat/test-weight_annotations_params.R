@@ -413,9 +413,12 @@ test_that("legacy weight_annotations() reads get_params at most once (0 times wh
   expect_identical(state$n_calls, 0L)
   expect_true(is_weight_annotations_params(resolved_all))
 
-  # Explicit NULL for spectral_fusion / use_zodiac falls back cleanly
+  # Explicit NULL for spectral_fusion / use_zodiac / sop_coverage_* falls back cleanly
   all_dots["spectral_fusion"] <- list(NULL)
   all_dots["use_zodiac"] <- list(NULL)
+  all_dots["sop_coverage_pseudocount"] <- list(NULL)
+  all_dots["sop_coverage_min_rank"] <- list(NULL)
+  all_dots["sop_coverage_residual"] <- list(NULL)
   expect_warning(
     resolved_fb <- .resolve_weight_annotations_call_params(
       params = NULL,
@@ -425,6 +428,15 @@ test_that("legacy weight_annotations() reads get_params at most once (0 times wh
   )
   expect_identical(resolved_fb$options$spectral_fusion, "mean")
   expect_identical(resolved_fb$options$use_zodiac, FALSE)
+  expect_identical(resolved_fb$options$sop_coverage_pseudocount, 0)
+  expect_identical(
+    resolved_fb$options$sop_coverage_min_rank,
+    DEFAULT_SOP_COVERAGE_MIN_RANK
+  )
+  expect_identical(
+    resolved_fb$options$sop_coverage_residual,
+    DEFAULT_SOP_COVERAGE_RESIDUAL
+  )
 })
 
 test_that("weight_annotations_params handles high_evidence_thresholds YAML extraction, override, and validation", {

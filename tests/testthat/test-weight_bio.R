@@ -1146,3 +1146,117 @@ test_that("weight_bio handles collapsed consortium ranks (1 < ln < n_members) an
   )
   expect_true(all(is.finite(res_amb$score_biological)))
 })
+
+test_that("weight_bio helpers handle subranks, empty tokens, NA weights, and uncached SOP tables", {
+  sop_plain <- data.frame(
+    organism_taxonomy_06family = c("Fam1", "Fam2"),
+    stringsAsFactors = FALSE
+  )
+  subranks <- list(
+    list(name = "subfamily", cand_col = "candidate_organism_06_2_subfamily"),
+    list(cand_col = "candidate_organism_07_2_subtribe")
+  )
+  rc_uncached <- .weight_bio_extract_rank_counts(sop_plain, subranks)
+  expect_identical(rc_uncached$family, c(Fam1 = 1L, Fam2 = 1L))
+
+  sop_sub_cached <- data.frame(
+    organism_taxonomy_06family = c("Fam1", "Fam2"),
+    organism_taxonomy_06_1subfamily = c("SubF1", "SubF1"),
+    stringsAsFactors = FALSE
+  )
+  attr(sop_sub_cached, "sop_taxonomy_counts") <- list(
+    class = integer(0L),
+    order = integer(0L),
+    family = c(Fam1 = 9L),
+    tribe = integer(0L),
+    genus = integer(0L),
+    species = integer(0L)
+  )
+  rc_sub <- .weight_bio_extract_rank_counts(
+    sop_sub_cached,
+    list(list(
+      name = "subfamily",
+      cand_col = "candidate_organism_06_1_subfamily"
+    ))
+  )
+  expect_identical(rc_sub$subfamily, c(SubF1 = 2L))
+  expect_identical(rc_sub$family, c(Fam1 = 9L))
+
+  expect_identical(.weight_bio_split_rank_tokens("   "), character(0L))
+  expect_identical(.weight_bio_token_count(NA_character_, c(A = 1L)), 0)
+  expect_identical(.weight_bio_token_count("A", integer(0L)), 0)
+  expect_identical(.weight_bio_token_count("ND | notClassified", c(A = 1L)), 0)
+  expect_identical(.weight_bio_token_count("MissingTaxon", c(A = 1L)), 0)
+  expect_identical(.weight_bio_token_count("A $ B", c(A = 2L, B = 3L)), 5)
+
+  expect_true(.weight_bio_detect_token("A $ B", "C|B"))
+  expect_false(.weight_bio_detect_token("A $ B", "C|D"))
+
+  expect_silent(.weight_bio_log_backoff_shift(
+    so = "OrgA",
+    eff_list = list(c(class = NA_real_)),
+    base_min_w = 0.4,
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.1
+  ))
+
+  df2_inactive <- tidytable::tidytable(
+    sample_organism_name = c("ND", "OrgA"),
+    candidate_organism_name = c("Cand1", "notClassified"),
+    candidate_organism_01_domain = c("Eukaryota", "Eukaryota"),
+    sample_organism_04_class = c(NA_character_, NA_character_),
+    sample_organism_05_order = c(NA_character_, NA_character_),
+    sample_organism_06_family = c(NA_character_, NA_character_),
+    sample_organism_07_tribe = c(NA_character_, NA_character_),
+    sample_organism_08_genus = c(NA_character_, NA_character_),
+    sample_organism_09_species = c(NA_character_, NA_character_),
+    candidate_organism_04_class = c(NA_character_, NA_character_),
+    candidate_organism_05_order = c(NA_character_, NA_character_),
+    candidate_organism_06_family = c(NA_character_, NA_character_),
+    candidate_organism_07_tribe = c(NA_character_, NA_character_),
+    candidate_organism_08_genus = c(NA_character_, NA_character_),
+    candidate_organism_09_species = c(NA_character_, NA_character_),
+    sample_organism_01_domain = c(NA_character_, NA_character_),
+    sample_organism_02_kingdom = c(NA_character_, NA_character_),
+    candidate_organism_02_kingdom = c(NA_character_, NA_character_),
+    sample_organism_03_phylum = c(NA_character_, NA_character_),
+    candidate_organism_03_phylum = c(NA_character_, NA_character_),
+    sample_organism_10_varietas = c(NA_character_, NA_character_),
+    candidate_organism_10_varietas = c(NA_character_, NA_character_)
+  )
+  res_inact <- .weight_bio_score_ranks_backoff(
+    df2 = df2_inactive,
+    rank_scores = list(
+      domain = 0.1,
+      kingdom = 0.2,
+      phylum = 0.3,
+      class = 0.4,
+      order = 0.5,
+      family = 0.6,
+      tribe = 0.7,
+      genus = 0.8,
+      species = 0.9,
+      variety = 1.0,
+      biota = 1.0
+    ),
+    active_subranks = list(),
+    rank_counts = list(),
+    pseudocount = 1000,
+    min_rank = "class",
+    residual = 0.1
+  )
+  expect_identical(nrow(res_inact), 0L)
+  expect_identical(res_inact$score_biological, numeric(0))
+
+  cov_log <- .log_weight_bio_sop_coverage(
+    annotation_table_taxed = data.frame(
+      sample_organism_09_species = "OrgA",
+      sample_organism_08_genus = "GenA",
+      stringsAsFactors = FALSE
+    ),
+    structure_organism_pairs_table = data.frame(x = 1L)
+  )
+  expect_identical(cov_log$species_sop_pairs, 0L)
+  expect_identical(cov_log$genus_sop_pairs, 0L)
+})

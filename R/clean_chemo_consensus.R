@@ -208,11 +208,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   fm_key <- as.double(fid_id - 1L) * length(anchor_rows) + m_anc
   idx_has_anc <- which(has_anchor_ik)
   fm_unique_idx <- idx_has_anc[!duplicated(fm_key[idx_has_anc])]
-  grp_n_fids <- if (length(fm_unique_idx) > 0L) {
-    tabulate(m_anc[fm_unique_idx], nbins = length(anchor_rows))
-  } else {
-    integer(length(anchor_rows))
-  }
+  grp_n_fids <- tabulate(m_anc[fm_unique_idx], nbins = length(anchor_rows))
   multi_feat_anc <- which(grp_n_fids >= 2L)
   active_fm <- if (length(multi_feat_anc) > 0L) {
     fm_key[fm_unique_idx[

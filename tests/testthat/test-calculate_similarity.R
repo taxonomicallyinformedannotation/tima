@@ -766,3 +766,33 @@ test_that("entropy method normalizes integer matrices and guards matched-peak er
   expect_equal(pw$candidate_score_similarity_forward, 1.0, tolerance = 1e-6)
   expect_equal(pw$candidate_score_similarity_reverse, 1.0, tolerance = 1e-6)
 })
+
+test_that("gnps method coerces integer spectra to double and matches double results", {
+  q_int <- matrix(c(100L, 200L, 50L, 100L), ncol = 2L)
+  t_int <- matrix(c(100L, 200L, 50L, 100L), ncol = 2L)
+  q_dbl <- matrix(as.double(q_int), ncol = 2L)
+  t_dbl <- matrix(as.double(t_int), ncol = 2L)
+  res_int <- calculate_similarity(
+    method = "gnps",
+    query_spectrum = q_int,
+    target_spectrum = t_int,
+    query_precursor = 300,
+    target_precursor = 300,
+    dalton = 0.01,
+    ppm = 10,
+    return_matched_peaks = TRUE
+  )
+  res_dbl <- calculate_similarity(
+    method = "gnps",
+    query_spectrum = q_dbl,
+    target_spectrum = t_dbl,
+    query_precursor = 300,
+    target_precursor = 300,
+    dalton = 0.01,
+    ppm = 10,
+    return_matched_peaks = TRUE
+  )
+  expect_identical(res_int, res_dbl)
+  expect_equal(res_int[1L], 1.0, tolerance = 1e-12)
+  expect_equal(res_int[2L], 2.0)
+})
