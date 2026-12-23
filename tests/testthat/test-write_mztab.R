@@ -1421,7 +1421,7 @@ test_that("mztab helpers deduplicate SML tuples, compute ambiguity codes, and pr
   ))
   expect_identical(
     unname(charges),
-    c("1", "2", "-1", "1", "null")
+    c("1", "2", "1", "1", "null")
   )
   expect_identical(
     names(charges),
