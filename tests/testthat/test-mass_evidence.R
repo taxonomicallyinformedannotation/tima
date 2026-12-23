@@ -743,3 +743,24 @@ test_that("build_evidence_supported_hypotheses enforces adaptive per-feature cap
     )
   }
 })
+
+test_that("hypotheses whose implied masses disagree are not evidence for each other", {
+  # Library masses 9 ppm apart; implied masses up to 27 ppm apart
+  clusters <- function(implied) {
+    .evidence_cluster_library_prefilter(
+      f_idx_vec = c(1L, 2L),
+      a_idx_vec = c(1L, 2L),
+      m_vec = implied,
+      s_id_vec = c(1L, 1L),
+      rt_vec = c(5, 5),
+      exact_masses_sorted = c(500, 500.0045),
+      tol_ppm_num = 10,
+      tolerance_dalton = 0.0025,
+      tolerance_rt = 0.02
+    )$cid
+  }
+  disagreeing <- clusters(c(500 * (1 - 9e-6), 500.0045 * (1 + 9e-6)))
+  expect_false(disagreeing[[1L]] == disagreeing[[2L]])
+  agreeing <- clusters(c(500.001, 500.002))
+  expect_identical(agreeing[[1L]], agreeing[[2L]])
+})
