@@ -447,18 +447,47 @@ load_edges_table <- function(edges, candidates_neighbors) {
     } else {
       rep(NA_real_, n_before)
     }
-    src_col <- edges_table$feature_source
-    u_src <- unique(src_col)
-    src_id <- fastmatch::fmatch(src_col, u_src)
-    ord <- order(src_id, -sim_num, na.last = TRUE, method = "radix")
-    s_ord <- src_id[ord]
-    counts <- tabulate(s_ord, nbins = length(u_src))
-    present <- which(counts > 0L)
-    c_pres <- counts[present]
-    starts <- cumsum(c(1L, c_pres[-length(c_pres)]))
-    keep_counts <- pmin(c_pres, as.integer(candidates_neighbors))
-    keep_idx <- ord[sequence(keep_counts, from = starts)]
-    edges_table <- edges_table[keep_idx, , drop = FALSE]
+    # An edge is written once but makes each feature a neighbor of the other:
+    # list it from both ends, with the spectrum attributes of the listing
+    # feature, then keep the top neighbors of every feature
+    looped <- edges_table$feature_source == edges_table$feature_target
+    mirrored <- edges_table[which(is.na(looped) | !looped), , drop = FALSE]
+    mirrored$feature_source <- mirrored$feature_target
+    mirrored$feature_target <- edges_table$feature_source[
+      which(is.na(looped) | !looped)
+    ]
+    own_row <- match(mirrored$feature_source, edges_table$feature_source)
+    for (col in intersect(
+      c("feature_spectrum_entropy", "feature_spectrum_peaks"),
+      names(edges_table)
+    )) {
+      mirrored[[col]] <- edges_table[[col]][own_row]
+    }
+    sim_num <- c(sim_num, sim_num[which(is.na(looped) | !looped)])
+    edges_table <- tidytable::bind_rows(edges_table, mirrored)
+    ord <- order(
+      edges_table$feature_source,
+      -sim_num,
+      na.last = TRUE,
+      method = "radix"
+    )
+    ord <- ord[
+      !duplicated(paste(
+        edges_table$feature_source[ord],
+        edges_table$feature_target[ord],
+        sep = "\r"
+      ))
+    ]
+    rank_in_source <- stats::ave(
+      seq_along(ord),
+      edges_table$feature_source[ord],
+      FUN = seq_along
+    )
+    edges_table <- edges_table[
+      ord[rank_in_source <= as.integer(candidates_neighbors)],
+      ,
+      drop = FALSE
+    ]
   }
 
   log_debug(

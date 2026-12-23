@@ -180,6 +180,11 @@ test_that("load_edges_table loads and filters to top N neighbors", {
   f1_rows <- result[result$feature_source == "F1", ]
   expect_equal(nrow(f1_rows), 2L)
   expect_true(all(as.numeric(f1_rows$candidate_score_similarity) >= 0.7))
+  # F4 is only ever written as a target and still lists F1 as its neighbor
+  expect_identical(
+    result$feature_target[result$feature_source == "F4"],
+    "F1"
+  )
 })
 
 # ── load_structure_organism_pairs ─────────────────────────────────────────────
