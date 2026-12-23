@@ -238,7 +238,9 @@ process_smiles <- function(
       table_processed_1$structure_smiles_no_stereo
     )
     attr(table_processed_1$structure_smiles_no_stereo, ".match.hash") <- NULL
-    hit_2d <- !is.na(m_2d)
+    # An isotope label is, like stereo, in the second InChIKey block: a
+    # labelled structure cannot take the key of its cached 2D entry
+    hit_2d <- !is.na(m_2d) & !grepl("\\[[0-9]", unmatched)
     if (any(hit_2d)) {
       extra_2d <- table_processed_1[m_2d[hit_2d], ]
       extra_2d[[smiles_colname]] <- unmatched[hit_2d]
