@@ -1205,3 +1205,24 @@ test_that(".process_smiles_write_cache writes valid paths and skips invalid ones
   # Directory as cache path: fwrite fails, error is swallowed
   expect_no_error(.process_smiles_write_cache(tbl, tmp_dir))
 })
+
+test_that("a labelled SMILES does not take the unlabelled key of a cached 2D entry", {
+  cached <- tidytable::tidytable(
+    structure_smiles_initial = "INIT",
+    structure_smiles = "[13CH3][C@H](N)C(=O)O",
+    structure_inchikey = "QNAYBMKLOCPYGJ-AAAAAAAAAA-N",
+    structure_smiles_no_stereo = "[13CH3]C(N)C(=O)O"
+  )
+  reused <- .process_smiles_reuse_cached(
+    table_smiles = tidytable::tidytable(
+      structure_smiles_initial = "[13CH3]C(N)C(=O)O"
+    ),
+    table_processed_1 = cached,
+    smiles_colname = "structure_smiles_initial"
+  )
+  expect_length(reused$extra_parts, 0L)
+  expect_identical(
+    reused$to_process$structure_smiles_initial,
+    "[13CH3]C(N)C(=O)O"
+  )
+})
