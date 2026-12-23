@@ -34,7 +34,7 @@ coverage).}
 
 \item{rt_unit}{\link{character} Unit of the retention time column in input
 ("auto", "minutes", or "seconds"; default from params, falling back
-to "auto").}
+to "auto"). "auto" aborts when the values fit both units.}
 }
 \value{
 character(1) Path to the prepared feature table (invisibly).
