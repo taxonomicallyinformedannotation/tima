@@ -879,3 +879,37 @@ test_that("an edge written once makes each feature a neighbor of the other", {
     rep("Alkaloids", 3L)
   )
 })
+
+test_that(".calculate_consistency_all_levels attributes neighbour taxa to the right source feature", {
+  na3 <- rep(NA_character_, 7L)
+  annotations <- tidytable::tidytable(
+    feature_id = c("A", "A", "B", "T1", "T2", "T3", "T4"),
+    candidate_structure_tax_cla_01kin = na3,
+    candidate_structure_tax_npc_01pat = na3,
+    candidate_structure_tax_cla_02sup = na3,
+    candidate_structure_tax_npc_02sup = na3,
+    candidate_structure_tax_cla_03cla = c("X", "Y", "Y", "X", "Y", "Y", "Z"),
+    candidate_structure_tax_npc_03cla = na3,
+    candidate_structure_tax_cla_04dirpar = na3,
+    score_weighted_bio = c(0.9, 0.6, 0.8, 0.1, 0.1, 0.1, 0.1)
+  )
+  edges <- tidytable::tidytable(
+    feature_source = c("A", "A", "A", "A", "B", "B"),
+    feature_target = c("T1", "T2", "T3", "T4", "T2", "T3")
+  )
+
+  out <- .calculate_consistency_all_levels(
+    edges_filtered = edges,
+    annotations_for_join = annotations,
+    minimal_consistency = 0.1
+  )
+  cla <- out[[5L]]
+  cla <- cla[order(cla$feature_source), ]
+
+  # A: X is on 1 of 4 neighbours (0.25 * 0.9 = 0.225), Y on 2 of 4
+  # (0.5 * 0.6 = 0.3), so Y wins. B: Y on 2 of 2 neighbours (1 * 0.8).
+  expect_identical(cla$feature_source, c("A", "B"))
+  expect_identical(cla$feature_pred_tax_cla_03cla_val, c("Y", "Y"))
+  expect_equal(cla$consistency_structure_cla_cla, c(0.5, 1))
+  expect_equal(cla$feature_pred_tax_cla_03cla_score, c(0.3, 0.8))
+})

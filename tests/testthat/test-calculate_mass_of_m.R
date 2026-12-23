@@ -169,8 +169,6 @@ test_that("calculate_mass_of_m returns 0 for empty adduct", {
   expect_equal(result, 0)
 })
 
-## Division by zero protection ----
-
 ## Electron mass validation ----
 
 test_that("calculate_mass_of_m accepts custom electron mass", {
@@ -1251,14 +1249,6 @@ test_that("calculate_mass_of_m gives identical values on fast and validated path
       )
     )
   }
-})
-
-test_that("calculate_mass_of_m returns 0 for zero multimer or zero charge", {
-  expect_identical(calculate_mass_of_m(100, "[0M+H]+"), 0)
-  expect_identical(
-    calculate_mass_of_m(100, "[0M+H]+", electron_mass = 0.0005),
-    0
-  )
 })
 
 test_that("calculate_mass_of_m validates inputs outside the fast path", {

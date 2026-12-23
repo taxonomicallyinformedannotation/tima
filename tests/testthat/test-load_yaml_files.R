@@ -50,11 +50,6 @@ setup_yaml_test_env <- function() {
 
 # Unit Tests ----
 
-test_that("load_yaml_files has documented parameter signature", {
-  expect_true(is.function(load_yaml_files))
-  expect_null(formals(load_yaml_files))
-})
-
 test_that("load_yaml_files parses yaml files from configured paths", {
   fixture <- setup_yaml_test_env()
   on.exit(unlink(fixture$dir, recursive = TRUE), add = TRUE)

@@ -217,10 +217,15 @@ test_that("compute_classyfire_taxonomy picks best weighted level", {
   )
   w <- list(w_cla_kin = 0.1, w_cla_sup = 0.7, w_cla_cla = 0.1, w_cla_par = 0.1)
   out <- compute_classyfire_taxonomy(df, w)
-  expect_true(nrow(out) >= 1)
-  expect_true(all(
-    c("label_classyfire_predicted", "score_classyfire") %in% names(out)
-  ))
+  out <- out[order(out$feature_id), ]
+  # F1 weighted: 0.06, 0.56, 0.07, 0.05; F2: unclassified, 0.63, 0.02, 0.03.
+  # The reported score is the unweighted score of the winning level.
+  expect_identical(out$feature_id, c("F1", "F2"))
+  expect_identical(
+    out$label_classyfire_predicted,
+    c("SuperclassA", "SuperclassB")
+  )
+  expect_equal(out$score_classyfire, c(0.8, 0.9))
 })
 
 test_that("compute_npclassifier_taxonomy picks best weighted level", {
@@ -235,10 +240,11 @@ test_that("compute_npclassifier_taxonomy picks best weighted level", {
   )
   w <- list(w_npc_pat = 0.6, w_npc_sup = 0.3, w_npc_cla = 0.1)
   out <- compute_npclassifier_taxonomy(df, w)
-  expect_true(nrow(out) >= 1)
-  expect_true(all(
-    c("label_npclassifier_predicted", "score_npclassifier") %in% names(out)
-  ))
+  out <- out[order(out$feature_id), ]
+  # F1 weighted: 0.48, 0.21, 0.04; F2: 0.01, unclassified, 0.09.
+  expect_identical(out$feature_id, c("F1", "F2"))
+  expect_identical(out$label_npclassifier_predicted, c("PathA", "ClassB"))
+  expect_equal(out$score_npclassifier, c(0.8, 0.9))
 })
 
 test_that("compute_candidate_M inverts the adduct m/z relation and rejects unparsable adducts", {

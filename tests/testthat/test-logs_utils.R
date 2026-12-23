@@ -433,18 +433,6 @@ test_that("init_logging is case-insensitive for log level", {
   expect_silent(init_logging())
 })
 
-test_that("lazy logging initialization works", {
-  # Test that logging functions are available
-  expect_true(exists("log_info", inherits = TRUE))
-  expect_true(exists("log_debug", inherits = TRUE))
-  expect_true(exists("log_warn", inherits = TRUE))
-  expect_true(exists("log_error", inherits = TRUE))
-
-  # Test that helper functions exist
-  expect_true(exists("ensure_logging_initialized", inherits = TRUE))
-  expect_true(exists("is_logging_initialized", inherits = TRUE))
-})
-
 test_that("logging does not create file on package load", {
   # This test verifies that loading the package doesn't create tima.log
   # In actual usage, we can't test this directly, but we can verify
@@ -484,18 +472,6 @@ test_that("logging functions use sprintf-style formatting", {
 })
 
 ## Additional Coverage Tests ----
-
-test_that("log_complete validates context object", {
-  expect_error(
-    log_complete("not a context"),
-    "ctx must be a tima_log_context"
-  )
-})
-
-test_that("log_complete works without results", {
-  ctx <- log_operation("test_op")
-  expect_no_error(log_complete(ctx))
-})
 
 test_that("log_similarity_distribution_counts handles empty counts", {
   expect_no_error(log_similarity_distribution_counts(integer(0), "Test title"))

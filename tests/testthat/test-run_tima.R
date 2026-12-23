@@ -54,15 +54,6 @@ test_that("execute_targets_pipeline handles errors gracefully", {
 
 # Integration Tests: Main Function ----
 
-test_that("run_tima function exists and has correct signature", {
-  expect_true(is.function(run_tima))
-
-  params <- names(formals(run_tima))
-  expect_true("target_pattern" %in% params)
-  expect_true("log_file" %in% params)
-  expect_true("clean_old_logs" %in% params)
-})
-
 test_that("run_tima has sensible defaults", {
   params <- formals(run_tima)
 
@@ -208,18 +199,6 @@ test_that("archive_log_file timestamp format is correct", {
     full.names = TRUE
   )
   expect_length(files, 1L)
-})
-
-# Regression Tests ----
-
-test_that("run_tima maintains backward compatibility", {
-  expect_true(is.function(run_tima))
-
-  # Check that default parameters exist
-  params <- formals(run_tima)
-  expect_true(!is.null(params$target_pattern))
-  expect_true(!is.null(params$log_file))
-  expect_true(!is.null(params$clean_old_logs))
 })
 
 # Log levels ----

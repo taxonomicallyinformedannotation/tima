@@ -67,7 +67,7 @@ test_that("identical spectra yield similarity = 1 with entropy", {
 
 # ---- threshold filters results -----------------------------------------------
 
-test_that("threshold > similarity produces empty-row tibble (no NULL error)", {
+test_that("a threshold above the similarity yields the all-NA placeholder row", {
   # sp_acetic vs sp_propane should have low similarity
   out <- call_ces(
     query_sp = list(sp_acetic),
@@ -77,9 +77,9 @@ test_that("threshold > similarity produces empty-row tibble (no NULL error)", {
     threshold = 0.999, # nearly impossible to pass
     approx = TRUE
   )
-  expect_s3_class(out, "data.frame")
-  # Should be the empty-result placeholder row or zero matching rows
-  expect_true(nrow(out) >= 0L)
+  expect_identical(nrow(out), 1L)
+  expect_true(is.na(out$feature_id))
+  expect_true(is.na(out$candidate_score_similarity))
 })
 
 test_that("non-GNPS methods skip GNPS forward/reverse pass below threshold", {
@@ -143,8 +143,10 @@ test_that("approx=FALSE excludes library spectra outside precursor window", {
     threshold = 0.0,
     approx = FALSE
   )
-  # With approx=FALSE the library entry is outside precursor window → no hits
-  expect_s3_class(out, "data.frame")
+  # The only library entry is outside the precursor window: placeholder row.
+  expect_identical(nrow(out), 1L)
+  expect_true(is.na(out$feature_id))
+  expect_true(is.na(out$candidate_score_similarity))
 })
 
 test_that("approx=FALSE includes library spectra within precursor window", {

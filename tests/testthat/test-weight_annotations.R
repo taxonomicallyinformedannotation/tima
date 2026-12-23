@@ -295,17 +295,11 @@ test_that("weight_annotations() runs successfully with minimal inputs", {
   expect_true(length(result) >= 1)
 })
 
-test_that("weight_annotations() processes MS1-only annotations", {
+test_that("weight_annotations() writes the result files it returns", {
   fixtures <- setup_weight_annotations_env()
   result <- call_weight_annotations(fixtures, include_scores = TRUE)
   expect_type(result, "character")
-})
-
-test_that("weight_annotations() handles different weight combinations", {
-  fixtures <- setup_weight_annotations_env()
-  # All weight on biological
-  result <- call_weight_annotations(fixtures, include_scores = TRUE)
-  expect_type(result, "character")
+  expect_true(all(file.exists(result)))
 })
 
 test_that("weight_annotations() covers xrefs_file, duplicate/NA taxa feature_id, and missing needed_structures", {
@@ -355,12 +349,6 @@ test_that("weight_annotations() covers xrefs_file, duplicate/NA taxa feature_id,
     pattern = "test_dup"
   )
   expect_type(res_dup, "character")
-})
-
-test_that("weight_annotations() handles boolean flags", {
-  fixtures <- setup_weight_annotations_env()
-  result <- call_weight_annotations(fixtures, include_scores = TRUE)
-  expect_type(result, "character")
 })
 
 test_that("weight_annotations() exports propagated tag columns", {

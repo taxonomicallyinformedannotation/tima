@@ -138,19 +138,6 @@ test_that("harmonize_names_sirius handles mixed patterns in vector", {
   expect_equal(result, c("name", "noprefix", "id", "value"))
 })
 
-## Return Value Tests ----
-
-test_that("harmonize_names_sirius always returns character", {
-  expect_type(harmonize_names_sirius("1_name"), "character")
-  expect_type(harmonize_names_sirius("name"), "character")
-  expect_type(harmonize_names_sirius(""), "character")
-})
-
-test_that("harmonize_names_sirius returns single value", {
-  expect_length(harmonize_names_sirius("1_name"), 1)
-  expect_length(harmonize_names_sirius("test"), 1)
-})
-
 ## Integration Tests ----
 
 test_that("harmonize_names_sirius works with real SIRIUS output", {

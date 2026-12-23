@@ -101,10 +101,9 @@ test_that(".resolve_consensus_neutral_mass falls back to mz/adduct only for NA e
     candidate_adduct = c("[M+H]+", "[M+H]+", "[M+H]+")
   )
   out <- .resolve_consensus_neutral_mass(df, TRUE, TRUE)
-  expected_m <- round(compute_candidate_M(201.007, "[M+H]+"), 4L)
-  expect_equal(expected_m, 200, tolerance = 1e-4)
-  # Row 1 keeps its exact mass even though mz/adduct would give ~200
-  expect_identical(out, c(150, expected_m, NA))
+  # Row 1 keeps its exact mass; row 2 gets 201.007 - 1.00727645 = 199.99972,
+  # rounded to four decimals.
+  expect_equal(out, c(150, 199.9997, NA), tolerance = 1e-9)
 
   # Without the fallback the NA exact mass stays NA
   expect_identical(
@@ -121,10 +120,8 @@ test_that(".resolve_consensus_neutral_mass uses mz/adduct when the exact mass co
     candidate_adduct = c("[M+H]+", "[M+Na]+")
   )
   out <- .resolve_consensus_neutral_mass(df, FALSE, TRUE)
-  expect_identical(
-    out,
-    round(compute_candidate_M(df$mz, df$candidate_adduct), 4L)
-  )
+  # 201.007 - 1.00727645 = 199.99972; 222.989 - 22.98922070 = 199.99978
+  expect_equal(out, c(199.9997, 199.9998), tolerance = 1e-9)
   expect_identical(
     .resolve_consensus_neutral_mass(df, FALSE, FALSE),
     c(NA_real_, NA_real_)

@@ -326,15 +326,6 @@ test_that("validate_adduct_translations works correctly", {
 
 ## Return Value Tests ----
 
-test_that("harmonize_adducts returns data frame", {
-  df <- data.frame(adduct = c("M+H"))
-  trans <- c("M+H" = "[M+H]+")
-
-  result <- harmonize_adducts(df, adducts_translations = trans)
-
-  expect_s3_class(result, "data.frame")
-})
-
 test_that("harmonize_adducts preserves data frame class", {
   # Regular data.frame
   df1 <- data.frame(adduct = c("M+H"))
