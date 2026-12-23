@@ -1055,3 +1055,11 @@ test_that("parse_adduct returns the failed result for missing input", {
   expect_identical(parse_adduct(), create_failed_parse_result())
   expect_identical(parse_adduct(NULL), create_failed_parse_result())
 })
+
+test_that("formic acid adducts written with FA and a proton loss add CH2O2", {
+  formate <- calculate_mz_from_mass(100, "[M+HCOO]-")
+  expect_equal(calculate_mz_from_mass(100, "[M+FA-H]-"), formate)
+  expect_equal(calculate_mz_from_mass(100, "[M-H+FA]-"), formate)
+  expect_equal(calculate_mz_from_mass(100, "[M+FA]-"), formate)
+  expect_equal(calculate_mz_from_mass(100, "[2M+FA-H]-") - 100, formate)
+})
