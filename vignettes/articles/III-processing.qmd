@@ -68,6 +68,9 @@ During `weight_annotations()`, candidate structures are scored in three steps:
    - SIRIUS CSI:FingerID log-scores (`<= 0`) are mapped to `(0, 1)` by the
      logistic transform `1 / (1 + exp(-(score + K) / scale))` with `K = 100` and
      `scale = 20`.
+   - When SIRIUS reports a COSMIC confidence for a feature, its best
+     CSI:FingerID hit takes that confidence as score and the other candidates
+     keep their transformed score relative to that hit.
    - When both a library MS^2^ similarity and a SIRIUS score are present,
      `spectral_fusion` defaults to `"mean"` (with `"corroborated"` and
      `"noisy_or"` also supported), and optional `use_zodiac` modulation is

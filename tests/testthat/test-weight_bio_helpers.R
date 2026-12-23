@@ -820,6 +820,7 @@ test_that(".weight_bio_combine_spectral adds a missing confidence column", {
 
 test_that(".weight_bio_combine_spectral prefers SIRIUS confidence over CSI", {
   tbl <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3"),
     candidate_score_sirius_csi = c(-100, -100, -100),
     candidate_score_sirius_confidence = c(0.9, NA, 0.2),
     candidate_score_sirius_zodiac = c(2, 0.5, NA),
@@ -855,6 +856,29 @@ test_that(".weight_bio_combine_spectral prefers SIRIUS confidence over CSI", {
   # row 1: ZODIAC 2 is clamped to 1, so 0.9; row 2: CSI 0.5 * ZODIAC 0.5;
   # row 3: NA ZODIAC leaves the confidence 0.2, mean with 0.6 is 0.4
   expect_equal(with_zodiac$candidate_score_pseudo_initial, c(0.9, 0.25, 0.4))
+})
+
+test_that(".weight_bio_combine_spectral keeps the CSI order below the confident top hit", {
+  csi <- transform_score_sirius_csi(c(-50, -100, -150))
+  expected <- c(0.3 * csi / csi[[1L]], NA, 0.6)
+  score <- function(confidence) {
+    .weight_bio_combine_spectral(
+      tidytable::tidytable(
+        feature_id = c("F1", "F1", "F1", "F1", "F2"),
+        candidate_score_sirius_csi = c(-50, -100, -150, NA, NA),
+        candidate_score_sirius_confidence = confidence,
+        candidate_score_similarity = NA_real_,
+        score_biological = NA_real_
+      ),
+      weight_biological = 1,
+      weight_spectral = 1,
+      spectral_fusion = "mean",
+      use_zodiac = FALSE
+    )$candidate_score_pseudo_initial
+  }
+  # Confidence written on the top hit only, or repeated on every candidate.
+  expect_equal(score(c(0.3, NA, NA, NA, 0.6)), expected)
+  expect_equal(score(c(0.3, 0.3, 0.3, NA, 0.6)), expected)
 })
 
 test_that(".weight_bio_combine_spectral handles all-NA and empty tables", {
