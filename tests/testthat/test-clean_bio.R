@@ -549,8 +549,10 @@ test_that("clean_bio breaks ties deterministically and deduplicates neighbor edg
   )
 
   ef <- .filter_edges_for_consistency(edges)
-  expect_equal(nrow(ef), 2L)
-  expect_setequal(ef$feature_target, c("F2", "F3"))
+  expect_setequal(
+    paste(ef$feature_source, ef$feature_target),
+    c("F1 F2", "F2 F1", "F1 F3", "F3 F1", "F2 F3", "F3 F2")
+  )
 
   res <- clean_bio(
     annot_table_wei_bio = annotations,
@@ -704,6 +706,7 @@ test_that(".filter_edges_for_consistency drops edges with non-positive similarit
     candidate_score_similarity = c(0.9, 0, -0.2, NA_real_)
   )
   ef <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
+  ef <- ef[ef$feature_source == "F1", ]
   expect_setequal(ef$feature_target, c("F2", "F5"))
   expect_identical(
     ef$candidate_score_similarity[ef$feature_target == "F2"],
@@ -782,8 +785,10 @@ test_that(".filter_edges_for_consistency and load_edges_table exclude intensity-
   )
 
   kept <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
-  expect_identical(nrow(kept), 1L)
-  expect_identical(kept$feature_target, "F2")
+  expect_identical(
+    paste(kept$feature_source, kept$feature_target),
+    c("F1 F2", "F2 F1")
+  )
 
   tf <- withr::local_tempfile(fileext = ".tsv")
   data.table::fwrite(edges, tf, sep = "\t")
@@ -812,4 +817,57 @@ test_that("clean_bio never leaks -Inf into prediction scores for NA bio scores",
   expect_false(any(is.infinite(f1$feature_pred_tax_cla_01kin_score)))
   expect_true(is.na(f1$feature_pred_tax_cla_01kin_score[[1L]]))
   expect_true(is.na(f1$feature_pred_tax_cla_01kin_val[[1L]]))
+})
+
+test_that("clean_bio treats an edge as a neighborhood of both its features", {
+  candidates <- function(feature_id, inchikey, superclass, score) {
+    tidytable::tidytable(
+      feature_id = feature_id,
+      candidate_structure_inchikey_connectivity_layer = inchikey,
+      candidate_structure_tax_cla_01kin = "Organic compounds",
+      candidate_structure_tax_npc_01pat = NA_character_,
+      candidate_structure_tax_cla_02sup = superclass,
+      candidate_structure_tax_npc_02sup = NA_character_,
+      candidate_structure_tax_cla_03cla = NA_character_,
+      candidate_structure_tax_npc_03cla = NA_character_,
+      candidate_structure_tax_cla_04dirpar = NA_character_,
+      score_weighted_bio = score
+    )
+  }
+  # A triangle, each edge written once
+  edges <- tidytable::tidytable(
+    feature_source = c("1", "1", "2"),
+    feature_target = c("2", "3", "3"),
+    feature_spectrum_entropy = 2,
+    candidate_score_similarity = 0.9
+  )
+  predicted <- function(annotations) {
+    res <- clean_bio(annotations, edges, minimal_consistency = 0.5)
+    res <- tidytable::distinct(res, feature_id, .keep_all = TRUE)
+    res$feature_pred_tax_cla_02sup_val[order(res$feature_id)]
+  }
+
+  expect_identical(
+    predicted(candidates(c("1", "2", "3"), c("A", "B", "C"), "Alkaloids", 1)),
+    rep("Alkaloids", 3L)
+  )
+  # An unclassified candidate is not a vote for a class named "notClassified"
+  expect_identical(
+    predicted(tidytable::bind_rows(
+      candidates(
+        c("1", "1"),
+        c("A", "B"),
+        c("notClassified", "Alkaloids"),
+        c(0.9, 0.8)
+      ),
+      candidates(
+        c("2", "2"),
+        c("C", "D"),
+        c("notClassified", "Alkaloids"),
+        0.5
+      ),
+      candidates(c("3", "3"), c("E", "F"), c("notClassified", "Alkaloids"), 0.5)
+    )),
+    rep("Alkaloids", 3L)
+  )
 })
