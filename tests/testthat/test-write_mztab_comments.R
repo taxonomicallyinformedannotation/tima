@@ -189,9 +189,9 @@ test_that(".mztab_charge_from_adduct handles [M+H]+ as +1", {
   expect_equal(result, "1")
 })
 
-test_that(".mztab_charge_from_adduct handles [M-H]- as -1", {
-  result <- unname(charge_from_adduct("[M-H]-"))
-  expect_equal(result, "-1")
+test_that(".mztab_charge_from_adduct writes negative ions as positive integers", {
+  result <- unname(charge_from_adduct(c("[M-H]-", "[M-2H]2-")))
+  expect_equal(result, c("1", "2"))
 })
 
 test_that(".mztab_charge_from_adduct handles [M+2H]2+ as +2", {
@@ -216,7 +216,7 @@ test_that(".mztab_charge_from_adduct handles empty string as 'null'", {
 
 test_that(".mztab_charge_from_adduct is vectorized", {
   result <- unname(charge_from_adduct(c("[M+H]+", "[M-H]-", "[M+2H]2+")))
-  expect_equal(result, c("1", "-1", "2"))
+  expect_equal(result, c("1", "1", "2"))
 })
 
 # .mztab_pick_best_uri ----

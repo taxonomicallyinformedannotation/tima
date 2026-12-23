@@ -219,9 +219,7 @@
       if (length(reg) < 3L) {
         return("null")
       }
-      mag <- if (nzchar(reg[[2L]])) as.integer(reg[[2L]]) else 1L
-      sign <- if (identical(reg[[3L]], "-")) -1L else 1L
-      as.character(sign * mag)
+      if (nzchar(reg[[2L]])) reg[[2L]] else "1"
     },
     FUN.VALUE = character(1L),
     USE.NAMES = FALSE
