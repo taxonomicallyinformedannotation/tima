@@ -13,6 +13,11 @@ match_pairs_to_adduct_diffs <- function(pairs, adduct_diffs) {
   pairs_t <- tidytable::as_tidytable(pairs)[,
     .(feature_id, feature_id_dest, delta_min, delta_max)
   ]
+  # A pair that could also be a 13C isotopologue is not adduct evidence
+  pairs_t <- pairs_t[
+    !(delta_min <= ISOTOPE_MASS_SHIFT_DALTONS &
+      delta_max >= ISOTOPE_MASS_SHIFT_DALTONS)
+  ]
   diffs_t <- tidytable::as_tidytable(adduct_diffs)[,
     .(Distance, Group1, Group2)
   ]

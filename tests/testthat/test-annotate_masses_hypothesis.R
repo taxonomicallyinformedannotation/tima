@@ -923,3 +923,22 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
     2L
   )
 })
+
+test_that("a pair that fits the 13C spacing is not matched to an adduct difference", {
+  proton_gap <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
+  adduct_diffs <- tidytable::tidytable(
+    Distance = proton_gap,
+    Group1 = "[M]+",
+    Group2 = "[M+H]+"
+  )
+  # Two m/z 600 ions 13C apart, and two m/z 300 ions one hydrogen apart,
+  # each with a 10 ppm window
+  pairs <- tidytable::tidytable(
+    feature_id = c("MONO", "RADICAL"),
+    feature_id_dest = c("ISO", "PROTONATED"),
+    delta_min = c(ISOTOPE_MASS_SHIFT_DALTONS - 0.006, proton_gap - 0.003),
+    delta_max = c(ISOTOPE_MASS_SHIFT_DALTONS + 0.006, proton_gap + 0.003)
+  )
+  matched <- match_pairs_to_adduct_diffs(pairs, adduct_diffs)
+  expect_identical(matched$feature_id, "RADICAL")
+})
