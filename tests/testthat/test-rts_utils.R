@@ -85,7 +85,10 @@ test_that("normalize_rt_to_minutes refuses to guess between 1 h in minutes and 4
 })
 
 test_that("normalize_rt_to_minutes detects units outside the ambiguous range", {
-  expect_equal(normalize_rt_to_minutes(rep(60, 20L), unit = "auto"), rep(60, 20L))
+  expect_equal(
+    normalize_rt_to_minutes(rep(60, 20L), unit = "auto"),
+    rep(60, 20L)
+  )
   expect_equal(
     normalize_rt_to_minutes(rep(240.5, 20L), unit = "auto"),
     rep(240.5, 20L) / 60
