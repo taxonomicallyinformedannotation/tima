@@ -665,7 +665,7 @@
     ) |>
       .with_help(c(
         "Unit of the retention time column in the raw features table.",
-        "Use `auto` to detect automatically, or set `minutes` or `seconds` explicitly for short runs."
+        "`auto` detects the unit and stops when the values fit both; set `minutes` or `seconds` then."
       )),
     shiny::checkboxInput(
       inputId = "summarize",
