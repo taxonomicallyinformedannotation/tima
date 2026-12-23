@@ -581,3 +581,13 @@ test_that(".mztab_sml_single_rows orders one SME row per feature", {
   expect_identical(out$reliability, c("3", "2"))
   expect_identical(out[["abundance_assay[1]"]], c("null", "null"))
 })
+
+test_that(".mztab_build_smf writes retention time in seconds from minutes", {
+  smf <- mztab_build_smf(data.frame(
+    feature_id = c("F1", "F2"),
+    feature_mz = c(200.5, 300.25),
+    feature_rt = c(1.5, 0.25)
+  ))
+  expect_identical(smf$retention_time_in_seconds, c("90", "15"))
+  expect_identical(smf$exp_mass_to_charge, c("200.5", "300.25"))
+})

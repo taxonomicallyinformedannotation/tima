@@ -15,7 +15,6 @@ create_fake_gnps_files <- function(
     "No GNPS job ID provided, creating fake GNPS outputs for tests"
   )
 
-  # Normalize metadata path
   if (is.list(path_metadata)) {
     path_metadata <- unlist(path_metadata)
   }
@@ -66,7 +65,6 @@ create_fake_gnps_files <- function(
     paste0(filename, "_edges_spectra.tsv")
   )
 
-  # Write files with error handling
   safe_write <- function(data, file) {
     tryCatch(
       export_output(x = data, file = file),
@@ -268,7 +266,6 @@ get_gnps_tables <- function(
 
   log_info("Downloading GNPS tables for job: %s", gnps_job_id)
 
-  # Construct URLs
   gnps_base_url <- "https://gnps.ucsd.edu/ProteoSAFe/DownloadResultFile?task="
   gnps_block_param <- "&block=main&file="
 
@@ -297,7 +294,6 @@ get_gnps_tables <- function(
     paste0(job_label, "_edges_spectra.tsv")
   )
 
-  # Download files
   download_gnps_file(
     paste0(
       gnps_base_url,
@@ -321,7 +317,6 @@ get_gnps_tables <- function(
     "spectra"
   )
 
-  # Download annotations
   ann_path <- switch(
     workflow,
     "fbmn" = "DB_result/",
@@ -333,7 +328,6 @@ get_gnps_tables <- function(
     "annotations"
   )
 
-  # Download components
   comp_path <- switch(
     workflow,
     "fbmn" = "clusterinfo_summary/",
@@ -345,7 +339,6 @@ get_gnps_tables <- function(
     "components"
   )
 
-  # Download edges
   download_gnps_file(
     paste0(
       gnps_base_url,

@@ -957,3 +957,48 @@ test_that("filter_high_evidence_only validates spectral_entropy_min and handles 
   )
   expect_identical(res_csim, c(TRUE, FALSE, TRUE))
 })
+
+test_that(".evaluate_sirius_or_spectral defaults the directional floor to twice the spectral minimum, capped at 1", {
+  evaluate <- function(fwd, spectral_min) {
+    n <- length(fwd)
+    .evaluate_sirius_or_spectral(
+      n = n,
+      score_ini = rep(0.1, n),
+      csim1 = NULL,
+      fwd_v = fwd,
+      rev_v = NULL,
+      sir_v = rep(0.1, n),
+      is_ms1_only = rep(FALSE, n),
+      confidence_sirius_min = 0.9,
+      similarity_spectral_min = spectral_min,
+      similarity_directional_min = NULL
+    )
+  }
+
+  # Floor 2 * 0.3 = 0.6
+  expect_identical(evaluate(c(0.59, 0.61, NA), 0.3), c(FALSE, TRUE, FALSE))
+  # Floor min(1, 2 * 0.7) = 1
+  expect_identical(evaluate(c(0.99, 1), 0.7), c(FALSE, TRUE))
+})
+
+test_that(".evaluate_sirius_or_spectral passes scores equal to the thresholds", {
+  evaluate <- function(score, sirius) {
+    .evaluate_sirius_or_spectral(
+      n = 1L,
+      score_ini = score,
+      csim1 = NULL,
+      fwd_v = NULL,
+      rev_v = NULL,
+      sir_v = sirius,
+      is_ms1_only = FALSE,
+      confidence_sirius_min = 0.8,
+      similarity_spectral_min = 0.5,
+      similarity_directional_min = 0.9
+    )
+  }
+
+  expect_true(evaluate(0.5, 0.1))
+  expect_false(evaluate(0.49, 0.1))
+  expect_true(evaluate(0.1, 0.8))
+  expect_false(evaluate(0.1, 0.79))
+})

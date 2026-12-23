@@ -413,12 +413,12 @@ sample_candidates_per_group <- function(
 
   ord_ak <- list(grp$fids[idx_anchor_kept], grp$rks[idx_anchor_kept])
   if ("score_weighted_chemo" %in% names(df)) {
-    ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
+    ord_ak[[length(ord_ak) + 1L]] <- -.parse_numeric_vector(
       df$score_weighted_chemo[idx_anchor_kept]
     )
   }
   if ("candidate_score_pseudo_initial" %in% names(df)) {
-    ord_ak[[length(ord_ak) + 1L]] <- -.as_numeric_dedup(
+    ord_ak[[length(ord_ak) + 1L]] <- -.parse_numeric_vector(
       df$candidate_score_pseudo_initial[idx_anchor_kept]
     )
   }
@@ -444,22 +444,22 @@ sample_candidates_per_group <- function(
   ord_list[[length(ord_list) + 1L]] <- grp$rks[idx_sample]
 
   if ("candidate_score_similarity" %in% names(df)) {
-    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+    ord_list[[length(ord_list) + 1L]] <- -.parse_numeric_vector(
       df$candidate_score_similarity[idx_sample]
     )
   }
   if ("candidate_score_sirius_csi" %in% names(df)) {
-    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+    ord_list[[length(ord_list) + 1L]] <- -.parse_numeric_vector(
       df$candidate_score_sirius_csi[idx_sample]
     )
   }
   if ("candidate_score_sirius_confidence" %in% names(df)) {
-    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+    ord_list[[length(ord_list) + 1L]] <- -.parse_numeric_vector(
       df$candidate_score_sirius_confidence[idx_sample]
     )
   }
   if ("candidate_structure_error_rt" %in% names(df)) {
-    rt_sub <- .as_numeric_dedup(df$candidate_structure_error_rt[idx_sample])
+    rt_sub <- .parse_numeric_vector(df$candidate_structure_error_rt[idx_sample])
     ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(rt_sub))
     ord_list[[length(ord_list) + 1L]] <- abs(rt_sub)
   }
@@ -468,17 +468,17 @@ sample_candidates_per_group <- function(
     ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(cc_sub) & cc_sub)
   }
   if ("score_weighted_chemo" %in% names(df)) {
-    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+    ord_list[[length(ord_list) + 1L]] <- -.parse_numeric_vector(
       df$score_weighted_chemo[idx_sample]
     )
   }
   if ("candidate_score_pseudo_initial" %in% names(df)) {
-    ord_list[[length(ord_list) + 1L]] <- -.as_numeric_dedup(
+    ord_list[[length(ord_list) + 1L]] <- -.parse_numeric_vector(
       df$candidate_score_pseudo_initial[idx_sample]
     )
   }
   if ("candidate_structure_error_mz" %in% names(df)) {
-    mz_sub <- .as_numeric_dedup(df$candidate_structure_error_mz[idx_sample])
+    mz_sub <- .parse_numeric_vector(df$candidate_structure_error_mz[idx_sample])
     ord_list[[length(ord_list) + 1L]] <- -as.integer(!is.na(mz_sub))
     ord_list[[length(ord_list) + 1L]] <- abs(mz_sub)
   }
@@ -769,7 +769,10 @@ coerce_score_columns <- function(annot_table_wei_chemo) {
   }
 
   as_list <- as.list(annot_table_wei_chemo)
-  as_list[needs_convert] <- lapply(as_list[needs_convert], .as_numeric_dedup)
+  as_list[needs_convert] <- lapply(
+    as_list[needs_convert],
+    .parse_numeric_vector
+  )
   tidytable::as_tidytable(as_list)
 }
 

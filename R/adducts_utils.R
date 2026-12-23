@@ -1,5 +1,3 @@
-# @include harmonize_adducts.R
-
 adducts_forbidden <- c(
   "[M-H2O+H2O-H]-",
   "[M-H3O4P+H3O4P-H]-",

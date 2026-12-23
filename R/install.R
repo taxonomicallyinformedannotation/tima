@@ -232,7 +232,6 @@ setup_virtualenv <- function(envname = "tima-env", python = NULL) {
         envname = envname,
         packages = c("rdkit", "chembl-structure-pipeline")
       )
-      ## Additional safety
       .py_install(
         packages = c("rdkit", "chembl-structure-pipeline")
       )
@@ -291,15 +290,12 @@ install_tima <- function(
 
   log_info("Starting installation of '%s'", package)
 
-  # System info
   system <- Sys.info()[["sysname"]]
   log_info("Operating system: %s", system)
 
-  # Python setup
   log_info("Setting up Python environment")
   python <- check_or_install_python()
 
-  # R Package installation
   log_info("Installing R package '%s'", package)
 
   tryCatch(
@@ -324,7 +320,6 @@ install_tima <- function(
     }
   )
 
-  # Verify installation
   if (!.require_namespace(package, quietly = TRUE)) {
     cli::cli_abort(
       "package {.val {package}} not found after installation",
@@ -332,11 +327,9 @@ install_tima <- function(
     )
   }
 
-  # Python virtualenv setup
   log_info("Configuring Python virtual environment")
   setup_virtualenv(envname = "tima-env", python = python)
 
-  # Post-installation setup
   log_info("Running post-installation setup")
 
   tryCatch(

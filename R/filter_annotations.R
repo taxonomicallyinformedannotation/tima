@@ -79,7 +79,6 @@ filter_annotations <- function(
       tolerance_rt = c("ms", "tolerances", "rt", "library")
     )
   )
-  # Start operation logging
   ctx <- log_operation(
     "filter_annotations",
     n_annotation_files = length(unlist(annotations)),
@@ -94,7 +93,6 @@ filter_annotations <- function(
     tolerance_rt = tolerance_rt
   )
 
-  # Normalize RT input
   if (length(rts) == 0) {
     rts <- NULL
   }
@@ -142,8 +140,7 @@ filter_annotations <- function(
   features_annotated_table_2 <- .filter_annotations_apply_rt(
     features_annotated_table_1 = features_annotated_table_1,
     rts = rts,
-    has_rt = has_rt,
-    tolerance_rt = tolerance_rt
+    has_rt = has_rt
   )
   rm(features_annotated_table_1)
 
@@ -257,8 +254,7 @@ filter_annotations <- function(
 .filter_annotations_apply_rt <- function(
   features_annotated_table_1,
   rts,
-  has_rt,
-  tolerance_rt
+  has_rt
 ) {
   if (!is.null(rts) && !has_rt) {
     log_warn(
@@ -297,7 +293,7 @@ filter_annotations <- function(
     }
 
     log_debug("Loaded %d retention time standards", nrow(rt_table))
-    out <- apply_rt_filter(features_annotated_table_1, rt_table, tolerance_rt)
+    out <- apply_rt_filter(features_annotated_table_1, rt_table)
   } else {
     log_debug("No RT library provided, skipping RT filtering")
     out <- features_annotated_table_1

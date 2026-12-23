@@ -146,7 +146,6 @@ get_params <- function(step) {
     NULL
   }
 
-  # Check for user-specified parameters
   user_param_path <- file.path(
     get_path(paths$params$user$path),
     paste0(step, ".yaml")
@@ -162,7 +161,6 @@ get_params <- function(step) {
     )
   }
 
-  # Load and merge YAML parameters
   params <- if (file.exists(user_param_path)) {
     parse_yaml_params(def = default_param_path, usr = user_param_path)
   } else {
@@ -184,7 +182,6 @@ get_params <- function(step) {
     return(params)
   }
 
-  # Parse CLI arguments with error handling
   cli_args <- tryCatch(
     docopt::docopt(
       doc = docopt_text,

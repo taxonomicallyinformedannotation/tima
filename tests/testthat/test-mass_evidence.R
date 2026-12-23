@@ -764,3 +764,31 @@ test_that("hypotheses whose implied masses disagree are not evidence for each ot
   agreeing <- clusters(c(500.001, 500.002))
   expect_identical(agreeing[[1L]], agreeing[[2L]])
 })
+
+test_that("build_evidence_edges links hypotheses within the wider of the ppm and dalton tolerances", {
+  # Implied masses 0.0015 Da apart at 200 Da: 7.5 ppm.
+  hyps <- tidytable::tidytable(
+    feature_id = c("A", "B"),
+    mz = c(201, 223),
+    adduct = c("[M+H]+", "[M+Na]+"),
+    evidence_cluster = "c1",
+    evidence_count = 2L,
+    implied_M = c(200, 200.0015)
+  )
+
+  expect_identical(nrow(build_evidence_edges(hyps, tolerance_ppm = 5)), 0L)
+  expect_identical(nrow(build_evidence_edges(hyps, tolerance_ppm = 10)), 1L)
+  expect_identical(
+    as.data.frame(build_evidence_edges(
+      hyps,
+      tolerance_ppm = 5,
+      tolerance_dalton = 0.002
+    )),
+    data.frame(
+      feature_id = "A",
+      adduct = "[M+H]+",
+      feature_id_dest = "B",
+      adduct_dest = "[M+Na]+"
+    )
+  )
+})

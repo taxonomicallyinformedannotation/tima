@@ -4,7 +4,7 @@
 \alias{.mztab_build_sml}
 \title{Build SML (Small Molecule Summary) table.}
 \usage{
-.mztab_build_sml(results, smf_table, sme_table, xrefs_index = NULL)
+.mztab_build_sml(results, smf_table, sme_table)
 }
 \description{
 SML rows are emitted per feature and retain multi-candidate ambiguity using

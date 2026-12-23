@@ -83,7 +83,7 @@ NULL
 }
 
 #' @keywords internal
-.mztab_validate_metadata_semantics <- function(metadata_df, strict) {
+.mztab_validate_metadata_semantics <- function(metadata_df) {
   metadata_df <- .mztab_table_or_empty(metadata_df)
   version <- .mztab_get_metadata_value(metadata_df, "mzTab-version")
   parsed <- .mztab_parse_version(version)
@@ -469,8 +469,7 @@ validate_mztab_tables <- function(mztab_tables, strict = FALSE) {
   }
 
   .mztab_validate_metadata_semantics(
-    metadata_df = metadata,
-    strict = strict
+    metadata_df = metadata
   )
   .mztab_validate_cv_registry(
     metadata_df = metadata,

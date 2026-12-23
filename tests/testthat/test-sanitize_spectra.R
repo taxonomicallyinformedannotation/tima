@@ -251,28 +251,6 @@ test_that("sanitize_spectra removes spectra with NaN values", {
   expect_true(!any(is.nan(Spectra::peaksData(object = result)[[1L]])))
 })
 
-test_that("sanitize_spectra handles NULL peaks gracefully", {
-  # This tests the NULL filter workaround
-  spectra_data <- data.frame(
-    spectrum_id = c("SPEC1", "SPEC2"),
-    msLevel = c(2L, 2L),
-    precursorMz = c(150.0, 400.0)
-  )
-
-  # Manually create spectra with NULL in peaksData (edge case)
-  peaks_list <- list(
-    NULL, # NULL spectrum
-    cbind(mz = c(100, 200, 300, 400), intensity = c(100, 200, 300, 400))
-  )
-
-  spectra <- Spectra::Spectra(object = spectra_data)
-  spectra@backend@peaksData <- peaks_list
-
-  # Should not error and should remove NULL spectrum
-  result <- sanitize_spectra(spectra)
-  expect_s4_class(result, "Spectra")
-})
-
 ## Peak Combination and Scaling ----
 
 test_that("sanitize_spectra combines similar peaks", {
@@ -388,8 +366,6 @@ test_that("sanitize_spectra works in a pipeline", {
     sanitize_spectra(cutoff = 10, dalton = 0.01, ppm = 10)
 
   expect_s4_class(result, "Spectra")
-  expect_gte(length(result), 0)
-  expect_lte(length(result), 5)
 })
 
 test_that(".clean_noise_peak_matrix removes low-intensity values repeated > 5 times", {

@@ -55,8 +55,7 @@ Updates TIMA workflow parameters for quick setup with a
 simplified
 interface. This function modifies the prepare_params YAML configuration file
 by copying provided input files to the appropriate directories and updating
-parameter values. Implements SOLID principles with clear separation of
-concerns.
+parameter values.
 }
 \details{
 This function:

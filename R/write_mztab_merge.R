@@ -217,9 +217,8 @@
 
   map_sme <- .mztab_merge_sme_rows(sme_base, sme_new, smf_id_map)
   sme_all <- map_sme$sme
-  sme_id_map <- map_sme$id_map
 
-  map_sml <- .mztab_merge_sml_rows(sml_base, sml_new, smf_id_map, sme_id_map)
+  map_sml <- .mztab_merge_sml_rows(sml_base, sml_new, smf_id_map)
   sml_all <- map_sml$sml
 
   list(
@@ -516,7 +515,7 @@
 
 #' Merge SML rows and enrich empty base rows or union existing duplicates
 #' @keywords internal
-.mztab_merge_sml_rows <- function(sml_base, sml_new, smf_id_map, sme_id_map) {
+.mztab_merge_sml_rows <- function(sml_base, sml_new, smf_id_map) {
   sml_df <- as.data.frame(
     sml_base,
     stringsAsFactors = FALSE,

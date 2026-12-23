@@ -111,7 +111,6 @@ prepare_annotations_spectra <- function(
       )
     )
   )
-  # Validate input files
   if (!is.character(input) || length(input) == 0L) {
     cli::cli_abort(
       "input must be a non-empty character vector",
@@ -120,7 +119,6 @@ prepare_annotations_spectra <- function(
     )
   }
 
-  # File existence check
   missing_files <- input[!file.exists(input)]
   if (length(missing_files) > 0L) {
     cli::cli_abort(

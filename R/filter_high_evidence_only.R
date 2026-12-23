@@ -650,7 +650,7 @@ filter_high_evidence_only <- function(
       return(NULL)
     }
     x <- df_src[[col_name]]
-    if (is.numeric(x)) x else .as_numeric_dedup(x)
+    if (is.numeric(x)) x else .parse_numeric_vector(x)
   }
 
   n <- nrow(df_src)

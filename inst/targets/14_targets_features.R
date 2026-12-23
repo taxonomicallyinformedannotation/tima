@@ -1,5 +1,3 @@
-# Features targets section.
-
 targets_section_features <- function() {
   list(
     tar_target(

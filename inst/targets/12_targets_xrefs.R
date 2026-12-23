@@ -1,5 +1,3 @@
-# Cross-reference targets section.
-
 targets_section_xrefs <- function() {
   list(tar_target(
     name = lib_xrefs,

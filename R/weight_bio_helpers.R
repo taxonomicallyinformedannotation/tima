@@ -1164,9 +1164,9 @@
   }
 
   sirius_tmp <- transform_score_sirius_csi(
-    .as_numeric_dedup(annot_table_wei_bio$candidate_score_sirius_csi)
+    .parse_numeric_vector(annot_table_wei_bio$candidate_score_sirius_csi)
   )
-  conf_num <- .as_numeric_dedup(
+  conf_num <- .parse_numeric_vector(
     annot_table_wei_bio$candidate_score_sirius_confidence
   )
   if (!all(is.na(conf_num))) {
@@ -1189,13 +1189,15 @@
     isTRUE(use_zodiac) &&
       "candidate_score_sirius_zodiac" %in% names(annot_table_wei_bio)
   ) {
-    zodiac_num <- .as_numeric_dedup(
+    zodiac_num <- .parse_numeric_vector(
       annot_table_wei_bio$candidate_score_sirius_zodiac
     )
     ok_z <- is.finite(zodiac_num)
     sirius_tmp[ok_z] <- sirius_tmp[ok_z] * pmin(pmax(zodiac_num[ok_z], 0), 1)
   }
-  sim_num <- .as_numeric_dedup(annot_table_wei_bio$candidate_score_similarity)
+  sim_num <- .parse_numeric_vector(
+    annot_table_wei_bio$candidate_score_similarity
+  )
 
   pseudo_init <- corroborate_spectral_scores(
     s_sim = sim_num,

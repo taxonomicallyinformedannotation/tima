@@ -8,14 +8,12 @@
 #' @include validations_utils.R
 #' @include logs_utils.R
 #' @include validations_params.R
-#' @keywords internal
 #' @noRd
 .add_xrefs_to_df <- function(df, xrefs) {
   if (nrow(df) == 0L) {
     return(df)
   }
 
-  # Find the inchikey column
   inchikey_col <- "candidate_structure_inchikey_connectivity_layer"
 
   if (!inchikey_col %in% names(df)) {

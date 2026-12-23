@@ -1563,3 +1563,17 @@ test_that("enforce_cluster_entity_consensus skips singleton groups and requires 
   expect_false(any(out$cluster_consensus_applied))
   expect_false(any(out$cluster_consensus_promoted_from_anchor))
 })
+
+test_that("sample_candidates_per_group keeps a tie group exactly at the cap", {
+  df <- tidytable::tidytable(
+    feature_id = rep("F1", 3L),
+    candidate_adduct = rep("[M+H]+", 3L),
+    rank_final = rep(1L, 3L),
+    score_weighted_chemo = c(0.9, 0.9, 0.9),
+    candidate_score_pseudo_initial = c(0.5, 0.5, 0.5),
+    candidate_structure_inchikey_connectivity_layer = paste0("IK", 1:3)
+  )
+  result <- sample_candidates_per_group(df, max_per_score = 3L, seed = 1L)
+  expect_equal(nrow(result$df), 3L)
+  expect_equal(result$n_sampled_features, 0L)
+})

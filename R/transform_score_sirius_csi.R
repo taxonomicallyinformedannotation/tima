@@ -45,26 +45,6 @@
 #'
 #' @return Numeric transformed score in the range (0, 1), or NA if input is
 #'     NA/NULL/absent
-#'
-#' @examples
-#' \dontrun{
-#' # Transform a single score
-#' transform_score_sirius_csi(csi_score = -100)
-#'
-#' # Transform with custom parameters
-#' transform_score_sirius_csi(csi_score = -100, K = 100, scale = 20)
-#'
-#' # Transformation
-#' scores <- c(-300, -100, -10, -1, 0)
-#' transform_score_sirius_csi(csi_score = scores)
-#'
-#' # Handle NA values
-#' scores_with_na <- c(-100, NA, -10, -300)
-#' transform_score_sirius_csi(csi_score = scores_with_na)
-#'
-#' # Handle missing/absent score
-#' transform_score_sirius_csi()
-#' }
 transform_score_sirius_csi <- function(
   csi_score = NULL,
   K = 100,

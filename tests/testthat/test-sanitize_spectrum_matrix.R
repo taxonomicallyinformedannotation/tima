@@ -208,3 +208,20 @@ test_that("integer-storage spectra fail is_spectrum_sanitized and become double 
   expect_type(out0, "double")
   expect_true(is_spectrum_sanitized(out0))
 })
+
+test_that("sanitize_spectrum_matrix merges to the intensity-weighted m/z and keeps later peaks", {
+  sp <- cbind(mz = c(100, 100.005, 200, 300), intensity = c(1, 3, 2, 5))
+  out <- sanitize_spectrum_matrix(sp, tolerance = 0.01, ppm = 0)
+  # (100 * 1 + 100.005 * 3) / 4 = 100.00375
+  expect_equal(unname(out[, "mz"]), c(100.00375, 200, 300))
+  expect_equal(unname(out[, "intensity"]), c(4, 2, 5))
+})
+
+test_that("sanitize_spectrum_matrix scales the ppm merge tolerance with m/z", {
+  sp <- cbind(mz = c(500, 500.008, 1000, 1000.03), intensity = c(1, 1, 2, 2))
+  out <- sanitize_spectrum_matrix(sp, tolerance = 0, ppm = 20)
+  # 20 ppm is 0.01 at m/z 500 (0.008 apart: merged) and 0.02 at m/z 1000
+  # (0.03 apart: kept).
+  expect_equal(unname(out[, "mz"]), c(500.004, 1000, 1000.03))
+  expect_equal(unname(out[, "intensity"]), c(2, 2, 2))
+})

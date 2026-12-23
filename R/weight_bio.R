@@ -111,8 +111,8 @@ corroborate_spectral_scores <- function(
 #' @param use_zodiac [logical] If `TRUE` and `candidate_score_sirius_zodiac`
 #'     is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.
 #' @param sop_coverage_pseudocount [numeric] Empirical-Bayes pseudo-count `m` for
-#'     SOP-coverage taxonomic backoff (default `0`, disabling backoff; YAML
-#'     defaults set `DEFAULT_SOP_COVERAGE_PSEUDOCOUNT`, currently `1000`). When
+#'     SOP-coverage taxonomic backoff (default `0`, disabling backoff; the
+#'     YAML default is `1000`). When
 #'     `m > 0`, for each sample organism lineage
 #'     \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
 #'     `[sop_coverage_min_rank, "species"]`, each rank-step penalty is scaled

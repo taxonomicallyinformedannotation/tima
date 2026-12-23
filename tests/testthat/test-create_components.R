@@ -518,14 +518,7 @@ test_that("create_components writes the same partition on repeated runs", {
   )
 })
 
-test_that("create_components helpers cover large character dedup, dual peak cols, multi-community pruning, and max_edges", {
-  # 1. .as_numeric_dedup with > 1000 character elements
-  big_chr <- rep(c("0.25", "0.75"), 600L)
-  expect_equal(
-    .as_numeric_dedup(big_chr),
-    rep(c(0.25, 0.75), 600L)
-  )
-
+test_that("create_components helpers cover dual peak cols, multi-community pruning, and max_edges", {
   # 2. .resolve_edge_weights with source_feature_spectrum_peaks and target_feature_spectrum_peaks
   edges_pk <- tidytable::tidytable(
     feature_source = c("A", "B"),

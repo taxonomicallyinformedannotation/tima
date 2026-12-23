@@ -193,7 +193,7 @@ summarize_results <- function(
   rm(df_processed)
 
   if (nrow(results) > 1L && "feature_id" %in% names(results)) {
-    fid_num <- .as_numeric_dedup(results$feature_id)
+    fid_num <- .parse_numeric_vector(results$feature_id)
     ord_res <- order(fid_num, na.last = TRUE, method = "radix")
     if (is.unsorted(ord_res)) {
       results <- results[ord_res, , drop = FALSE]
@@ -437,12 +437,12 @@ summarize_results <- function(
 
   rank_num <- .parse_integer_vector(df_joined$rank_final)
   score_final_num <- if ("score_weighted_chemo" %in% names(df_joined)) {
-    -.as_numeric_dedup(df_joined$score_weighted_chemo)
+    -.parse_numeric_vector(df_joined$score_weighted_chemo)
   } else {
     rep_len(0, nrow(df_joined))
   }
   initial_num <- if ("score_initial" %in% names(df_joined)) {
-    -.as_numeric_dedup(df_joined$score_initial)
+    -.parse_numeric_vector(df_joined$score_initial)
   } else {
     rep_len(0, nrow(df_joined))
   }

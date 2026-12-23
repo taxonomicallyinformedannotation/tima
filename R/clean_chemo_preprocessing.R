@@ -1,5 +1,4 @@
 #' Validate data frame with feature_id column
-#' @keywords internal
 #' @noRd
 .validate_features_dataframe <- function(tbl) {
   if (!is.data.frame(tbl)) {
@@ -222,7 +221,7 @@ filter_ms1_annotations <- function(
   qual_spec <- if (
     "candidate_score_similarity" %in% names(annot_table_wei_chemo)
   ) {
-    sim_num <- .as_numeric_dedup(
+    sim_num <- .parse_numeric_vector(
       annot_table_wei_chemo$candidate_score_similarity
     )
     qs <- !is.na(sim_num) & sim_num >= DEFAULT_HE_SCORE_SPECTRAL_MIN
@@ -230,7 +229,7 @@ filter_ms1_annotations <- function(
       "candidate_count_similarity_peaks_matched" %in%
         names(annot_table_wei_chemo)
     ) {
-      pks_num <- .as_numeric_dedup(
+      pks_num <- .parse_numeric_vector(
         annot_table_wei_chemo$candidate_count_similarity_peaks_matched
       )
       qs <- qs & (is.na(pks_num) | pks_num >= DEFAULT_HE_SCORE_MIN_PEAKS)
@@ -242,7 +241,7 @@ filter_ms1_annotations <- function(
   qual_sir <- if (
     "candidate_score_sirius_confidence" %in% names(annot_table_wei_chemo)
   ) {
-    sir_num <- .as_numeric_dedup(
+    sir_num <- .parse_numeric_vector(
       annot_table_wei_chemo$candidate_score_sirius_confidence
     )
     !is.na(sir_num) & sir_num >= DEFAULT_HE_SCORE_SIRIUS_MIN
@@ -278,7 +277,6 @@ filter_ms1_annotations <- function(
 }
 
 rank_and_deduplicate <- function(df) {
-  # === Ranking Pipeline ===
   # This function assigns rank_initial and rank_final based on different evidence.
   #
   # rank_initial: Based on spectral score only (candidate_score_pseudo_initial)
@@ -322,7 +320,7 @@ rank_and_deduplicate <- function(df) {
       score_cols,
       function(col) {
         if (col %in% df_names) {
-          .as_numeric_dedup(df[[col]])
+          .parse_numeric_vector(df[[col]])
         } else {
           rep(NA_real_, n_df)
         }
@@ -494,10 +492,12 @@ compute_classyfire_taxonomy <- function(df_pred_tax, weights) {
   v_cla <- df_pred_tax$feature_pred_tax_cla_03cla_val
   v_par <- df_pred_tax$feature_pred_tax_cla_04dirpar_val
 
-  s_kin <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_cla_01kin_score)
-  s_sup <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_cla_02sup_score)
-  s_cla <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_cla_03cla_score)
-  s_par <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_cla_04dirpar_score)
+  s_kin <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_cla_01kin_score)
+  s_sup <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_cla_02sup_score)
+  s_cla <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_cla_03cla_score)
+  s_par <- .parse_numeric_vector(
+    df_pred_tax$feature_pred_tax_cla_04dirpar_score
+  )
 
   ws_kin <- s_kin * w_cla_kin
   ws_kin[is.na(v_kin) | v_kin == "notClassified"] <- NA_real_
@@ -567,9 +567,9 @@ compute_npclassifier_taxonomy <- function(df_pred_tax, weights) {
   v_sup <- df_pred_tax$feature_pred_tax_npc_02sup_val
   v_cla <- df_pred_tax$feature_pred_tax_npc_03cla_val
 
-  s_pat <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_npc_01pat_score)
-  s_sup <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_npc_02sup_score)
-  s_cla <- .as_numeric_dedup(df_pred_tax$feature_pred_tax_npc_03cla_score)
+  s_pat <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_npc_01pat_score)
+  s_sup <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_npc_02sup_score)
+  s_cla <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_npc_03cla_score)
 
   ws_pat <- s_pat * w_npc_pat
   ws_pat[is.na(v_pat) | v_pat == "notClassified"] <- NA_real_
@@ -622,7 +622,7 @@ compute_candidate_M <- function(mz, adduct_string) {
   if (n == 0L) {
     return(numeric(0))
   }
-  mz_num <- .as_numeric_dedup(mz)
+  mz_num <- .parse_numeric_vector(mz)
   out <- rep(NA_real_, n)
 
   usable_idx <- which(
@@ -705,7 +705,6 @@ compute_candidate_M <- function(mz, adduct_string) {
 }
 
 #' Reorder rows of a tidytable column-by-column to avoid full-table copies
-#' @keywords internal
 #' @noRd
 .reorder_tidytable_in_place <- function(df, ord) {
   out <- tidytable::as_tidytable(as.list(df))
@@ -716,7 +715,6 @@ compute_candidate_M <- function(mz, adduct_string) {
 }
 
 #' Check whether selected key columns have duplicate rows without CHARSXP paste
-#' @keywords internal
 #' @noRd
 .has_duplicate_key_rows <- function(tbl, cols) {
   if (nrow(tbl) <= 1L || length(cols) == 0L) {

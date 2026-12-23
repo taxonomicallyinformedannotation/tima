@@ -4,15 +4,12 @@
 \alias{apply_rt_filter}
 \title{Apply RT Filtering}
 \usage{
-apply_rt_filter(features_annotated_table, rt_table, tolerance_rt)
+apply_rt_filter(features_annotated_table, rt_table)
 }
 \arguments{
 \item{features_annotated_table}{Data frame with features and annotations}
 
 \item{rt_table}{Data frame with RT standards}
-
-\item{tolerance_rt}{Numeric RT tolerance in minutes (used only for
-deduplication of multiple RT matches for the same compound)}
 }
 \value{
 Data frame with \code{candidate_structure_error_rt} column added

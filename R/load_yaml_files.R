@@ -31,22 +31,19 @@ load_yaml_files <- function() {
 #' @keywords internal
 load_yaml_files_from_paths <- function(
   paths,
-  path_resolver = get_path,
-  list_files_fn = list.files,
-  read_yaml_fn = yaml::read_yaml
+  path_resolver = get_path
 ) {
   # Resolve paths using get_path() to handle inst/ prefix properly
   default_path <- path_resolver(paths$params$default$path)
   user_path <- path_resolver(paths$params$user$path)
 
-  # Get file lists once for efficiency
-  default_files <- list_files_fn(
+  default_files <- list.files(
     path = default_path,
     pattern = "\\.yaml$",
     full.names = TRUE
   )
 
-  user_files <- list_files_fn(
+  user_files <- list.files(
     path = user_path,
     pattern = "\\.yaml$",
     full.names = TRUE
@@ -78,10 +75,9 @@ load_yaml_files_from_paths <- function(
       vectorize_all = FALSE
     )
 
-  # Load all YAML files with error handling
   yamls_parsed <- tryCatch(
     {
-      lapply(yaml_files, read_yaml_fn)
+      lapply(yaml_files, yaml::read_yaml)
     },
     error = function(e) {
       cli::cli_abort(

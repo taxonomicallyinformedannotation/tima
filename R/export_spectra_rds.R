@@ -47,7 +47,6 @@ export_spectra_rds <- function(file, spectra) {
 
   create_dir(export = file)
 
-  # Save spectra as RDS
   saveRDS(valid_spectra, file = file)
 
   invisible(NULL)

@@ -24,7 +24,6 @@
 #'   - n_samples: Number of sample pairs used
 #'   - source: "intensity_covariance" (for consistency with other edge types)
 #'
-#' @keywords internal
 #' @noRd
 compute_intensity_covariance_edges <- function(
   features_table,
@@ -468,7 +467,6 @@ compute_intensity_covariance_edges <- function(
 }
 
 #' Empty covariance edges table with the output column types
-#' @keywords internal
 #' @noRd
 .empty_covariance_edges <- function() {
   tidytable::tidytable(

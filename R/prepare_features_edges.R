@@ -68,7 +68,6 @@ prepare_features_edges <- function(
   )
   .prepare_features_edges_check_input(input)
 
-  # Validate output and column names
   .assert_single_char(output, "output")
 
   ctx <- log_operation("prepare_features_edges", n_edge_types = length(input))
@@ -136,7 +135,6 @@ prepare_features_edges <- function(
 
   log_complete(ctx, n_edges = nrow(edges_table_treated))
 
-  # Explicit memory cleanup
   rm(edges_ms1, edges_ms2, features_entropy)
 
   export_params(
@@ -177,19 +175,15 @@ prepare_features_edges <- function(
   all_files <- unlist(input)
   missing_files <- all_files[!file.exists(all_files)]
   if (length(missing_files) > 0L) {
-    msg <- format_error(
+    tima_abort(
       problem = "Edge file(s) not found",
       expected = "All edge files to exist",
       received = paste0(length(missing_files), " missing file(s)"),
       fix = paste0(
         "Check these files:\n",
         paste0("  - ", missing_files, collapse = "\n")
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_validation_error", "tima_error")
     )
   }
   invisible(NULL)

@@ -316,7 +316,6 @@ run_tima <- function(
   # Setup logger with specified threshold before first log call
   setup_logger(filename = log_file, threshold = log_threshold)
 
-  # Start operation logging
   ctx <- log_operation(
     "run_tima",
     target_pattern = target_pattern,
@@ -416,7 +415,6 @@ tima_full <- function(
   clean_old_logs = TRUE,
   log_level = "info"
 ) {
-  # Issue deprecation warning
   .Deprecated(
     new = "run_tima",
     package = "tima",

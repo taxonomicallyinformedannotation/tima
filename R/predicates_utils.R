@@ -9,7 +9,6 @@ NULL
 #' Check if value is a single character string
 #'
 #' @description Validates that a value is a character vector of length 1.
-#'     Common validation pattern extracted to eliminate duplication.
 #'
 #' @param x Value to check
 #'
@@ -33,7 +32,7 @@ is_single_string <- function(x) {
 #' Check if all elements in a list are single character strings
 #'
 #' @description Check for lists of parameters that should all be
-#'     single character strings. More efficient than repeated individual checks.
+#'     single character strings.
 #'
 #' @param x_list [list] Named list of values to check
 #'

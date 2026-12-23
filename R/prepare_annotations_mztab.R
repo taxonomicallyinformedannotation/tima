@@ -301,7 +301,7 @@ prepare_annotations_mztab <- function(
     "best_id_evidence_value",
     "best_id_score"
   )
-  spectral_raw <- .mztab_pick_col(src, spectral_sources)
+  spectral_raw <- .pick_first_col(src, spectral_sources)
   candidate_score_similarity <- .parse_numeric_vector(spectral_raw)
   candidate_score_similarity[!is.finite(candidate_score_similarity)] <-
     NA_real_
@@ -325,7 +325,7 @@ prepare_annotations_mztab <- function(
 #' @return Annotation table with the TIMA candidate columns.
 #' @noRd
 .prepare_annotations_mztab_candidates <- function(src, mapped) {
-  lib_col <- .mztab_pick_col(
+  lib_col <- .pick_first_col(
     src,
     c("identification_method", "candidate_library")
   )
@@ -345,27 +345,27 @@ prepare_annotations_mztab <- function(
   tidytable::tidytable(
     feature_id = mapped,
     candidate_library = cand_lib,
-    candidate_structure_name = .mztab_pick_col(
+    candidate_structure_name = .pick_first_col(
       src,
       c("chemical_name", "description")
     ),
-    candidate_structure_smiles_no_stereo = .mztab_pick_col(
+    candidate_structure_smiles_no_stereo = .pick_first_col(
       src,
       c("smiles", "SMILES")
     ),
-    candidate_structure_inchi = .mztab_pick_col(src, c("inchi", "InChI")),
+    candidate_structure_inchi = .pick_first_col(src, c("inchi", "InChI")),
     candidate_structure_inchikey_connectivity_layer = .mztab_inchikey_connectivity(
-      .mztab_pick_col(src, c("database_identifier", "database_id"))
+      .pick_first_col(src, c("database_identifier", "database_id"))
     ),
-    candidate_structure_molecular_formula = .mztab_pick_col(
+    candidate_structure_molecular_formula = .pick_first_col(
       src,
       c("chemical_formula", "formula")
     ),
     # Neutral mass only: an ion m/z is not an exact mass.
     candidate_structure_exact_mass = .parse_numeric_vector(
-      .mztab_pick_col(src, "theoretical_neutral_mass")
+      .pick_first_col(src, "theoretical_neutral_mass")
     ),
-    candidate_adduct = .mztab_pick_col(
+    candidate_adduct = .pick_first_col(
       src,
       c("adduct_ion", "adduct_ions", "adduct")
     ),
@@ -373,7 +373,7 @@ prepare_annotations_mztab <- function(
     candidate_structure_error_mz = rep.int(NA_real_, n_r),
     candidate_structure_error_rt = rep.int(NA_real_, n_r),
     candidate_count_similarity_peaks_matched = rep.int(NA_integer_, n_r),
-    rank_final = .mztab_pick_col(src, c("rank")),
+    rank_final = .pick_first_col(src, c("rank")),
     candidate_structure_tax_npc_01pat = na_chr,
     candidate_structure_tax_npc_02sup = na_chr,
     candidate_structure_tax_npc_03cla = na_chr,
@@ -397,9 +397,4 @@ prepare_annotations_mztab <- function(
 #' @keywords internal
 .mztab_inchikey_connectivity <- function(x) {
   .extract_inchikey_parts(sub("^IK:", "", x))$connectivity
-}
-
-#' @keywords internal
-.mztab_pick_col <- function(df, candidates) {
-  .pick_first_col(df = df, candidates = candidates)
 }

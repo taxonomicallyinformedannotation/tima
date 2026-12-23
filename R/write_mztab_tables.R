@@ -1,5 +1,3 @@
-# Internal helpers
-
 #' Expand summarized (pipe-separated) results to one row per candidate
 #' @include coerce_utils.R
 #' @include write_mztab_format_utils.R
@@ -742,8 +740,7 @@
 .mztab_build_sml <- function(
   results,
   smf_table,
-  sme_table,
-  xrefs_index = NULL
+  sme_table
 ) {
   if (nrow(sme_table) == 0L) {
     return(.mztab_sml_skeleton(

@@ -1,5 +1,3 @@
-# Architecture targets section.
-
 targets_section_architecture <- function() {
   list(
     tar_target(

@@ -199,7 +199,9 @@ load_annotation_tables <- function(annotations, ms1_only) {
     nms_ann <- names(annotation_table)
     keep_mask <- rep(TRUE, n_before)
     if ("candidate_score_similarity" %in% nms_ann) {
-      sim_num <- .as_numeric_dedup(annotation_table$candidate_score_similarity)
+      sim_num <- .parse_numeric_vector(
+        annotation_table$candidate_score_similarity
+      )
       keep_mask <- keep_mask & (is.na(sim_num) | sim_num <= 0)
     }
     if ("candidate_score_sirius_csi" %in% nms_ann) {
@@ -207,7 +209,7 @@ load_annotation_tables <- function(annotations, ms1_only) {
         is.na(annotation_table$candidate_score_sirius_csi)
     }
     if ("candidate_score_sirius_confidence" %in% nms_ann) {
-      conf_num <- .as_numeric_dedup(
+      conf_num <- .parse_numeric_vector(
         annotation_table$candidate_score_sirius_confidence
       )
       keep_mask <- keep_mask & (is.na(conf_num) | conf_num == 0)
@@ -443,7 +445,7 @@ load_edges_table <- function(edges, candidates_neighbors) {
   if (n_before > 0L && "feature_source" %in% names(edges_table)) {
     # Columns are read as character; rank on the numeric value, not the text
     sim_num <- if ("candidate_score_similarity" %in% names(edges_table)) {
-      .as_numeric_dedup(edges_table$candidate_score_similarity)
+      .parse_numeric_vector(edges_table$candidate_score_similarity)
     } else {
       rep(NA_real_, n_before)
     }

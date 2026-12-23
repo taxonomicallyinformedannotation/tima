@@ -30,10 +30,8 @@
 #' @name adduct_universe
 NULL
 
-# ---------------------------------------------------------------------------
 # Element / ion lookup tables (monoisotopic, neutral atoms / radicals)
 # Sources: MetaboCoreUtils element masses / CODATA 2022 (electron mass).
-# ---------------------------------------------------------------------------
 
 #' Monoisotopic neutral mass (Da) for the atomic / radical building blocks
 #' used to compose charge carriers.
@@ -87,10 +85,8 @@ CARRIER_INTRINSIC_CHARGE <- c(
   I = -1L
 )
 
-# ---------------------------------------------------------------------------
 # Formula and carrier parsing (regex used ONLY on atomic-formula tokens, never
 # on adduct strings).
-# ---------------------------------------------------------------------------
 
 #' Parse a chemical formula like "H2O" or "C2H3N" into a named integer vector
 #' of element counts. Returns NULL if the formula cannot be parsed.
@@ -203,10 +199,6 @@ carrier_token_mass <- function(parsed_carrier) {
   }
   sum(cnts * sym_masses)
 }
-
-# ---------------------------------------------------------------------------
-# Canonical string serialisation
-# ---------------------------------------------------------------------------
 
 #' Format a cluster or loss component vector (always positive counts).
 #' `sign_char` is "+" for clusters, "-" for losses.

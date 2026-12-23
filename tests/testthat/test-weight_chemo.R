@@ -723,3 +723,27 @@ test_that(".weight_chemo_add_level_scores adds level and max columns", {
   expect_identical(res$score_chemical_7, rep(NA_real_, 3L))
   expect_identical(res$score_chemical, c(0.5, 0, 0))
 })
+
+test_that("weight_chemo applies each weight to its own evidence component", {
+  annot_table <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "ABCDEFGHIJKLMN",
+    candidate_structure_tax_cla_03cla = "Flavonols",
+    feature_pred_tax_cla_03cla_val = "Flavonols",
+    feature_pred_tax_cla_03cla_score = "0.9",
+    candidate_score_pseudo_initial = 0.8,
+    score_biological = 0.4
+  )
+
+  res <- call_weight_chemo(
+    annot_table,
+    weight_spectral = 0.5,
+    weight_biological = 0.3,
+    weight_chemical = 0.2,
+    score_chemical_cla_class = 0.6
+  )
+
+  expect_equal(res$score_chemical, 0.6)
+  # 0.2 * 0.6 (chemical) + 0.3 * 0.4 (biological) + 0.5 * 0.8 (spectral)
+  expect_equal(res$score_weighted_chemo, 0.64)
+})

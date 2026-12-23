@@ -44,7 +44,6 @@ get_example_files <- function(
 ) {
   valid_examples <- c(
     "features",
-    # "hmdb_is",
     "metadata",
     "sirius",
     "spectra",
@@ -120,12 +119,10 @@ download_example_files_impl <- function(
   download_sirius,
   enter_cache
 ) {
-  # Navigate to cache if requested
   if (in_cache) {
     enter_cache()
   }
 
-  # Download each requested example file
   if ("features" %in% example) {
     log_debug("Downloading features example")
     download_file(
@@ -189,7 +186,6 @@ get_example_sirius <- function(
 
   log_debug("Downloading SIRIUS example files (v5 and v6)")
 
-  # Download SIRIUS v5 example
   get_file(url = url$v5, export = export$v5)
 
   # Download SIRIUS v6 example (with path adjustment)

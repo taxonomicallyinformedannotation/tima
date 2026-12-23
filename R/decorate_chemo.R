@@ -29,21 +29,6 @@
 #' @return The input annotation table (unchanged), for pipeline compatibility
 #'
 #' @noRd
-#'
-#' @examples
-#' \dontrun{
-#' # Internal use only - called by weight_annotations() for logging
-#' weighted_chemo |>
-#'   decorate_chemo(
-#'     score_chemical_cla_kingdom = 0.1,
-#'     score_chemical_cla_superclass = 0.2,
-#'     score_chemical_cla_class = 0.3,
-#'     score_chemical_cla_parent = 0.4,
-#'     score_chemical_npc_pathway = 0.1,
-#'     score_chemical_npc_superclass = 0.2,
-#'     score_chemical_npc_class = 0.3
-#'   )
-#' }
 decorate_chemo <- function(
   annot_table_wei_chemo,
   score_chemical_cla_kingdom,

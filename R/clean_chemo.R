@@ -91,25 +91,6 @@
 #' @seealso \code{\link{weight_chemo}},
 #'     \code{\link{filter_high_evidence_only}},
 #'     \code{\link{summarize_results}}
-#'
-#' @examples
-#' \dontrun{
-#' results <- clean_chemo(
-#'   annot_table_wei_chemo = annotations,
-#'   features_table = features,
-#'   components_table = components,
-#'   structure_organism_pairs_table = sop_table,
-#'   candidates_final = 10,
-#'   best_percentile = 0.9,
-#'   minimal_ms1_bio = 0.5,
-#'   minimal_ms1_chemo = 0.5,
-#'   minimal_ms1_condition = "OR",
-#'   compounds_names = TRUE,
-#'   high_evidence = FALSE,
-#'   remove_ties = FALSE,
-#'   summarize = FALSE
-#' )
-#' }
 clean_chemo <- function(
   annot_table_wei_chemo,
   components_table,

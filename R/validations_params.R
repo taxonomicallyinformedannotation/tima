@@ -37,7 +37,6 @@ validate_file_existence <- function(file_list, allow_null = FALSE) {
     )
   }
 
-  # Validate each file and collect results
   nms <- names(file_list) %||% as.character(seq_along(file_list))
   validation_results <- Map(
     function(x, idx) {
@@ -61,7 +60,6 @@ validate_file_existence <- function(file_list, allow_null = FALSE) {
     "msg"
   )
 
-  # Report errors
   errors <- c()
   if (length(invalid_files) > 0L) {
     errors <- c(
@@ -163,7 +161,6 @@ validate_tolerances <- function(
     validate_tolerance_ppm(
       tolerance_ppm = tolerance_ppm,
       param_name = "tolerance_ppm",
-      context = context,
       max_ppm = max_ppm
     )
   }
@@ -205,15 +202,12 @@ validate_adduct_list <- function(
   list_name = "adducts_list"
 ) {
   if (!is.list(adducts_list)) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0(list_name, " has wrong type"),
       expected = "list",
       received = class(adducts_list)[1L],
       context = "Adduct lists must be organized by MS mode (pos/neg)",
-      fix = "Ensure the adduct configuration is a list with 'pos' and 'neg' entries"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Ensure the adduct configuration is a list with 'pos' and 'neg' entries",
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -228,7 +222,7 @@ validate_adduct_list <- function(
     carriers <- adducts_list$charge_carriers
     charges <- adducts_list$charges
     if (!is.list(carriers) || is.null(carriers[[ms_mode]])) {
-      msg <- format_error(
+      tima_abort(
         problem = paste0(
           "Missing '",
           ms_mode,
@@ -248,15 +242,12 @@ validate_adduct_list <- function(
           "' mode under ",
           list_name,
           "$charge_carriers"
-        )
-      )
-      tima_abort_message(
-        msg,
+        ),
         class = c("tima_validation_error", "tima_error")
       )
     }
     if (!is.list(charges) || is.null(charges[[ms_mode]])) {
-      msg <- format_error(
+      tima_abort(
         problem = paste0(
           "Missing '",
           ms_mode,
@@ -276,10 +267,7 @@ validate_adduct_list <- function(
           "' mode under ",
           list_name,
           "$charges"
-        )
-      )
-      tima_abort_message(
-        msg,
+        ),
         class = c("tima_validation_error", "tima_error")
       )
     }
@@ -299,7 +287,7 @@ validate_adduct_list <- function(
 
   if (is.null(adducts_list[[ms_mode]])) {
     available_modes <- names(adducts_list)
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Missing '", ms_mode, "' mode in ", list_name),
       expected = paste0("List entry for '", ms_mode, "' mode"),
       received = paste0(
@@ -323,10 +311,7 @@ validate_adduct_list <- function(
         "$",
         ms_mode,
         " <- c('[M+H]+', '[M+Na]+', ...)"
-      )
-    )
-    tima_abort_message(
-      msg,
+      ),
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -423,7 +408,6 @@ validate_weights <- function(weights, param_name = "weights") {
     )
   }
 
-  # Check for NA values
   if (anyNA(weights)) {
     tima_abort(
       problem = paste0(param_name, " cannot contain NA values"),
@@ -431,7 +415,6 @@ validate_weights <- function(weights, param_name = "weights") {
     )
   }
 
-  # Check for negative weights
   if (any(weights < 0, na.rm = TRUE)) {
     negative_idx <- which(weights < 0)
     negative_names <- if (!is.null(names(weights))) {
@@ -519,7 +502,6 @@ validate_character <- function(
   }
 
   if (!is.null(allowed_values) && !value %in% allowed_values) {
-    # Use the validate_choice for this case
     validate_choice(
       value = value,
       valid_values = allowed_values,

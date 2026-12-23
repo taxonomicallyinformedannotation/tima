@@ -227,8 +227,6 @@ write_mztab <- function(
     )
   )
 
-  # Write file
-
   metadata_table <- .write_mztab_metadata(
     p = p,
     output = output,
@@ -499,7 +497,7 @@ write_mztab <- function(
     xrefs_index,
     ms_run_id_format = id_format
   )
-  sml_table <- .mztab_build_sml(results, smf_table, sme_table, xrefs_index)
+  sml_table <- .mztab_build_sml(results, smf_table, sme_table)
 
   if (!is.null(base)) {
     merged <- .mztab_merge_tables(

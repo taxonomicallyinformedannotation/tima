@@ -50,13 +50,7 @@ extract_directory_path <- function(path) {
   has_extension <- grepl("\\.[^.]+$", basename_part) && !endsWith(path, "/")
 
   if (has_extension) {
-    dir_part <- dirname(path)
-    # Normalize "." to current directory
-    if (dir_part == ".") {
-      "."
-    } else {
-      dir_part
-    }
+    dirname(path)
   } else {
     path
   }
@@ -153,10 +147,6 @@ pkg_system_file <- function(..., package = "tima") {
   system.file(..., package = package)
 }
 
-.move_file_exists <- function(path) {
-  file.exists(path)
-}
-
 .move_file_rename <- function(from, to) {
   file.rename(from, to)
 }
@@ -165,14 +155,10 @@ pkg_system_file <- function(..., package = "tima") {
   file.copy(from = from, to = to, overwrite = overwrite)
 }
 
-.move_file_unlink <- function(path) {
-  unlink(path)
-}
-
 #' Move file safely across filesystems
 #' @noRd
 move_file_safely <- function(from, to) {
-  if (!.move_file_exists(from)) {
+  if (!file.exists(from)) {
     return(FALSE)
   }
 
@@ -184,10 +170,10 @@ move_file_safely <- function(from, to) {
   }
 
   copied <- .move_file_copy(from = from, to = to, overwrite = TRUE)
-  if (!isTRUE(copied) || !.move_file_exists(to)) {
+  if (!isTRUE(copied) || !file.exists(to)) {
     return(FALSE)
   }
 
-  .move_file_unlink(from)
+  unlink(from)
   TRUE
 }

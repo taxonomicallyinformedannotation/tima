@@ -1,5 +1,3 @@
-# Weighting targets section.
-
 targets_section_weighting <- function() {
   tar_target(
     name = ann_wei,

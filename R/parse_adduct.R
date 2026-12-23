@@ -465,7 +465,6 @@ extract_charge_info <- function(charge_count_match, charge_sign_match) {
 #' Process adduct modifications and calculate total mass change
 #' @keywords internal
 process_modifications <- function(modifications_raw) {
-  # Handle case with no modifications
   if (is.na(modifications_raw) || modifications_raw == "") {
     return(list(
       valid = TRUE,
@@ -477,7 +476,6 @@ process_modifications <- function(modifications_raw) {
   # Clean up modifications string (remove comments in parentheses)
   modifications_clean <- remove_comments(modifications_raw)
 
-  # Parse modifications into components
   mod_components <- parse_modification_components(modifications_clean)
   if (!mod_components$valid) {
     return(list(
@@ -660,7 +658,6 @@ calculate_modification_masses <- function(elements, signs, multiplicities) {
 }
 
 #' Check if an alternative adduct string is parseable
-#' @keywords internal
 #' @noRd
 .is_parseable_adduct <- function(
   alt_adduct,

@@ -41,7 +41,6 @@ safe_fread <- function(
     param_name = "file"
   )
 
-  # Try to read the file
   df <- tryCatch(
     {
       .reader(file = file, ...)

@@ -109,8 +109,7 @@ solve_consistent_adduct_assignments <- function(
   features_table,
   tolerance_ppm,
   tolerance_dalton,
-  adduct_lookup = NULL,
-  baseline_adduct = NULL
+  adduct_lookup = NULL
 ) {
   empty_result <- function(edges_tbl) {
     list(
@@ -443,8 +442,7 @@ collect_node_adduct_hypotheses <- function(
     features_table = features_table,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_lookup = adduct_lookup,
-    baseline_adduct = baseline_adducts[[1L]]
+    adduct_lookup = adduct_lookup
   )
   consistent_edges <- consistency_result$consistent_edges
   feature_m_map <- consistency_result$feature_m_map

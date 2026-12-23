@@ -750,7 +750,6 @@ enrich_taxonomy_from_cache <- function(
     character(0L)
   }
 
-  # Read cache data
   cache_data <- tryCatch(
     .read_taxonomy_cache_file(
       cache_path = cache_path,
@@ -796,7 +795,6 @@ enrich_taxonomy_from_cache <- function(
     return(taxonomy_table)
   }
 
-  # Normalize chemontid values
   old_chemontid <- if ("structure_tax_cla_chemontid" %in% names(cache_data)) {
     cache_data[["structure_tax_cla_chemontid"]]
   } else {
@@ -812,7 +810,6 @@ enrich_taxonomy_from_cache <- function(
     !identical(old_chemontid, cache_data[["structure_tax_cla_chemontid"]])
   rm(old_chemontid)
 
-  # Determine expected columns
   expected_cols <- if (!is.null(taxonomy_table) && ncol(taxonomy_table) > 0) {
     names(taxonomy_table)
   } else {
@@ -866,7 +863,6 @@ enrich_taxonomy_from_cache <- function(
     return(taxonomy_table)
   }
 
-  # Combine enriched taxonomy
   enriched <- tidytable::bind_rows(taxonomy_table, cache_supplement) |>
     .fast_distinct_with_key_guard(key_col)
 

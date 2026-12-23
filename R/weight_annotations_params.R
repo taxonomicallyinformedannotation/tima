@@ -59,8 +59,8 @@
 #'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags),
 #'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`),
 #'   `sop_coverage_pseudocount` (numeric `>= 0`; `0` disables Empirical-Bayes
-#'   SOP-coverage taxonomic backoff; YAML templates default to
-#'   `DEFAULT_SOP_COVERAGE_PSEUDOCOUNT`), `sop_coverage_min_rank` (one of
+#'   SOP-coverage taxonomic backoff; YAML templates default to `1000`),
+#'   `sop_coverage_min_rank` (one of
 #'   `"class"`, `"order"`, `"family"`, `"tribe"`, `"genus"`), and
 #'   `sop_coverage_residual` (numeric in `(0, 1]`).
 #' @param defaults Optional base defaults: `NULL` (load once via
@@ -237,8 +237,6 @@ print.tima_weight_params <- function(x, ...) {
   ))
   invisible(x)
 }
-
-# Internal schema constants ----
 
 .WEIGHT_PARAM_SECTIONS <- c(
   "files",
@@ -429,8 +427,6 @@ print.tima_weight_params <- function(x, ...) {
     "sop_coverage_residual"
   )
 )
-
-# Internal conversion, merging, and validation helpers ----
 
 .weight_params_empty_template <- function() {
   list(

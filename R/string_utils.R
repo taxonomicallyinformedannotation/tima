@@ -1,7 +1,6 @@
 #' String helpers
 #'
 #' @name string_utils
-#' @keywords internal
 #' @noRd
 NULL
 

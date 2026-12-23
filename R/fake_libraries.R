@@ -21,23 +21,20 @@
   export,
   fake_export,
   content,
-  label,
-  zip_cmd = .fake_zip_cmd,
-  zip_fallback = .fake_zip_fallback,
-  archive_exists = .fake_archive_exists
+  label
 ) {
   writeLines(content, fake_export)
   on.exit(unlink(fake_export), add = TRUE)
 
-  zip_result <- zip_cmd(export = export, fake_export = fake_export)
+  zip_result <- .fake_zip_cmd(export = export, fake_export = fake_export)
 
   if (zip_result != 0) {
     log_warn("Failed to create zip file, trying alternative method")
-    zip_fallback(export = export, fake_export = fake_export)
+    .fake_zip_fallback(export = export, fake_export = fake_export)
   }
 
   # Move to final location (handles cross-device moves in Docker)
-  if (archive_exists(export)) {
+  if (.fake_archive_exists(export)) {
     moved <- move_file_safely(basename(export), export)
     if (!isTRUE(moved)) {
       cli::cli_abort(
@@ -204,7 +201,6 @@ fake_lotus <- function(export) {
     manual_validation = logical(0)
   )
 
-  # Write to file
   create_dir(export = export)
   tidytable::fwrite(x = fake_data, file = export)
 

@@ -313,7 +313,7 @@
     return(annotation_table_merged)
   }
 
-  csi_num <- .as_numeric_dedup(sirius_sub[["candidate_score_sirius_csi"]])
+  csi_num <- .parse_numeric_vector(sirius_sub[["candidate_score_sirius_csi"]])
   rel_ord2 <- order(-csi_num, na.last = TRUE, method = "radix")
   f2 <- sirius_sub[["feature_id"]][rel_ord2]
   ik2 <- sirius_sub[["candidate_structure_inchikey_connectivity_layer"]][
@@ -528,7 +528,7 @@ rearrange_annotations <- function(
   # annotation_table so we do not need to retain the full input table in memory.
   sirius_info <- .rearrange_extract_sirius_sub(annotation_table, t1_cols, model)
   sim_num <- if ("candidate_score_similarity" %in% ann_names) {
-    .as_numeric_dedup(annotation_table$candidate_score_similarity)
+    .parse_numeric_vector(annotation_table$candidate_score_similarity)
   } else {
     rep(NA_real_, nrow(annotation_table))
   }

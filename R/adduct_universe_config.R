@@ -122,10 +122,6 @@ adduct_to_string <- function(
   paste0("[", body, "]", z_prefix, z_sign)
 }
 
-# ---------------------------------------------------------------------------
-# Universe generation
-# ---------------------------------------------------------------------------
-
 #' Build all integer compositions of `target` into exactly `k` parts (each
 #' at least 0), used to enumerate carrier multisets with replacement.
 #' @keywords internal
@@ -300,11 +296,7 @@ generate_adduct_hypotheses <- function(
     clusters = lapply(rows, function(r) r$clusters[[1L]]),
     losses = lapply(rows, function(r) r$losses[[1L]])
   )
-  # Filter forbidden canonical strings (kept for backward-compatibility with
-  # adducts_utils.R).
-  if (exists("adducts_forbidden", inherits = TRUE)) {
-    out <- out[!fastmatch::`%fin%`(out$adduct, adducts_forbidden), ]
-  }
+  out <- out[!fastmatch::`%fin%`(out$adduct, adducts_forbidden), ]
   # Deduplicate on canonical string (safety; should be unique already).
   out <- tidytable::distinct(out, adduct, .keep_all = TRUE)
   out

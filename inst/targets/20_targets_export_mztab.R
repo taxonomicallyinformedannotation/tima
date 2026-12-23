@@ -1,5 +1,3 @@
-# mzTab Export targets section.
-
 targets_section_export_mztab <- function() {
   tar_target(
     name = exp_mzt,

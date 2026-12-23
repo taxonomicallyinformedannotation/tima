@@ -20,40 +20,28 @@ NULL
 #'     params$annotate_masses$ms_mode")
 #'
 #' @return Invisible TRUE if valid, stops with error otherwise
-#' @keywords internal
 #' @noRd
-#'
-#' @examples
-#' \dontrun{
-#' validate_choice("positive", c("pos", "neg"), "ms_mode")
-#' # Error shows: Did you mean 'pos'?
-#' }
 validate_choice <- function(
   value,
   valid_values,
   param_name = "value",
   context = NULL
 ) {
-  # Type checking
   if (!is.character(value) || length(value) != 1L) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Invalid type for ", param_name),
       expected = "single character string",
       received = paste0(class(value)[1L], " of length ", length(value)),
       location = context,
-      fix = "Provide a single character value"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a single character value",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
-  # Value checking
   if (!value %in% valid_values) {
     suggestion <- .fuzzy_match(value, valid_values)
 
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Invalid ", param_name, ": '", value, "'"),
       expected = paste0(
         "one of: ",
@@ -65,10 +53,7 @@ validate_choice <- function(
       } else {
         NULL
       },
-      fix = paste0("Choose one of: ", paste(valid_values, collapse = ", "))
-    )
-    tima_abort_message(
-      msg,
+      fix = paste0("Choose one of: ", paste(valid_values, collapse = ", ")),
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -87,7 +72,6 @@ validate_choice <- function(
 #' @param required [logical] Whether file is required (vs optional)
 #'
 #' @return Invisible TRUE if valid, stops with error otherwise
-#' @keywords internal
 #' @noRd
 validate_file_exists <- function(
   path,
@@ -97,16 +81,13 @@ validate_file_exists <- function(
 ) {
   if (is.null(path)) {
     if (required) {
-      msg <- format_error(
+      tima_abort(
         problem = paste0(
           stri_trans_totitle(file_type),
           " path is NULL"
         ),
         location = param_name,
-        fix = "Provide a valid file path"
-      )
-      tima_abort_message(
-        msg,
+        fix = "Provide a valid file path",
         class = c("tima_validation_error", "tima_error")
       )
     }
@@ -114,15 +95,12 @@ validate_file_exists <- function(
   }
 
   if (!is.character(path) || length(path) != 1L) {
-    msg <- format_error(
+    tima_abort(
       problem = "Invalid file path type",
       expected = "single character string",
       received = class(path)[1L],
       location = param_name,
-      fix = "Provide a character string file path"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a character string file path",
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -131,7 +109,6 @@ validate_file_exists <- function(
     dir_path <- dirname(path)
     dir_exists <- dir.exists(dir_path)
 
-    # Look for similar files
     similar <- character(0)
     available <- character(0)
     if (dir_exists) {
@@ -162,7 +139,7 @@ validate_file_exists <- function(
       )
     }
 
-    msg <- format_error(
+    tima_abort(
       problem = paste0(stri_trans_totitle(file_type), " not found"),
       received = path,
       location = if (!dir_exists) {
@@ -175,10 +152,7 @@ validate_file_exists <- function(
         "1. Verify the file path is correct\n",
         "2. Check file permissions\n",
         "3. Ensure the file exists at the specified location"
-      )
-    )
-    tima_abort_message(
-      msg,
+      ),
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -197,7 +171,6 @@ validate_file_exists <- function(
 #' @param min_rows [integer] Minimum number of rows required
 #'
 #' @return Invisible TRUE if valid, stops with error otherwise
-#' @keywords internal
 #' @noRd
 validate_dataframe_structure <- function(
   df,
@@ -206,35 +179,26 @@ validate_dataframe_structure <- function(
   df_name = "data frame",
   min_rows = 0L
 ) {
-  # Type check
   if (!is.data.frame(df)) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Expected data frame for ", df_name),
       expected = "data.frame or tibble",
       received = paste(class(df), collapse = ", "),
-      fix = "Ensure input is a valid data frame"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Ensure input is a valid data frame",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
-  # Row count check
   if (nrow(df) < min_rows) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0(df_name, " has insufficient rows"),
       expected = paste0("at least ", min_rows, " row(s)"),
       received = paste0(nrow(df), " row(s)"),
-      fix = "Provide a data frame with more rows or adjust min_rows parameter"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a data frame with more rows or adjust min_rows parameter",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
-  # Column validation
   if (!is.null(required_cols)) {
     missing_required <- setdiff(required_cols, names(df))
 
@@ -265,7 +229,7 @@ validate_dataframe_structure <- function(
         )
       }
 
-      msg <- format_error(
+      tima_abort(
         problem = paste0("Missing required columns in ", df_name),
         expected = paste(paste0("'", required_cols, "'"), collapse = ", "),
         received = paste0(
@@ -276,16 +240,12 @@ validate_dataframe_structure <- function(
           paste(paste0("'", missing_required, "'"), collapse = ", ")
         ),
         suggestion = suggestion_text,
-        fix = "Ensure your data contains all required columns with correct names"
-      )
-      tima_abort_message(
-        msg,
+        fix = "Ensure your data contains all required columns with correct names",
         class = c("tima_validation_error", "tima_error")
       )
     }
   }
 
-  # Warn about unexpected columns
   if (!is.null(optional_cols)) {
     all_expected <- c(required_cols, optional_cols)
     unexpected <- setdiff(names(df), all_expected)
@@ -319,7 +279,6 @@ validate_dataframe_structure <- function(
 #' @param context [character] Why this range matters
 #'
 #' @return Invisible TRUE if valid, stops/warns with messages otherwise
-#' @keywords internal
 #' @noRd
 validate_numeric_range <- function(
   value,
@@ -330,9 +289,8 @@ validate_numeric_range <- function(
   recommended_max = NULL,
   context = NULL
 ) {
-  # Type check
   if (!is.numeric(value) || length(value) != 1L) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Invalid type for ", param_name),
       expected = "single numeric value",
       received = if (is.numeric(value)) {
@@ -340,36 +298,26 @@ validate_numeric_range <- function(
       } else {
         class(value)[1L]
       },
-      fix = "Provide a single numeric value"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a single numeric value",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
   if (is.na(value)) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0(param_name, " cannot be NA"),
-      fix = "Provide a non-NA numeric value"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a non-NA numeric value",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
-  # Hard limits
   if (value < min_value || value > max_value) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0(param_name, " out of valid range"),
       expected = paste0("between ", min_value, " and ", max_value),
       received = as.character(value),
       context = context,
-      fix = paste0("Use a value between ", min_value, " and ", max_value)
-    )
-    tima_abort_message(
-      msg,
+      fix = paste0("Use a value between ", min_value, " and ", max_value),
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -412,39 +360,30 @@ validate_numeric_range <- function(
 #'
 #' @param tolerance_ppm [numeric] Mass tolerance in parts per million
 #' @param param_name [character] Parameter name for error messages
-#' @param context [character] Additional context about usage
 #'
 #' @return Invisible TRUE if valid, stops/warns with messages otherwise
-#' @keywords internal
 #' @noRd
 validate_tolerance_ppm <- function(
   tolerance_ppm,
   param_name = "tolerance_ppm",
-  context = NULL,
   max_ppm = MAX_TOLERANCE_PPM
 ) {
   if (!is.numeric(tolerance_ppm) || length(tolerance_ppm) != 1L) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0("Invalid ", param_name),
       expected = "single numeric value (ppm)",
       received = class(tolerance_ppm)[1L],
-      fix = "Provide a numeric tolerance value in parts per million (ppm)"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Provide a numeric tolerance value in parts per million (ppm)",
       class = c("tima_validation_error", "tima_error")
     )
   }
 
   if (tolerance_ppm <= 0) {
-    msg <- format_error(
+    tima_abort(
       problem = paste0(param_name, " must be positive"),
       received = paste0(tolerance_ppm, " ppm"),
       context = "Mass tolerance defines the matching window for annotation",
-      fix = "Use a positive value appropriate for your instrument"
-    )
-    tima_abort_message(
-      msg,
+      fix = "Use a positive value appropriate for your instrument",
       class = c("tima_validation_error", "tima_error")
     )
   }
@@ -489,7 +428,6 @@ validate_tolerance_ppm <- function(
 
 
 #' Validate a single file path
-#' @keywords internal
 #' @noRd
 .validate_single_file_path <- function(
   file_path,
@@ -517,24 +455,10 @@ validate_tolerance_ppm <- function(
     ))
   }
 
-  # Check existence using validation
-  tryCatch(
-    {
-      validate_file_exists(
-        path = file_path,
-        file_type = file_name,
-        param_name = file_name,
-        required = !allow_null
-      )
-      NULL
-    },
-    error = function(e) {
-      list(
-        type = "missing",
-        msg = paste0(file_name, ": ", file_path)
-      )
-    }
-  )
+  if (!file.exists(file_path)) {
+    return(list(type = "missing", msg = paste0(file_name, ": ", file_path)))
+  }
+  NULL
 }
 
 #' Assert single character string parameter

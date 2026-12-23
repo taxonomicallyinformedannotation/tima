@@ -241,14 +241,29 @@ test_that("compute_npclassifier_taxonomy picks best weighted level", {
   ))
 })
 
-test_that("compute_candidate_M handles valid and invalid adduct strings", {
-  mz <- c(100, 200, 300)
-  add <- c("[M+H]+", "[M+Na]+", "bad-adduct")
+test_that("compute_candidate_M inverts the adduct m/z relation and rejects unparsable adducts", {
+  mz <- c(102.01063129, 100, 200, 101.5, 201.00727645, 300)
+  add <- c(
+    "[M1+H]+",
+    "[M+H]+",
+    "[M+Na]+",
+    "[M+2H]2+",
+    "[2M+H]+",
+    "bad-adduct"
+  )
   out <- compute_candidate_M(mz, add)
-  expect_length(out, 3)
-  expect_true(is.finite(out[1]))
-  expect_true(is.finite(out[2]))
-  expect_true(is.na(out[3]))
+  # proton 1.00727645, sodium ion 22.98922070, 13C - 12C 1.00335484
+  # M1:     102.01063129 - 1.00727645 - 1.00335484 = 100
+  # M+H:    100 - 1.00727645                       = 98.99272355
+  # M+Na:   200 - 22.98922070                      = 177.01077930
+  # M+2H:   2 * 101.5 - 2 * 1.00727645             = 200.98544710
+  # 2M+H:   (201.00727645 - 1.00727645) / 2        = 100
+  expect_equal(
+    out[1:5],
+    c(100, 98.99272355, 177.01077930, 200.98544710, 100),
+    tolerance = 1e-9
+  )
+  expect_true(is.na(out[6]))
 })
 
 test_that("compute_candidate_M returns numeric(0) for empty input", {

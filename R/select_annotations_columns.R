@@ -93,7 +93,6 @@ select_annotations_columns <- function(
 
   projection_columns <- .annotation_projection_columns(model)
 
-  # Select relevant columns
   df <- tidytable::as_tidytable(df) |>
     tidytable::select(
       tidyselect::any_of(x = projection_columns)
@@ -137,7 +136,6 @@ select_annotations_columns <- function(
     as.character(ux)[fastmatch::fmatch(x, ux)]
   }
 
-  # Round numeric values in-place
   df <- round_reals(df)
 
   # Convert all numeric columns to character in-place

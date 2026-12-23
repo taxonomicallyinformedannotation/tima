@@ -44,7 +44,6 @@ is_spectrum_sanitized <- function(spectrum, tolerance = 0.01, ppm = 10) {
     return(TRUE)
   }
 
-  # Check sorted
   if (is.unsorted(mz, na.rm = FALSE)) {
     return(FALSE)
   }
