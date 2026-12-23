@@ -56,3 +56,27 @@ test_that("adduct_has_explicit_loss and _cluster cover edge cases", {
   # Vector adducts are not supported (scalar `||` guard).
   expect_error(adduct_has_explicit_loss(c("[M-H2O+H]+", "[M+H]+"), "H2O"))
 })
+
+test_that("only configured ions are tested on every feature", {
+  baseline <- function(adducts, clusters, ms_mode) {
+    build_annotate_masses_ion_tables(
+      adducts_list = adducts,
+      clusters_list = clusters,
+      solvents_list = NULL,
+      neutral_losses_list = NULL,
+      ms_mode = ms_mode
+    )$baseline_adducts
+  }
+  expect_identical(
+    baseline(list(pos = "[M+H]+"), NULL, "pos"),
+    "[M+H]+"
+  )
+  expect_identical(
+    baseline(list(pos = c("[M+Na]+", "[M+2H]2+")), NULL, "pos"),
+    c("[M+2H]2+", "[M+H]+", "[M+Na]+")
+  )
+  expect_identical(
+    baseline(list(neg = "[M-H]-"), "CH2O2", "neg"),
+    c("[M-H]-", "[M-H+CH2O2]-")
+  )
+})
