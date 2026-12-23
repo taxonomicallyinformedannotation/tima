@@ -26,7 +26,7 @@
 #' @param name_mz [character] Name of the m/z column in input.
 #' @param rt_unit [character] Unit of the retention time column in input
 #'     ("auto", "minutes", or "seconds"; default from params, falling back
-#'     to "auto").
+#'     to "auto"). "auto" aborts when the values fit both units.
 #'
 #' @return character(1) Path to the prepared feature table (invisibly).
 #'
