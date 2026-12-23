@@ -40,6 +40,37 @@ test_that("compute_best_correct_ranks handles hits, ties, NAs, and misses", {
   expect_identical(ranks, c(3, 2, Inf, Inf))
 })
 
+test_that("compute_best_correct_ranks places a tied hit last among its ties", {
+  script_path <- .benchmark_script_path()
+  skip_if_not(file.exists(script_path))
+
+  env <- new.env(parent = globalenv())
+  sys.source(script_path, envir = env)
+
+  meta_df <- data.frame(
+    feature_id = c("f1", "f2"),
+    inchikey_connectivity_layer = c("AAAAAAAAAAAAAA", "BBBBBBBBBBBBBB"),
+    stringsAsFactors = FALSE
+  )
+  cand_df <- data.frame(
+    feature_id = c("f1", "f1", "f1", "f1", "f2", "f2", "f2"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "AAAAAAAAAAAAAA",
+      "XXXXXXXXXXXXXX",
+      "YYYYYYYYYYYYYY",
+      "YYYYYYYYYYYYYY",
+      "XXXXXXXXXXXXXX",
+      "BBBBBBBBBBBBBB",
+      "YYYYYYYYYYYYYY"
+    ),
+    rank_final = c(1L, 1L, 1L, 1L, 1L, 2L, 2L),
+    stringsAsFactors = FALSE
+  )
+
+  ranks <- env$compute_best_correct_ranks(cand_df, meta_df, "rank_final")
+  expect_identical(ranks, c(3, 3))
+})
+
 test_that("compute_topk_hit_rates is monotonic and supports subset masks", {
   script_path <- .benchmark_script_path()
   skip_if_not(file.exists(script_path))
