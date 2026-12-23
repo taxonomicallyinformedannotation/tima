@@ -342,8 +342,7 @@ match_adduct_regex <- function(adduct_string, regex) {
       function(p) {
         sign_char <- substr(p, 1L, 1L)
         body <- substring(p, 2L)
-        # No regex metacharacters in aliases (alphanumeric only).
-        paste0("(\\", sign_char, ")(\\d*)", body)
+        paste0("(\\", sign_char, ")(\\d*)\\Q", body, "\\E")
       },
       character(1L)
     )
