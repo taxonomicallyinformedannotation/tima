@@ -757,14 +757,17 @@ test_that("write_mztab MTD references custom title and description", {
   )))
 })
 
-test_that("write_mztab reliability scoring follows MSI levels", {
-  expect_equal(.mztab_score_to_reliability(0.85, "spectral"), 1L)
-  expect_equal(.mztab_score_to_reliability(0.75, "spectral"), 1L)
-  expect_equal(.mztab_score_to_reliability(0.65, "spectral"), 2L)
-  expect_equal(.mztab_score_to_reliability(0.55, "TIMA MS1"), 2L)
-  expect_equal(.mztab_score_to_reliability(0.30, "TIMA MS1"), 3L)
-  expect_equal(.mztab_score_to_reliability(0.10, "TIMA MS1"), 4L)
-  expect_equal(.mztab_score_to_reliability(NA, "TIMA MS1"), 4L)
+test_that("mzTab reliability follows the kind of evidence, never the score", {
+  method <- .mztab_library_to_identification_method(
+    c("MassBank", "GNPS", "SIRIUS", "ISDB - Wikidata", "TIMA MS1", NA, "GNPS")
+  )
+  identifier <- c(rep("IK:AAAAAAAAAAAAAA", 6L), "null")
+  expect_identical(
+    .mztab_method_to_reliability(method, identifier),
+    c(2L, 2L, 3L, 3L, 3L, 3L, 4L)
+  )
+  expect_identical(.mztab_method_to_reliability("null", "IK:A"), 3L)
+  expect_identical(.mztab_method_to_reliability(NA_character_, "null"), 4L)
 })
 
 test_that(".mztab_library_to_identification_method returns proper Param syntax", {

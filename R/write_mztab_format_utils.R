@@ -235,37 +235,23 @@
   out
 }
 
-#' Convert a TIMA score to MSI reliability level (1-4)
+#' Compound identification confidence level (MS:1002896) of an annotation
 #'
-#' The mapping is intentionally conservative to avoid overstating evidence:
-#' * 1 - confirmed by spectral library match AND score >= 0.7
-#' * 2 - probable structure; spectral evidence or score >= 0.5
-#' * 3 - putative annotation; score >= 0.2
-#' * 4 - unambiguous compound class only
+#' The level follows the kind of evidence, not the score. TIMA never measures
+#' a reference standard, so levels 0 and 1 are not assigned:
+#' * 2 - match to a spectral library
+#' * 3 - most likely structure: exact mass search or in-silico prediction
+#'   (SIRIUS, or a library whose name marks it as in silico)
+#' * 4 - no structure
 #' @keywords internal
-.mztab_score_to_reliability <- function(score, library) {
-  if (length(score) == 0L) {
-    return(integer(0))
-  }
-  if (length(library) != length(score)) {
-    library <- rep(library, length.out = length(score))
-  }
-  is_spectral <- grepl(
-    "spectral|gnps|sirius|mzmine|mztab",
-    library,
+.mztab_method_to_reliability <- function(method, identifier) {
+  predicted <- grepl(
+    "exact mass|sirius|isdb|in[ -]?silico|unknown identification method",
+    method,
     ignore.case = TRUE
   )
-  score <- .parse_numeric_vector(score)
-  is_na_score <- is.na(score)
-
-  out <- rep(4L, length(score))
-  cond1 <- is_spectral & !is_na_score & score >= 0.7
-  cond2 <- is_spectral | (!is_na_score & score >= 0.5)
-  cond3 <- !is_na_score & score >= 0.2
-
-  out[cond1] <- 1L
-  out[!cond1 & cond2] <- 2L
-  out[!cond1 & !cond2 & cond3] <- 3L
+  out <- ifelse(is.na(method) | method == "null" | predicted, 3L, 2L)
+  out[is.na(identifier) | identifier == "null"] <- 4L
   out
 }
 

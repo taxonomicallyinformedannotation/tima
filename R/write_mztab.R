@@ -31,12 +31,15 @@
 #'
 #' ## mzTab-M reliability mapping
 #'
-#' Reliability levels follow the Metabolomics Standards Initiative (MSI) scale:
+#' Reliability uses the compound identification confidence levels of
+#' `MS:1002896` and follows the kind of evidence behind the best candidate,
+#' not its score. No reference standard is measured, so levels 0 and 1 are
+#' never assigned:
 #'
-#' * **1** – confirmed (score >= 0.7 with spectral library evidence)
-#' * **2** – probable (score >= 0.5; or spectral match, any score)
-#' * **3** – putative (score >= 0.2)
-#' * **4** – unambiguous compound class only (everything else)
+#' * **2** - match to a spectral library
+#' * **3** - most likely structure: exact mass search or in-silico prediction
+#'   (SIRIUS, or a library whose name marks it as in silico, such as ISDB)
+#' * **4** - no structure
 #'
 #' ## id_confidence_measure columns
 #'

@@ -557,7 +557,10 @@ test_that(".mztab_sml_single_rows orders one SME row per feature", {
     cn = c("b", "a"),
     ur = c("null", "null"),
     ad = c("[M+H]1+", "null"),
-    method = c("spectral", "TIMA MS1"),
+    method = c(
+      "[, , spectral library matching, ]",
+      "[, , exact mass database search, ]"
+    ),
     score_raw = c(0.9, NA)
   )
   # SME rows are (F2, F1): fid_idx = c(2, 1) puts row 2 first.
@@ -575,7 +578,6 @@ test_that(".mztab_sml_single_rows orders one SME row per feature", {
   expect_identical(out$theoretical_neutral_mass, c("1", "2"))
   expect_identical(out$best_id_confidence_value, c("null", "0.9"))
   expect_identical(out$best_id_confidence_measure, c("null", "ICM"))
-  # NA score, non-spectral -> 4; spectral with 0.9 -> 1
-  expect_identical(out$reliability, c("4", "1"))
+  expect_identical(out$reliability, c("3", "2"))
   expect_identical(out[["abundance_assay[1]"]], c("null", "null"))
 })
