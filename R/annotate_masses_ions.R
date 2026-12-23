@@ -63,27 +63,39 @@ build_annotate_masses_ion_tables <- function(
     out_col = "loss",
     strip_label = TRUE
   )
-  baseline_adducts <- align_carrier_multiplicity_adducts(
-    switch(
-      ms_mode,
-      "pos" = c(
-        "[M+H2]2+",
-        "[M+H]+",
-        "[M+H4N]+",
-        "[M+Na]+",
-        "[M+K]+",
-        "[2M+H]+"
-      ),
-      "neg" = c(
-        "[M-H2]2-",
-        "[M-H]-",
-        "[M-H+CH2O2]-",
-        "[M-H+CH5NO2]-",
-        "[M-H+CHNaO2]-",
-        "[M-H+CHKO2]-",
-        "[2M-H]-"
-      )
+  # Common ions tested on every feature, as far as they are configured: the
+  # protonation state always, the others when listed as adduct or cluster
+  baseline_family <- switch(
+    ms_mode,
+    "pos" = c(
+      "[M+H2]2+",
+      "[M+H]+",
+      "[M+H4N]+",
+      "[M+Na]+",
+      "[M+K]+",
+      "[2M+H]+"
     ),
+    "neg" = c(
+      "[M-H2]2-",
+      "[M-H]-",
+      "[M-H+CH2O2]-",
+      "[M-H+CH5NO2]-",
+      "[M-H+CHNaO2]-",
+      "[M-H+CHKO2]-",
+      "[2M-H]-"
+    )
+  )
+  baseline_adducts <- align_carrier_multiplicity_adducts(
+    baseline_family[
+      baseline_family %in%
+        c(
+          "[M+H]+",
+          "[M-H]-",
+          adducts,
+          align_carrier_multiplicity_adducts(adducts, baseline_family),
+          paste0("[M-H+", cluster_terms, "]-")
+        )
+    ],
     adducts
   )
 
