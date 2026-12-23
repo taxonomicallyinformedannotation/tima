@@ -42,7 +42,19 @@ targets_section_benchmark <- function() {
       command = .benchmark_prepare_spectra_files(
         benchmark_converted = benchmark_converted,
         benchmark_path_mgf_pos = benchmark_path_mgf_pos,
-        benchmark_path_mgf_neg = benchmark_path_mgf_neg
+        benchmark_path_mgf_neg = benchmark_path_mgf_neg,
+        libraries = c(
+          lib_spe_exp_env_pre_pos,
+          lib_spe_exp_env_pre_neg,
+          lib_spe_exp_int_pre_pos,
+          lib_spe_exp_int_pre_neg,
+          lib_spe_exp_mb_pre_pos,
+          lib_spe_exp_mb_pre_neg,
+          lib_spe_exp_mer_pre_pos,
+          lib_spe_exp_mer_pre_neg,
+          lib_spe_exp_mul_pre_pos,
+          lib_spe_exp_mul_pre_neg
+        )
       ),
       format = "file"
     ),

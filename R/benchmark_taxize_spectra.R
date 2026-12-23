@@ -128,3 +128,108 @@ benchmark_taxize_spectra <- function(input, keys, org_tax_ott, output) {
   export_output(x = features_taxed, file = output)
   output
 }
+
+#' @title Hold out the benchmark structure-organism pairs
+#'
+#' @description Removes from the structure-organism pairs every pair that
+#'     links the true structure of a benchmark feature to the species sampled
+#'     as its biological origin. Weighting the benchmark with the remaining
+#'     pairs keeps the answer out of the biological evidence: a true candidate
+#'     can only be supported by occurrences in other taxa.
+#'
+#' @include safe_fread.R
+#' @include export_output.R
+#'
+#' @param input [character] Path to the benchmark features file
+#'     (`feature_id`, `inchikey_connectivity_layer`)
+#' @param taxed [character] Path to the output of
+#'     [benchmark_taxize_spectra()]
+#' @param keys [character] Path to the structure-organism pairs
+#' @param org_tax_ott [character] Path to the organism taxonomy
+#' @param output [character] Path of the held-out pairs file
+#'
+#' @return Character string path to the held-out pairs file
+#'
+#' @family benchmarking
+#' @keywords internal
+benchmark_hold_out_pairs <- function(input, taxed, keys, org_tax_ott, output) {
+  validate_file_existence(list(
+    input = input,
+    taxed = taxed,
+    keys = keys,
+    org_tax_ott = org_tax_ott
+  ))
+  read <- function(file, file_type) {
+    safe_fread(
+      file = file,
+      file_type = file_type,
+      na.strings = c("", "NA"),
+      colClasses = "character"
+    )
+  }
+  features <- read(input, "benchmark features")
+  origins <- read(taxed, "benchmark taxa")
+  sop <- read(keys, "structure-organism pairs")
+  taxo <- read(org_tax_ott, "organism taxonomy")
+
+  # A species holds out all its names; an organism without species only itself
+  species_or_name <- function(species, name) {
+    ifelse(is.na(species), name, species)
+  }
+  origin <- match(features$feature_id, origins$feature_id)
+  held_out <- paste(
+    features$inchikey_connectivity_layer,
+    species_or_name(
+      origins$sample_organism_09_species[origin],
+      origins$sample_organism_name[origin]
+    )
+  )
+  sop_species <- taxo$organism_taxonomy_09species[
+    match(sop$organism_name, taxo$organism_name)
+  ]
+  pairs <- paste(
+    stri_sub(str = sop$structure_inchikey, from = 1L, to = 14L),
+    species_or_name(sop_species, sop$organism_name)
+  )
+  keep <- !pairs %in% held_out
+  log_info(
+    "Held out %d of %d structure-organism pairs",
+    sum(!keep),
+    length(keep)
+  )
+
+  export_output(x = sop[keep, ], file = output)
+  output
+}
+
+#' @title Fingerprint spectra by their most intense peaks
+#'
+#' @description Summarizes each spectrum by the m/z (0.01) and relative
+#'     intensity (1 %) of its most intense peaks. Two copies of the same
+#'     acquisition share a fingerprint whatever their intensity scale or
+#'     noise filtering; independent acquisitions of the same compound do not,
+#'     because their relative intensities differ.
+#'
+#' @param peaks [list] Peak matrices (m/z, intensity)
+#' @param n [integer] Number of most intense peaks used
+#'
+#' @return Character vector of fingerprints, one per spectrum
+#'
+#' @family benchmarking
+#' @keywords internal
+benchmark_fingerprint_spectra <- function(peaks, n = 5L) {
+  vapply(
+    peaks,
+    function(spectrum) {
+      top <- utils::head(order(-spectrum[, 2L], spectrum[, 1L]), n)
+      base_peak <- spectrum[top[1L], 2L]
+      top <- top[order(spectrum[top, 1L])]
+      paste(
+        round(spectrum[top, 1L], 2L),
+        round(100 * spectrum[top, 2L] / base_peak),
+        collapse = " "
+      )
+    },
+    character(1L)
+  )
+}
