@@ -1,94 +1,62 @@
 # TIMA Agent Guidelines
 
-TIMA (`tima`) is an R package with a C spectral-scoring extension (`src/`), a
-`targets` pipeline (`inst/targets/`), a Shiny app (`inst/app*.R`), 35 CLI
-scripts (`inst/scripts/`), and Python helpers (`inst/python/`). R >= 4.4.0.
+`tima` is an R package (R >= 4.4.0) with a C spectral-scoring extension
+(`src/`), a `targets` pipeline (`inst/targets/`), a Shiny app (`inst/app*.R`),
+CLI scripts (`inst/scripts/`), and Python helpers (`inst/python/`). Its outputs
+are used in publications: a wrong result that looks right is the worst failure.
 
-## Verified Commands
+## Commands
 
-Always run `Rscript --vanilla -e '...'`. Never append extra trailing CLI
-arguments after `-e`, because `get_params()` inspects
-`commandArgs(trailingOnly = TRUE)` via `docopt`.
+Run R as `Rscript --vanilla -e '...'` with nothing after the expression:
+`get_params()` parses trailing arguments with `docopt`.
 
 ```sh
-# Full offline test suite (use load_all so internal helpers are visible)
+# Tests, offline. load_all() is required: an installed tima shadows the source.
 TIMA_TESTS_OFFLINE=true Rscript --vanilla -e 'pkgload::load_all(".", export_all = TRUE, helpers = FALSE, quiet = TRUE); testthat::test_local(".", reporter = "summary", stop_on_failure = TRUE)'
-
-# Single test file
 TIMA_TESTS_OFFLINE=true Rscript --vanilla -e 'pkgload::load_all(".", export_all = TRUE, quiet = TRUE); testthat::test_file("tests/testthat/test-NAME.R", stop_on_failure = TRUE)'
 
-# Formatting and R static checks
+# Format, lint, usage
 air format .
-air format . --check
 jarl check .
+ruff check inst/python
 Rscript --vanilla -e 'stopifnot(length(lintr::lint_dir("R")) == 0L)'
 Rscript --vanilla -e 'pkgload::load_all(".", quiet = TRUE); env <- new.env(parent = emptyenv()); env$out <- character(); codetools::checkUsagePackage("tima", report = function(s) env$out <- c(env$out, s), skipWith = TRUE, suppressLocal = FALSE, suppressUndefined = utils::globalVariables(package = "tima")); stopifnot(length(env$out) == 0L)'
 
-# Docs and spellcheck
+# Docs, spelling, hooks
 Rscript --vanilla -e 'roxygen2::roxygenise(".")'
 Rscript --vanilla -e 'stopifnot(nrow(spelling::spell_check_package(".")) == 0L)'
-
-# Python, TOML, Markdown, and all pre-commit hooks
-ruff check inst/python
-tombi lint prek.toml
-panache lint .
 prek run --all-files
 
-# Clean build artifacts (zsh null-glob syntax)
-rm -f -- src/*.o(N) src/*.so(N)
-
-# Package build and offline check (--no-build-vignettes emits 2 expected inst/doc warnings)
+# Build and check (the two inst/doc warnings are expected)
 R CMD build . --no-build-vignettes
 TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=false R CMD check tima_*.tar.gz --no-manual --no-build-vignettes --no-vignettes
 ```
 
-## Repo Map
+`load_all()` and `roxygenise()` leave `src/*.o` and `src/*.so`: delete them.
 
-- `R/` (156 files): package logic; entry points `R/run_tima.R`, `R/run_app.R`; C
-  `.Call()` wrappers in `R/c_wrappers.R`; matrix sanitization in
-  `R/sanitize_spectrum_matrix.R`; rank column maps in `R/columns_utils.R`.
-- `src/`: C extensions (`gnps.c`, `gnps_portable.h`, `hungarian.c`,
-  `mgf_peaks.c`, `tima.h`, `init.c`).
-- `inst/`: Shiny app (`app.R`, `app_ui.R`, `app_server.R`), targets workflow
-  (`_targets.R`, `targets/*.R`), CLI (`scripts/*.R`, `scripts/docopt/*.txt`),
-  config (`params/`, `paths.yaml`), mzTab schemas (`contracts/`), Python helpers
-  (`python/`).
-- `tests/testthat/`: 174 `test-*.R` files, `setup.R`, `helper-*.R`, and repo
-  guardrails in `test-repo_integrity.R`.
-- `man/` (463 `.Rd` files), `vignettes/` (Quarto), `prek.toml`, `.lintr`,
-  `.github/workflows/`.
+## Invariants
 
-## Non-Negotiable Invariants
+- Human docs (`README.qmd`, `README.md`, `TESTING.md`, `NEWS.md`, `vignettes/`,
+  `.github/`, roxygen, `man/`) never mention `AGENTS.md`, `.agents/`,
+  `.claudeignore`, `.agentignore`, `.mcp.json`, or `.agent-work/`, and contain
+  no emojis or filler adjectives. `tests/testthat/test-repo_integrity.R`
+  enforces this and the points below.
+- `.Call()` wrappers live only in `R/c_wrappers.R`; C entry points are
+  registered in `src/init.c` and declared in `src/tima.h`.
+- A CLI flag or step changes in three places together:
+  `inst/scripts/docopt/*.txt`, `inst/scripts/*.R`, `R/parse_cli_params.R`.
+- `.Rbuildignore` stays sorted (`LC_ALL=C sort -u`) without blank lines.
+- `README.md` is rendered from `README.qmd` and must not be older than it.
+- A behavior change comes with a test that fails without it and a `NEWS.md`
+  entry saying what changes for users. CI requires 99% line coverage.
 
-- Human docs (`README.qmd`, `README.md`, `TESTING.md`, `vignettes/`, `.github/`,
-  `R/` roxygen, `man/`) must never mention or link to `AGENTS.md`, `.agents/`,
-  `.claudeignore`, `.agentignore`, `.mcp.json`, or `.agent-work/`.
-- Agent docs may reference human docs (`README.md`, `TESTING.md`). Keep all
-  edits free of decorative emojis and filler claims.
-- Modify `.Call()` wrappers only in `R/c_wrappers.R` and register C entry points
-  in `src/init.c` and `src/tima.h`.
-- Spectra passed to `C_gnps` / `C_gnps_chain_dp*` must be finite, strictly
-  positive, sorted by m/z, and deduplicated within tolerance.
-- Keep `inst/scripts/docopt/*.txt`, `inst/scripts/*.R`, and
-  `R/parse_cli_params.R` synchronized when changing CLI flags or steps.
-- Keep `.Rbuildignore` sorted with `LC_ALL=C sort -u` and zero blank lines.
-- Check `README.md` mtime >= `README.qmd` mtime after doc edits.
-- Remove `src/*.o` and `src/*.so` after `roxygen2::roxygenise(".")` or
-  `pkgload::load_all()`.
+## Done
 
-## Deeper References
+Format, lints, usage check, roxygen (no unexpected diff), spelling, and the
+offline test suite pass; the working tree holds no build artifacts.
 
-- [architecture.md](.agents/architecture.md): targets loading, C extension,
-  15-rank taxonomy schema, and packaging boundaries.
-- [pitfalls.md](.agents/pitfalls.md): known test-runner, linter, Python, and
-  hook traps found during audit.
+## More
 
-## Definition of Done
-
-1. `air format . --check`, `jarl check .`, `ruff check inst/python`, and
-   `lintr::lint_dir("R")` pass with zero errors.
-2. `roxygen2::roxygenise(".")` and `spelling::spell_check_package(".")` succeed
-   with zero unexpected diffs or spelling errors.
-3. Offline `testthat::test_local()` and `test-repo_integrity.R` pass with zero
-   failures, clean working tree (`src/*.o`, `src/*.so` removed), and
-   `prek run --all-files` passes.
+- [architecture.md](.agents/architecture.md): entry points, C preconditions,
+  taxonomy schema.
+- [pitfalls.md](.agents/pitfalls.md): traps in tests, linters, and hooks.
