@@ -390,7 +390,7 @@ prepare_annotations_mztab <- function(
 #' @return Character vector of connectivity layers or `NA`.
 #' @keywords internal
 .mztab_inchikey_connectivity <- function(x) {
-  .extract_inchikey_parts(x)$connectivity
+  .extract_inchikey_parts(sub("^IK:", "", x))$connectivity
 }
 
 #' @keywords internal

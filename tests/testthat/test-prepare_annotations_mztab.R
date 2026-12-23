@@ -210,10 +210,11 @@ test_that(".mztab_inchikey_connectivity keeps only InChIKey identifiers", {
     .mztab_inchikey_connectivity(c(
       "RYYVLZVUVIJVGH",
       "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+      "IK:RYYVLZVUVIJVGH",
       "chebi:15377",
       NA
     )),
-    c("RYYVLZVUVIJVGH", "RYYVLZVUVIJVGH", NA, NA)
+    c("RYYVLZVUVIJVGH", "RYYVLZVUVIJVGH", "RYYVLZVUVIJVGH", NA, NA)
   )
 })
 
