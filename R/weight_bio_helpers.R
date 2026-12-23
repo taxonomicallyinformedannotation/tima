@@ -1163,36 +1163,37 @@
     )
   }
 
-  csi_num <- .as_numeric_dedup(annot_table_wei_bio$candidate_score_sirius_csi)
-  zodiac_num <- if (
-    isTRUE(use_zodiac) &&
-      "candidate_score_sirius_zodiac" %in% names(annot_table_wei_bio)
-  ) {
-    .as_numeric_dedup(annot_table_wei_bio$candidate_score_sirius_zodiac)
-  } else {
-    NULL
-  }
+  sirius_tmp <- transform_score_sirius_csi(
+    .as_numeric_dedup(annot_table_wei_bio$candidate_score_sirius_csi)
+  )
   conf_num <- .as_numeric_dedup(
     annot_table_wei_bio$candidate_score_sirius_confidence
   )
-  has_conf <- !is.na(conf_num)
-  sirius_tmp <- if (any(has_conf)) {
-    out_s <- transform_score_sirius_csi(csi_num, zodiac_score = zodiac_num)
-    conf_idx <- which(has_conf)
-    out_s[conf_idx] <- if (!is.null(zodiac_num)) {
-      z_c <- zodiac_num[conf_idx]
-      ok_zc <- !is.na(z_c) & is.finite(z_c)
-      res_c <- conf_num[conf_idx]
-      if (any(ok_zc)) {
-        res_c[ok_zc] <- res_c[ok_zc] * pmin(pmax(z_c[ok_zc], 0), 1)
-      }
-      res_c
-    } else {
-      conf_num[conf_idx]
+  if (!all(is.na(conf_num))) {
+    # COSMIC confidence is the probability that the best CSI:FingerID hit of
+    # a feature is correct: it sets that hit's score, and the feature's other
+    # candidates keep their CSI score relative to it.
+    feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
+    feature_max <- function(x) {
+      stats::ave(x, feature, FUN = function(v) {
+        if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
+      })
     }
-    out_s
-  } else {
-    transform_score_sirius_csi(csi_num, zodiac_score = zodiac_num)
+    conf_feature <- feature_max(conf_num)
+    rel <- sirius_tmp / feature_max(sirius_tmp)
+    rel[!is.finite(rel)] <- 1
+    scored <- !is.na(conf_feature) & !(is.na(sirius_tmp) & is.na(conf_num))
+    sirius_tmp[scored] <- conf_feature[scored] * rel[scored]
+  }
+  if (
+    isTRUE(use_zodiac) &&
+      "candidate_score_sirius_zodiac" %in% names(annot_table_wei_bio)
+  ) {
+    zodiac_num <- .as_numeric_dedup(
+      annot_table_wei_bio$candidate_score_sirius_zodiac
+    )
+    ok_z <- is.finite(zodiac_num)
+    sirius_tmp[ok_z] <- sirius_tmp[ok_z] * pmin(pmax(zodiac_num[ok_z], 0), 1)
   }
   sim_num <- .as_numeric_dedup(annot_table_wei_bio$candidate_score_similarity)
 
