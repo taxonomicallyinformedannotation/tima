@@ -413,10 +413,21 @@ summarize_results <- function(
       u_r_rt <- unique(r_rt)
       r_id_rt <- match(r_rt, u_r_rt)
       key_rt <- as.double(f_id_rt - 1L) * max(1L, length(u_r_rt)) + r_id_rt
-      dup_rt <- duplicated(key_rt)
-      if (any(dup_rt)) {
-        df_joined <- df_joined[!dup_rt, , drop = FALSE]
-      }
+      # Among ties the first structure in alphabetical order is kept, so the
+      # choice does not depend on the row order
+      tie_cols <- intersect(
+        c(
+          "candidate_structure_inchikey_connectivity_layer",
+          "candidate_adduct"
+        ),
+        names(df_joined)
+      )
+      ord_rt <- do.call(
+        order,
+        c(list(key_rt), unname(as.list(df_joined)[tie_cols]))
+      )
+      keep_rt <- sort(ord_rt[!duplicated(key_rt[ord_rt])])
+      df_joined <- df_joined[keep_rt, , drop = FALSE]
     }
   }
 

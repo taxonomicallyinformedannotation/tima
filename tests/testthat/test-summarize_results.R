@@ -631,3 +631,25 @@ test_that(".summarize_attach_notes returns df_joined unchanged when no join colu
   )
   expect_identical(.summarize_attach_notes(df_joined, notes_lookup), df_joined)
 })
+
+test_that("removing ties keeps the same candidate whatever the row order", {
+  ties <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2"),
+    rank_final = c("1", "1", "2", "1"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "BBBBBBBBBBBBBB",
+      "AAAAAAAAAAAAAA",
+      "CCCCCCCCCCCCCC",
+      "DDDDDDDDDDDDDD"
+    )
+  )
+  kept <- function(x) {
+    out <- .summarize_dedup_and_collapse(
+      x,
+      remove_ties = TRUE,
+      summarize = FALSE
+    )
+    sort(out$candidate_structure_inchikey_connectivity_layer)
+  }
+  expect_identical(kept(ties), kept(ties[c(2L, 1L, 4L, 3L), ]))
+})
