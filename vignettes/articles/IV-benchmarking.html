@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Adriano Rutz">
-<meta name="dcterms.date" content="2026-12-22">
+<meta name="dcterms.date" content="2026-12-23">
 
 <title>4 Benchmarking Performance – tima</title>
 <style>
@@ -129,10 +129,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <meta name="citation_title" content="4 Benchmarking Performance">
 <meta name="citation_author" content="Adriano Rutz">
-<meta name="citation_publication_date" content="2026-12-22">
-<meta name="citation_cover_date" content="2026-12-22">
+<meta name="citation_publication_date" content="2026-12-23">
+<meta name="citation_cover_date" content="2026-12-23">
 <meta name="citation_year" content="2026">
-<meta name="citation_online_date" content="2026-12-22">
+<meta name="citation_online_date" content="2026-12-23">
 <meta name="citation_fulltext_html_url" content="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">
 <meta name="citation_language" content="en">
 </head>
@@ -773,7 +773,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 22, 2026</p>
+      <p class="date">December 23, 2026</p>
     </div>
   </div>
   
@@ -792,6 +792,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Before scoring, <code>benchmark_prepared</code> filters and harmonizes the GNPS collection separately per polarity (<code>pos</code> via <code>]+</code> adducts, <code>neg</code> via <code>]-</code> adducts):</p>
 <ul>
 <li><strong>Anti-leakage &amp; spectral quality filters:</strong> retains spectra with a valid <code>inchikey</code>, between <code>5</code> and <code>250</code> peaks, and excludes library-leak names matching <code>"ReSpect"</code>, <code>"Spectral Match to"</code>, or <code>"putative"</code>, as well as low-precision precursor masses (<code>&lt;= 1</code> decimal digit in <code>precursorMz</code>).</li>
+<li><strong>No query that is also a reference spectrum:</strong> a query is dropped when an experimental reference library (<code>enveda180</code>, <code>merlin_16984129</code>, <code>massbank_202510</code>, <code>multims2_17417089</code>, <code>internal</code>) holds a spectrum with the same five most intense peaks (m/z to <code>0.01</code>, intensity to <code>1</code> % of the base peak). Such a pair is one acquisition deposited twice, and matching it measures nothing.</li>
 <li><strong>One spectrum per 2D structure and adduct:</strong> deduplicates on <code>(inchikey_connectivity_layer, adduct)</code> (<code>distinct(..., .keep_all = TRUE)</code>), leaving <strong>27,468</strong> positive spectra (<strong>17,897</strong> unique 2D structures) and <strong>11,760</strong> negative spectra (<strong>8,883</strong> unique 2D structures).</li>
 <li><strong>Non-GNPS annotation libraries:</strong> spectral matching queries all 7 non-GNPS libraries while keeping <code>gnps_11566051</code> strictly excluded to prevent query-to-library leakage:
 <ul>
@@ -812,6 +813,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="evaluation-summary" class="level2">
 <h2 class="anchored" data-anchor-id="evaluation-summary">Evaluation summary</h2>
+<p><strong>Not regenerated.</strong> The counts above and every table and figure below were produced before three changes to the benchmark and have not been regenerated:</p>
+<ul>
+<li>structure-organism pairs linking a query’s structure to its sampled species were available to the biological score, so the taxonomically informed regimes are upper bounds;</li>
+<li>queries of the same 2D structure shared a retention time derived from that structure;</li>
+<li>queries duplicated in the experimental reference libraries were kept, candidates tied with the true structure were counted in its favor, and each query was annotated with its recorded adduct given.</li>
+</ul>
+<p>Rerun the benchmark targets before quoting any number.</p>
 <p>The metrics below measure exact 2D InChIKey connectivity-layer recovery across <code>data/interim/benchmark/benchmark_lotus_*_{pos,neg}.tsv.gz</code>, evaluating both the full open-library query set and the in-library recoverable subset.</p>
 <section id="positive-mode-27468-all-queries-20453-in-library" class="level3">
 <h3 class="anchored" data-anchor-id="positive-mode-27468-all-queries-20453-in-library">Positive mode (27,468 all queries; 20,453 in-library)</h3>
@@ -1051,9 +1059,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="evaluation-notes-and-caveats" class="level2">
 <h2 class="anchored" data-anchor-id="evaluation-notes-and-caveats">Evaluation notes and caveats</h2>
 <ul>
-<li><strong>Synthetic harmonized retention times:</strong> <code>rt</code> and <code>rtime</code> are assigned as integer group IDs grouped by <code>inchikey_connectivity_layer</code>, rather than measured LC gradients (<code>tolerance_rt</code> filtering uses <code>rts = list()</code>).</li>
-<li><strong>Cross-RT duplicate disambiguation (<code>resolve_cross_rt_duplicate_candidates()</code>):</strong> Because synthetic integer RTs for distinct 2D structures are at least <code>1</code> min apart (exceeding the <code>0.05</code> min co-elution window), global cross-RT rank-1 disambiguation runs across independent GNPS queries as in real TIMA runs. Auditing pre- vs. post-disambiguation ranks shows a modest Top-1 effect between <code>-0.31</code> and <code>+0.84</code> percentage points across all queries (<code>+0.33</code> pp in <code>ms2_bio</code> pos, <code>-0.29</code> pp in <code>ms1_ms2_bio</code> pos, <code>+0.27</code> pp in <code>ms2_bio</code> neg, <code>-0.31</code> pp in <code>ms1_ms2_bio</code> neg), while demoting displaced cross-RT candidates reduces Top-5 hit rate by <code>2.8</code>–<code>3.8</code> pp.&nbsp;Default end-to-end TIMA behavior is retained here so benchmark scores reflect the full production pipeline.</li>
+<li><strong>No retention time:</strong> library spectra carry no shared chromatography, so queries have no <code>rt</code>. Each query is annotated on its own: no adduct or neutral-loss relation between queries, no retention time library, and no cross-RT duplicate disambiguation.</li>
+<li><strong>Unknown adduct:</strong> the adduct recorded in GNPS is kept as <code>reference_adduct</code> for the record only. No step receives it: every query is annotated under all configured ion hypotheses, as an unknown feature is.</li>
 <li><strong>Single-taxon SOP sampling (<code>benchmark_taxize_spectra()</code>):</strong> each feature’s biological origin is sampled reproducibly (<code>set.seed(42L)</code>) as one reported organism from the merged SOP keys per <code>inchikey_connectivity_layer</code>.</li>
+<li><strong>Held-out structure-organism pairs (<code>benchmark_hold_out_pairs()</code>):</strong> the pairs used for biological scoring exclude, for every query, those linking its true 2D structure to the species of its sampled organism. The true candidate can only be supported by reports in other taxa, as for a compound not yet reported in the organism under study. Pairs of other structures in that species are kept.</li>
 <li><strong>No SIRIUS/CANOPUS inputs:</strong> <code>benchmark_ann_sir_pre</code> runs against a missing stub (<code>"doesNotExist4Now"</code>), so SIRIUS/CANOPUS and chemical-class boosts reflect empty SIRIUS inputs.</li>
 </ul>
 </section>
@@ -1163,13 +1172,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" id="quarto-reuse"><h2 class="anchored quarto-appendix-heading">Reuse</h2><div class="quarto-appendix-contents"><div><a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></section><section class="quarto-appendix-contents" id="quarto-citation"><h2 class="anchored quarto-appendix-heading">Citation</h2><div><div class="quarto-appendix-secondary-label">BibTeX citation:</div><div class="code-copy-outer-scaffold"><pre class="sourceCode quarto-appendix-bibtex code-with-copy"><code class="sourceCode bibtex">@online{rutz2026,
   author = {Rutz, Adriano},
   title = {4 {Benchmarking} {Performance}},
-  date = {2026-12-22},
+  date = {2026-12-23},
   url = {https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html},
   langid = {en}
 }
 </code></pre><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div><div class="quarto-appendix-secondary-label">For attribution, please cite this work as:</div><div id="ref-rutz2026" class="csl-entry quarto-appendix-citeas" role="listitem">
 Rutz, Adriano. 2026. <span>“4 Benchmarking Performance.”</span> December
-22. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
+23. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
 </div></div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {

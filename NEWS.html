@@ -771,7 +771,21 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><strong>Scientific consistency audit</strong> (changed numeric outputs):
 <ul>
-<li>Automatic RT unit detection treats values as seconds only if every RT is <code>&gt; 120</code> or the 95th percentile is <code>&gt; 180</code> (minute-scale runs starting after 2 min were divided by 60)</li>
+<li>Automatic RT unit detection reads a 95th percentile above 240 as seconds and up to 60 as minutes, and aborts in between, where a long run in minutes and a short run in seconds cannot be told apart: set <code>rt_unit</code> explicitly</li>
+<li>A COSMIC confidence scores only the best CSI:FingerID hit of its feature; the other candidates keep their CSI score relative to that hit (every candidate of the feature used to take the confidence as score)</li>
+<li>mzTab-M <code>reliability</code> follows the kind of evidence, not the score: 2 for a spectral library match, 3 for exact mass and in-silico candidates, 4 without structure. Level 1 (reference standard) is never assigned</li>
+<li>mzTab-M <code>charge</code> is a positive integer in negative mode, as specified</li>
+<li><code>read_mztab()</code> takes the m/z of an annotated feature from its measured feature row, or from the annotated ion, never from the neutral mass, and InChIKeys written with the <code>IK:</code> prefix are read back</li>
+<li><code>[M+FA-H]-</code> and <code>[M-H+FA]-</code> add formic acid (<code>CH2O2</code>), not <code>CHO2</code></li>
+<li>A feature pair that fits the 13C spacing is no longer read as an <code>[M]+</code>/<code>[M+H]+</code> pair (above m/z 447 with the 10 ppm default)</li>
+<li>Network edges are listed from both their features when loaded, so the <code>neighbors</code> cap and the chemical consistency vote apply to every feature (both only served the feature written as edge source and changed with feature numbering); <code>notClassified</code> no longer votes as a class</li>
+<li>Co-eluting adduct hypotheses count as evidence for each other only when their implied neutral masses agree, not when they match library masses that merely lie close to one another</li>
+<li>Only ions listed in <code>adducts</code> or <code>clusters</code> are tested on every feature (Na, K, NH4, dimer and formic acid adducts were always tested); results with the default lists do not change</li>
+<li><code>write_mztab()</code> keeps feature identifiers in <code>opt_global_feature_id</code> and <code>read_mztab()</code> restores them, together with features without annotation</li>
+<li>Isotope-labelled SMILES no longer take the InChIKey of the natural compound from a cached 2D entry</li>
+<li>MSP libraries keep their negative spectra (polarity <code>0</code>)</li>
+<li><code>remove_ties</code> keeps the same candidate whatever the input row order</li>
+<li>Benchmark: top-k counts place the true structure last among its ties; the structure-organism pair of each query and its sampled species is held out; queries carry no retention time; queries duplicated in the experimental reference libraries are dropped; the recorded adduct is no longer given to the pipeline. Published numbers predate these changes</li>
 <li>Candidate structure identifiers resolve by exact SMILES, then no-stereo InChIKey, and only then by connectivity layer (a candidate no longer takes the formula and mass of a same-skeleton library entry)</li>
 <li>Biota score bounded to <code>[0, 1]</code> (app default was <code>1.007276</code>) and applied only when the sample organism is known; <code>--wei-bio-16</code> writes the <code>biota</code> key</li>
 <li>Adducts: legacy charge sign from the parser (<code>[M-2H]-2</code>), signed isotope shifts (<code>[M-1+H]+</code>), isotope labels with counts (<code>[M+13C2+H]+</code>), <code>[M+10H]10+</code>, trailing comments, and charge sign in adduct state keys</li>
