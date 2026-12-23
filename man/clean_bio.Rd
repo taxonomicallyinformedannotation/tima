@@ -10,7 +10,8 @@ clean_bio(annot_table_wei_bio, edges_table, minimal_consistency)
 \item{annot_table_wei_bio}{Data frame containing biologically weighted
 annotations}
 
-\item{edges_table}{Data frame containing network edges between features}
+\item{edges_table}{Data frame listing, for each \code{feature_source}, its
+neighbors as \code{feature_target}, as returned by \code{load_edges_table()}}
 
 \item{minimal_consistency}{Numeric minimum consistency score (0-1) required
 to retain a classification at each taxonomic level}
