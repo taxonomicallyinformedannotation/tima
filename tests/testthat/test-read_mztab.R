@@ -1118,3 +1118,46 @@ test_that("read_mztab derives the m/z of a summary row without feature from its 
     tolerance = 1e-7
   )
 })
+
+test_that("feature identifiers survive write_mztab() then read_mztab()", {
+  annotations <- data.frame(
+    feature_id = c("10", "20", "50"),
+    feature_mz = c("181.0707", "179.0561", "250.1"),
+    feature_rt = c("1.5", "2.5", "5.5"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "WQZGKKKJIJFFOK",
+      "WQZGKKKJIJFFOK",
+      NA
+    ),
+    candidate_structure_exact_mass = c("180.063388", "180.063388", NA),
+    candidate_adduct = c("[M+H]+", "[M-H]-", NA),
+    candidate_library = c("MassBank", "TIMA MS1", NA),
+    score_final = c("0.8", "0.4", NA),
+    rank_final = c("1", "1", NA)
+  )
+  input <- temp_test_path("roundtrip_annotations.tsv")
+  write.table(
+    annotations,
+    input,
+    sep = "\t",
+    row.names = FALSE,
+    quote = FALSE,
+    na = ""
+  )
+  mztab <- temp_test_path("roundtrip.mztab")
+  write_mztab(input = input, output = mztab, polarity = "pos")
+
+  features_file <- temp_test_path("roundtrip_features.csv")
+  read_mztab(input = mztab, output_features = features_file)
+  features <- tidytable::fread(features_file)
+  features <- features[order(features$feature_id), ]
+  expect_identical(as.character(features$feature_id), c("10", "20", "50"))
+  expect_equal(features$mz, c(181.0707, 179.0561, 250.1))
+
+  tabs <- read_mztab_tables(mztab)
+  src <- .prepare_annotations_mztab_source(tabs)
+  expect_setequal(
+    .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src),
+    c("10", "20")
+  )
+})

@@ -402,6 +402,27 @@ read_mztab <- function(
   out
 }
 
+#' Feature identifiers of SML rows as they were before export
+#' @description `write_mztab()` keeps the identifier of each feature in the
+#'   SMF column `opt_global_feature_id`. Returns, for each SML identifier,
+#'   that of its first SMF row, or the SML identifier itself without one.
+#' @noRd
+.mztab_original_feature_ids <- function(tabs, sml_ids) {
+  ids <- as.character(sml_ids)
+  if (
+    !all(c("SMF_ID", "opt_global_feature_id") %in% names(tabs$smf)) ||
+      !all(c("SML_ID", "SMF_ID_REFS") %in% names(tabs$sml))
+  ) {
+    return(ids)
+  }
+  smf_ref <- .mztab_features_smf_refs(tabs$sml, nrow(tabs$sml))
+  original <- as.character(tabs$smf$opt_global_feature_id)[
+    match(smf_ref, as.character(tabs$smf$SMF_ID))
+  ]
+  original <- original[match(ids, as.character(tabs$sml$SML_ID))]
+  ifelse(is.na(original) | original == "null", ids, original)
+}
+
 #' @keywords internal
 .mztab_to_features <- function(
   tabs,
@@ -442,7 +463,13 @@ read_mztab <- function(
   adduct_vals <- pick(c("adduct_ions", "adduct"), "adduct")
 
   out <- data.frame(row.names = seq_len(n))
-  out[[name_features]] <- as.character(src[[id_col]])
+  out[[name_features]] <- if (id_col == "SML_ID") {
+    .mztab_original_feature_ids(tabs, src$SML_ID)
+  } else if ("opt_global_feature_id" %in% names(src)) {
+    as.character(src$opt_global_feature_id)
+  } else {
+    as.character(src[[id_col]])
+  }
   mz_num <- .parse_numeric_vector(mz_vals)
   no_mz <- is.na(mz_num)
   if (any(no_mz) && "theoretical_neutral_mass" %in% names(src)) {
@@ -460,7 +487,38 @@ read_mztab <- function(
   out <- .mztab_features_add_abundance(out, src, abundance_cols, tabs$metadata)
 
   # Pass-through: preserve optional mzTab columns
-  .mztab_features_add_passthrough(out, src, id_col, abundance_cols)
+  out <- .mztab_features_add_passthrough(out, src, id_col, abundance_cols)
+
+  if (id_col == "SML_ID" && "opt_global_feature_id" %in% names(tabs$smf)) {
+    # Features exported without annotation have an SMF row only
+    annotated <- unlist(strsplit(
+      as.character(src$SMF_ID_REFS),
+      "|",
+      fixed = TRUE
+    ))
+    unannotated <- tabs$smf[
+      !as.character(tabs$smf$SMF_ID) %in% annotated,
+      ,
+      drop = FALSE
+    ]
+    if (nrow(unannotated) > 0L) {
+      out <- tidytable::bind_rows(
+        out,
+        .mztab_to_features(
+          tabs = list(
+            sml = tabs$sml[0L, , drop = FALSE],
+            smf = unannotated,
+            metadata = tabs$metadata
+          ),
+          name_features = name_features,
+          name_rt = name_rt,
+          name_mz = name_mz,
+          name_adduct = name_adduct
+        )
+      )
+    }
+  }
+  out
 }
 
 #' Parse the human-readable name from an mzTab CV term string.

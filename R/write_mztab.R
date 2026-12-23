@@ -698,6 +698,10 @@ write_mztab <- function(
   }
 
   sml_df <- .mztab_prepare_df_for_write(tables$sml)
+  if ("feature_id" %in% colnames(tables$smf)) {
+    # SMF_ID is a running number: the feature identifier is kept beside it
+    tables$smf$opt_global_feature_id <- tables$smf$feature_id
+  }
   smf_df <- .mztab_prepare_df_for_write(tables$smf)
   sme_df <- .mztab_prepare_df_for_write(tables$sme)
   rm(metadata_table, tables)

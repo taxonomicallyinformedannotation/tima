@@ -191,6 +191,9 @@ prepare_annotations_mztab <- function(
     "SMF_ID"
   }
 
+  if (identical(id_col, "SML_ID")) {
+    return(.mztab_original_feature_ids(tabs, src$SML_ID))
+  }
   if (!identical(id_col, "evidence_input_id") || nrow(tabs$sml) == 0L) {
     return(as.character(src[[id_col]]))
   }
@@ -203,11 +206,14 @@ prepare_annotations_mztab <- function(
   } else {
     return(as.character(src[[id_col]]))
   }
-  .prepare_annotations_mztab_map_refs(
-    refs = as.character(refs),
-    sml_ids = as.character(tabs$sml$SML_ID),
-    query = as.character(query),
-    fallback = as.character(src[[id_col]])
+  .mztab_original_feature_ids(
+    tabs,
+    .prepare_annotations_mztab_map_refs(
+      refs = as.character(refs),
+      sml_ids = as.character(tabs$sml$SML_ID),
+      query = as.character(query),
+      fallback = as.character(src[[id_col]])
+    )
   )
 }
 
