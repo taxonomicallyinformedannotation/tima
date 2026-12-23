@@ -80,13 +80,13 @@
   - `read_mztab()` takes the m/z of an annotated feature from its measured
     feature row, or from the annotated ion, never from the neutral mass, and
     InChIKeys written with the `IK:` prefix are read back
-  - `[M+FA-H]-` and `[M-H+FA]-` add formic acid (CH2O2), not CHO2
+  - `[M+FA-H]-` and `[M-H+FA]-` add formic acid (`CH2O2`), not `CHO2`
   - A feature pair that fits the 13C spacing is no longer read as an
     `[M]+`/`[M+H]+` pair (above m/z 447 with the 10 ppm default)
   - The chemical consistency vote counts neighbors on both ends of an edge
     (it depended on feature numbering) and ignores `notClassified`
-  - Isotope-labelled SMILES no longer take the InChIKey of the natural compound from a
-    cached 2D entry
+  - Isotope-labelled SMILES no longer take the InChIKey of the natural
+    compound from a cached 2D entry
   - MSP libraries keep their negative spectra (polarity `0`)
   - `remove_ties` keeps the same candidate whatever the input row order
   - Benchmark: top-k counts place the true structure last among its ties;
