@@ -53,6 +53,9 @@ extract_library_ik_set <- function(rds_paths) {
 
 #' Compute best (minimum) rank of the true 2D InChIKey per query feature
 #'
+#' Candidates tied with the true structure are counted ahead of it, so a
+#' top-k hit never depends on how a tie would be broken.
+#'
 #' @param cand_df Data frame with `feature_id`,
 #'   `candidate_structure_inchikey_connectivity_layer`, and `rank_col`.
 #' @param meta_df Data frame with `feature_id` and `inchikey_connectivity_layer`.
@@ -81,20 +84,18 @@ compute_best_correct_ranks <- function(
   c_rk <- suppressWarnings(as.numeric(cand_df[[rank_col]]))
 
   m_q <- match(c_fid, q_fid)
-  hit <- !is.na(m_q) &
-    !is.na(c_ik) &
-    nzchar(c_ik) &
-    !is.na(c_rk) &
-    is.finite(c_rk) &
-    c_rk >= 1 &
-    c_ik == q_ik[m_q]
+  ranked <- !is.na(m_q) & !is.na(c_rk) & is.finite(c_rk) & c_rk >= 1
+  hit <- ranked & !is.na(c_ik) & nzchar(c_ik) & c_ik == q_ik[m_q]
 
   if (!any(hit)) {
     return(out)
   }
 
+  tie_key <- paste(m_q, c_rk)
+  tie_size <- table(tie_key[ranked & !duplicated(paste(tie_key, c_ik))])
+
   hit_q <- m_q[hit]
-  hit_rk <- c_rk[hit]
+  hit_rk <- c_rk[hit] + as.numeric(tie_size[tie_key[hit]]) - 1
   ord <- order(hit_q, hit_rk, method = "radix")
   hit_q_o <- hit_q[ord]
   hit_rk_o <- hit_rk[ord]
