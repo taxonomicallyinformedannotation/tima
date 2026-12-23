@@ -601,12 +601,8 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     c("1|2", "null")
   )
   expect_identical(
-    .mztab_score_to_reliability(numeric(0), character(0)),
+    .mztab_method_to_reliability(character(0), character(0)),
     integer(0)
-  )
-  expect_identical(
-    .mztab_score_to_reliability(c(0.85, 0.5), "gnps"),
-    c(1L, 2L)
   )
 
   # write_mztab_comments.R and write_mztab_tables.R edge cases

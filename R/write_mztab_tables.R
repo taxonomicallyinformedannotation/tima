@@ -708,7 +708,8 @@
   ord <- match(seq_len(n_fids), fid_idx)
   sr <- .mztab_sml_score_and_reliability(
     score_raw = cols$score_raw[ord],
-    methods = cols$method[ord]
+    methods = cols$method[ord],
+    identifiers = cols$db[ord]
   )
   icm_col <- ifelse(sr$score_val == "null", "null", best_icm_param)
   data.frame(
@@ -880,13 +881,15 @@
 }
 
 #' @noRd
-.mztab_sml_score_and_reliability <- function(score_raw, methods) {
+.mztab_sml_score_and_reliability <- function(score_raw, methods, identifiers) {
   best_score <- score_raw
   best_score[!is.finite(best_score)] <- NA_real_
   score_val <- .mztab_format_decimal(best_score, digits = 6L)
   list(
     score_val = score_val,
-    reliability = as.character(.mztab_score_to_reliability(best_score, methods))
+    reliability = as.character(
+      .mztab_method_to_reliability(methods, identifiers)
+    )
   )
 }
 
@@ -942,7 +945,8 @@
   best_idx <- ord[!duplicated(fid_ord)]
   sr <- .mztab_sml_score_and_reliability(
     score_raw = score_raw[best_idx],
-    methods = method_vec[best_idx]
+    methods = method_vec[best_idx],
+    identifiers = db_vec[best_idx]
   )
 
   out_db <- db_vec[best_idx]
