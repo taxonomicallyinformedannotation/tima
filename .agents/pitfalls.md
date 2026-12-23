@@ -3,15 +3,15 @@
 ## Tests
 
 - `tests/testthat.R` must call `test_check("tima")`. `test_package("tima")`
-  resolves to `inst/tests/testthat/` (the `shinytest2` tests) and skips the
-  unit tests.
+  resolves to `inst/tests/testthat/` (the `shinytest2` tests) and skips the unit
+  tests.
 - Tests that touch `~/.tima` or user config use `local_test_home()`
   (`tests/testthat/helper-home.R`).
 - Tests that need the network call `skip_if_no_network()`
   (`tests/testthat/helper-network.R`) first, so `TIMA_TESTS_OFFLINE=true` skips
   them.
-- `pkg_system_file()` (`R/create_dir.R`) wraps `system.file()` so tests can
-  mock package resource lookups.
+- `pkg_system_file()` (`R/create_dir.R`) wraps `system.file()` so tests can mock
+  package resource lookups.
 
 ## Linters and hooks
 

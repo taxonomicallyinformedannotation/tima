@@ -81,11 +81,11 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      `subspecies`); the deepest rank shared with the sample organism gives the
      score. Universal core metabolites (`domain == "Biota"`) receive the `biota`
      score.
-   - **SOP-coverage taxonomic backoff:** Reference structure-organism pair
-     (SOP) libraries are heavily skewed toward a few model species. Missing
-     records at a finely resolved rank are missing data, not evidence of
-     absence. When `weights.biological.sop_coverage_pseudocount` (`m`, default
-     `1000`; `0` disables backoff) is positive, the sampling reliability
+   - **SOP-coverage taxonomic backoff:** Reference structure-organism pair (SOP)
+     libraries are heavily skewed toward a few model species. Missing records at
+     a finely resolved rank are missing data, not evidence of absence. When
+     `weights.biological.sop_coverage_pseudocount` (`m`, default `1000`; `0`
+     disables backoff) is positive, the sampling reliability
      `rho_i = n_i / (n_i + m)` is computed for each sample organism from the
      full, unfiltered SOP library counts `n_i` at each present rank between
      `sop_coverage_min_rank` (default `"class"`) and `species`. Walking down

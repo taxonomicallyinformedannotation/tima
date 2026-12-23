@@ -9,8 +9,8 @@
 - `run_app()` (`R/run_app.R`) launches `inst/app.R` with `inst/app_ui.R`,
   `inst/app_server.R`, and `inst/app_modules/`.
 - Each CLI step in `inst/scripts/` has a docopt spec in `inst/scripts/docopt/`.
-  `get_params()` and `parse_cli_params()` merge defaults from `inst/params/`
-  and `inst/paths.yaml` with CLI arguments.
+  `get_params()` and `parse_cli_params()` merge defaults from `inst/params/` and
+  `inst/paths.yaml` with CLI arguments.
 - The benchmark is the `benchmark_*` targets in
   `inst/targets/30_targets_benchmark*.R`, evaluated by
   `benchmarks/evaluate_benchmark.R`.
