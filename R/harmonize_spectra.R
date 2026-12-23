@@ -56,7 +56,11 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
     )
   }
 
-  keep_idx <- .harmonize_polarity_rows(spectra[[cols$polarity]], mode)
+  # MSP readers store the ion mode as `polarity`, whatever its field name
+  keep_idx <- .harmonize_polarity_rows(
+    spectra[[cols$polarity]] %||% spectra[["polarity"]],
+    mode
+  )
   out_cols <- .harmonize_header_columns(
     spectra = spectra,
     cols = cols,
@@ -145,11 +149,12 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 #' Indices of the spectra whose polarity matches the mode
 #'
 #' @description A polarity value matches when it contains `mode`
-#'     (case-insensitive) or parses to `1` (positive) or `-1` (negative).
+#'     (case-insensitive) or parses to `1` (positive) or to `0` or `-1`
+#'     (negative; `0` is the code MSP and mzML readers give).
 #'     Matching is done once per unique value.
 #' @noRd
 .harmonize_polarity_rows <- function(po_vec, mode) {
-  target_num_po <- if (grepl("pos", mode, ignore.case = TRUE)) 1 else -1
+  target_num_po <- if (grepl("pos", mode, ignore.case = TRUE)) 1 else c(0, -1)
   u_po <- unique(po_vec)
   u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
     (.parse_numeric_vector(u_po) %in% target_num_po)

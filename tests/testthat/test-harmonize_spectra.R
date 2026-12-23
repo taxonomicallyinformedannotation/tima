@@ -274,9 +274,9 @@ test_that(".spectra_column_spec rejects non-string names with the col_* argument
 })
 
 test_that(".harmonize_polarity_rows matches text and numeric polarities", {
-  po <- c("positive", "NEG", "1", "-1", NA, "Positive")
+  po <- c("positive", "NEG", "1", "-1", NA, "Positive", "0")
   expect_identical(.harmonize_polarity_rows(po, "pos"), c(1L, 3L, 6L))
-  expect_identical(.harmonize_polarity_rows(po, "neg"), c(2L, 4L))
+  expect_identical(.harmonize_polarity_rows(po, "neg"), c(2L, 4L, 7L))
   expect_identical(.harmonize_polarity_rows(character(), "pos"), integer())
 })
 
@@ -329,4 +329,21 @@ test_that(".harmonize_header_columns maps, fills and orders the header fields", 
   expect_identical(out$library, c("LIB", "LIB"))
   expect_identical(out$mz, list(1, 3))
   expect_false("rtime" %in% names(out))
+})
+
+test_that("harmonize_spectra keeps the negative spectra of an MSP library", {
+  # readMsp() stores IONMODE as integer polarity: 1 positive, 0 negative
+  msp_spectra <- tidytable::tidytable(
+    polarity = c(1L, 0L),
+    precursorMz = c(195.088, 191.019),
+    mz = I(list(c(100, 150, 195), c(87, 111, 191))),
+    intensity = I(list(c(100, 500, 1000), c(100, 500, 1000)))
+  )
+  negative <- call_harmonize_spectra(
+    spectra = msp_spectra,
+    mode = "neg",
+    .null_cols = TRUE,
+    col_po = "IONMODE"
+  )
+  expect_identical(negative$precursorMz, 191.019)
 })
