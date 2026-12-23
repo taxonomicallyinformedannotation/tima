@@ -463,6 +463,12 @@ clean_bio <- function(
     NULL
   }
 
+  # An edge is written once; it makes each feature a neighbor of the other
+  src_once <- src_k
+  src_k <- c(src_k, tgt_k)
+  tgt_k <- c(tgt_k, src_once)
+  sim_k <- c(sim_k, sim_k)
+
   if (has_sim_col && length(sim_k) > 1L && any(sim_k != sim_k[1L])) {
     ord_sim <- order(-sim_k, method = "radix")
     src_k <- src_k[ord_sim]
@@ -645,7 +651,7 @@ clean_bio <- function(
     }
 
     col_vals <- annotations_for_join[[lvl$col]][ord_score]
-    valid_tax <- !is.na(col_vals)
+    valid_tax <- !is.na(col_vals) & col_vals != "notClassified"
     if (!any(valid_tax)) {
       return(empty_result)
     }
