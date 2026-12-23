@@ -32,14 +32,14 @@ mutation-testing protocol for the `tima` R package.
 
 ## Running Tests Locally
 
-TIMA tests access internal (non-exported) package helpers and **must** load the
-package via `pkgload::load_all(".")` (handled automatically by
-`tests/testthat/setup.R` when running `test_file()` or `devtools::test()`).
+TIMA tests access internal (non-exported) package helpers, so load the package
+with `pkgload::load_all(".", export_all = TRUE)` before running them.
+`tests/testthat/setup.R` does this itself only when `tima` is not installed.
 
 ### Run a single test file (fast iteration)
 
 ```bash
-Rscript -e '
+Rscript --vanilla -e '
   pkgload::load_all(".", export_all = TRUE, helpers = FALSE, quiet = TRUE)
   testthat::test_file("tests/testthat/test-columns_utils.R")
 '
@@ -48,7 +48,7 @@ Rscript -e '
 ### Run the full test suite
 
 ```bash
-Rscript -e '
+Rscript --vanilla -e '
   pkgload::load_all(".", export_all = TRUE, helpers = FALSE, quiet = TRUE)
   testthat::test_local(".")
 '
@@ -58,17 +58,13 @@ To skip live network calls deterministically (for example, GNPS or Open Tree of
 Life API checks gated by `skip_if_no_network()`):
 
 ```bash
-TIMA_TESTS_OFFLINE=true Rscript -e '
+TIMA_TESTS_OFFLINE=true Rscript --vanilla -e '
   pkgload::load_all(".", export_all = TRUE, helpers = FALSE, quiet = TRUE)
   testthat::test_local(".")
 '
 ```
 
-When `TIMA_TESTS_OFFLINE=true` is set, live network tests gated by
-`skip_if_no_network()` are skipped deterministically while all unit, repository
-integrity, and local-fixture tests execute.
-
-### Python Helper Linting and Tests
+### Python helper linting and tests
 
 Lint the Python helpers and test suite with `ruff`:
 
@@ -94,11 +90,10 @@ uv run --with rdkit --with chembl_structure_pipeline --with pytest pytest tests/
 
 ### File-level coverage (recommended during development)
 
-Note that `covr` sets `NOT_CRAN=true` internally; export
-`TIMA_TESTS_OFFLINE=true` to keep runs fast and offline:
+Set `TIMA_TESTS_OFFLINE=true` to keep runs offline:
 
 ```bash
-Rscript -e '
+Rscript --vanilla -e '
   Sys.setenv(TIMA_TESTS_OFFLINE = "true")
   pkgload::load_all(".", export_all = TRUE, helpers = FALSE, quiet = TRUE)
   cov <- covr::file_coverage(
@@ -113,15 +108,16 @@ Rscript -e '
 ### Full package coverage
 
 ```bash
-Rscript -e '
+Rscript --vanilla -e '
   Sys.setenv(TIMA_TESTS_OFFLINE = "true")
   cov <- covr::package_coverage(type = "tests")
   print(cov)
 '
 ```
 
-Aim for **>= 90% line coverage** on every touched file as a floor, with any
-remaining uncovered lines justified or tested.
+CI fails when package coverage drops below 99%
+(`.github/workflows/test-coverage.yaml`). Justify or test any uncovered line in
+a touched file.
 
 ## Mutation Testing
 
@@ -131,8 +127,8 @@ test suite *detects* faults on that line.
 Because `pkgload::load_all(".", export_all = TRUE)` binds internal functions in
 both the package namespace (`asNamespace("tima")`) and the attached package
 environment (`as.environment("package:tima")`), in-memory mutation testing can
-update both bindings directly in ~0.2 seconds per mutant without recompiling C
-code or reloading the package.
+update both bindings directly without recompiling C code or reloading the
+package.
 
 ### Fast in-memory mutation testing harness
 

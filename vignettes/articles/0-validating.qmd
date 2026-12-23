@@ -52,26 +52,29 @@ validate_inputs(
 )
 ```
 
-You can also validate a single input at a time (any `NULL` argument is skipped)
-as a standalone pre-flight check before running downstream steps.
+Any argument left `NULL` is skipped, so a single input can be validated at a
+time.
 
-## What is checked and why
+## What is checked
 
-- **Features table (`features`):** Must be a readable, non-empty CSV/TSV
-  containing your feature ID column (`feature_col`, default `"feature_id"`),
-  `rt`, and `mz` columns.
-- **Spectra (`spectra`):** Must be a non-empty MGF file with balanced
-  `BEGIN IONS` / `END IONS` blocks, a valid precursor `PEPMASS` per spectrum,
-  and non-empty peak lists.
-- **Metadata (`metadata`):** Must be a readable CSV/TSV containing
-  `filename_col` (default `"filename"`) and `organism_col` (default
-  `"organism"`). When both `features` and `metadata` are supplied, it also
-  cross-checks sample filenames against intensity columns in the features table.
-- **SIRIUS workspace (`sirius`):** Accepts either a directory or a `.zip`
-  archive and verifies exported summary files (`formula_identifications*`,
-  `canopus_formula_summary*`, and `compound_identifications*` /
-  `structure_identifications*` via `--full-summary` in the CLI or summary export
-  in the GUI).
+- **Features table (`features`):** must be a readable, non-empty CSV/TSV
+  containing your feature ID column (`feature_col`, default `"feature_id"`).
+- **Spectra (`spectra`):** must be an MGF file with matching numbers of
+  `BEGIN IONS` and `END IONS` lines and at least one MS^2^ spectrum; the first
+  MS^2^ spectrum must have a `PEPMASS` field.
+- **Metadata (`metadata`):** must be a readable CSV/TSV containing
+  `filename_col` (default `"filename"`; `file`, `sample`, `sample_id`, and
+  `sampleID` are tried next). `organism_col` (default `"organism"`) is optional,
+  but must not be entirely empty when present. When `features` is also supplied,
+  the sample filenames are searched among the column names of the features
+  table; validation fails if none is found.
+- **SIRIUS workspace (`sirius`):** accepts either a directory or a `.zip`
+  archive and looks for the summary files: formula identifications
+  (`formula_identifications.tsv` or `formula_identifications_all.tsv`), CANOPUS
+  (`canopus_summary.tsv` or `canopus_formula_summary_all.tsv`), and structure
+  identifications (`compound_identifications.tsv` or
+  `structure_identifications_all.tsv`). They are written with `--full-summary`
+  in the CLI or with the summary export in the GUI.
 
 ## Next steps
 

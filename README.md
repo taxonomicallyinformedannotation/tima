@@ -17,25 +17,21 @@ badge](https://taxonomicallyinformedannotation.r-universe.dev/tima/badges/versio
 
 <!-- badges: end -->
 
-The initial work is available at <https://doi.org/10.3389/fpls.2019.01329>, with
-many improvements made since then. The workflow is illustrated below.
+This repository contains everything needed to perform **T**axonomically
+**I**nformed **M**etabolite **A**nnotation. The initial work is available at
+<https://doi.org/10.3389/fpls.2019.01329>, with many improvements made since
+then. The workflow is illustrated below.
 
 ![Workflow](https://raw.githubusercontent.com/taxonomicallyinformedannotation/tima/main/man/figures/tima.svg)\
-
-This repository contains everything needed to perform **T**axonomically
-**I**nformed **M**etabolite **A**nnotation.
 
 ## Requirements
 
 ### Minimum Required Files
 
-Here is what you *minimally* need:
-
 - **Feature quantification table** (.csv/.tsv) - Peak areas/heights across
   samples
   ([example](https://github.com/taxonomicallyinformedannotation/tima-example-files/blob/main/example_features.csv))
   - Must contain: feature ID, retention time, m/z, and sample intensity columns
-  - **Column names are customizable**
 - **MS/MS spectra file** (.mgf) - Fragment spectra for each or some features
   ([example](https://github.com/taxonomicallyinformedannotation/tima-example-files/blob/main/example_spectra_mini.mgf))
 - **Sample metadata** (.csv/.tsv) - Links samples to organisms
@@ -50,8 +46,8 @@ Here is what you *minimally* need:
 - **External annotations** - `SIRIUS` (v5/v6), `GNPS-FBMN` results
 - **Custom spectral libraries** - For in-house compound matching
 
-**Tip**: All column names and file paths are customizable through the Shiny app
-interface or YAML/CLI parameters - no need to rename your files!
+All column names and file paths can be set through the Shiny app or YAML/CLI
+parameters, so there is no need to rename your files.
 
 ## Installation
 
@@ -68,23 +64,21 @@ install.packages(
 )
 ```
 
-Then, you should be able to install the rest with:
+Then install the remaining dependencies with:
 
 ```r
 tima::install_tima()
 ```
 
-Normally, everything you need should then be installed (as tested in
-[here](https://github.com/taxonomicallyinformedannotation/tima/actions/workflows/external-use.yaml)).
-If for some reason, some packages were not installed, try to install them
-manually. To avoid such issues, we offer a containerized version (see
-[Docker](#docker)).
+This installation path is tested
+[here](https://github.com/taxonomicallyinformedannotation/tima/actions/workflows/external-use.yaml).
+If some packages were not installed, try to install them manually, or use the
+containerized version (see [Docker](#docker)).
 
-Once installed, you are ready to go through our
-[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/tima.html),
-with the major steps detailed.
+The major steps are detailed in the
+[documentation](https://taxonomicallyinformedannotation.github.io/tima/vignettes/tima.html).
 
-In case you do not have your data ready, you can obtain some example data using:
+If you do not have your data ready, you can obtain some example data using:
 
 ```r
 tima::get_example_files()
@@ -94,8 +88,7 @@ tima::get_example_files()
 
 ### Validate Your Data
 
-**Start by validating your input files** to catch issues early and save
-debugging time:
+Validate your input files before running the pipeline:
 
 ```r
 tima::validate_inputs(
@@ -114,23 +107,20 @@ This will:
 - Count spectra in MGF files
 - Count features and check required columns
 - Check metadata file consistency
-- Report eventual issues immediately
+- Report any issues found
 
 ### Run the Pipeline
 
-Once you are done, you can open a small GUI to adapt your parameters and launch
+Open the Shiny app in your default browser to adapt your parameters and launch
 your job:
 
 ```r
 tima::run_app()
 ```
 
-This command will open a small app in your default browser.
-
 ### Docker
 
-A container is also available, together with a small compose file. Main commands
-are below:
+A container is also available. Main commands are below:
 
 ```bash
 docker pull adafede/tima-r
@@ -210,15 +200,7 @@ General: <https://doi.org/10.1038/s41592-019-0344-8>
 - NPClassifier: <https://doi.org/10.1021/acs.jnatprod.1c00399>
 - ISDB-NormanSusDat: <https://zenodo.org/records/14854025>
 
-## Additional software credits
-
-```
-A large number of files (1121 in total) have been discovered.
-It may take renv a long time to scan these files for dependencies.
-Consider using .renvignore to ignore irrelevant files.
-See `?renv::dependencies` for more information.
-Set `options(renv.config.dependencies.limit = Inf)` to disable this warning.
-```
+## Additional Software Credits
 
   | Package       | Version     | Citation                                                              |
   | :---          | :---        | :---                                                                  |

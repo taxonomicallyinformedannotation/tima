@@ -32,42 +32,31 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Before using this vignette, install `tima` from r-universe and run
-`tima::install_tima()` once in an interactive session.
-
-This vignette describes the philosophy behind the infrastructure of **TIMA**.
+This vignette describes how **TIMA** is organized and how to start it.
 
 ## Philosophy
 
-Our main goals were **flexibility** and **reproducibility**.
+The two design goals are flexibility and reproducibility.
 
 ### Flexibility
 
-To ensure flexibility, we tried to split the process in as much tiny parts as
-needed. So you can decide whether to skip an optional part, add your own
-processing, etc. We tried to cover most use cases, but of course they are not
-exhaustive. If you feel like something useful to other users is missing, please
-fill an [issue](https://github.com/taxonomicallyinformedannotation/tima/issues).
+The process is split into small steps, so you can skip an optional one or add
+your own processing. If something useful to other users is missing, please open
+an [issue](https://github.com/taxonomicallyinformedannotation/tima/issues).
 
 ### Reproducibility
 
-After some time using TIMA, you will probably wonder: "*What was the parameters
-I used to generate this file?*" ... Or a collaborator might ask you to share
-your data and parameters. Writing them down each time might be time-consuming
-and not really in line with modern computational approaches. Therefore, we chose
-to implement all parameters of all steps as YAML files. They are human-readable
-and can be used in batches. If you do not like YAML, parameters of each step can
-also be given as command line arguments. They will then be saved as YAML you
-will be able to share.
+All parameters of all steps are stored as YAML files, so the parameters used to
+generate a file can be found again and shared. Parameters of each step can also
+be given as command line arguments; they are then saved as YAML.
 
-To ensure optimal reproducibility and avoiding re-computing endlessly steps that
-did not change, we decided to build a
-[{targets}](https://books.ropensci.org/targets/) pipeline. Each step of the
-whole pipeline will be described next.
+The steps are chained in a [{targets}](https://books.ropensci.org/targets/)
+pipeline, which avoids re-computing steps that did not change.
 
 ## Use
 
-All coming steps admit you already installed `tima`:
+Install `tima` and its dependencies, download the example files, and move to the
+cache directory:
 
 ```{r}
 #| label: install
@@ -87,10 +76,9 @@ tima::get_example_files()
 tima::go_to_cache()
 ```
 
-We now recommend you to read the following vignettes:
+The steps are described in the following articles:
 
 - <https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html>
-  **Start here!** Validate your data before running the pipeline
 - <https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/I-gathering.html>
 - <https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/II-preparing.html>
 - <https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html>
@@ -98,7 +86,7 @@ We now recommend you to read the following vignettes:
 
 ### tl;dr
 
-**Important:** Always validate your data to catch issues early!
+Validate your inputs first:
 
 ```{r}
 #| label: validate_first
@@ -136,8 +124,7 @@ To run the pipeline directly from R without the GUI:
 tima::run_tima()
 ```
 
-In case you just want to change some small parameters between jobs, a
-convenience function is available:
+To change a few parameters between jobs:
 
 ```{r}
 #| label: change_params
@@ -157,33 +144,26 @@ tima::change_params_small(
 )
 ```
 
-## Biological Weighting and Core Metabolism
+## Biological weighting and core metabolism
 
-TIMA's core principle is that candidates that are close to your sample's
-taxonomic origin receive higher biological scores. For example, if you are
-analyzing a plant extract (*Gentiana lutea*), metabolites reported from plants
-will score higher than those only reported from bacteria or animals.
+Candidates reported in organisms close to your sample's taxonomic origin receive
+higher biological scores. For example, if you are analyzing a plant extract
+(*Gentiana lutea*), metabolites reported from plants will score higher than
+those only reported from bacteria or animals.
 
-### The Special Case: "Biota" Superdomain
+### The "Biota" placeholder
 
-However, some metabolites are *universal*, they are part of the shared core
-metabolism found across all domains of life. To ensure these universal
-metabolites are always considered in annotations regardless of sample taxonomy,
-TIMA implements a special `"Biota" Superdomain`. When preparing
-structure-organism pair libraries (e.g., from BiGG metabolic models),
-metabolites present in all model organisms are assigned to the special "Biota"
-organism with:
+Some metabolites are part of the core metabolism shared across all domains of
+life. When preparing the BiGG structure-organism pair library, metabolites
+present in all models are assigned to a "Biota" organism with:
 
 - `organism_taxonomy_01domain = "Biota"`
 - `organism_taxonomy_ottid = 0`
 
-Note: this Biota placeholder is different from the PubChem Lite exposomics
-placeholder used for xenobiotics
-(`organism_taxonomy_ottid = "93302", cellular organisms`), which is only a label
-for that library source and should not be interpreted as the Biota superdomain.
+During biological weighting, a candidate from the Biota domain receives the
+`biota` score (`weights.biological.biota`, `1.0` by default) for any sample
+whose organism is known.
 
-During biological weighting, any candidate from the Biota domain receives the
-maximal biological score. This ensures that core metabolic pathways are never
-inappropriately filtered out due to taxonomic mismatches, while still
-maintaining the taxonomic prioritization for organism-specific specialized
-metabolism.
+This placeholder is different from the one used for PubChem Lite xenobiotics
+(`organism_taxonomy_ottid = "93302"`, cellular organisms), which only labels
+that library source.

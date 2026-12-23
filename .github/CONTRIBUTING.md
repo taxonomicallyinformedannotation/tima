@@ -1,7 +1,5 @@
 # Contributing to tima
 
-Thank you for contributing to `tima`.
-
 ## Reporting Bugs and Suggesting Changes
 
 Before starting larger changes, open an issue at
@@ -21,12 +19,14 @@ Clone the repository:
 git clone https://github.com/taxonomicallyinformedannotation/tima.git
 ```
 
-Install Bioconductor and CRAN/r-universe dependencies before running local
-checks (Bioconductor packages require `BiocManager::install()`):
+Install the dependencies listed in `DESCRIPTION` (CRAN, Bioconductor, and the
+`mztabm` GitHub remote, which needs a Rust toolchain to compile) plus the
+development tools used below:
 
 ```r
-install.packages(c("BiocManager", "devtools", "roxygen2", "testthat", "pkgload", "lintr"))
-BiocManager::install(c("MetaboCoreUtils", "MsBackendMgf", "MsBackendMsp", "MsCoreUtils", "Spectra"))
+install.packages("pak")
+pak::local_install_deps(dependencies = TRUE)
+pak::pak(c("lintr", "roxygen2"))
 ```
 
 ## Pull Request Workflow
@@ -60,7 +60,8 @@ BiocManager::install(c("MetaboCoreUtils", "MsBackendMgf", "MsBackendMsp", "MsCor
    - Check spelling and full package build:
      ```bash
      Rscript --vanilla -e 'spelling::spell_check_package(".")'
-     R CMD check . --no-manual --no-build-vignettes --no-vignettes
+     R CMD build . --no-build-vignettes
+     R CMD check tima_*.tar.gz --no-manual --no-build-vignettes --no-vignettes
      ```
 4. Add a concise bullet under `NEWS.md` for user-facing changes.
 

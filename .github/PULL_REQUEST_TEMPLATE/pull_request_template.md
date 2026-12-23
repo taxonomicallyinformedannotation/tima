@@ -19,8 +19,7 @@ Brief description of what changed and why.
 - [ ] Offline test suite passes (`TIMA_TESTS_OFFLINE=true`)
 - [ ] `Rscript --vanilla -e 'roxygen2::roxygenise(".")'` is up to date (if R
   docs or `@export` changed)
-- [ ] `R CMD check . --no-manual --no-build-vignettes --no-vignettes` passes (if
-  R or C code changed)
+- [ ] `R CMD check` on the built tarball passes (if R or C code changed)
 - [ ] Updated documentation / `NEWS.md` where user-facing behavior changed
 
 ## Checklist

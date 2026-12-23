@@ -63,7 +63,7 @@ similarities:
   #' Method used.
   methods:
     #' Similarity method used to create edges.
-    #' Currently "gnps" or "entropy" supported. STRING
+    #' One of "gnps", "entropy" or "cosine". STRING
     edges: gnps
 
   #' Thresholds used to keep spectral network edges.
