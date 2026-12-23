@@ -62,22 +62,3 @@ test_that("test-constants ADDUCT_REGEX_PATTERN matches valid adducts", {
   expect_true(grepl(ADDUCT_REGEX_PATTERN, "[M+13C+H]+", perl = TRUE))
   expect_true(grepl(ADDUCT_REGEX_PATTERN, "[M+15N+H]+", perl = TRUE))
 })
-
-## Constants consistency ----
-
-test_that("test-constants mass values are ordered correctly", {
-  expect_true(MIN_MASS_DALTONS < MAX_MASS_DALTONS)
-})
-
-## Exported constants availability ----
-
-test_that("test-constants all major constants are accessible", {
-  # Physical constants
-  expect_true(exists("ELECTRON_MASS_DALTONS"))
-
-  # Tolerances
-  expect_true(exists("MAX_TOLERANCE_PPM"))
-
-  # Patterns
-  expect_true(exists("ADDUCT_REGEX_PATTERN"))
-})

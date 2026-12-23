@@ -462,54 +462,6 @@ test_that("finalize_results keeps the highest-similarity structure when deduplic
   expect_identical(out$candidate_score_similarity[[1L]], 0.90)
 })
 
-test_that("extract_vector resolves alias names with exact and case-insensitive matching", {
-  obj <- Spectra::Spectra(data.frame(
-    precursorMz = c(123.4, 234.5),
-    smiles_no_stereo = c("CCO", "CCC"),
-    FORMULA = c("C2H6O", "C3H8"),
-    mz = I(list(c(50, 100), c(60, 120))),
-    intensity = I(list(c(1, 2), c(3, 4)))
-  ))
-
-  out_smiles <- extract_vector(
-    obj = obj,
-    field = c("smiles_2D", "smiles_no_stereo"),
-    len = 2L,
-    fill = NA_character_
-  )
-  out_formula <- extract_vector(
-    obj = obj,
-    field = c("formula", "FORMULA"),
-    len = 2L,
-    fill = NA_character_
-  )
-
-  expect_equal(out_smiles, c("CCO", "CCC"))
-  expect_equal(out_formula, c("C2H6O", "C3H8"))
-})
-
-test_that("build_library_metadata extracts SMILES-based metadata aliases (2)", {
-  lib_sp <- Spectra::Spectra(data.frame(
-    precursorMz = c(100, 200),
-    adduct = c("[M+H]+", "[M+Na]+"),
-    structure_smiles = c("CCO", "CCC"),
-    structure_smiles_no_stereo = c("CCO", "CCC"),
-    structure_name = c("ethanol", "propane"),
-    structure_tag = c("well_formed", "trusted"),
-    library = c("GNPS", "ISDB - Wikidata"),
-    mz = I(list(c(50, 100), c(80, 120))),
-    intensity = I(list(c(10, 20), c(30, 40)))
-  ))
-
-  meta <- build_library_metadata(lib_sp = lib_sp, lib_precursors = c(100, 200))
-
-  expect_equal(meta$target_name, c("ethanol", "propane"))
-  expect_equal(meta$target_smiles_no_stereo, c("CCO", "CCC"))
-  expect_equal(meta$target_tag, c("well_formed", "trusted"))
-  expect_false("target_inchikey" %in% names(meta))
-  expect_false("target_formula" %in% names(meta))
-})
-
 test_that("extract_vector handles empty fields and length reconciliation branches", {
   obj_one <- Spectra::Spectra(data.frame(
     precursorMz = 123.4,

@@ -139,12 +139,6 @@ test_that("pre_harmonize_names_sirius handles mixed patterns in vector", {
 
 ## Return Value Tests ----
 
-test_that("pre_harmonize_names_sirius always returns character", {
-  expect_type(pre_harmonize_names_sirius("name/suffix"), "character")
-  expect_type(pre_harmonize_names_sirius("name"), "character")
-  expect_type(pre_harmonize_names_sirius(""), "character")
-})
-
 test_that("pre_harmonize_names_sirius preserves vector length", {
   expect_length(pre_harmonize_names_sirius("name"), 1)
   expect_length(pre_harmonize_names_sirius(c("a", "b", "c")), 3)

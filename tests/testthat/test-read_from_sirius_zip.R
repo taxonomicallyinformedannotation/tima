@@ -239,7 +239,7 @@ test_that("read_from_sirius_zip parses tab-delimited data correctly", {
   ))
 })
 
-test_that("read_from_sirius_zip handles NA values correctly", {
+test_that("read_from_sirius_zip reads every column as character", {
   test_zip <- create_test_sirius_zip()
 
   result <- read_from_sirius_zip(
@@ -265,78 +265,6 @@ test_that("read_from_sirius_zip is reasonably fast", {
 
   # Should complete quickly (< 2 seconds)
   expect_fast(elapsed["elapsed"], 2.0)
-})
-
-# Integration Tests ----
-
-test_that("read_from_sirius_zip integrates with base unz connection", {
-  test_zip <- create_test_sirius_zip()
-
-  # Should successfully read from zip via base::unz
-  result <- read_from_sirius_zip(
-    sirius_zip = test_zip$zip_file,
-    file = "structure\\.tsv$"
-  )
-
-  expect_s3_class(result, "tidytable")
-})
-
-test_that("read_from_sirius_zip integrates with tidytable", {
-  test_zip <- create_test_sirius_zip()
-
-  result <- read_from_sirius_zip(
-    sirius_zip = test_zip$zip_file,
-    file = "structure\\.tsv$"
-  )
-
-  # Result should be a tidytable
-  expect_s3_class(result, "tidytable")
-  expect_s3_class(result, "data.frame")
-})
-
-# Regression Tests ----
-
-test_that("read_from_sirius_zip maintains function signature", {
-  params <- names(formals(read_from_sirius_zip))
-
-  expect_equal(length(params), 2)
-  expect_true("sirius_zip" %in% params)
-  expect_true("file" %in% params)
-})
-
-test_that("read_from_sirius_zip handles quotes in data", {
-  test_zip <- create_test_sirius_zip()
-
-  # quote = "" in read.delim should handle quoted strings
-  result <- read_from_sirius_zip(
-    sirius_zip = test_zip$zip_file,
-    file = "structure\\.tsv$"
-  )
-
-  expect_s3_class(result, "tidytable")
-})
-
-# Documentation Tests ----
-
-test_that("read_from_sirius_zip has expected formals", {
-  expect_true(is.function(read_from_sirius_zip))
-  expect_true(all(
-    c("sirius_zip", "file") %in% names(formals(read_from_sirius_zip))
-  ))
-})
-
-# Character Encoding Tests ----
-
-test_that("read_from_sirius_zip returns character columns", {
-  test_zip <- create_test_sirius_zip()
-
-  result <- read_from_sirius_zip(
-    sirius_zip = test_zip$zip_file,
-    file = "structure\\.tsv$"
-  )
-
-  # All columns should be character due to colClasses = "character"
-  expect_true(all(vapply(result, is.character, logical(1))))
 })
 
 test_that(".get_sirius_zip_names caches and returns identical archive member list", {

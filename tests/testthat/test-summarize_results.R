@@ -133,13 +133,6 @@ test_that("summarize_results warns and returns empty df with tag column on empty
 
 # ---- basic output ------------------------------------------------------------
 
-test_that("summarize_results returns a data frame with feature_id column", {
-  d <- make_sop_df()
-  out <- call_sr(d)
-  expect_s3_class(out, "data.frame")
-  expect_true("feature_id" %in% names(out))
-})
-
 test_that("summarize_results includes tag column when SOP has tags", {
   d <- make_sop_df(n_cand = 2L)
   out <- call_sr(d)

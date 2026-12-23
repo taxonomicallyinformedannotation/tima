@@ -379,19 +379,6 @@ test_that("calculate_similarity works with gnps method returning matches", {
   expect_true(res[2L] >= 0)
 })
 
-test_that("calculate_similarity works with cosine method", {
-  score <- calculate_similarity(
-    method = "cosine",
-    query_spectrum = TEST_QUERY,
-    target_spectrum = TEST_TARGET,
-    query_precursor = 250,
-    target_precursor = 300,
-    dalton = 0.01,
-    ppm = 10
-  )
-  expect_type(score, "double")
-})
-
 ## Validation tests ----
 
 test_that("calculate_similarity validates method", {

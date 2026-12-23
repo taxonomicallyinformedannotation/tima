@@ -76,13 +76,6 @@ test_that("prepare_libraries_spectra() handles multiple input files", {
   expect_type(res, "character")
 })
 
-test_that("prepare_libraries_spectra() runs when optional columns are absent", {
-  withr::local_dir(new = temp_test_dir("prepare_libraries_spectra_3"))
-  mgf <- .make_lib_spec_mgf()
-  res <- prepare_libraries_spectra(input = mgf, nam_lib = "NO_META")
-  expect_type(res, "character")
-})
-
 test_that("create_empty_spectral_library returns minimal Spectra object", {
   sp <- create_empty_spectral_library()
   expect_s4_class(sp, "Spectra")

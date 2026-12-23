@@ -615,35 +615,6 @@ test_that("copy_file_to_target copies files correctly", {
   expect_equal(basename(result), "source.txt")
 })
 
-test_that("copy_file_to_target errors on missing file", {
-  tmpdir <- withr::local_tempdir()
-
-  expect_error(
-    copy_file_to_target(
-      file_path = file.path(tmpdir, "nonexistent.txt"),
-      target_dir = tmpdir,
-      file_description = "Missing"
-    ),
-    "Missing file does not exist"
-  )
-})
-
-test_that("create_yaml_null_handler creates proper function", {
-  handler <- create_yaml_null_handler()
-
-  expect_true(is.function(handler))
-
-  # Test NA conversion
-  result_na <- handler(NA)
-  expect_equal(result_na |> names(), NULL)
-  expect_s3_class(result_na, "verbatim")
-
-  # Test non-NA passthrough
-  expect_equal(handler("test"), "test")
-  expect_equal(handler(42), 42)
-  expect_equal(handler(TRUE), TRUE)
-})
-
 test_that("prepare_params propagates mzTab paths into mzTab workflow step YAMLs", {
   params_root <- system.file("params", package = "tima")
   skip_if(

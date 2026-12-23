@@ -195,7 +195,13 @@ test_that(".compute_pre_cross_rt_ranks ranks the best score per structure with s
 
   cand_df <- data.frame(
     feature_id = c("f1", "f1", "f1", "f1", "f2"),
-    candidate_structure_inchikey_connectivity_layer = c("A", "A", "B", "C", "D"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "A",
+      "A",
+      "B",
+      "C",
+      "D"
+    ),
     score_weighted_chemo = c(0.2, 0.9, 0.9, 0.5, NA),
     stringsAsFactors = FALSE
   )

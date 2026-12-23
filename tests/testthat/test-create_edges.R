@@ -214,7 +214,7 @@ test_that("create_edges filters by matched peaks", {
 
 ## Edge Cases ----
 
-test_that("create_edges handles single-peak spectra", {
+test_that("create_edges scores identical single-peak spectra as 1", {
   frags <- list(
     matrix(c(100, 1000), ncol = 2, dimnames = list(NULL, c("mz", "int"))),
     matrix(c(100, 1000), ncol = 2, dimnames = list(NULL, c("mz", "int")))
@@ -232,10 +232,13 @@ test_that("create_edges handles single-peak spectra", {
     matched_peaks = 0L
   )
 
-  expect_s3_class(result, "data.frame")
+  expect_identical(nrow(result), 1L)
+  expect_identical(c(result$feature_id, result$target_id), c(1L, 2L))
+  expect_equal(result$score, 1)
+  expect_equal(result$matched_peaks, 1)
 })
 
-test_that("create_edges handles empty spectra", {
+test_that("create_edges scores a pair of empty spectra as 0 with no matched peaks", {
   frags <- list(
     matrix(numeric(0), ncol = 2, dimnames = list(NULL, c("mz", "int"))),
     matrix(numeric(0), ncol = 2, dimnames = list(NULL, c("mz", "int")))
@@ -252,7 +255,10 @@ test_that("create_edges handles empty spectra", {
     threshold = 0.0,
     matched_peaks = 0L
   )
-  expect_s3_class(result, "data.frame")
+  # threshold = 0 and matched_peaks = 0 are inclusive floors.
+  expect_identical(nrow(result), 1L)
+  expect_equal(result$score, 0)
+  expect_equal(result$matched_peaks, 0)
 })
 
 ## Performance & Scalability ----

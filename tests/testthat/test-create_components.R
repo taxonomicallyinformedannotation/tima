@@ -167,8 +167,7 @@ test_that("test-create_components filters NA values", {
   expect_false(anyNA(components$`cluster index`))
 })
 
-test_that("test-create_components creates distinct edges", {
-  # Duplicate edges should be removed
+test_that("create_components puts a chain with a duplicated edge in one component", {
   edges <- tidytable::tidytable(
     feature_source = c("F1", "F1", "F2"),
     feature_target = c("F2", "F2", "F3")
@@ -178,7 +177,11 @@ test_that("test-create_components creates distinct edges", {
 
   output <- temp_test_path("components.tsv")
 
-  expect_no_error(create_components(input = input, output = output))
+  create_components(input = input, output = output)
+
+  components <- tidytable::fread(output)
+  expect_identical(components$`cluster index`, c("F1", "F2", "F3"))
+  expect_identical(components$componentindex, c(1L, 1L, 1L))
 })
 
 ## Edge weights ----

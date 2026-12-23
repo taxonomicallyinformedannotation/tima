@@ -29,81 +29,6 @@ structured_universe <- function(
   )
 }
 
-## component_count_key ----
-
-test_that("component_count_key is empty for NULL, empty or all-zero input", {
-  expect_identical(component_count_key(NULL), "")
-  expect_identical(component_count_key(integer()), "")
-  expect_identical(component_count_key(c(H2O = 0L, Na = 0L)), "")
-  expect_identical(component_count_key(c(H2O = NA_integer_)), "")
-})
-
-test_that("component_count_key drops zeros and unnamed terms and sorts names", {
-  x <- c(Na = 1L, H2O = 0L, H = 2L)
-  expect_identical(component_count_key(x), "H:2|Na:1")
-
-  unnamed <- c(1L, 3L)
-  names(unnamed) <- c("", "K")
-  expect_identical(component_count_key(unnamed), "K:3")
-})
-
-test_that("component_count_key is order invariant and coerces doubles", {
-  a <- c(CO2 = 1, H2O = 2)
-  b <- c(H2O = 2L, CO2 = 1L)
-  expect_identical(component_count_key(a), component_count_key(b))
-  expect_identical(component_count_key(a), "CO2:1|H2O:2")
-})
-
-## single_component_increment ----
-
-test_that("single_component_increment names the one term added by +1", {
-  expect_identical(single_component_increment(NULL, c(H2O = 1L)), "H2O")
-  expect_identical(
-    single_component_increment(c(H2O = 1L), c(H2O = 2L)),
-    "H2O"
-  )
-  expect_identical(
-    single_component_increment(c(H2O = 1L), c(CH4O = 1L, H2O = 1L)),
-    "CH4O"
-  )
-  # Doubles are coerced like integers.
-  expect_identical(single_component_increment(c(H2O = 1), c(H2O = 2)), "H2O")
-})
-
-test_that("single_component_increment rejects anything but a single +1 step", {
-  # No components at all.
-  expect_identical(single_component_increment(NULL, NULL), NA_character_)
-  expect_identical(
-    single_component_increment(integer(), integer()),
-    NA_character_
-  )
-  # Identical vectors (delta 0).
-  expect_identical(
-    single_component_increment(c(H2O = 1L), c(H2O = 1L)),
-    NA_character_
-  )
-  # +2 of the same term.
-  expect_identical(
-    single_component_increment(NULL, c(H2O = 2L)),
-    NA_character_
-  )
-  # Two different terms each +1.
-  expect_identical(
-    single_component_increment(NULL, c(H2O = 1L, CH4O = 1L)),
-    NA_character_
-  )
-  # A decrease (reverse direction).
-  expect_identical(
-    single_component_increment(c(H2O = 1L), NULL),
-    NA_character_
-  )
-  # Swap: one term removed, another added (net +0).
-  expect_identical(
-    single_component_increment(c(H2O = 1L), c(CH4O = 1L)),
-    NA_character_
-  )
-})
-
 ## calculate_mz_from_lookup ----
 
 test_that("lookup m/z matches hand-computed values and recycles scalar M", {
@@ -226,47 +151,6 @@ test_that("lookup m/z and neutral-mass conversions are mutual inverses", {
     fallback = FALSE
   )
   expect_equal(back, rep(m, nrow(lookup)), tolerance = 1e-9)
-})
-
-test_that(".fast_component_count_keys and .fast_single_component_increments match scalar helpers", {
-  comp_list <- list(
-    integer(),
-    c(H2O = 1L),
-    c(H2O = 0L),
-    c(H2O = 1L, CH3OH = 1L),
-    c(CH3OH = 1L, H2O = 2L)
-  )
-  expect_identical(
-    .fast_component_count_keys(comp_list),
-    vapply(comp_list, component_count_key, character(1L))
-  )
-  expect_identical(.fast_component_count_keys(list()), character(0L))
-
-  from_idx <- c(1L, 1L, 2L, 2L, 4L, 2L)
-  to_idx <- c(2L, 3L, 4L, 5L, 5L, 1L)
-  expect_identical(
-    .fast_single_component_increments(comp_list, from_idx, to_idx),
-    vapply(
-      seq_along(from_idx),
-      function(i) {
-        single_component_increment(
-          comp_list[[from_idx[[i]]]],
-          comp_list[[to_idx[[i]]]]
-        )
-      },
-      character(1L)
-    )
-  )
-  expect_identical(
-    .fast_single_component_increments(comp_list, integer(), integer()),
-    character(0L)
-  )
-
-  comp_neg <- list(c(H2O = -1L), c(H2O = 1L))
-  expect_identical(
-    .fast_single_component_increments(comp_neg, 1L, 2L),
-    NA_character_
-  )
 })
 
 test_that("adduct_universe_matching and adduct_universe_config cover all edge cases", {

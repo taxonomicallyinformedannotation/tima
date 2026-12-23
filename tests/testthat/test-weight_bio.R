@@ -253,19 +253,6 @@ test_that("Biota score beats exact species match", {
   expect_true(max(out$score_biological, na.rm = TRUE) == 1.0)
 })
 
-# ---- output columns ----------------------------------------------------------
-
-test_that("weight_bio result contains score_biological and score_weighted_bio", {
-  ik <- "IK_OUT"
-  out <- call_wb(
-    create_test_annotation("F1", ik),
-    sop_for(ik)
-  )
-  expect_true("score_biological" %in% names(out))
-  expect_true("score_weighted_bio" %in% names(out))
-  expect_true("feature_id" %in% names(out))
-})
-
 test_that("weight_bio handles multiple sample organisms and SIRIUS confidence fallback", {
   ann <- tidytable::bind_rows(
     create_test_annotation(

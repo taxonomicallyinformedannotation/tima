@@ -79,7 +79,7 @@ test_that("filter_annotations() errors on missing features file", {
   )
 })
 
-test_that("filter_annotations() runs end-to-end without RT library", {
+test_that("filter_annotations() keeps every annotation when no RT library is given", {
   ann <- tempfile(fileext = ".tsv")
   .make_ann(ann)
   feat <- tempfile(fileext = ".tsv")
@@ -92,10 +92,16 @@ test_that("filter_annotations() runs end-to-end without RT library", {
     output = out,
     tolerance_rt = 0.5
   )
-  expect_true(file.exists(res))
+  kept <- tidytable::fread(res)
+  expect_identical(kept$feature_id, c("F1", "F2"))
+  expect_identical(
+    kept$candidate_structure_inchikey_connectivity_layer,
+    c("A", "B")
+  )
+  expect_true(all(is.na(kept$candidate_structure_error_rt)))
 })
 
-test_that("filter_annotations() runs when features table has no rt column", {
+test_that("filter_annotations() keeps every annotation when features have no rt column", {
   ann <- tempfile(fileext = ".tsv")
   .make_ann(ann)
   feat <- tempfile(fileext = ".tsv")
@@ -116,7 +122,13 @@ test_that("filter_annotations() runs when features table has no rt column", {
     output = out,
     tolerance_rt = 0.5
   )
-  expect_true(file.exists(res))
+  kept <- tidytable::fread(res)
+  expect_identical(kept$feature_id, c("F1", "F2"))
+  expect_identical(
+    kept$candidate_structure_inchikey_connectivity_layer,
+    c("A", "B")
+  )
+  expect_true(all(is.na(kept$candidate_structure_error_rt)))
 })
 
 test_that("filter_annotations() skips RT filtering when features lack rt column", {

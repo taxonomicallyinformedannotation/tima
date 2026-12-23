@@ -491,12 +491,8 @@ test_that("parse_adduct handles commented alternatives", {
 
 ## Edge Cases ----
 
-test_that("parse_adduct handles case sensitivity", {
-  # Lowercase m should still parse
-  result <- parse_adduct("[m+H]+")
-
-  # May or may not parse depending on regex - document behavior
-  expect_type(result, "double")
+test_that("parse_adduct rejects a lowercase molecule symbol", {
+  expect_true(all(parse_adduct("[m+H]+") == 0))
 })
 
 test_that("parse_adduct handles extra whitespace", {

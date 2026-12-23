@@ -1,11 +1,5 @@
 # Tests for deprecated tima_full function
 
-test_that("tima_full exists and is exported", {
-  # Verify the deprecated function exists
-  expect_true(exists("tima_full"))
-  expect_true("tima_full" %in% getNamespaceExports("tima"))
-})
-
 test_that("tima_full issues deprecation warning", {
   withr::local_options(list(
     tima.tima_full_runner = function(...) {

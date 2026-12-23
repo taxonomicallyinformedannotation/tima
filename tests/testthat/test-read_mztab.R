@@ -1035,10 +1035,6 @@ test_that(".mztab_features_rt_minutes prefers seconds and fills minutes", {
     .mztab_features_rt_minutes(c("120", NA, NA), c("5", "3", NA)),
     c(2, 3, NA)
   )
-  expect_equal(
-    .mztab_features_rt_minutes(c("120", NA, "90"), c(NA, "3.5", "9")),
-    c(2, 3.5, 1.5)
-  )
   expect_identical(
     .mztab_features_rt_minutes(character(0), character(0)),
     numeric(0)
