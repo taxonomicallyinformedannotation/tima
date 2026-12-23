@@ -319,3 +319,95 @@ test_that("benchmark_taxize_spectra preserves caller .Random.seed", {
   )
   expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
 })
+
+test_that("benchmark_hold_out_pairs removes the sampled species of each true structure", {
+  write <- function(x, name) {
+    path <- temp_test_path(name)
+    tidytable::fwrite(x = x, file = path, sep = "\t")
+    path
+  }
+  input <- write(
+    tidytable::tidytable(
+      feature_id = c("F1", "F2", "F3"),
+      inchikey_connectivity_layer = c(
+        "AAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBB",
+        "CCCCCCCCCCCCCC"
+      )
+    ),
+    "features.tsv"
+  )
+  taxed <- write(
+    tidytable::tidytable(
+      feature_id = c("F1", "F2", "F3"),
+      sample_organism_name = c("Gentiana lutea", "Unranked taxon", NA),
+      sample_organism_09_species = c("Gentiana lutea", NA, NA)
+    ),
+    "taxed.tsv"
+  )
+  keys <- write(
+    tidytable::tidytable(
+      structure_inchikey = c(
+        "AAAAAAAAAAAAAA-XXXXXXXXXX-N",
+        "AAAAAAAAAAAAAA-YYYYYYYYYY-N",
+        "AAAAAAAAAAAAAA-XXXXXXXXXX-N",
+        "BBBBBBBBBBBBBB-XXXXXXXXXX-N",
+        "BBBBBBBBBBBBBB-XXXXXXXXXX-N",
+        "CCCCCCCCCCCCCC-XXXXXXXXXX-N"
+      ),
+      organism_name = c(
+        "Gentiana lutea",
+        "Gentiana lutea subsp. lutea",
+        "Gentiana acaulis",
+        "Unranked taxon",
+        "Gentiana lutea",
+        "Gentiana lutea"
+      )
+    ),
+    "keys.tsv"
+  )
+  org_tax_ott <- write(
+    tidytable::tidytable(
+      organism_name = c(
+        "Gentiana lutea",
+        "Gentiana lutea subsp. lutea",
+        "Gentiana acaulis"
+      ),
+      organism_taxonomy_09species = c(
+        "Gentiana lutea",
+        "Gentiana lutea",
+        "Gentiana acaulis"
+      )
+    ),
+    "tax.tsv"
+  )
+  output <- temp_test_path("held_out.tsv")
+
+  res <- benchmark_hold_out_pairs(input, taxed, keys, org_tax_ott, output)
+
+  expect_identical(res, output)
+  kept <- tidytable::fread(output)
+  expect_identical(
+    paste(substr(kept$structure_inchikey, 1L, 1L), kept$organism_name),
+    c("A Gentiana acaulis", "B Gentiana lutea", "C Gentiana lutea")
+  )
+})
+
+test_that("benchmark_fingerprint_spectra recognizes copies of one acquisition", {
+  spectrum <- cbind(
+    mz = c(50.011, 77.039, 91.054, 105.07, 119.086, 133.101, 150.2),
+    intensity = c(3, 100, 45.2, 12, 60, 0.4, 25)
+  )
+  rescaled <- spectrum
+  rescaled[, 2L] <- rescaled[, 2L] * 9.99
+  denoised <- spectrum[spectrum[, 2L] > 1, ]
+  replicate <- spectrum
+  replicate[, 2L] <- c(3, 100, 52, 12, 48, 0.4, 25)
+
+  prints <- benchmark_fingerprint_spectra(
+    list(spectrum, rescaled, denoised, replicate)
+  )
+  expect_identical(prints[[2L]], prints[[1L]])
+  expect_identical(prints[[3L]], prints[[1L]])
+  expect_false(prints[[4L]] == prints[[1L]])
+})

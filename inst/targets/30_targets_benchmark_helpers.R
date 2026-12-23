@@ -3,9 +3,14 @@
 .benchmark_prepare_spectra_files <- function(
   benchmark_converted,
   benchmark_path_mgf_pos,
-  benchmark_path_mgf_neg
+  benchmark_path_mgf_neg,
+  libraries
 ) {
   .ik_short <- function(x) sub("-.*", "", x)
+  fingerprint <- getFromNamespace("benchmark_fingerprint_spectra", "tima")
+  library_fingerprints <- unique(unlist(lapply(libraries, function(library) {
+    fingerprint(import_spectra(library, sanitize = FALSE)@backend@peaksData)
+  })))
   sp <- import_spectra(benchmark_converted, sanitize = FALSE)
   sp@backend@spectraData$precursorMz <- as.numeric(
     sp@backend@spectraData$precursor_mz
@@ -16,6 +21,7 @@
     adduct = sp$adduct,
     inchikey = sp$inchikey,
     fragments = lengths(sp@backend@peaksData) / 2,
+    in_library = fingerprint(sp@backend@peaksData) %in% library_fingerprints,
     precursorMz = sp$precursorMz,
     smiles = sp$smiles,
     ccmslib = sp$spectrum_id,
@@ -24,7 +30,7 @@
   ) |>
     tidytable::mutate(
       tidytable::across(
-        .cols = tidyselect::everything(),
+        .cols = tidyselect::where(is.character),
         .fns = function(x) tidytable::na_if(x, "")
       )
     )
@@ -32,13 +38,15 @@
   df_clean <- df_meta |>
     tidytable::filter(
       !is.na(inchikey),
+      # The same acquisition deposited in a reference library is not a query
+      !in_library,
       fragments >= 5,
       fragments <= 250,
       !grepl(pattern = "ReSpect", x = name, fixed = TRUE),
       !grepl(pattern = "Spectral Match to", x = name, fixed = TRUE),
       !grepl(pattern = "putative", x = name, fixed = TRUE)
     ) |>
-    tidytable::select(-name) |>
+    tidytable::select(-name, -in_library) |>
     tidytable::mutate(mass = precursorMz) |>
     tidytable::separate(col = mass, sep = "\\.", into = c("a", "b")) |>
     tidytable::filter(!is.na(b)) |>
@@ -50,18 +58,12 @@
       adduct,
       .keep_all = TRUE
     ) |>
-    tidytable::mutate(mz = precursorMz) |>
-    tidytable::mutate(
-      rt = tidytable::cur_group_id(),
-      .by = "inchikey_connectivity_layer"
-    )
+    tidytable::mutate(mz = precursorMz)
 
   extract_benchmark_spectra <- function(x, mode) {
     getFromNamespace("extract_spectra", "tima")(x) |>
       tidytable::mutate(acquisitionNum = tidytable::row_number()) |>
       tidytable::mutate(spectrum_id = acquisitionNum) |>
-      tidytable::mutate(short_ik = .ik_short(inchikey)) |>
-      tidytable::mutate(rtime = tidytable::cur_group_id(), .by = "short_ik") |>
       tidytable::mutate(
         precursorCharge = if (mode == "pos") 1L else -1L,
         MS_LEVEL = 2L
@@ -71,7 +73,6 @@
         precursorCharge,
         precursorMz,
         MS_LEVEL,
-        rtime,
         name,
         smiles,
         inchi,
@@ -93,7 +94,6 @@
         ccmslib,
         charge = precursorCharge,
         mz = precursorMz,
-        rt = rtime,
         feature_id = spectrum_id
       ) |>
       tidytable::mutate(inchikey_connectivity_layer = .ik_short(inchikey)) |>
@@ -153,6 +153,7 @@
   pre_mgf <- as.symbol(paste0("benchmark_pre_mgf_", pol))
   pre_meta <- as.symbol(paste0("benchmark_pre_meta_", pol))
   taxed <- as.symbol(paste0("benchmark_taxed_", pol))
+  sop <- as.symbol(paste0("benchmark_sop_", pol))
   ms1_pre <- as.symbol(paste0("benchmark_ann_ms1_pre_", pol))
   edg_spe <- as.symbol(paste0("benchmark_edg_spe_", pol))
   edg_pre <- as.symbol(paste0("benchmark_edg_pre_", pol))
@@ -192,6 +193,27 @@
           pre_meta = pre_meta,
           out_path = sprintf(
             "data/interim/benchmark/benchmark_taxed_%s.tsv.gz",
+            pol
+          )
+        )
+      ),
+      format = "file"
+    ),
+    targets::tar_target_raw(
+      name = paste0("benchmark_sop_", pol),
+      command = substitute(
+        getFromNamespace("benchmark_hold_out_pairs", "tima")(
+          pre_meta,
+          taxed = taxed,
+          keys = lib_mer_key,
+          org_tax_ott = lib_mer_org_tax_ott,
+          output = out_path
+        ),
+        list(
+          pre_meta = pre_meta,
+          taxed = taxed,
+          out_path = sprintf(
+            "data/interim/benchmark/benchmark_sop_%s.tsv.gz",
             pol
           )
         )
@@ -357,8 +379,13 @@
     targets::tar_target_raw(
       name = paste0("benchmark_files_", pol),
       command = substitute(
-        list(components = com_pre, edges = edg_pre, taxa = taxed),
-        list(com_pre = com_pre, edg_pre = edg_pre, taxed = taxed)
+        list(
+          components = com_pre,
+          edges = edg_pre,
+          taxa = taxed,
+          library = sop
+        ),
+        list(com_pre = com_pre, edg_pre = edg_pre, taxed = taxed, sop = sop)
       )
     )
   )
