@@ -549,10 +549,8 @@ test_that("clean_bio breaks ties deterministically and deduplicates neighbor edg
   )
 
   ef <- .filter_edges_for_consistency(edges)
-  expect_setequal(
-    paste(ef$feature_source, ef$feature_target),
-    c("F1 F2", "F2 F1", "F1 F3", "F3 F1", "F2 F3", "F3 F2")
-  )
+  expect_equal(nrow(ef), 2L)
+  expect_setequal(ef$feature_target, c("F2", "F3"))
 
   res <- clean_bio(
     annot_table_wei_bio = annotations,
@@ -706,7 +704,6 @@ test_that(".filter_edges_for_consistency drops edges with non-positive similarit
     candidate_score_similarity = c(0.9, 0, -0.2, NA_real_)
   )
   ef <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
-  ef <- ef[ef$feature_source == "F1", ]
   expect_setequal(ef$feature_target, c("F2", "F5"))
   expect_identical(
     ef$candidate_score_similarity[ef$feature_target == "F2"],
@@ -785,16 +782,16 @@ test_that(".filter_edges_for_consistency and load_edges_table exclude intensity-
   )
 
   kept <- .filter_edges_for_consistency(edges, min_neighbors = 1L)
-  expect_identical(
-    paste(kept$feature_source, kept$feature_target),
-    c("F1 F2", "F2 F1")
-  )
+  expect_identical(nrow(kept), 1L)
+  expect_identical(kept$feature_target, "F2")
 
   tf <- withr::local_tempfile(fileext = ".tsv")
   data.table::fwrite(edges, tf, sep = "\t")
   loaded <- load_edges_table(tf, candidates_neighbors = 10L)
-  expect_identical(nrow(loaded), 1L)
-  expect_identical(loaded$feature_target, "F2")
+  expect_identical(
+    paste(loaded$feature_source, loaded$feature_target),
+    c("F1 F2", "F2 F1")
+  )
 })
 
 test_that("clean_bio never leaks -Inf into prediction scores for NA bio scores", {
@@ -819,7 +816,7 @@ test_that("clean_bio never leaks -Inf into prediction scores for NA bio scores",
   expect_true(is.na(f1$feature_pred_tax_cla_01kin_val[[1L]]))
 })
 
-test_that("clean_bio treats an edge as a neighborhood of both its features", {
+test_that("an edge written once makes each feature a neighbor of the other", {
   candidates <- function(feature_id, inchikey, superclass, score) {
     tidytable::tidytable(
       feature_id = feature_id,
@@ -834,13 +831,19 @@ test_that("clean_bio treats an edge as a neighborhood of both its features", {
       score_weighted_bio = score
     )
   }
-  # A triangle, each edge written once
-  edges <- tidytable::tidytable(
-    feature_source = c("1", "1", "2"),
-    feature_target = c("2", "3", "3"),
-    feature_spectrum_entropy = 2,
-    candidate_score_similarity = 0.9
+  # A triangle, each edge written once; every feature has a row of its own
+  edges_file <- temp_test_path("triangle_edges.tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_source = c("1", "1", "2", "3"),
+      feature_target = c("2", "3", "3", "3"),
+      feature_spectrum_entropy = 2,
+      candidate_score_similarity = 0.9
+    ),
+    edges_file,
+    sep = "\t"
   )
+  edges <- load_edges_table(edges_file, candidates_neighbors = 16L)
   predicted <- function(annotations) {
     res <- clean_bio(annotations, edges, minimal_consistency = 0.5)
     res <- tidytable::distinct(res, feature_id, .keep_all = TRUE)

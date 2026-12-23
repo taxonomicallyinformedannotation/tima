@@ -12,7 +12,8 @@
 #'
 #' @param annot_table_wei_bio Data frame containing biologically weighted
 #'     annotations
-#' @param edges_table Data frame containing network edges between features
+#' @param edges_table Data frame listing, for each `feature_source`, its
+#'     neighbors as `feature_target`, as returned by `load_edges_table()`
 #' @param minimal_consistency Numeric minimum consistency score (0-1) required
 #'     to retain a classification at each taxonomic level
 #'
@@ -462,12 +463,6 @@ clean_bio <- function(
   } else {
     NULL
   }
-
-  # An edge is written once; it makes each feature a neighbor of the other
-  src_once <- src_k
-  src_k <- c(src_k, tgt_k)
-  tgt_k <- c(tgt_k, src_once)
-  sim_k <- c(sim_k, sim_k)
 
   if (has_sim_col && length(sim_k) > 1L && any(sim_k != sim_k[1L])) {
     ord_sim <- order(-sim_k, method = "radix")

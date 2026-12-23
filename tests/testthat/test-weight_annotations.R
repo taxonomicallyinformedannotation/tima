@@ -622,7 +622,6 @@ test_that("load_edges_table slices top N neighbors numerically per source", {
   tidytable::fwrite(edges_df, tf, sep = "\t")
 
   res <- load_edges_table(tf, candidates_neighbors = 2L)
-  expect_equal(nrow(res), 4L)
   f2_rows <- res[res$feature_source == "F2", ]
   expect_equal(f2_rows$feature_target, c("T2", "T3"))
   f1_rows <- res[res$feature_source == "F1", ]
@@ -1020,7 +1019,7 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
     sep = "\t"
   )
   res_nosim <- load_edges_table(edges_nosim, 1L)
-  expect_identical(nrow(res_nosim), 1L)
+  expect_identical(res_nosim$feature_source, c("F1", "T1", "T2"))
 
   unmatched_cols_file <- file.path(tmp_dir, "unmatched.tsv")
   tidytable::fwrite(
