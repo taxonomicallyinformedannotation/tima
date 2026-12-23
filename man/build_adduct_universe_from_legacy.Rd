@@ -5,7 +5,7 @@
 \title{Legacy adapter: take a flat list of adduct strings + optional clusters and
 produce a typed universe.}
 \usage{
-build_adduct_universe_from_legacy(adducts, clusters, neutral_losses, polarity)
+build_adduct_universe_from_legacy(adducts, clusters, neutral_losses)
 }
 \description{
 Base adducts are parsed \strong{once}. Modifier rows are derived from the

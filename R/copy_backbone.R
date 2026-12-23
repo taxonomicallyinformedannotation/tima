@@ -39,15 +39,6 @@
 #' @param package Character string name of the package (default: "tima")
 #'
 #' @return NULL (invisibly). Creates cache directory structure as side effect.
-#'
-#' @examples
-#' \dontrun{
-#' # Copy to default cache location
-#' copy_backbone()
-#'
-#' # Copy to custom location
-#' copy_backbone(cache_dir = "~/my_tima_cache")
-#' }
 copy_backbone <- function(
   cache_dir = path.expand("~/.tima"),
   package = "tima"
@@ -112,7 +103,6 @@ copy_backbone <- function(
     }
   )
 
-  # Copy package structure to cache
   tryCatch(
     {
       .copy_backbone_dir_copy(

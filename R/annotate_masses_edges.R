@@ -750,7 +750,7 @@ discover_annotate_masses_edge_sets <- function(
     correlation_p_threshold = correlation_p_threshold
   )
 
-  # Drop intensity_all now that covariance is done (no longer needed for annotation)
+  # intensity_all is only needed for the covariance step above.
   if ("intensity_all" %in% names(features_table)) {
     features_table$intensity_all <- NULL
   }

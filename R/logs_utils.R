@@ -168,7 +168,6 @@ format_time <- function(seconds) {
 #' setup_logger("analysis.log", threshold = 400)
 #' }
 setup_logger <- function(filename = "tima.log", threshold = 600) {
-  # Validate filename
   if (
     is.null(filename) ||
       !is.character(filename) ||
@@ -251,7 +250,6 @@ setup_logger <- function(filename = "tima.log", threshold = 600) {
 #' @return NULL (invisibly)
 #' @keywords internal
 init_logging <- function() {
-  # Read env with sane defaults
   log_file <- Sys.getenv("TIMA_LOG_FILE", unset = "tima.log")
   level_env <- toupper(Sys.getenv("TIMA_LOG_LEVEL", unset = DEFAULT_LOG_LEVEL))
 
@@ -285,7 +283,6 @@ init_logging <- function() {
 #' Check if logging has been initialized
 #'
 #' @return Logical. TRUE if logger has file appender configured.
-#' @keywords internal
 #' @noRd
 is_logging_initialized <- function() {
   # Check if package logger has a file appender configured
@@ -313,7 +310,6 @@ is_logging_initialized <- function() {
 #'     creation of empty log files when package is merely loaded.
 #'
 #' @return NULL (invisibly)
-#' @keywords internal
 #' @noRd
 ensure_logging_initialized <- function() {
   if (!is_logging_initialized()) {
@@ -387,7 +383,6 @@ log_similarity_distribution <- function(scores, title) {
   if (length(sc) == 0L) {
     return(invisible(NULL))
   }
-  # Clamp to [0, 1]
   sc <- pmin(pmax(sc, 0), 1)
   bins <- cut(
     x = sc,
@@ -464,8 +459,6 @@ log_similarity_distribution_counts <- function(counts, title) {
   invisible(NULL)
 }
 
-# Advanced Logging: Structured Operations ----
-
 #' @title Create a logging context for operations
 #'
 #' @description
@@ -504,7 +497,6 @@ log_operation <- function(operation_name, ...) {
     class = "tima_log_context"
   )
 
-  # Log operation start
   param_str <- if (length(params) > 0) {
     paste(names(params), params, sep = "=", collapse = ", ")
   } else {

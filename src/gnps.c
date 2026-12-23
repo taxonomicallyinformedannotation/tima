@@ -3,11 +3,8 @@
  * @brief GNPS modified cosine similarity - chain-DP matching, thread-local
  *        reusable scratch buffers, optional OpenMP batch scoring.
  *
- * Same algorithm as the original file (chain-DP matching described below),
- * with the memory management and hot-loop arithmetic reworked so this can
- * be called many times in a row - or from multiple OpenMP threads at once
- * - without the per-call malloc/free churn and redundant recomputation
- * that made the original slow on platforms with a weaker allocator.
+ * Scratch buffers are grown once and reused, so repeated calls (including
+ * from several OpenMP threads) do not allocate.
  *
  * PREREQUISITES - spectra must be sanitized before calling any of this:
  *   - unique m/z values (no two peaks in the same spectrum within
@@ -21,44 +18,6 @@
  * wrong score silently.
  *
  * -------------------------------------------------------------------------
- * WHY THIS IS FASTER THAN THE ORIGINAL
- * -------------------------------------------------------------------------
- *
- * 1. No more per-call heap traffic. score_matched() used to malloc/calloc
- *    its workspace fresh on every invocation and free it at the end - fine
- *    on Linux where glibc's allocator eats that for breakfast, much less
- *    fine on macOS where the system allocator is noticeably slower for
- *    this alloc/free-a-lot-of-small-things pattern. Here the workspace
- *    lives in a scratch struct that grows (via realloc, ~1.5x amortized)
- *    the first few times it's needed and then just gets reused. Once
- *    everything's grown to the largest spectrum size you'll see, calls do
- *    zero allocation.
- *
- * 2. The conflict bitset (x_dirty) used to be allocated on every
- *    call even though, per the comments below, conflicts only happen on
- *    maybe 1% of pairs - so 99% of that allocation was pure waste, since
- *    the bitset is never even read on the no-conflict path. Now we do a
- *    cheap allocation-free scan first to check whether a conflict exists
- *    at all, and only touch the bitset scratch if it does.
- *
- * 3. The per-element tolerance (tol + ppm*mz*1e-6 + eps) and the shifted
- *    m/z value used to get recomputed every time the sliding window
- *    revisited a peak - which, depending on how much the windows overlap
- *    across different y[j], could mean the same multiplication happening
- *    several times. Now it's computed once per peak into a small array and
- *    reused for the rest of the match. Same for the score itself: sqrt(x)
- *    and sqrt(y) used to get recomputed per candidate match; now each is
- *    computed once (scaled by 1/sqrt(sum) up front) and scoring a pair is
- *    just one multiply.
- *
- * Numerically this should agree with the original to within floating-point
- * rounding (same formula, same order of operations for the match decisions
- * - the only reassociation is in the score itself: sqrt(xi)*inv_sx*sqrt(yj)
- * *inv_sy computed as (sqrt(xi)*inv_sx) * (sqrt(yj)*inv_sy) instead of one
- * long left-to-right chain). Expect agreement to ~1e-14 relative, not
- * necessarily bit-identical.
- *
- * -------------------------------------------------------------------------
  * THREADING
  * -------------------------------------------------------------------------
  *
@@ -66,24 +25,22 @@
  * each OpenMP or pthread worker gets its own copy automatically - no locks,
  * no false sharing between threads, and each thread's buffers grow and
  * settle independently the same way they would in a single-threaded run.
- * Forked worker processes (future::multicore, mclapply) were already fine
- * before this change, since fork() duplicates the whole address space.
+ * Forked worker processes (future::multicore, mclapply) are fine as well,
+ * since fork() duplicates the whole address space.
  *
  * The one thing to watch: R's C API (error(), allocVector(), etc.) is not
  * thread-safe and must only ever be called from R's main thread. None of
  * the functions meant to run inside a parallel region here (score_matched,
  * gnps_chain_dp_core_api, gnps_chain_dp_batch_core_api, and the allocation
- * helpers they use) call R's error() inside an active parallel region -
- * GNPS_SAFE_R_ERROR() restricts R's error() to the main thread outside
- * parallel regions, and worker failures return NULL/0 and propagate -1.
- * The SEXP-facing wrappers (C_gnps_chain_dp and friends) remain
- * main-thread-only, as they always were.
+ * helpers they use) call R's error(): failures return NULL/0 and
+ * propagate -1. The SEXP-facing wrappers (C_gnps_chain_dp and friends)
+ * raise the error and are main-thread-only.
  *
  * gnps_chain_dp_batch_core_api() below is the actual hook for parallelism:
  * given one query spectrum and a batch of library spectra, it runs the
  * per-pair comparisons under `#pragma omp parallel for`. Compiling with
  * OpenMP disabled is harmless - the pragma is just ignored and it runs
- * serially, same as before. To turn OpenMP on for real, the package's
+ * serially. To turn OpenMP on for real, the package's
  * Makevars needs something like:
  *   PKG_CFLAGS += $(SHLIB_OPENMP_CFLAGS)
  *   PKG_LIBS   += $(SHLIB_OPENMP_CFLAGS)
@@ -178,34 +135,6 @@
 #  define GNPS_TLS __thread
 #else
 #  define GNPS_TLS
-#endif
-
-/* Whether it's currently safe to call R's error(). R's C API - including
- * error(), which unwinds via longjmp - is only safe to call from R's main
- * thread. Safe whenever we're compiled against the R API and not
- * currently inside an OpenMP parallel region; without OpenMP compiled in
- * there's no "inside a parallel region" to worry about, so always safe
- * then; without the R API at all, there's no error() to call regardless.
- *
- * This is what keeps allocation-failure handling both CRAN-compliant (no
- * abort()/stderr in the compiled object - see "Writing R Extensions") and
- * safe under OpenMP (no error() from a worker thread). */
-
-/**
- * @brief Guard for calling R's `error()` only when safe.
- *
- * R's C API (including its longjmp-based `error()`) is only safe from R's
- * main thread outside any OpenMP parallel region. Evaluates to non-zero
- * only when compiled with the R API and not currently inside an OpenMP
- * parallel region; allocation helpers return NULL/0 when false so callers
- * propagate `-1` cleanly.
- */
-#if GNPS_HAS_R_API && defined(_OPENMP)
-#  define GNPS_SAFE_R_ERROR() (!omp_in_parallel())
-#elif GNPS_HAS_R_API
-#  define GNPS_SAFE_R_ERROR() 1
-#else
-#  define GNPS_SAFE_R_ERROR() 0
 #endif
 
 static void *xmalloc(size_t n) {
@@ -956,8 +885,7 @@ static int gnps_chain_dp_pair_prepared(
  * @param ppm_val      Relative matching tolerance, in ppm.
  * @param[out] out     Result: score, matches, score_forward, score_reverse.
  * @return 0 on success, -1 on invalid arguments (null pointer, negative
- *         length, or allocation failure). When GNPS_SAFE_R_ERROR() is true
- *         on the main R thread, allocation failures raise via R's error().
+ *         length) or allocation failure.
  */
 int gnps_chain_dp_core_api(
     const double *x_mz, const double *x_int, int nx,

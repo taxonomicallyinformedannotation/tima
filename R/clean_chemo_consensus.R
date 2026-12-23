@@ -116,7 +116,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     ))
   }
   cand_m_exact <- if (has_exact_mass_col) {
-    .as_numeric_dedup(df_out$candidate_structure_exact_mass)
+    .parse_numeric_vector(df_out$candidate_structure_exact_mass)
   } else {
     rep.int(NA_real_, n)
   }
@@ -156,7 +156,7 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
     return(NULL)
   }
 
-  swc_r1 <- .as_numeric_dedup(df_out$score_weighted_chemo[r1_idx])
+  swc_r1 <- .parse_numeric_vector(df_out$score_weighted_chemo[r1_idx])
   ord_r1 <- r1_idx[order(
     -as.integer(has_ms2[r1_idx]),
     -swc_r1,

@@ -219,7 +219,6 @@ sanitize_csv <- function(
     ))
   }
 
-  # Try to read and validate
   read_result <- tryCatch(
     {
       hdr <- safe_fread(
@@ -264,14 +263,12 @@ sanitize_csv <- function(
   n_cols <- read_result$n_cols
   columns <- read_result$columns
 
-  # Check for empty file
   if (n_cols == 0L && length(issues) == 0L) {
     issues <- c(issues, paste0(file_type, " has no columns)"))
   } else if (n_rows == 0L && length(issues) == 0L) {
     issues <- c(issues, paste0(file_type, " is empty (0 rows)"))
   }
 
-  # Check for required columns
   if (!is.null(required_cols) && n_cols > 0L) {
     # Replace generic "feature_id" with actual feature_col if present
     required_cols_actual <- gsub("^feature_id$", feature_col, required_cols)
@@ -331,7 +328,6 @@ sanitize_metadata <- function(
     ))
   }
 
-  # Read metadata
   metadata_result <- .sanitize_metadata_read(metadata_file)
   metadata <- metadata_result$data
   issues <- metadata_result$issues
@@ -368,7 +364,6 @@ sanitize_metadata <- function(
     )
   }
 
-  # Check organism information
   organism_result <- .sanitize_metadata_organism(
     metadata = metadata,
     organism_col = organism_col,
@@ -754,7 +749,6 @@ sanitize_sirius <- function(sirius_dir) {
     structure_v6 = "structure_identifications_all.tsv"
   )
 
-  # Handle ZIP files
   zip_files <- NULL
   if (file.exists(sirius_dir) && !dir.exists(sirius_dir)) {
     # It's a file, check if it's a ZIP
@@ -809,7 +803,6 @@ sanitize_sirius <- function(sirius_dir) {
   has_structure <- present_mask[["structure_v5"]] ||
     present_mask[["structure_v6"]]
 
-  # Detect SIRIUS version
   sirius_version <- if (
     present_mask[["formula_v6"]] || present_mask[["canopus_v6"]]
   ) {

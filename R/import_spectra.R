@@ -125,12 +125,10 @@ import_spectra <- function(
 
   spectra <- .filter_spectra_polarity(spectra, polarity)
 
-  # Combine replicate spectra if requested
   if (combine && length(spectra) > 0L) {
     spectra <- .import_spectra_combine(spectra, dalton = dalton, ppm = ppm)
   }
 
-  # Sanitize spectra if requested
   artifacts_df <- NULL
   if (sanitize) {
     n_before <- length(spectra)

@@ -381,7 +381,7 @@ test_that("apply_rt_filter computes RT errors without hard cutoff", {
     rt_target = c("1.02", "2.5", "3.01")
   )
 
-  result <- apply_rt_filter(features_ann, rt_lib, tolerance_rt = 0.1)
+  result <- apply_rt_filter(features_ann, rt_lib)
 
   # All rows should be kept (no hard cutoff); RT errors are computed
 
@@ -407,7 +407,7 @@ test_that("apply_rt_filter keeps annotations without RT target", {
     rt_target = c("1.02")
   )
 
-  result <- apply_rt_filter(features_ann, rt_lib, tolerance_rt = 0.1)
+  result <- apply_rt_filter(features_ann, rt_lib)
 
   # F1 should pass (within tolerance), F2 should also pass (no RT target)
   expect_equal(nrow(result), 2)
@@ -480,7 +480,7 @@ test_that("apply_rt_filter deduplicates multiple RT matches to best one", {
     rt_target = c("1.00", "1.10")
   )
 
-  result <- apply_rt_filter(features_ann, rt_lib, tolerance_rt = Inf)
+  result <- apply_rt_filter(features_ann, rt_lib)
 
   # Should deduplicate to best match (error = 0.0)
   expect_equal(nrow(result), 1L)
@@ -500,7 +500,7 @@ test_that("apply_rt_filter deduplicates to best RT match when tolerance is finit
     rt_target = c("1.20", "1.01")
   )
 
-  result <- apply_rt_filter(features_ann, rt_lib, tolerance_rt = 1.0)
+  result <- apply_rt_filter(features_ann, rt_lib)
 
   expect_equal(nrow(result), 1L)
   expect_true(abs(result$candidate_structure_error_rt[[1L]]) < 0.05)
@@ -691,7 +691,7 @@ test_that("apply_rt_filter handles mixed single/multi RT entries and pre-existin
       "predicted"
     )
   )
-  res <- apply_rt_filter(features_ann, rt_lib, tolerance_rt = 0.5)
+  res <- apply_rt_filter(features_ann, rt_lib)
   expect_equal(nrow(res), 3L)
   expect_equal(
     res$candidate_structure_error_rt[res$feature_id == "F1"],
@@ -784,8 +784,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
   )
   res_empty_rt <- apply_rt_filter(
     f_ann_type,
-    tidytable::tidytable(),
-    tolerance_rt = 0.5
+    tidytable::tidytable()
   )
   expect_true(all(is.na(res_empty_rt$candidate_structure_error_rt)))
   expect_false("type" %in% names(res_empty_rt))
@@ -795,8 +794,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
     tidytable::tidytable(
       candidate_structure_inchikey_connectivity_layer = "A",
       rt_target = "4.5"
-    ),
-    tolerance_rt = 0.5
+    )
   )
   expect_false("type" %in% names(res_single_drop))
   expect_equal(res_single_drop$candidate_structure_error_rt, c(0.5, NA_real_))
@@ -806,8 +804,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
     tidytable::tidytable(
       candidate_structure_inchikey_connectivity_layer = c("A", "A"),
       rt_target = c(NA_character_, NA_character_)
-    ),
-    tolerance_rt = 0.5
+    )
   )
   expect_false("type" %in% names(res_multi_drop))
 
@@ -822,8 +819,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
       candidate_structure_inchikey_connectivity_layer = c("A", "A", "B"),
       rt_target = c("4.8", "6.0", "8.5"),
       extra_rt_col = c("e1", "e2", "e3")
-    ),
-    tolerance_rt = 0.5
+    )
   )
   expect_identical(nrow(res_lj_fallback), 2L)
   expect_equal(
@@ -948,8 +944,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
     tidytable::tidytable(
       candidate_structure_inchikey_connectivity_layer = "UNMATCHED_IK",
       rt_target = "4.5"
-    ),
-    tolerance_rt = 0.5
+    )
   )
   expect_true(all(is.na(res_no_rt_match$candidate_structure_error_rt)))
 

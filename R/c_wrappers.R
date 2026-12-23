@@ -2,6 +2,9 @@
 ## to prevent unnecessary re-running of steps that call C code.
 ## See https://github.com/ropensci/targets/issues/721
 ## A future improvement could return a hash of the source C file
+##
+## gnps_wrapper(), join_gnps_wrapper() and hungarian_max_weight_wrapper() are
+## called only by the tests, as reference implementations.
 
 #' @title Wrapper for the C function "gnps"
 #'

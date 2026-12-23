@@ -14,7 +14,7 @@ Named logical vector indicating which elements are single strings
 }
 \description{
 Check for lists of parameters that should all be
-single character strings. More efficient than repeated individual checks.
+single character strings.
 }
 \examples{
 \dontrun{

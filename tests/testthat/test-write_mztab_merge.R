@@ -486,24 +486,6 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   )
   expect_true(any(meta_edge$key == "database[2]-prefix"))
 
-  # .mztab_write_section with only feature_id (write_cols empty) and with numeric NA
-  con_sec <- rawConnection(raw(0), "r+")
-  on.exit(close(con_sec), add = TRUE)
-  .mztab_write_section(
-    con_sec,
-    "SFH",
-    "SMF",
-    tidytable::tidytable(feature_id = c("F1", "F2"))
-  )
-  .mztab_write_section(
-    con_sec,
-    "SFH",
-    "SMF",
-    tidytable::tidytable(feature_id = "F1", val_num = c(1.5, NA_real_))
-  )
-  sec_txt <- rawToChar(rawConnectionValue(con_sec))
-  expect_match(sec_txt, "null")
-
   # mztab_schema_utils helper branches
   expect_identical(.mztab_normalize_column_name(character(0)), character(0))
   expect_null(.mztab_render_templates(NULL, list()))
@@ -513,7 +495,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   )
   expect_identical(.mztab_render_templates(42L, list()), 42L)
   expect_identical(
-    vapply(.mztab_default_cv_registry(""), function(e) e$label, character(1)),
+    vapply(.mztab_default_cv_registry(), function(e) e$label, character(1)),
     c("MS", "UO", "STATO")
   )
   testthat::with_mocked_bindings(

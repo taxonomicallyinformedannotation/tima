@@ -1035,6 +1035,10 @@ test_that(".mztab_features_rt_minutes prefers seconds and fills minutes", {
     .mztab_features_rt_minutes(c("120", NA, NA), c("5", "3", NA)),
     c(2, 3, NA)
   )
+  expect_equal(
+    .mztab_features_rt_minutes(c("120", NA, "90"), c(NA, "3.5", "9")),
+    c(2, 3.5, 1.5)
+  )
   expect_identical(
     .mztab_features_rt_minutes(character(0), character(0)),
     numeric(0)
@@ -1122,7 +1126,7 @@ test_that("read_mztab derives the m/z of a summary row without feature from its 
 test_that("feature identifiers survive write_mztab() then read_mztab()", {
   annotations <- data.frame(
     feature_id = c("10", "20", "50"),
-    feature_mz = c("181.0707", "179.0561", "250.1"),
+    feature_mz = c("181.0712", "179.0561", "250.1"),
     feature_rt = c("1.5", "2.5", "5.5"),
     candidate_structure_inchikey_connectivity_layer = c(
       "WQZGKKKJIJFFOK",
@@ -1152,9 +1156,16 @@ test_that("feature identifiers survive write_mztab() then read_mztab()", {
   features <- tidytable::fread(features_file)
   features <- features[order(features$feature_id), ]
   expect_identical(as.character(features$feature_id), c("10", "20", "50"))
-  expect_equal(features$mz, c(181.0707, 179.0561, 250.1))
+  # The measured m/z, not the theoretical one of the annotation (181.0707)
+  expect_equal(features$mz, c(181.0712, 179.0561, 250.1))
 
   tabs <- read_mztab_tables(mztab)
+  unnamed <- tabs
+  unnamed$smf$opt_global_feature_id <- "null"
+  expect_identical(
+    .mztab_original_feature_ids(unnamed, tabs$sml$SML_ID),
+    as.character(tabs$sml$SML_ID)
+  )
   src <- .prepare_annotations_mztab_source(tabs)
   expect_setequal(
     .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src),

@@ -375,7 +375,6 @@ calculate_mz_from_mass_batch <- function(
 #'
 #' @keywords internal
 validate_mz <- function(mz) {
-  # Use centralized numeric validation
   validate_numeric_range(
     value = mz,
     min_value = MIN_MASS_DALTONS,
@@ -513,7 +512,6 @@ calculate_mz_from_mass <- function(
 
   validate_electron_mass(electron_mass)
 
-  # Parse adduct
   parsed_adduct <- parse_adduct(adduct_string)
 
   if (is_parse_failed(parsed_adduct)) {
@@ -529,7 +527,6 @@ calculate_mz_from_mass <- function(
   n_iso <- parsed_adduct["n_iso"][[1L]]
   mass_modifications <- parsed_adduct["los_add_clu"][[1L]]
 
-  # Check for division by zero
   if (n_charges == 0L) {
     log_error("Cannot calculate m/z with zero charges")
     return(0)

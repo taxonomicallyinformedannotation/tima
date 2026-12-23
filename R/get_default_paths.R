@@ -59,7 +59,6 @@ get_default_paths <- function(
       inherits = FALSE
     )
   } else {
-    # Load and parse YAML configuration
     paths_config <- tryCatch(
       {
         yaml::read_yaml(file = yaml)

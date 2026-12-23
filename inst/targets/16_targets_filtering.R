@@ -1,5 +1,3 @@
-# Filtering targets section.
-
 targets_section_filtering <- function() {
   tar_target(
     name = ann_fil,

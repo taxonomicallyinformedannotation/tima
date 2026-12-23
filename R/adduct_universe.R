@@ -52,8 +52,7 @@ build_adduct_universe <- function(
     } else {
       clusters_list
     },
-    neutral_losses = neutral_losses_list,
-    polarity = polarity
+    neutral_losses = neutral_losses_list
   )
 }
 
@@ -166,8 +165,7 @@ build_adduct_universe <- function(
 build_adduct_universe_from_legacy <- function(
   adducts,
   clusters,
-  neutral_losses,
-  polarity
+  neutral_losses
 ) {
   adducts <- unique(as.character(adducts))
   adducts <- adducts[!is.na(adducts) & nzchar(adducts)]
@@ -179,7 +177,7 @@ build_adduct_universe_from_legacy <- function(
   clusters <- .validate_formula_tokens(clusters)
   neutral_losses <- .validate_formula_tokens(neutral_losses)
 
-  # --- Parse base adducts ONCE ---
+  # Parse base adducts once.
   base_rows <- Filter(
     Negate(is.null),
     lapply(adducts, .parse_single_legacy_adduct_row)

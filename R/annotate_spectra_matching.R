@@ -320,10 +320,9 @@ convert_precursor_to_neutral_if_possible <- function(precursors, adducts) {
 
   # Group by unique adduct string, parse once per unique string, then apply
   # the neutral-mass formula as vectorised arithmetic over all precursors
-  # sharing that adduct. This collapses what used to be O(N) R-level calls
-  # into O(unique(adducts)) parser calls — orders of magnitude faster on
-  # real libraries where the same ~10-50 adduct strings repeat for 10^5+
-  # spectra.
+  # sharing that adduct. This takes O(unique(adducts)) parser calls instead
+  # of one per spectrum; real libraries repeat the same ~10-50 adduct strings
+  # across 10^5+ spectra.
   usable_idx <- which(usable)
   add_sub <- adducts[usable_idx]
   u_add <- unique(add_sub)

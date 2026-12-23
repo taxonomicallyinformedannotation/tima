@@ -231,7 +231,7 @@ compute_feature_adduct_support <- function(df_add, covariance_edges = NULL) {
 apply_adduct_consistency_filter <- function(
   df_add
 ) {
-  # Fixed consistency policy for legacy helper callers.
+  # Fixed consistency policy.
   support_minimum <- 2L
   degree_minimum <- 3L
 

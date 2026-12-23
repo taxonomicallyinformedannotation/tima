@@ -1,5 +1,3 @@
-# Inputs targets section.
-
 targets_section_inputs <- function() {
   list(
     tar_target(

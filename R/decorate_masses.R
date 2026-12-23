@@ -13,13 +13,6 @@
 #' @return The input annotation table (unchanged), for pipeline compatibility
 #'
 #' @noRd
-#'
-#' @examples
-#' \dontrun{
-#' # Log statistics and pass through
-#' annotations_ms1 |>
-#'   decorate_masses()
-#' }
 decorate_masses <- function(annotation_table_ms1) {
   ctx <- log_operation(
     "decorate_masses",

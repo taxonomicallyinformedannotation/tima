@@ -63,22 +63,17 @@ prepare_features_components <- function(
 
   validate_character(output, param_name = "output", allow_empty = FALSE)
 
-  # File existence check
   missing_files <- input[!file.exists(input)]
   if (length(missing_files) > 0L) {
-    msg <- format_error(
+    tima_abort(
       problem = "Component file(s) not found",
       expected = "All input files to exist",
       received = paste0(length(missing_files), " missing file(s)"),
       fix = paste0(
         "Check these files:\n",
         paste0("  - ", missing_files, collapse = "\n")
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_validation_error", "tima_error")
     )
   }
 
@@ -87,7 +82,6 @@ prepare_features_components <- function(
     length(input)
   )
 
-  # Load and combine component tables
   table <- tryCatch(
     {
       Map(

@@ -624,3 +624,67 @@ test_that("a factor adduct column is still matched against the baseline", {
   expect_false(out$is_baseline[[2L]])
   expect_equal(out$adduct_tier[[2L]], 1L)
 })
+
+test_that(".ppm_cluster_sorted keeps a gap equal to the tolerance and splits wider spans", {
+  # Gap of exactly 1 Da stays together, gap of 2 Da starts a new cluster.
+  expect_identical(
+    .ppm_cluster_sorted(
+      c(100, 101, 103),
+      tolerance_ppm = 0,
+      tolerance_dalton = 1
+    ),
+    c(1L, 1L, 2L)
+  )
+  # Each step is within tolerance but 102 is 2 Da from the cluster start.
+  expect_identical(
+    .ppm_cluster_sorted(
+      c(100, 101, 102),
+      tolerance_ppm = 0,
+      tolerance_dalton = 1
+    ),
+    c(1L, 1L, 2L)
+  )
+})
+
+test_that("annotate_adduct_universe_metadata assigns tiers at the rule boundaries", {
+  none <- integer()
+  universe <- tidytable::tidytable(
+    adduct = c(
+      "[M+H]+",
+      "[M+Na]+",
+      "[2M-H2O+H]+",
+      "[M-H2O-CO2+H]+",
+      "[M-H2O-CO2+2H]2+",
+      "[4M+H]+",
+      "[M+Li]+"
+    ),
+    carriers = list(
+      c(H = 1L),
+      c(Na = 1L),
+      c(H = 1L),
+      c(H = 1L),
+      c(H = 2L),
+      c(H = 1L),
+      c(Li = 1L)
+    ),
+    losses = list(
+      none,
+      none,
+      c(H2O = 1L),
+      c(H2O = 1L, CO2 = 1L),
+      c(H2O = 1L, CO2 = 1L),
+      none,
+      none
+    ),
+    clusters = list(none, none, none, none, none, none, none),
+    z = c(1L, 1L, 1L, 1L, 2L, 1L, 1L),
+    n_mer = c(1L, 1L, 2L, 1L, 1L, 4L, 1L)
+  )
+
+  out <- annotate_adduct_universe_metadata(universe, "pos")
+
+  # Baseline; common carrier; dimer with one loss; two losses; two losses at
+  # charge 2; tetramer; exotic carrier.
+  expect_identical(out$adduct_tier, c(0L, 1L, 2L, 3L, 3L, 4L, 4L))
+  expect_identical(out$min_cluster_support, c(1L, 1L, 2L, 3L, 3L, 4L, 4L))
+})

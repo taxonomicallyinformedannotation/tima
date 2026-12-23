@@ -206,7 +206,7 @@ test_that("mztab metadata semantics warn on missing recommended fields", {
     value = c("2.1.0-M", "Summary")
   )
 
-  expect_no_error(fn(meta, strict = FALSE))
+  expect_no_error(fn(meta))
 })
 
 test_that("mztab cv registry helper is a no-op when no labels exist", {
@@ -348,8 +348,7 @@ test_that("mztab reference integrity validates single-ref SMF ambiguity code and
   )
   expect_error(
     val_sem(
-      tidytable::tidytable(key = "mzTab-version", value = "1.0.0-M"),
-      strict = TRUE
+      tidytable::tidytable(key = "mzTab-version", value = "1.0.0-M")
     ),
     regexp = "Unsupported mzTab-version",
     class = "tima_validation_error"

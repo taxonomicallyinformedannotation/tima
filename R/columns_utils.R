@@ -106,8 +106,6 @@ columns_model <- function() {
     "candidate_structure_tax_npc_01pat",
     "candidate_structure_tax_npc_02sup",
     "candidate_structure_tax_npc_03cla",
-    # "candidate_structure_tax_cla",
-    # "candidate_structure_tax_npc",
     "candidate_structure_organism_occurrence_closest",
     "candidate_structure_organism_occurrence_reference",
     "candidate_structure_tag",
@@ -123,7 +121,6 @@ columns_model <- function() {
     "score_initial",
     "score_biological",
     "score_weighted_bio",
-    # "score_interim",
     "score_chemical",
     "score_weighted_chemo",
     "score_final"
@@ -518,7 +515,6 @@ clean_character_columns <- function(df) {
 }
 
 #' Drop rows with missing or blank feature_id values
-#' @keywords internal
 #' @noRd
 .drop_empty_feature_ids <- function(df) {
   if (!is.data.frame(df) || nrow(df) == 0L || !"feature_id" %in% names(df)) {

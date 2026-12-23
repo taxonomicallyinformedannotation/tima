@@ -59,7 +59,6 @@ sanitize_all_inputs <- function(
     ))
   }
 
-  # Check features file
   if (!is.null(features_file)) {
     log_info("Checking features file...")
     result <- sanitize_csv(
@@ -84,7 +83,6 @@ sanitize_all_inputs <- function(
     }
   }
 
-  # Check MGF file
   if (!is.null(mgf_file)) {
     log_info("Checking MGF file...")
     result <- sanitize_mgf(file = mgf_file, file_type = "MGF spectra")
@@ -99,7 +97,6 @@ sanitize_all_inputs <- function(
     }
   }
 
-  # Check metadata and file consistency
   if (!is.null(metadata_file)) {
     log_info("Checking metadata file...")
     result <- sanitize_metadata(
@@ -145,7 +142,6 @@ sanitize_all_inputs <- function(
     }
   }
 
-  # Check SIRIUS output
   if (!is.null(sirius_dir)) {
     log_info("Checking SIRIUS output...")
     result <- sanitize_sirius(sirius_dir = sirius_dir)
@@ -183,7 +179,6 @@ sanitize_all_inputs <- function(
     }
   }
 
-  # Summary
   log_info(strrep("=", 60L))
 
   if (all_valid) {

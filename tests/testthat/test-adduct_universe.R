@@ -197,8 +197,7 @@ test_that("build_adduct_universe_from_legacy preserves modifier expansions", {
   u <- build_adduct_universe_from_legacy(
     adducts = "[M+H]+",
     clusters = "H2O",
-    neutral_losses = "CO2",
-    polarity = "positive"
+    neutral_losses = "CO2"
   )
 
   expect_true("[M+H]+" %in% u$adduct)
@@ -258,8 +257,7 @@ test_that("formula token validation and legacy universe edge cases return expect
     build_adduct_universe_from_legacy(
       character(0),
       character(0),
-      character(0),
-      "pos"
+      character(0)
     ),
     empty_u
   )
@@ -267,8 +265,7 @@ test_that("formula token validation and legacy universe edge cases return expect
     build_adduct_universe_from_legacy(
       c("invalid1", "[0M+H]+"),
       "H2O",
-      "CO2",
-      "pos"
+      "CO2"
     ),
     empty_u
   )

@@ -105,7 +105,7 @@ build_mini_taxonomy_table <- function(
   n_u <- length(u_fids)
   fid_id <- match(fids, u_fids)
 
-  sc_chemo <- .as_numeric_dedup(df_percentile$score_weighted_chemo)
+  sc_chemo <- .parse_numeric_vector(df_percentile$score_weighted_chemo)
   has_ik_row <- !is.na(
     df_percentile$candidate_structure_inchikey_connectivity_layer
   )
@@ -267,16 +267,16 @@ build_mini_results_table <- function(
   ) {
     rank_num <- .parse_integer_vector(results_filtered$rank_final)
     score_final_num <- if ("score_final" %in% names(results_filtered)) {
-      -.as_numeric_dedup(results_filtered$score_final)
+      -.parse_numeric_vector(results_filtered$score_final)
     } else if ("score_weighted_chemo" %in% names(results_filtered)) {
-      -.as_numeric_dedup(results_filtered$score_weighted_chemo)
+      -.parse_numeric_vector(results_filtered$score_weighted_chemo)
     } else {
       rep_len(0, nrow(results_filtered))
     }
     initial_num <- if ("score_initial" %in% names(results_filtered)) {
-      -.as_numeric_dedup(results_filtered$score_initial)
+      -.parse_numeric_vector(results_filtered$score_initial)
     } else if ("candidate_score_pseudo_initial" %in% names(results_filtered)) {
-      -.as_numeric_dedup(results_filtered$candidate_score_pseudo_initial)
+      -.parse_numeric_vector(results_filtered$candidate_score_pseudo_initial)
     } else {
       rep_len(0, nrow(results_filtered))
     }
@@ -284,14 +284,14 @@ build_mini_results_table <- function(
     rt_err_num <- if (
       "candidate_structure_error_rt" %in% names(results_filtered)
     ) {
-      abs(.as_numeric_dedup(results_filtered$candidate_structure_error_rt))
+      abs(.parse_numeric_vector(results_filtered$candidate_structure_error_rt))
     } else {
       rep_len(0, nrow(results_filtered))
     }
     mz_err_num <- if (
       "candidate_structure_error_mz" %in% names(results_filtered)
     ) {
-      abs(.as_numeric_dedup(results_filtered$candidate_structure_error_mz))
+      abs(.parse_numeric_vector(results_filtered$candidate_structure_error_mz))
     } else {
       rep_len(0, nrow(results_filtered))
     }

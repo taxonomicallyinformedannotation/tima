@@ -400,6 +400,8 @@ test_that("benchmark_fingerprint_spectra recognizes copies of one acquisition", 
   )
   rescaled <- spectrum
   rescaled[, 2L] <- rescaled[, 2L] * 9.99
+  # Another export of the same acquisition, m/z written with more decimals
+  rescaled[, 1L] <- rescaled[, 1L] + 0.0004
   denoised <- spectrum[spectrum[, 2L] > 1, ]
   replicate <- spectrum
   replicate[, 2L] <- c(3, 100, 52, 12, 48, 0.4, 25)

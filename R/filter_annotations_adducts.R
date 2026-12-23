@@ -50,7 +50,7 @@ filter_ms1_redundancy <- function(
       n_spectral > 0L
   ) {
     sim_col <- annotations_tables_spectral$candidate_score_similarity
-    sim_num <- .as_numeric_dedup(sim_col)
+    sim_num <- .parse_numeric_vector(sim_col)
     qual_mask <- qual_mask &
       (is.na(sim_col) | (!is.na(sim_num) & sim_num >= similarity_threshold))
     zero_mask <- !is.na(sim_num) & sim_num <= 0
@@ -61,7 +61,7 @@ filter_ms1_redundancy <- function(
       n_spectral > 0L
   ) {
     pks_col <- annotations_tables_spectral$candidate_count_similarity_peaks_matched
-    pks_num <- .as_numeric_dedup(pks_col)
+    pks_num <- .parse_numeric_vector(pks_col)
     qual_mask <- qual_mask &
       (is.na(pks_col) | (!is.na(pks_num) & as.integer(pks_num) >= min_peaks))
   }
@@ -257,12 +257,10 @@ filter_ms1_redundancy <- function(
 #'
 #' @param features_annotated_table Data frame with features and annotations
 #' @param rt_table Data frame with RT standards
-#' @param tolerance_rt Numeric RT tolerance in minutes (used only for
-#'     deduplication of multiple RT matches for the same compound)
 #'
 #' @return Data frame with `candidate_structure_error_rt` column added
 #' @keywords internal
-apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
+apply_rt_filter <- function(features_annotated_table, rt_table) {
   log_info("Joining RT library and computing RT deltas")
 
   ik_col <- "candidate_structure_inchikey_connectivity_layer"
@@ -285,8 +283,8 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
   if (!anyDuplicated(rt_iks)) {
     rt_idx <- fastmatch::fmatch(features_annotated_table[[ik_col]], rt_iks)
     err_rt <- if (!all(is.na(rt_idx))) {
-      .as_numeric_dedup(features_annotated_table$rt) -
-        .as_numeric_dedup(rt_table$rt_target)[rt_idx]
+      .parse_numeric_vector(features_annotated_table$rt) -
+        .parse_numeric_vector(rt_table$rt_target)[rt_idx]
     } else {
       rep(NA_real_, nrow(features_annotated_table))
     }
@@ -321,8 +319,8 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
       by = "candidate_structure_inchikey_connectivity_layer"
     ) |>
     tidytable::mutate(
-      candidate_structure_error_rt = .as_numeric_dedup(rt) -
-        .as_numeric_dedup(rt_target)
+      candidate_structure_error_rt = .parse_numeric_vector(rt) -
+        .parse_numeric_vector(rt_target)
     )
 
   n_before_dedup <- nrow(joined)
@@ -363,8 +361,8 @@ apply_rt_filter <- function(features_annotated_table, rt_table, tolerance_rt) {
 ) {
   rt_iks <- rt_table[[ik_col]]
   ann_iks <- features_annotated_table[[ik_col]]
-  ann_rt_num <- .as_numeric_dedup(features_annotated_table$rt)
-  rt_target_num <- .as_numeric_dedup(rt_table$rt_target)
+  ann_rt_num <- .parse_numeric_vector(features_annotated_table$rt)
+  rt_target_num <- .parse_numeric_vector(rt_table$rt_target)
 
   dup_iks <- unique(rt_iks[duplicated(rt_iks)])
   is_dup_rt <- !is.na(fastmatch::fmatch(rt_iks, dup_iks))
@@ -610,7 +608,7 @@ enforce_ms1_adduct_semantics <- function(
   in_dup_rel <- which(!is.na(fastmatch::fmatch(sf_int, dup_f_int)))
   in_dup <- strong_idx[in_dup_rel]
   err_vals <- if ("candidate_structure_error_mz" %in% names(out)) {
-    abs(.as_numeric_dedup(out$candidate_structure_error_mz[in_dup]))
+    abs(.parse_numeric_vector(out$candidate_structure_error_mz[in_dup]))
   } else {
     rep(NA_real_, length(in_dup))
   }

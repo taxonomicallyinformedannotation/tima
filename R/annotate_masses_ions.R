@@ -91,7 +91,6 @@ build_annotate_masses_ion_tables <- function(
         c(
           "[M+H]+",
           "[M-H]-",
-          adducts,
           align_carrier_multiplicity_adducts(adducts, baseline_family),
           paste0("[M-H+", cluster_terms, "]-")
         )

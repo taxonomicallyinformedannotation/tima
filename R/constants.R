@@ -88,9 +88,6 @@ NEUTRAL_MASS_MATCH_TOLERANCE_DA <- 5E-3
 #' \item{\code{(\\d*)}}{Group 4: Optional charge count (e.g., "2" in \[M+H\]2+)}
 #'   \item{\code{([+-])}}{Group 5: Required charge sign (+ or -)}
 #' }
-#'
-#' @examples
-#' # Matches: [M+H]+, [2M+Na]+, [M-H2O+H]+, [2M1+H]2+, [M+1+H]+, [M-2+H]+
 #' @noRd
 ADDUCT_REGEX_PATTERN <- "^\\[(\\d*)M(?![a-z])((?:[+-]?\\d+(?!\\d*[A-Za-z]))?)((?:[+-][A-Za-z0-9]+)*)\\](\\d*)([+-])$"
 
@@ -207,12 +204,6 @@ DEFAULT_MS2_MASK_RECURRING_ARTIFACTS <- FALSE
 #'     taxonomic coverage warning
 #' @noRd
 DEFAULT_SOP_LOW_COVERAGE_MIN_PAIRS <- 200L
-
-#' Default YAML Empirical-Bayes pseudocount for SOP-coverage taxonomic backoff
-#'     (direct `weight_bio()` calls default to `0` to disable backoff unless
-#'     configured explicitly)
-#' @noRd
-DEFAULT_SOP_COVERAGE_PSEUDOCOUNT <- 1000
 
 #' Default coarsest rank eligible for SOP-coverage taxonomic backoff
 #' @noRd

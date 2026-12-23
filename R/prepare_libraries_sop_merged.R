@@ -210,7 +210,6 @@ prepare_libraries_sop_merged <- function(
   table_keys <- tables$key
   table_org_tax_ott <- tables$org_tax_ott
 
-  # Complete organism taxonomy
   table_org_tax_ott <- complete_organism_taxonomy(table_keys, table_org_tax_ott)
 
   table_structures_canonical <- tables$str_can

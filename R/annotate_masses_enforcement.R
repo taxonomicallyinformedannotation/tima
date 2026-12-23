@@ -749,6 +749,3 @@ build_output_edges <- function(
 
   tidytable::bind_rows(edges, isolated)
 }
-
-# ============================================================
-#                LOWER-LEVEL HELPERS (kept stable

@@ -114,13 +114,7 @@ class FileValidationError(SmilesProcessingError):
     """Raised when input or output file validation fails."""
 
 
-class MoleculeProcessingError(SmilesProcessingError):
-    """Raised when individual molecule processing fails."""
-
-
-def validate_input_file(
-    input_file: str, *, _logger: logging.Logger | None = None
-) -> Path:
+def validate_input_file(input_file: str) -> Path:
     """Validate that the input SMILES path exists and is a readable file."""
     path = Path(input_file)
     if not path.exists():
@@ -129,13 +123,11 @@ def validate_input_file(
         raise FileValidationError(f"Input path is not a file: {input_file}")
     if not os.access(path, os.R_OK):
         raise FileValidationError(f"Input file not readable: {input_file}")
-    (_logger or logger).info(f"Input file validated: {input_file}")
+    logger.info(f"Input file validated: {input_file}")
     return path
 
 
-def validate_output_file(
-    output_file: str, *, _logger: logging.Logger | None = None
-) -> Path:
+def validate_output_file(output_file: str) -> Path:
     """Ensure the parent directory of the output path exists and is writable."""
     if not output_file or not str(output_file).strip():
         raise FileValidationError("Output file path must be non-empty")
@@ -145,10 +137,10 @@ def validate_output_file(
     out_dir = path.parent
     if not out_dir.exists():
         out_dir.mkdir(parents=True, exist_ok=True)
-        (_logger or logger).info(f"Created output directory: {out_dir}")
+        logger.info(f"Created output directory: {out_dir}")
     if not os.access(out_dir, os.W_OK):
         raise FileValidationError(f"Output directory not writable: {out_dir}")
-    (_logger or logger).info(f"Output file validated: {output_file}")
+    logger.info(f"Output file validated: {output_file}")
     return path
 
 
@@ -156,8 +148,6 @@ def validate_processing_params(
     num_workers: int | None,
     batch_size: int,
     progress_interval: int,
-    *,
-    _logger: logging.Logger | None = None,
 ) -> tuple[int, int, int]:
     """Validate worker count, batch size, and progress reporting interval."""
     if num_workers is None:
@@ -168,7 +158,7 @@ def validate_processing_params(
         raise ValueError("batch_size must be >= 1")
     if progress_interval < 1:
         raise ValueError("progress_interval must be >= 1")
-    (_logger or logger).info(
+    logger.info(
         f"Processing parameters: workers={num_workers}, batch_size={batch_size}, "
         f"progress_interval={progress_interval}"
     )
@@ -233,11 +223,8 @@ def process_batch(
     writer: Any,
     current_count: int,
     progress_interval: int,
-    *,
-    _logger: logging.Logger | None = None,
 ) -> int:
     """Process a batch of molecules in the executor and write rows on the caller thread."""
-    log = _logger or logger
     batch_processed = 0
     batch_failed = 0
 
@@ -250,12 +237,14 @@ def process_batch(
             batch_processed += 1
             total = current_count + batch_processed
             if total % progress_interval == 0:
-                log.info(f"Processed {total} molecules")
+                logger.info(f"Processed {total} molecules")
         else:
             batch_failed += 1
 
     if batch_failed > 0:
-        log.warning(f"Batch processing: {batch_failed}/{len(pairs)} molecules failed")
+        logger.warning(
+            f"Batch processing: {batch_failed}/{len(pairs)} molecules failed"
+        )
 
     return batch_processed
 
@@ -266,23 +255,20 @@ def process_smiles(
     num_workers: int | None = DEFAULT_MAX_WORKERS,
     batch_size: int = DEFAULT_BATCH_SIZE,
     progress_interval: int = DEFAULT_PROGRESS_INTERVAL,
-    *,
-    _logger: logging.Logger | None = None,
 ) -> int:
     """Read `input_smi_file`, compute molecular descriptors in batches, and write CSV output."""
-    log = _logger or logger
-    log.info("Starting SMILES processing pipeline")
-    log.info(f"Input: {input_smi_file}")
-    log.info(f"Output: {output_csv_file}")
+    logger.info("Starting SMILES processing pipeline")
+    logger.info(f"Input: {input_smi_file}")
+    logger.info(f"Output: {output_csv_file}")
 
-    input_path = validate_input_file(input_smi_file, _logger=log)
-    output_path = validate_output_file(output_csv_file, _logger=log)
+    input_path = validate_input_file(input_smi_file)
+    output_path = validate_output_file(output_csv_file)
     num_workers, batch_size, progress_interval = validate_processing_params(
-        num_workers, batch_size, progress_interval, _logger=log
+        num_workers, batch_size, progress_interval
     )
 
     if input_path.stat().st_size == 0:
-        log.warning("Input SMILES file is empty; writing header-only output")
+        logger.warning("Input SMILES file is empty; writing header-only output")
         with open_output_file(output_path) as f:
             writer = csv.writer(f)
             writer.writerow(OUTPUT_COLUMNS)
@@ -290,7 +276,7 @@ def process_smiles(
 
     try:
         supplier = SmilesMolSupplier(str(input_path), nameColumn=-1)
-        log.info("SMILES supplier initialized")
+        logger.info("SMILES supplier initialized")
     except (OSError, RuntimeError, ValueError) as e:
         raise SmilesProcessingError(f"Failed to load SMILES file: {e}") from e
 
@@ -326,7 +312,6 @@ def process_smiles(
                                 writer,
                                 molecules_processed,
                                 progress_interval,
-                                _logger=log,
                             )
                             batch.clear()
                             originals.clear()
@@ -337,7 +322,7 @@ def process_smiles(
                     raise SmilesProcessingError(
                         f"Failed while reading SMILES records: {e}"
                     ) from e
-                log.info("Input SMILES file contained no data rows")
+                logger.info("Input SMILES file contained no data rows")
 
             if batch:
                 molecules_processed += process_batch(
@@ -347,12 +332,13 @@ def process_smiles(
                     writer,
                     molecules_processed,
                     progress_interval,
-                    _logger=log,
                 )
 
     if molecules_invalid > 0:
-        log.warning(f"Skipped {molecules_invalid} invalid SMILES record(s)")
-    log.info(f"Processing complete. Total molecules processed: {molecules_processed}")
+        logger.warning(f"Skipped {molecules_invalid} invalid SMILES record(s)")
+    logger.info(
+        f"Processing complete. Total molecules processed: {molecules_processed}"
+    )
     return molecules_processed
 
 

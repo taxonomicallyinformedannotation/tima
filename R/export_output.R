@@ -31,7 +31,6 @@ export_output <- function(x, file) {
 
   create_dir(export = file)
 
-  # Cache dimensions for logging
   nrows <- nrow(x)
   ncols <- ncol(x)
 
@@ -42,7 +41,6 @@ export_output <- function(x, file) {
     basename(file)
   )
 
-  # Determine compression
   compress_method <- if (grepl("\\.gz$", file, ignore.case = TRUE)) {
     "gzip"
   } else {
@@ -62,7 +60,6 @@ export_output <- function(x, file) {
         showProgress = FALSE
       )
 
-      # Log success
       file_size <- file.info(file)$size
       log_complete(ctx, size_bytes = file_size)
     },

@@ -47,9 +47,7 @@ get_compounds_xrefs <- function(
     "P715",
     "P2057",
     "P2063",
-    # P2084,
     "P2877",
-    # P3890,
     "P8691"
   ),
   bioregistry_url = paste0(

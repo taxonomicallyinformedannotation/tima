@@ -169,7 +169,7 @@ MZTAB_TERM_FALLBACKS <- list(
 .mztab_read_term_catalog <- function(software_version = NULL) {
   terms_path <- .get_mztab_terms_path()
   if (!nzchar(terms_path) || !file.exists(terms_path)) {
-    return(.mztab_default_term_catalog(software_version))
+    return(.mztab_default_term_catalog())
   }
 
   terms <- tryCatch(
@@ -184,7 +184,7 @@ MZTAB_TERM_FALLBACKS <- list(
     }
   )
   if (is.null(terms)) {
-    return(.mztab_default_term_catalog(software_version))
+    return(.mztab_default_term_catalog())
   }
 
   values <- list(
@@ -197,7 +197,7 @@ MZTAB_TERM_FALLBACKS <- list(
     }
   )
 
-  catalog <- .mztab_default_term_catalog(software_version)
+  catalog <- .mztab_default_term_catalog()
   if (!is.list(terms)) {
     return(catalog)
   }
@@ -228,12 +228,12 @@ MZTAB_TERM_FALLBACKS <- list(
 }
 
 #' @keywords internal
-.mztab_default_cv_registry <- function(software_version = NULL) {
+.mztab_default_cv_registry <- function() {
   MZTAB_CV_REGISTRY_FALLBACK
 }
 
 #' @keywords internal
-.mztab_default_term_catalog <- function(software_version = NULL) {
+.mztab_default_term_catalog <- function() {
   list(
     metadata = MZTAB_TERM_FALLBACKS$metadata,
     metadata_defaults = list(
@@ -241,7 +241,7 @@ MZTAB_TERM_FALLBACKS <- list(
       `mzTab-profile` = MZTAB_TERM_FALLBACKS$metadata$mzTab_profile
     ),
     metadata_entries = list(),
-    cv_registry = .mztab_default_cv_registry(software_version),
+    cv_registry = .mztab_default_cv_registry(),
     params = MZTAB_TERM_FALLBACKS$params
   )
 }

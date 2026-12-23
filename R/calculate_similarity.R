@@ -1,4 +1,5 @@
-# Internal backend wrappers used to make branch/error paths testable.
+# Backend calls with the fixed arguments used by calculate_similarity();
+# the tests replace them to reach the error branches.
 .entropy_similarity_call <- function(
   query_spectrum,
   target_spectrum,

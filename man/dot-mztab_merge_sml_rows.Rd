@@ -4,7 +4,7 @@
 \alias{.mztab_merge_sml_rows}
 \title{Merge SML rows and enrich empty base rows or union existing duplicates}
 \usage{
-.mztab_merge_sml_rows(sml_base, sml_new, smf_id_map, sme_id_map)
+.mztab_merge_sml_rows(sml_base, sml_new, smf_id_map)
 }
 \description{
 Merge SML rows and enrich empty base rows or union existing duplicates

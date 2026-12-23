@@ -1,8 +1,6 @@
 library(testthat)
 
 build_meta <- .mztab_build_metadata_table
-write_meta <- .mztab_write_metadata
-write_section <- .mztab_write_section
 opt_colname <- .mztab_opt_colname
 
 test_that(".mztab_opt_colname normalizes names", {
@@ -77,50 +75,6 @@ test_that(".mztab_build_metadata_table uses shared mzTab term defaults", {
     meta$value[meta$key == "sample[1]"][1],
     MZTAB_TERM_FALLBACKS$params$sample
   )
-})
-
-test_that(".mztab_write_metadata writes null for NA values", {
-  meta <- tidytable::tidytable(
-    key = c("a", "b"),
-    value = c(NA_character_, "x")
-  )
-  out <- withr::local_tempfile(fileext = ".mztab")
-  local({
-    con <- file(out, open = "wt")
-    on.exit(close(con))
-    write_meta(con, meta)
-  })
-
-  txt <- readLines(out, warn = FALSE)
-  expect_true(any(grepl("MTD\ta\tnull$", txt)))
-  expect_true(any(grepl("MTD\tb\tx$", txt)))
-})
-
-test_that(".mztab_write_section writes header and rows without feature_id", {
-  tbl <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    database_identifier = c("CHEBI:1", NA),
-    chemical_name = c("A", "")
-  )
-  out <- withr::local_tempfile(fileext = ".mztab")
-  local({
-    con <- file(out, open = "wt")
-    on.exit(close(con))
-    write_section(con, "SMH", "SML", tbl)
-  })
-
-  txt <- readLines(out, warn = FALSE)
-  expect_true(any(grepl("^SMH\tdatabase_identifier\tchemical_name$", txt)))
-  expect_true(any(grepl("^SML\tCHEBI:1\tA$", txt)))
-  expect_true(any(grepl("^SML\tnull\tnull$", txt)))
-})
-
-test_that(".mztab_write_section no-op on empty table", {
-  tbl <- tidytable::tidytable(a = character(0))
-  out <- withr::local_tempfile(fileext = ".mztab")
-  con <- file(out, open = "wt")
-  withr::defer(close(con))
-  expect_invisible(write_section(con, "SMH", "SML", tbl))
 })
 
 test_that(".mztab_meta_* helpers cover null-set, remove, empty/non-numeric next_index, profiles, and fallback branches", {
@@ -235,20 +189,6 @@ test_that(".mztab_meta_* helpers cover null-set, remove, empty/non-numeric next_
     ][1L],
     "study_variable[1]"
   )
-
-  # .mztab_write_section coerces factor/logical columns via as.character()
-  tbl_fac <- tidytable::tidytable(
-    tag = factor(c("A", "B")),
-    flag = c(TRUE, FALSE)
-  )
-  out_fac <- withr::local_tempfile(fileext = ".mztab")
-  local({
-    con <- file(out_fac, open = "wt")
-    on.exit(close(con))
-    write_section(con, "SMH", "SML", tbl_fac)
-  })
-  txt_fac <- readLines(out_fac, warn = FALSE)
-  expect_true(any(grepl("^SML\tA\tTRUE$", txt_fac)))
 })
 
 ## Stage helpers ----

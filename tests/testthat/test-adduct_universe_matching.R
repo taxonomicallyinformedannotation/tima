@@ -359,3 +359,31 @@ test_that("adduct_universe_matching and adduct_universe_config cover all edge ca
   )
   expect_identical(nrow(u_empty_mz), 0L)
 })
+
+test_that("build_adduct_lookup_from_strings divides slope and offset by the charge", {
+  adducts <- c("[M+2H]2+", "[2M+Na]+")
+  lookup <- build_adduct_lookup_from_strings(adducts)
+  lookup <- lookup[match(adducts, lookup$adduct), ]
+
+  expect_equal(lookup$mz_slope, c(0.5, 2))
+  expect_equal(lookup$mz_offset, c(proton, sodium_ion), tolerance = 1e-12)
+
+  mz <- calculate_mz_from_lookup(
+    neutral_mass = c(200, 200),
+    adducts = adducts,
+    adduct_lookup = lookup,
+    fallback = FALSE
+  )
+  # (200 + 2 * 1.00727645) / 2 and 2 * 200 + 22.98922070
+  expect_equal(mz, c(101.00727645, 422.98922070), tolerance = 1e-9)
+  expect_equal(
+    calculate_neutral_mass_from_lookup(
+      mzs = mz,
+      adducts = adducts,
+      adduct_lookup = lookup,
+      fallback = FALSE
+    ),
+    c(200, 200),
+    tolerance = 1e-12
+  )
+})

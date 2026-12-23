@@ -18,24 +18,20 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   "matched_peak_count"
 )
 
-.as_numeric_dedup <- function(x) {
-  .parse_numeric_vector(x)
-}
-
 .resolve_edge_weights <- function(edges) {
   edge_weights <- rep(NA_real_, nrow(edges))
 
   weight_col <- intersect(EDGE_WEIGHT_COLUMNS, names(edges))
 
   if (length(weight_col) > 0L) {
-    edge_weights <- .as_numeric_dedup(edges[[weight_col[[1L]]]])
+    edge_weights <- .parse_numeric_vector(edges[[weight_col[[1L]]]])
   }
 
   matched_col <- intersect(EDGE_MATCHED_PEAKS_COLUMNS, names(edges))
   matched_factor <- rep(1, nrow(edges))
 
   if (length(matched_col) > 0L) {
-    matched_values <- .as_numeric_dedup(edges[[matched_col[[1L]]]])
+    matched_values <- .parse_numeric_vector(edges[[matched_col[[1L]]]])
     matched_values[!is.finite(matched_values)] <- 1
     matched_values[matched_values < 1] <- 1
 
@@ -53,13 +49,17 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
           names(edges)
       )
     ) {
-      src_peaks <- .as_numeric_dedup(edges[["source_feature_spectrum_peaks"]])
-      tgt_peaks <- .as_numeric_dedup(edges[["target_feature_spectrum_peaks"]])
+      src_peaks <- .parse_numeric_vector(edges[[
+        "source_feature_spectrum_peaks"
+      ]])
+      tgt_peaks <- .parse_numeric_vector(edges[[
+        "target_feature_spectrum_peaks"
+      ]])
       src_peaks[!is.finite(src_peaks) | src_peaks < 1] <- 6
       tgt_peaks[!is.finite(tgt_peaks) | tgt_peaks < 1] <- 6
       denominator <- pmin(src_peaks, tgt_peaks)
     } else if (length(peak_col) > 0L) {
-      peak_values <- .as_numeric_dedup(edges[[peak_col[[1L]]]])
+      peak_values <- .parse_numeric_vector(edges[[peak_col[[1L]]]])
       peak_values[!is.finite(peak_values)] <- 6
       peak_values[peak_values < 1] <- 6
       denominator <- peak_values

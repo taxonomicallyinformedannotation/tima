@@ -253,8 +253,6 @@
   out
 }
 
-# xrefs helpers
-
 .MZTAB_XREF_PRIORITY_PREFIXES <- c(
   "wikidata",
   "chebi",

@@ -93,8 +93,8 @@ and SIRIUS scores when both are present: \code{"mean"} (default),
 is present, modulates transformed SIRIUS CSI scores by Zodiac confidence.}
 
 \item{sop_coverage_pseudocount}{\link{numeric} Empirical-Bayes pseudo-count \code{m} for
-SOP-coverage taxonomic backoff (default \code{0}, disabling backoff; YAML
-defaults set \code{DEFAULT_SOP_COVERAGE_PSEUDOCOUNT}, currently \code{1000}). When
+SOP-coverage taxonomic backoff (default \code{0}, disabling backoff; the
+YAML default is \code{1000}). When
 \code{m > 0}, for each sample organism lineage
 \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
 \verb{[sop_coverage_min_rank, "species"]}, each rank-step penalty is scaled

@@ -112,7 +112,6 @@ prepare_features_tables <- function(
     name_adduct = name_adduct
   )
 
-  # Normalize RT to minutes
   features_selected <- .normalize_rt_column(
     features_selected,
     name_rt = name_rt,
@@ -143,8 +142,6 @@ prepare_features_tables <- function(
 
   invisible(output)
 }
-
-# --- Internal Helpers -------------------------------------------------------
 
 #' Validate inputs for prepare_features_tables
 #' @keywords internal
@@ -201,7 +198,6 @@ prepare_features_tables <- function(
 }
 
 #' Validate column name parameter
-#' @keywords internal
 #' @noRd
 .validate_column_name_param <- function(val, param_name) {
   if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {

@@ -17,7 +17,6 @@ NULL
 #' @param max_distance Maximum edit distance to consider (default: 5L)
 #'
 #' @return Character string of closest match, or NULL if no close match
-#' @keywords internal
 #' @noRd
 .fuzzy_match <- function(value, valid_values, max_distance = 5L) {
   if (!is.character(value) || !is.character(valid_values)) {
@@ -56,19 +55,7 @@ NULL
 #' @param context Additional context about why this matters
 #'
 #' @return Formatted error message string
-#' @keywords internal
 #' @noRd
-#'
-#' @examples
-#' \dontrun{
-#' format_error(
-#'   problem = "Invalid ms_mode",
-#'   expected = "one of: 'pos', 'neg'",
-#'   received = "'positive'",
-#'   suggestion = "Did you mean 'pos'?",
-#'   fix = "Use ms_mode = 'pos' or ms_mode = 'neg'"
-#' )
-#' }
 format_error <- function(
   problem,
   expected = NULL,
@@ -106,7 +93,6 @@ format_error <- function(
 #' @param class Character vector of additional condition classes
 #'
 #' @return No return value. Always throws an error.
-#' @keywords internal
 #' @noRd
 tima_abort <- function(
   problem,
@@ -139,7 +125,6 @@ tima_abort <- function(
 #' @param class Character vector of additional condition classes
 #'
 #' @return No return value. Always throws an error.
-#' @keywords internal
 #' @noRd
 tima_abort_message <- function(message, class = "tima_error") {
   cli::cli_abort(

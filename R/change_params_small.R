@@ -24,7 +24,6 @@ validate_params_small_inputs <- function(ms_pol) {
 #' Copy File to Target Directory
 #'
 #' @description Internal helper to copy a file to destination with validation.
-#'     Implements DRY principle by extracting repeated file copy logic.
 #'
 #' @param file_path Character path to source file
 #' @param target_dir Character path to target directory
@@ -65,7 +64,6 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
 #' Create YAML Null Handler
 #'
 #' @description Internal helper to handle NA to YAML null conversion.
-#'     Extracted for clarity and testability.
 #'
 #' @return Function that converts NA to verbatim "null" for YAML
 #' @noRd
@@ -86,8 +84,7 @@ create_yaml_null_handler <- function() {
 #'     simplified
 #' interface. This function modifies the prepare_params YAML configuration file
 #' by copying provided input files to the appropriate directories and updating
-#' parameter values. Implements SOLID principles with clear separation of
-#'     concerns.
+#' parameter values.
 #'
 #' @include create_dir.R
 #' @include get_default_paths.R

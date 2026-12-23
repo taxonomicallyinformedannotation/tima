@@ -943,3 +943,53 @@ test_that("calculate_entropy_and_similarity distinguishes shifted gnps vs cosine
   expect_identical(nrow(out_empty_q), 1L)
   expect_true(is.na(out_empty_q$feature_id[[1L]]))
 })
+
+test_that(".compute_precursor_windows uses the wider of the dalton and ppm tolerances", {
+  windows <- .compute_precursor_windows(
+    approx = FALSE,
+    query_precursors_used = c(500, 2000, NA),
+    lib_precursors_sorted_vals = c(
+      499.985,
+      499.992,
+      500,
+      500.008,
+      500.015,
+      1999.975,
+      1999.985,
+      2000.015,
+      2000.025
+    ),
+    n_queries = 3L,
+    n_lib = 9L,
+    dalton = 0.01,
+    ppm = 10
+  )
+  # m/z 500: 10 ppm is 0.005, so the 0.01 Da window [499.99, 500.01] applies.
+  # m/z 2000: 10 ppm is 0.02, so the ppm window [1999.98, 2000.02] applies.
+  # A missing precursor gets an empty window.
+  expect_identical(windows$low, c(2L, 7L, 1L))
+  expect_identical(windows$high, c(4L, 8L, 0L))
+})
+
+test_that("a library spectrum scoring exactly the threshold is kept", {
+  sp <- cbind(mz = c(50, 60, 70), intensity = c(1, 2, 3))
+  for (method in c("cosine", "gnps", "entropy")) {
+    for (approx in c(TRUE, FALSE)) {
+      out <- calculate_entropy_and_similarity(
+        lib_ids = 1L,
+        lib_precursors = 100,
+        lib_spectra = list(sp),
+        query_ids = 1L,
+        query_precursors = 100,
+        query_spectra = list(sp),
+        method = method,
+        dalton = 0.01,
+        ppm = 10,
+        threshold = 1,
+        approx = approx
+      )
+      expect_identical(out$candidate_score_similarity, 1)
+      expect_identical(out$candidate_count_similarity_peaks_matched, 3L)
+    }
+  }
+})

@@ -837,13 +837,18 @@ test_that("an edge written once makes each feature a neighbor of the other", {
     tidytable::tidytable(
       feature_source = c("1", "1", "2", "3"),
       feature_target = c("2", "3", "3", "3"),
-      feature_spectrum_entropy = 2,
+      feature_spectrum_entropy = c(1, 1, 2, 3),
       candidate_score_similarity = 0.9
     ),
     edges_file,
     sep = "\t"
   )
   edges <- load_edges_table(edges_file, candidates_neighbors = 16L)
+  # The entropy on a row is that of the spectrum of its source feature
+  expect_identical(
+    as.numeric(edges$feature_spectrum_entropy),
+    as.numeric(edges$feature_source)
+  )
   predicted <- function(annotations) {
     res <- clean_bio(annotations, edges, minimal_consistency = 0.5)
     res <- tidytable::distinct(res, feature_id, .keep_all = TRUE)

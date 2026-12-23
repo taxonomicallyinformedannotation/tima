@@ -64,7 +64,6 @@ read_from_sirius_zip <- function(sirius_zip, file) {
     )
   }
 
-  # List archive contents and filter
   zip_names <- .get_sirius_zip_names(sirius_zip)
   keep_idx <- which(
     grepl(pattern = file, x = zip_names, perl = TRUE) &
@@ -89,7 +88,6 @@ read_from_sirius_zip <- function(sirius_zip, file) {
 
   log_debug("Extracting file: %s", matching_file)
 
-  # Read and parse the file from archive
   con <- unz(description = sirius_zip, filename = matching_file)
   result <- .read_sirius_tabular(con)
 

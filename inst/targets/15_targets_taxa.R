@@ -1,5 +1,3 @@
-# Taxa targets section.
-
 targets_section_taxa <- function() {
   tar_target(
     name = tax_pre,

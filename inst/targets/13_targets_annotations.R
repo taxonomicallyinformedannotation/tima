@@ -1,5 +1,3 @@
-# Annotations targets section.
-
 targets_section_annotations <- function() {
   ann_spe_libs <- c(
     "is_nor",

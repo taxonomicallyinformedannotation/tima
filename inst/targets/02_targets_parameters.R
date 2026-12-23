@@ -1,5 +1,3 @@
-# Parameters targets section.
-
 targets_section_parameters <- function() {
   list(
     lapply(names(PARAM_STEPS), function(abbrev) {

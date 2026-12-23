@@ -42,7 +42,6 @@ parse_yaml_params <- function(def, usr = NULL) {
     )
   }
 
-  # Read the default YAML file
   params <- tryCatch(
     yaml::read_yaml(file = def),
     error = function(e) {

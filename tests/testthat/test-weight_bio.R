@@ -1260,3 +1260,71 @@ test_that("weight_bio helpers handle subranks, empty tokens, NA weights, and unc
   expect_identical(cov_log$species_sop_pairs, 0L)
   expect_identical(cov_log$genus_sop_pairs, 0L)
 })
+
+test_that("SOP-coverage backoff matches the documented recurrence", {
+  base_scores <- list(
+    domain = 0.1,
+    kingdom = 0.2,
+    phylum = 0.3,
+    class = 0.4,
+    order = 0.5,
+    family = 0.6,
+    tribe = 0.7,
+    genus = 0.8,
+    species = 0.9,
+    variety = 1.0,
+    biota = 1.0
+  )
+  lineage <- c(
+    domain = "Eukaryota",
+    kingdom = "Metazoa",
+    phylum = "Chordata",
+    class = "Mammalia",
+    order = "Rodentia",
+    family = "Muridae",
+    tribe = NA_character_,
+    genus = "Mus",
+    species = "Mus musculus",
+    variety = NA_character_
+  )
+  counts <- list(
+    class = c(Mammalia = 200000L),
+    order = c(Rodentia = 150L),
+    family = c(Muridae = 120L),
+    tribe = integer(0L),
+    genus = c(Mus = 100L),
+    species = c("Mus musculus" = 100L)
+  )
+  backoff <- function(min_rank) {
+    .compute_effective_bio_rank_scores(
+      member_lineage = lineage,
+      rank_scores = base_scores,
+      active_subranks = list(),
+      rank_counts = counts,
+      pseudocount = 1000,
+      min_rank = min_rank,
+      residual = 0.10
+    )
+  }
+
+  # eff_lower = eff_upper - (base_upper - base_lower) * (0.1 + 0.9 * n / (n + 1000))
+  # with n the pair count of the upper rank:
+  # genus  = 0.9       - 0.1 * (0.1 + 0.9 * 100 / 1100) = 0.8818182
+  # family = 0.8818182 - 0.2 * (0.1 + 0.9 * 100 / 1100) = 0.8454545
+  # order  = 0.8454545 - 0.1 * (0.1 + 0.9 * 120 / 1120) = 0.8258117
+  # class  = 0.8258117 - 0.1 * (0.1 + 0.9 * 150 / 1150) = 0.8040726
+  eff <- backoff("class")
+  expect_equal(
+    unname(eff[c("class", "order", "family", "genus", "species")]),
+    c(0.8040726, 0.8258117, 0.8454545, 0.8818182, 0.9),
+    tolerance = 1e-6
+  )
+
+  # With only genus and species eligible, genus is still lifted.
+  eff_two <- backoff("genus")
+  expect_equal(
+    unname(eff_two[c("family", "genus", "species")]),
+    c(0.6, 0.8818182, 0.9),
+    tolerance = 1e-6
+  )
+})

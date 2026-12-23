@@ -15,7 +15,6 @@ otherwise
 }
 \description{
 Validates that a value is a character vector of length 1.
-Common validation pattern extracted to eliminate duplication.
 }
 \examples{
 \dontrun{

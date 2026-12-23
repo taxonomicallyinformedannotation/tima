@@ -112,7 +112,7 @@ validate_http_response <- function(resp, url, export) {
       paste0("HTTP error ", status)
     )
 
-    msg <- format_error(
+    tima_abort(
       problem = status_explanation,
       expected = "HTTP status 200-299 (success)",
       received = paste0("HTTP ", status),
@@ -128,12 +128,8 @@ validate_http_response <- function(resp, url, export) {
         "1. Verify the URL is correct\n",
         "2. Check if resource has moved\n",
         "3. Contact data provider if issue persists"
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_runtime_error", "tima_error")
     )
   }
 }
@@ -141,9 +137,8 @@ validate_http_response <- function(resp, url, export) {
 #' Validate downloaded file exists and has content
 #' @keywords internal
 validate_downloaded_file <- function(export, url) {
-  # Check file exists
   if (!file.exists(export)) {
-    msg <- format_error(
+    tima_abort(
       problem = "Download completed but file not created",
       expected = paste0("File at: ", export),
       location = url,
@@ -152,20 +147,15 @@ validate_downloaded_file <- function(export, url) {
         "1. Check directory exists and is writable\n",
         "2. Verify sufficient disk space\n",
         "3. Check file system permissions"
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_runtime_error", "tima_error")
     )
   }
 
-  # Check file size
   file_size <- file.size(export)
   if (file_size <= 0L) {
     cleanup_failed_download(export)
-    msg <- format_error(
+    tima_abort(
       problem = "Downloaded file is empty (0 bytes)",
       expected = "File with data content",
       received = "0 byte file",
@@ -176,12 +166,8 @@ validate_downloaded_file <- function(export, url) {
         "2. Check if server requires authentication\n",
         "3. Try downloading manually to test\n",
         "4. Check server logs if you have access"
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_runtime_error", "tima_error")
     )
   }
 
@@ -192,7 +178,6 @@ validate_downloaded_file <- function(export, url) {
 #' Validate file content is not an HTML error page
 #' @keywords internal
 validate_file_content <- function(export, url) {
-  # Read file header
   header_raw <- read_file_header(export, n_bytes = 512L)
 
   if (length(header_raw) == 0L) {
@@ -204,10 +189,9 @@ validate_file_content <- function(export, url) {
     return(invisible(TRUE))
   }
 
-  # Check for HTML error page
   if (is_html_content(header_raw)) {
     cleanup_failed_download(export)
-    msg <- format_error(
+    tima_abort(
       problem = "Server returned HTML error page instead of data",
       expected = "Binary data file (ZIP, GZIP) or text data",
       received = "HTML error page",
@@ -224,12 +208,8 @@ validate_file_content <- function(export, url) {
         "2. Check if authentication or API key is required\n",
         "3. Verify the URL path is correct\n",
         "4. Contact the data provider for correct download URL"
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_runtime_error", "tima_error")
     )
   }
 
@@ -285,7 +265,5 @@ is_html_content <- function(header_raw) {
 #' Clean up failed download
 #' @keywords internal
 cleanup_failed_download <- function(export) {
-  if (file.exists(export)) {
-    unlink(export, force = TRUE)
-  }
+  unlink(export, force = TRUE)
 }

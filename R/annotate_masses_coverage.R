@@ -1,7 +1,3 @@
-# ============================================================
-#                       STEP HELPERS
-# ============================================================
-
 #' Resolve annotate_masses coverage mode
 #' @keywords internal
 resolve_annotate_masses_coverage_mode <- function(coverage_mode) {
@@ -20,7 +16,6 @@ resolve_annotate_masses_coverage_mode <- function(coverage_mode) {
   }
   mode
 }
-
 
 #' Write the empty-output sentinel files
 #' @keywords internal

@@ -82,7 +82,7 @@ with_retry <- function(
       return(retry_attempt(attempt + 1L))
     }
 
-    msg <- format_error(
+    tima_abort(
       problem = paste0(operation_name, " failed after retries"),
       expected = "Successful operation",
       received = conditionMessage(result),
@@ -97,12 +97,8 @@ with_retry <- function(
         "  3. Check authentication credentials\n",
         "  4. Try again later if service is down\n",
         "  5. Increase max_attempts if transient failures are common"
-      )
-    )
-    cli::cli_abort(
-      msg,
-      class = c("tima_runtime_error", "tima_error"),
-      call = NULL
+      ),
+      class = c("tima_runtime_error", "tima_error")
     )
   }
 

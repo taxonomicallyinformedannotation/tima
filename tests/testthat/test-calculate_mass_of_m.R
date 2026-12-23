@@ -130,7 +130,7 @@ test_that("calculate_mass_of_m rejects NA m/z", {
   )
 })
 
-test_that("calculate_mass_of_m rejects NA m/z", {
+test_that("calculate_mass_of_m rejects logical NA m/z as a non-numeric type", {
   expect_error(
     calculate_mass_of_m(mz = NA, adduct_string = "[M+H]+"),
     "Invalid type for mz"
@@ -170,17 +170,6 @@ test_that("calculate_mass_of_m returns 0 for empty adduct", {
 })
 
 ## Division by zero protection ----
-
-test_that("calculate_mass_of_m handles zero multimer count", {
-  # This would require a malformed adduct that parse_adduct returns n_mer=0
-  # Typically handled by parse_adduct returning failed parse
-  expect_silent(parse_adduct("[M+H]+")) # Sanity check
-})
-
-test_that("calculate_mass_of_m handles zero charges", {
-  # Parse_adduct should fail gracefully
-  expect_warning(parse_adduct("[M]"), NA) # May or may not warn
-})
 
 ## Electron mass validation ----
 

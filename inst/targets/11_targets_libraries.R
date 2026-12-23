@@ -1,5 +1,3 @@
-# Libraries targets section.
-
 .lib_helpers_dir <- if (exists(".targets_dir", inherits = TRUE)) {
   .targets_dir
 } else {

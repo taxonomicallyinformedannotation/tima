@@ -100,7 +100,6 @@ process_smiles <- function(
     smiles_colname
   )
 
-  # Combine cached and new results
   combined_processed <- tidytable::bind_rows(
     table_processed_1,
     table_processed_2
@@ -353,7 +352,6 @@ process_smiles <- function(
     file = input_smi_file
   )
 
-  # Process SMILES using Python/RDKit
   tryCatch(
     {
       run_python_smiles_processor(input_smi_file, output_csv_file)
@@ -370,7 +368,6 @@ process_smiles <- function(
     }
   )
 
-  # Read processed results
   table_processed_2 <- safe_fread(
     file = output_csv_file,
     file_type = "RDKit processed SMILES"
