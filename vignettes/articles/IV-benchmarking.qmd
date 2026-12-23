@@ -95,8 +95,7 @@ separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 
 ## Evaluation summary
 
-::: {.callout-warning}
-The counts above and every table and figure below were produced before three
+**Not regenerated.** The counts above and every table and figure below were produced before three
 changes to the benchmark and have not been regenerated:
 
 - structure-organism pairs linking a query's structure to its sampled species
@@ -108,7 +107,6 @@ changes to the benchmark and have not been regenerated:
   candidates tied with the true structure were counted in its favor.
 
 Rerun the benchmark targets before quoting any number.
-:::
 
 The metrics below measure exact 2D InChIKey connectivity-layer recovery across
 `data/interim/benchmark/benchmark_lotus_*_{pos,neg}.tsv.gz`, evaluating both the
