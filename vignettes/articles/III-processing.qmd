@@ -81,26 +81,21 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      `subspecies`); the deepest rank shared with the sample organism gives the
      score. Universal core metabolites (`domain == "Biota"`) receive the `biota`
      score.
-   - **Empirical-Bayes SOP-coverage taxonomic backoff:** Reference
-     structure-organism pair (SOP) libraries are heavily skewed toward a few
-     model species (for example, *Homo sapiens* has ~200,000+ entries via HMDB,
-     whereas other mammals, gut bacteria, or non-model plants may have zero or
-     tens of entries at species/genus level). Missing records at a finely
-     resolved rank are *missing data*, not evidence of absence. When
-     `weights.biological.sop_coverage_pseudocount` (`m`, default `1000` in YAML;
-     `0` disables backoff) is positive, each sample organism lineage `S_m`
-     computes rank sampling reliability `rho_i = n_i / (n_i + m)` from the full,
-     unfiltered SOP library counts `n_i` at each present rank `r_i` in
-     `[sop_coverage_min_rank, species]` (skipping absent intermediate ranks such
-     as `tribe = NA`), and walks downward from `species` to
-     `sop_coverage_min_rank` (default `"class"`):
+   - **SOP-coverage taxonomic backoff:** Reference structure-organism pair
+     (SOP) libraries are heavily skewed toward a few model species. Missing
+     records at a finely resolved rank are missing data, not evidence of
+     absence. When `weights.biological.sop_coverage_pseudocount` (`m`, default
+     `1000`; `0` disables backoff) is positive, the sampling reliability
+     `rho_i = n_i / (n_i + m)` is computed for each sample organism from the
+     full, unfiltered SOP library counts `n_i` at each present rank between
+     `sop_coverage_min_rank` (default `"class"`) and `species`. Walking down
+     from `species` to `sop_coverage_min_rank`:
      `w_eff[i-1] = w_eff[i] - max(0, w[i] - w[i-1]) * (eps + (1 - eps) * rho_i)`
-     where `eps` (`sop_coverage_residual`, default `0.10`) guarantees strict
-     rank monotonicity (`w_eff[i-1] < w_eff[i]`). Well-sampled species keep
-     near-static weights, under-sampled species back off gracefully to the
-     nearest well-represented lineage across all kingdoms, ranks coarser than
-     `sop_coverage_min_rank` (`phylum`, `kingdom`, `domain`) keep their low base
-     scores, and multi-organism consortia compute per-member effective weights
+     where `eps` (`sop_coverage_residual`, default `0.10`) keeps ranks strictly
+     ordered (`w_eff[i-1] < w_eff[i]`). Well-sampled species keep nearly
+     unchanged weights, while under-sampled species back off to the nearest
+     well-represented rank. Ranks coarser than `sop_coverage_min_rank` keep
+     their base scores, and each organism of a multi-organism sample is treated
      independently.
    - Network neighbor consistency (`clean_bio`) weights each neighbor's chemical
      class vote by its edge similarity score; edges with similarity `<= 0` are
@@ -147,8 +142,6 @@ picks the best overall combination of `(peak, candidate)` pairs across the run:
 
 The final exported file can be imported in [Cytoscape](https://cytoscape.org/).
 
-We hope you enjoyed using **TIMA** and are pleased to hear from you!
-
-For any remark or suggestion, please [fill an
-issue](https://github.com/taxonomicallyinformedannotation/tima/issues) or feel
-free to contact us directly.
+For any remark or suggestion, please [open an
+issue](https://github.com/taxonomicallyinformedannotation/tima/issues) or
+contact us directly.

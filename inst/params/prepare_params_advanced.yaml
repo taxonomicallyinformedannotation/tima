@@ -833,11 +833,11 @@ similarities:
   #' Method used.
   methods:
     #' Similarity method used for annotations.
-    #' Currently "gnps" or "entropy" supported. STRING
+    #' One of "gnps", "entropy" or "cosine". STRING
     annotations: gnps
 
     #' Similarity method used to create edges.
-    #' Currently "gnps" or "entropy" supported. STRING
+    #' One of "gnps", "entropy" or "cosine". STRING
     edges: gnps
 
   #' Threshold used.

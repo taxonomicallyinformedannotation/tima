@@ -51,16 +51,13 @@ This vignette describes the main steps of the annotation process.
 
 ## Structural annotations of your features
 
-For the moment, we support 3 different types of annotations:
-
-<!-- * [GNPS](https://gnps.ucsd.edu) -->
+Three types of annotations are supported:
 
 - Internal MS^1^ exact mass-based library search
-- Internal MS^2^ library search (experimental and in silico)
+- Internal MS^2^ library search (experimental and *in silico*)
 - [SIRIUS](https://bio.informatik.uni-jena.de/software/sirius)
 
-If needed, you can get an example of what your minimal feature table should look
-like by running:
+To get an example of a minimal feature table:
 
 ```{r}
 #| label: get-features
@@ -83,10 +80,10 @@ tima::prepare_features_tables()
 
 ### MS^1^-based
 
-These annotations are of the lowest possible quality. However, they allow to
-annotate unusual adducts, in-source fragments thanks to different small tricks
-implemented. Try to really restrict the adduct list and structure-organism pairs
-you want to consider as possibilities explode rapidly.
+These annotations are of the lowest possible quality. However, they allow
+annotating unusual adducts and in-source fragments. Restrict the adduct list and
+the structure-organism pairs you want to consider, as possibilities explode
+rapidly.
 
 ```{r}
 #| label: annotate-masses-1
@@ -96,17 +93,19 @@ you want to consider as possibilities explode rapidly.
 tima::annotate_masses()
 ```
 
-#### How MS1 adduct attribution works
+#### How MS^1^ adduct attribution works
 
-`annotate_masses()` uses two levels:
+`annotate_masses()` assigns ion species at two levels:
 
 - **Primary (strict graph):** each `feature_id` gets one primary ion species.
   Edges are kept only when both nodes are strongly supported, and consistent
-  with the same neutral mass `M` (estimated via tolerance-bounded consensus mode
-  rather than a raw median, avoiding breakdown on 2-feature components).
+  with the same neutral mass `M`.
 - **Secondary (coverage):** additional non-conflicting ion-species hypotheses
   are kept as secondary.
-- **Physical charge and isotope modeling:** multicharged isotopologues use exact
+
+It also relies on:
+
+- **Charge and isotope modeling:** multicharged isotopologues use exact
   `1.003355 / |z|` `m/z` shifts, and mixed multivalent carriers (`+2`, `+3`) are
   enumerated by exact integer charge-balance (`sum(c_i * q_i) = z`).
 - **Co-variance support:** when sample intensities are available, feature pairs
@@ -120,7 +119,8 @@ ones as weak support.
 Main output fields to inspect:
 
 - `candidate_adduct`
-- `candidate_adduct_origin` (`supported`, `supported_weak`, `baseline`)
+- `candidate_adduct_origin` (`supported`, `supported_weak`, `baseline`,
+  `enforced`, `preassigned`)
 - `candidate_annotation_level` (`primary`, `secondary`)
 - `candidate_evidence_tier` (`supported_strong`, `supported_weak`, `baseline`)
 
@@ -153,7 +153,7 @@ tima::annotate_spectra()
 tima::prepare_annotations_spectra()
 ```
 
-There are multiple similarities available:
+Three similarity methods are available:
 
 - `entropy`: spectral entropy similarity
   (<https://doi.org/10.1038/s41592-021-01331-z>)
@@ -164,7 +164,7 @@ There are multiple similarities available:
 
 #### GNPS
 
-Optional
+Annotations from a GNPS job can optionally be added:
 
 ```{r}
 #| label: prepare-gnps-1
@@ -176,12 +176,11 @@ tima::prepare_annotations_gnps()
 
 ### Fingerprint-based
 
-#### Sirius
+#### SIRIUS
 
-As SIRIUS jobs are long to perform, we provide example SIRIUS workspaces (both
-SIRIUS 5 and 6). Note that spectral matches from SIRIUS are not supported for
-now. They have been generated on the 20 first lines of the example MGF with the
-following command:
+As SIRIUS jobs are long to perform, example SIRIUS workspaces are provided (both
+SIRIUS 5 and 6). They have been generated on a subset of the example MGF
+(`example_spectra_mini.mgf`) with the following commands:
 
 ```{bash}
 #| label: run-sirius
@@ -231,21 +230,20 @@ write-summaries \
 ```
 
 These parameters were not optimized and were only used to give an example
-output. If you are using the cli, do not forget to generate the summaries with
-the `--full-summary` option, or if you use the gui, generate them by clicking
-the corresponding icon. You can get an example running:
+output. If you are using the CLI, do not forget to generate the summaries with
+the `--full-summary` option, or if you use the GUI, generate them by clicking
+the corresponding icon. To get the example workspaces:
 
 ```{r}
 #| label: get-sirius
 #| eval: false
 #| include: true
 
-getFromNamespace("get_example_sirius", "tima")()
+tima::get_example_files(example = "sirius")
 ```
 
-The sirius workspace should ideally have `yourPattern_sirius` as name and be
-placed in `data/interim/annotations` (else it will not be found by default
-except you provide the right path).
+The SIRIUS workspace should ideally be named `yourPattern_sirius` and be placed
+in `data/interim/annotations`; otherwise, provide its path.
 
 ```{r}
 #| label: prepare-sirius
@@ -255,10 +253,10 @@ except you provide the right path).
 tima::prepare_annotations_sirius()
 ```
 
-If you want to know how we attempt to combine the CSI score with other ones, see
-[R/transform_score_sirius_csi.R](https://github.com/taxonomicallyinformedannotation/tima/blob/main/R/transform_score_sirius_csi.R)
-Note that starting from SIRIUS 6, the *approx* confidence score is the one
-considered, and not the exact one.
+To see how the CSI score is combined with other ones, see
+[R/transform_score_sirius_csi.R](https://github.com/taxonomicallyinformedannotation/tima/blob/main/R/transform_score_sirius_csi.R).
+Starting from SIRIUS 6, the *approx* confidence score is the one considered, and
+not the exact one.
 
 ```{r}
 #| label: annotations-all
@@ -283,32 +281,22 @@ targets::tar_visnetwork(
 )
 ```
 
-Annotations are now prepared and can be used for further processing. Your
-features are not only informed with structural information but also, chemical
-class information. The latter might be corresponding **or not** to the chemical
+Annotations are now prepared. Your features carry structural information and
+chemical class information. The latter may or may not correspond to the chemical
 class of your annotated structure, depending on the consistency of your
 annotations.
 
 ## Chemical class annotation of your features
 
-Within our workflow, we offer a new way to attribute chemical classes to your
-features. It is analog to [Network Annotation
-Propagation](https://ccms-ucsd.github.io/GNPSDocumentation/nap/), but uses the
-edges of your network instead of the clusters. This makes more sense in our
-view, as also recently illustrated by
-[CANOPUS](https://doi.org/10.1038/s41587-020-0740-8).
-
-<!-- All steps can take both manual inputs or GNPS metadata directly from your GNPS job ID. -->
-
-We are currently also working on CANOPUS integration for chemical class
-annotation but this implies way heavier computations, and we want to offer our
-users a **fast** solution.
+Chemical classes are attributed to your features in a way analogous to [Network
+Annotation Propagation](https://ccms-ucsd.github.io/GNPSDocumentation/nap/), but
+using the edges of your network instead of the clusters.
 
 ### Generating a network
 
-A network is generated during the process. The edges are created based on the
-`spectral entropy similarity` calculated between your spectra (see
-<https://doi.org/10.1038/s41592-021-01331-z>).
+A network is generated during the process. The edges are created from the
+similarity calculated between your spectra, using the method set in
+`similarities.methods.edges` (`gnps` by default).
 
 ```{r}
 #| label: create-edges
@@ -357,7 +345,6 @@ extracts aligned, it will take the *n* highest intensities of your aligned
 feature table (retaining attributions above the relative intensity threshold
 `min_rel_intensity = 0.01` to ignore trace carry-over) and attribute the
 biological source of corresponding extracts (according to your parameters).
-<!-- It can take both manual inputs or GNPS metadata directly from your GNPS job ID. -->
 
 ```{r}
 #| label: prepare-taxa
@@ -381,7 +368,7 @@ optional. Without one, the annotations of all tools are grouped.
 tima::filter_annotations()
 ```
 
-You are almost there! See already all the steps accomplished!
+The steps accomplished so far:
 
 ```{r}
 #| label: features-all
@@ -406,5 +393,5 @@ targets::tar_visnetwork(
 )
 ```
 
-We now recommend you to read the [next
+Continue with the [next
 vignette](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html).

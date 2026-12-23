@@ -95,8 +95,8 @@ separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 
 ## Evaluation summary
 
-**Not regenerated.** The counts above and every table and figure below were produced before three
-changes to the benchmark and have not been regenerated:
+**Not regenerated.** The counts above and every table and figure below were
+produced before three changes to the benchmark and have not been regenerated:
 
 - structure-organism pairs linking a query's structure to its sampled species
   were available to the biological score, so the taxonomically informed

@@ -42,17 +42,13 @@ if (dir.exists("../../inst")) {
 }
 ```
 
-This vignette describes:
-
-- All parameters you need
-- All inputs you need
+This vignette describes the parameters and the inputs you need.
 
 ## Parameters
 
-All steps require parameters. Some default parameters are available and can be
-accessed in the `params/default` directory. If you prefer accessing them through
-the GUI, you can do so. Each parameter contains a small help menu, you can click
-on, as illustrated below.
+All steps require parameters. Default parameters are available in the
+`params/default` directory. They can also be set through the GUI, where each
+parameter has a small help menu you can click on, as illustrated below.
 
 ![Screenshot showing where the help menu is](./figures/screenshot-1.svg)\
 
@@ -64,14 +60,14 @@ multiple annotations per features:
 
 ![Screenshot showing an example box ticked](./figures/screenshot-3.svg)\
 
-All parameters will be saved and reported at the end of your analysis.
+All parameters are saved and reported at the end of your analysis.
 
 ## Inputs
 
 ### Your own files
 
-You should provide your own files in the main menu. For this tutorial, we will
-use some example files you can get running:
+Provide your own files in the main menu. This tutorial uses example files you
+can get by running:
 
 ```{r}
 #| label: get-files
@@ -83,16 +79,13 @@ tima::get_example_files()
 
 ### Libraries
 
-The following paragraph describes the libraries available by default.
-
 #### Spectra
 
-As a first step, you need spectral libraries to perform MS^2^-based annotation.
+Spectral libraries are needed to perform MS^2^-based annotation.
 
 ##### Experimental
 
-You can of course use your own experimental spectral library to perform MS^2^
-annotation. We currently support spectral libraries in MSP or MGF format.
+You can use your own experimental spectral library, in MSP or MGF format.
 
 To get a small example:
 
@@ -104,13 +97,9 @@ To get a small example:
 tima::get_example_files("spectral_lib_with_rt")
 ```
 
-###### GNPS, MassBank & MERLIN
-
-GNPS, MassBank & MERLIN are downloaded and used by default, for more info about
-them, see <https://github.com/Adafede/SpectRalLibRaRies>.
-
-In case you want to format your own spectral library to use it for spectral
-matching, adapt it the same way.
+Enveda, GNPS, MassBank, MERLIN, and MultiMS2 are downloaded and used by default.
+For more information about them, and to format your own spectral library the
+same way, see <https://github.com/Adafede/SpectRalLibRaRies>.
 
 ```{r}
 #| label: spectra-mb
@@ -124,25 +113,11 @@ targets::tar_make(
 
 ##### *In silico*
 
-As the availability of experimental spectra is limited, we can take advantage of
-*in silico* generated spectra.
-
-#### Wikidata
-
-We generated an *in silico* spectral library of the structures found in Wikidata
-using [CFM4](https://doi.org/10.1021/acs.analchem.1c01465). For more info, see
-<https://doi.org/10.5281/zenodo.5607185>. It is made available in both
-polarities.
-
-```{r}
-#| label: get-isdb-wikidata
-#| eval: false
-#| include: true
-
-targets::tar_make(
-  names = tidyselect::matches("lib_spe_is_wik")
-)
-```
+As the availability of experimental spectra is limited, *in silico* generated
+spectra complement them. An *in silico* spectral library of the structures found
+in Wikidata was generated using
+[CFM4](https://doi.org/10.1021/acs.analchem.1c01465). For more information, see
+<https://doi.org/10.5281/zenodo.5607185>. It is available in both polarities.
 
 ```{r}
 #| label: prepare-isdb-wikidata-1
@@ -154,34 +129,21 @@ targets::tar_make(
 )
 ```
 
-You can also complement with the in silico spectra from HMDB (not running by
-default as quite long):
-
-#### HMDB
-
-```{r}
-#| label: get-isdb-hmdb
-#| eval: false
-#| include: true
-
-tima::get_example_files("hmdb_is")
-```
-
 #### Retention times
 
-This library is **optional**. As no standard LC method is shared (for now) among
-laboratories, this library will be heavily laboratory-dependent. It could also
-be a library of in silico predicted retention times. If you want to prepare your
-own library, have a look at `params/user/prepare_libraries_rt.yaml`.
+This library is optional. As no standard LC method is shared among laboratories,
+it is laboratory-dependent. It can also be a library of *in silico* predicted
+retention times. To prepare your own library, have a look at
+`params/user/prepare_libraries_rt.yaml`.
 
-#### Structure-Organism Pairs
+#### Structure-organism pairs
 
 ##### LOTUS
 
 As we developed [LOTUS](https://lotusnprod.github.io/lotus-manuscript)^[For more
 information, see <https://doi.org/10.7554/eLife.70780>] with **T**axonomically
-**I**nformed **M**etabolite **A**nnotation in mind, we provide it here as a
-starting point for your structure-organism pairs library.
+**I**nformed **M**etabolite **A**nnotation in mind, it is the starting point of
+the structure-organism pairs library.
 
 ```{r}
 #| label: get-lotus
@@ -203,7 +165,7 @@ targets::tar_make(
 )
 ```
 
-The process to download LOTUS looks like this:
+The process to download and prepare LOTUS looks like this:
 
 ```{r}
 #| label: prepare-lotus-3
@@ -227,13 +189,9 @@ targets::tar_visnetwork(
 )
 ```
 
-As you can see, the targets seem outdated. In reality, we force it to search if
-a new version of LOTUS exists each time. If a newer version exists, it will
-fetch it and re-run needed steps accordingly.
-
 ##### BiGG
 
-By default, we also complement LOTUS pairs with the ones coming from
+By default, LOTUS pairs are complemented with the ones coming from
 [BiGG](https://bigg.ucsd.edu/).
 
 ```{r}
@@ -248,7 +206,7 @@ targets::tar_make(
 
 ##### ECMDB
 
-And the ones from [ECMDB](https://ecmdb.ca/).
+The pairs from [ECMDB](https://ecmdb.ca/) are added as well.
 
 ```{r}
 #| label: prepare-ecmdb-1
@@ -262,7 +220,7 @@ targets::tar_make(
 
 ##### HMDB
 
-And we do the same with the ones coming from [HMDB](https://hmdb.ca/).
+So are the pairs from [HMDB](https://hmdb.ca/).
 
 ```{r}
 #| label: prepare-hmdb
@@ -274,22 +232,20 @@ targets::tar_make(
 )
 ```
 
-For these first steps, you do not need to change any parameters as they are
-implemented *by default*.
+These steps need no parameter change.
 
 ##### Other libraries
 
-As we want our tool to be flexible, you can also add your own library to LOTUS.
-It must be formatted to be compatible. As example, we prepared some ways to
-format closed, *in house* libraries. If you need help formatting your library or
-would like to share it with us for it to be implemented, feel free to contact
-us. Before running the corresponding code, do not forget to modify
-`params/user/prepare_libraries_sop_closed.yaml`.
+You can also add your own library to LOTUS. It must be formatted to be
+compatible; `prepare_libraries_sop_closed()` does so for closed, *in house*
+libraries. Before running it, modify
+`params/user/prepare_libraries_sop_closed.yaml`. If you need help formatting
+your library or would like to share it, feel free to contact us.
 
 ##### Merging
 
-Once all sub-libraries are ready, they are then merged in a single file that
-will be used for the next steps.
+Once all sub-libraries are ready, they are merged in a single file used for the
+next steps.
 
 ```{r}
 #| label: libraries-sop-1
@@ -323,5 +279,5 @@ targets::tar_visnetwork(
 )
 ```
 
-We now recommend you to read the [next
+Continue with the [next
 vignette](https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/II-preparing.html).
