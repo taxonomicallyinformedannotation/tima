@@ -452,12 +452,16 @@ build_evidence_supported_hypotheses <- function(
   m_idx <- hi_idx
   m_idx[use_lo] <- lo_idx[use_lo]
   m_idx[ppm_err > tol_ppm_num & !da_ok] <- NA_integer_
-  em_cl_lut <- .ppm_cluster_sorted(
-    exact_masses_sorted,
+  # Hypotheses support each other when their implied masses agree, not when
+  # they merely match library masses that lie close to one another
+  m_cl <- rep.int(NA_integer_, length(m_vec))
+  anchored <- which(!is.na(m_idx))
+  anchored <- anchored[order(m_vec[anchored], method = "radix")]
+  m_cl[anchored] <- .ppm_cluster_sorted(
+    m_vec[anchored],
     tol_ppm_num,
     tolerance_dalton = tolerance_dalton
   )
-  m_cl <- ifelse(is.na(m_idx), NA_integer_, em_cl_lut[m_idx])
   log_debug(
     "Exact-mass anchoring: %d matched targets in %.2fs",
     length(unique(m_idx[!is.na(m_idx)])),
