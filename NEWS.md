@@ -67,15 +67,15 @@
 ## Bug fixes
 
 - **Scientific consistency audit** (changed numeric outputs):
-  - Automatic RT unit detection reads a 95th percentile above 240 as seconds
-    and up to 60 as minutes, and aborts in between, where a long run in minutes
-    and a short run in seconds cannot be told apart: set `rt_unit` explicitly
+  - Automatic RT unit detection reads a 95th percentile above 240 as seconds and
+    up to 60 as minutes, and aborts in between, where a long run in minutes and
+    a short run in seconds cannot be told apart: set `rt_unit` explicitly
   - A COSMIC confidence scores only the best CSI:FingerID hit of its feature;
     the other candidates keep their CSI score relative to that hit (every
     candidate of the feature used to take the confidence as score)
-  - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for
-    a spectral library match, 3 for exact mass and in-silico candidates, 4
-    without structure. Level 1 (reference standard) is never assigned
+  - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for a
+    spectral library match, 3 for exact mass and in-silico candidates, 4 without
+    structure. Level 1 (reference standard) is never assigned
   - mzTab-M `charge` is a positive integer in negative mode, as specified
   - `read_mztab()` takes the m/z of an annotated feature from its measured
     feature row, or from the annotated ion, never from the neutral mass, and
@@ -88,22 +88,22 @@
     (both only served the feature written as edge source and changed with
     feature numbering); `notClassified` no longer votes as a class
   - Co-eluting adduct hypotheses count as evidence for each other only when
-    their implied neutral masses agree, not when they match library masses
-    that merely lie close to one another
-  - Only ions listed in `adducts` or `clusters` are tested on every feature
-    (Na, K, NH4, dimer and formic acid adducts were always tested); results with
-    the default lists do not change
+    their implied neutral masses agree, not when they match library masses that
+    merely lie close to one another
+  - Only ions listed in `adducts` or `clusters` are tested on every feature (Na,
+    K, NH4, dimer and formic acid adducts were always tested); results with the
+    default lists do not change
   - `write_mztab()` keeps feature identifiers in `opt_global_feature_id` and
     `read_mztab()` restores them, together with features without annotation
-  - Isotope-labelled SMILES no longer take the InChIKey of the natural
-    compound from a cached 2D entry
+  - Isotope-labelled SMILES no longer take the InChIKey of the natural compound
+    from a cached 2D entry
   - MSP libraries keep their negative spectra (polarity `0`)
   - `remove_ties` keeps the same candidate whatever the input row order
-  - Benchmark: top-k counts place the true structure last among its ties;
-    the structure-organism pair of each query and its sampled species is held
-    out; queries carry no retention time; queries duplicated in the
-    experimental reference libraries are dropped; the recorded adduct is no
-    longer given to the pipeline. Published numbers predate these changes
+  - Benchmark: top-k counts place the true structure last among its ties; the
+    structure-organism pair of each query and its sampled species is held out;
+    queries carry no retention time; queries duplicated in the experimental
+    reference libraries are dropped; the recorded adduct is no longer given to
+    the pipeline. Published numbers predate these changes
   - Candidate structure identifiers resolve by exact SMILES, then no-stereo
     InChIKey, and only then by connectivity layer (a candidate no longer takes
     the formula and mass of a same-skeleton library entry)

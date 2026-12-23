@@ -99,8 +99,8 @@ separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 produced before three changes to the benchmark and have not been regenerated:
 
 - structure-organism pairs linking a query's structure to its sampled species
-  were available to the biological score, so the taxonomically informed
-  regimes are upper bounds;
+  were available to the biological score, so the taxonomically informed regimes
+  are upper bounds;
 - queries of the same 2D structure shared a retention time derived from that
   structure;
 - queries duplicated in the experimental reference libraries were kept,
@@ -149,18 +149,18 @@ full open-library query set and the in-library recoverable subset.
   queries have no `rt`. Each query is annotated on its own: no adduct or
   neutral-loss relation between queries, no retention time library, and no
   cross-RT duplicate disambiguation.
-- **Unknown adduct:** the adduct recorded in GNPS is kept as
-  `reference_adduct` for the record only. No step receives it: every query is
-  annotated under all configured ion hypotheses, as an unknown feature is.
+- **Unknown adduct:** the adduct recorded in GNPS is kept as `reference_adduct`
+  for the record only. No step receives it: every query is annotated under all
+  configured ion hypotheses, as an unknown feature is.
 - **Single-taxon SOP sampling (`benchmark_taxize_spectra()`):** each feature's
   biological origin is sampled reproducibly (`set.seed(42L)`) as one reported
   organism from the merged SOP keys per `inchikey_connectivity_layer`.
 - **Held-out structure-organism pairs (`benchmark_hold_out_pairs()`):** the
-  pairs used for biological scoring exclude, for every query, those linking
-  its true 2D structure to the species of its sampled organism. The true
-  candidate can only be supported by reports in other taxa, as for a compound
-  not yet reported in the organism under study. Pairs of other structures in
-  that species are kept.
+  pairs used for biological scoring exclude, for every query, those linking its
+  true 2D structure to the species of its sampled organism. The true candidate
+  can only be supported by reports in other taxa, as for a compound not yet
+  reported in the organism under study. Pairs of other structures in that
+  species are kept.
 - **No SIRIUS/CANOPUS inputs:** `benchmark_ann_sir_pre` runs against a missing
   stub (`"doesNotExist4Now"`), so SIRIUS/CANOPUS and chemical-class boosts
   reflect empty SIRIUS inputs.
