@@ -435,21 +435,24 @@ read_mztab <- function(
 
   id_col <- if ("SML_ID" %in% names(src)) "SML_ID" else "SMF_ID"
 
-  mz_vals <- pick(
-    c(
-      "exp_mass_to_charge",
-      "theoretical_mass_to_charge",
-      "theoretical_neutral_mass"
-    ),
-    "mz"
-  )
+  # The neutral mass of an annotation is not the m/z of its feature
+  mz_vals <- pick(c("exp_mass_to_charge", "theoretical_mass_to_charge"), "mz")
   rt_secs_vals <- pick("retention_time_in_seconds", "rt_s")
   rt_mins_vals <- pick("retention_time_in_minutes", "rt_m")
   adduct_vals <- pick(c("adduct_ions", "adduct"), "adduct")
 
   out <- data.frame(row.names = seq_len(n))
   out[[name_features]] <- as.character(src[[id_col]])
-  out[[name_mz]] <- .parse_numeric_vector(mz_vals)
+  mz_num <- .parse_numeric_vector(mz_vals)
+  no_mz <- is.na(mz_num)
+  if (any(no_mz) && "theoretical_neutral_mass" %in% names(src)) {
+    # A summary row without feature gets the m/z of its annotated ion
+    mz_num[no_mz] <- suppressWarnings(as.numeric(.mztab_sme_theoretical_mz(
+      .parse_numeric_vector(src$theoretical_neutral_mass[no_mz]),
+      .mztab_norm_scalar(adduct_vals[no_mz])
+    )))
+  }
+  out[[name_mz]] <- mz_num
   out[[name_rt]] <- .mztab_features_rt_minutes(rt_secs_vals, rt_mins_vals)
   out[[name_adduct]] <- adduct_vals
 

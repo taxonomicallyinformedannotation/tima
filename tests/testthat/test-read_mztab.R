@@ -1088,3 +1088,33 @@ test_that(".mztab_features_add_passthrough keeps annotation and opt columns", {
     out
   )
 })
+
+test_that("read_mztab reports the measured m/z of an annotated feature", {
+  out_features <- temp_test_path("measured_mz_features.csv")
+  read_mztab(
+    input = resolve_fixture_path("mztab/mock_all_cases.mztab"),
+    output_features = out_features
+  )
+  features <- tidytable::fread(out_features)
+  # SMF exp_mass_to_charge, not the 196.0423 neutral mass of the SML row
+  expect_equal(
+    features$mz[features$feature_id == 1],
+    281.1509964,
+    tolerance = 1e-9
+  )
+})
+
+test_that("read_mztab derives the m/z of a summary row without feature from its ion", {
+  out_features <- temp_test_path("summary_only_features.csv")
+  read_mztab(
+    input = resolve_fixture_path("mztab/example_study_variable_group.mztab"),
+    output_features = out_features
+  )
+  features <- tidytable::fread(out_features)
+  # [M-H]1- of 196.0423
+  expect_equal(
+    features$mz[features$feature_id == 1],
+    195.035024,
+    tolerance = 1e-7
+  )
+})
