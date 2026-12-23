@@ -103,8 +103,9 @@ changes to the benchmark and have not been regenerated:
   regimes are upper bounds;
 - queries of the same 2D structure shared a retention time derived from that
   structure;
-- queries duplicated in the experimental reference libraries were kept, and
-  candidates tied with the true structure were counted in its favor.
+- queries duplicated in the experimental reference libraries were kept,
+  candidates tied with the true structure were counted in its favor, and each
+  query was annotated with its recorded adduct given.
 
 Rerun the benchmark targets before quoting any number.
 
@@ -148,9 +149,9 @@ full open-library query set and the in-library recoverable subset.
   queries have no `rt`. Each query is annotated on its own: no adduct or
   neutral-loss relation between queries, no retention time library, and no
   cross-RT duplicate disambiguation.
-- **Known adduct:** each query keeps the adduct recorded in GNPS, as in
-  benchmarks that provide the ion species with the spectrum. Mass-based
-  candidates are therefore limited to that adduct.
+- **Unknown adduct:** the adduct recorded in GNPS is kept as
+  `reference_adduct` for the record only. No step receives it: every query is
+  annotated under all configured ion hypotheses, as an unknown feature is.
 - **Single-taxon SOP sampling (`benchmark_taxize_spectra()`):** each feature's
   biological origin is sampled reproducibly (`set.seed(42L)`) as one reported
   organism from the merged SOP keys per `inchikey_connectivity_layer`.

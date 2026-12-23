@@ -77,7 +77,7 @@
         smiles,
         inchi,
         inchikey,
-        adduct,
+        reference_adduct = adduct,
         ccmslib = spectrum_id,
         spectrum_id = acquisitionNum,
         mz,
@@ -88,7 +88,8 @@
   select_benchmark_columns <- function(x) {
     x |>
       tidytable::select(
-        adduct,
+        # Named so that no step reads it as the adduct of the feature
+        reference_adduct,
         inchikey,
         smiles,
         ccmslib,

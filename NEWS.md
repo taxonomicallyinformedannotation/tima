@@ -83,8 +83,18 @@
   - `[M+FA-H]-` and `[M-H+FA]-` add formic acid (`CH2O2`), not `CHO2`
   - A feature pair that fits the 13C spacing is no longer read as an
     `[M]+`/`[M+H]+` pair (above m/z 447 with the 10 ppm default)
-  - The chemical consistency vote counts neighbors on both ends of an edge
-    (it depended on feature numbering) and ignores `notClassified`
+  - Network edges are listed from both their features when loaded, so the
+    `neighbors` cap and the chemical consistency vote apply to every feature
+    (both only served the feature written as edge source and changed with
+    feature numbering); `notClassified` no longer votes as a class
+  - Co-eluting adduct hypotheses count as evidence for each other only when
+    their implied neutral masses agree, not when they match library masses
+    that merely lie close to one another
+  - Only ions listed in `adducts` or `clusters` are tested on every feature
+    (Na, K, NH4, dimer and formic acid adducts were always tested); results with
+    the default lists do not change
+  - `write_mztab()` keeps feature identifiers in `opt_global_feature_id` and
+    `read_mztab()` restores them, together with features without annotation
   - Isotope-labelled SMILES no longer take the InChIKey of the natural
     compound from a cached 2D entry
   - MSP libraries keep their negative spectra (polarity `0`)
@@ -92,8 +102,8 @@
   - Benchmark: top-k counts place the true structure last among its ties;
     the structure-organism pair of each query and its sampled species is held
     out; queries carry no retention time; queries duplicated in the
-    experimental reference libraries are dropped. Published numbers predate
-    these changes
+    experimental reference libraries are dropped; the recorded adduct is no
+    longer given to the pipeline. Published numbers predate these changes
   - Candidate structure identifiers resolve by exact SMILES, then no-stereo
     InChIKey, and only then by connectivity layer (a candidate no longer takes
     the formula and mass of a same-skeleton library entry)
