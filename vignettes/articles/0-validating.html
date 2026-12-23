@@ -726,7 +726,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#quick-start" id="toc-quick-start" class="nav-link active" data-scroll-target="#quick-start">Quick start</a></li>
-  <li><a href="#what-is-checked-and-why" id="toc-what-is-checked-and-why" class="nav-link" data-scroll-target="#what-is-checked-and-why">What is checked and why</a></li>
+  <li><a href="#what-is-checked" id="toc-what-is-checked" class="nav-link" data-scroll-target="#what-is-checked">What is checked</a></li>
   <li><a href="#next-steps" id="toc-next-steps" class="nav-link" data-scroll-target="#next-steps">Next steps</a></li>
   </ul>
 </nav>
@@ -778,15 +778,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">sirius =</span> <span class="st">"output/sirius"</span></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>You can also validate a single input at a time (any <code>NULL</code> argument is skipped) as a standalone pre-flight check before running downstream steps.</p>
+<p>Any argument left <code>NULL</code> is skipped, so a single input can be validated at a time.</p>
 </section>
-<section id="what-is-checked-and-why" class="level2">
-<h2 class="anchored" data-anchor-id="what-is-checked-and-why">What is checked and why</h2>
+<section id="what-is-checked" class="level2">
+<h2 class="anchored" data-anchor-id="what-is-checked">What is checked</h2>
 <ul>
-<li><strong>Features table (<code>features</code>):</strong> Must be a readable, non-empty CSV/TSV containing your feature ID column (<code>feature_col</code>, default <code>"feature_id"</code>), <code>rt</code>, and <code>mz</code> columns.</li>
-<li><strong>Spectra (<code>spectra</code>):</strong> Must be a non-empty MGF file with balanced <code>BEGIN IONS</code> / <code>END IONS</code> blocks, a valid precursor <code>PEPMASS</code> per spectrum, and non-empty peak lists.</li>
-<li><strong>Metadata (<code>metadata</code>):</strong> Must be a readable CSV/TSV containing <code>filename_col</code> (default <code>"filename"</code>) and <code>organism_col</code> (default <code>"organism"</code>). When both <code>features</code> and <code>metadata</code> are supplied, it also cross-checks sample filenames against intensity columns in the features table.</li>
-<li><strong>SIRIUS workspace (<code>sirius</code>):</strong> Accepts either a directory or a <code>.zip</code> archive and verifies exported summary files (<code>formula_identifications*</code>, <code>canopus_formula_summary*</code>, and <code>compound_identifications*</code> / <code>structure_identifications*</code> via <code>--full-summary</code> in the CLI or summary export in the GUI).</li>
+<li><strong>Features table (<code>features</code>):</strong> must be a readable, non-empty CSV/TSV containing your feature ID column (<code>feature_col</code>, default <code>"feature_id"</code>).</li>
+<li><strong>Spectra (<code>spectra</code>):</strong> must be an MGF file with matching numbers of <code>BEGIN IONS</code> and <code>END IONS</code> lines and at least one MS<sup>2</sup> spectrum; the first MS<sup>2</sup> spectrum must have a <code>PEPMASS</code> field.</li>
+<li><strong>Metadata (<code>metadata</code>):</strong> must be a readable CSV/TSV containing <code>filename_col</code> (default <code>"filename"</code>; <code>file</code>, <code>sample</code>, <code>sample_id</code>, and <code>sampleID</code> are tried next). <code>organism_col</code> (default <code>"organism"</code>) is optional, but must not be entirely empty when present. When <code>features</code> is also supplied, the sample filenames are searched among the column names of the features table; validation fails if none is found.</li>
+<li><strong>SIRIUS workspace (<code>sirius</code>):</strong> accepts either a directory or a <code>.zip</code> archive and looks for the summary files: formula identifications (<code>formula_identifications.tsv</code> or <code>formula_identifications_all.tsv</code>), CANOPUS (<code>canopus_summary.tsv</code> or <code>canopus_formula_summary_all.tsv</code>), and structure identifications (<code>compound_identifications.tsv</code> or <code>structure_identifications_all.tsv</code>). They are written with <code>--full-summary</code> in the CLI or with the summary export in the GUI.</li>
 </ul>
 </section>
 <section id="next-steps" class="level2">

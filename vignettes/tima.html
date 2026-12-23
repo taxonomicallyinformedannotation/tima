@@ -734,9 +734,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#tldr" id="toc-tldr" class="nav-link" data-scroll-target="#tldr">tl;dr</a></li>
   </ul></li>
-  <li><a href="#biological-weighting-and-core-metabolism" id="toc-biological-weighting-and-core-metabolism" class="nav-link" data-scroll-target="#biological-weighting-and-core-metabolism">Biological Weighting and Core Metabolism</a>
+  <li><a href="#biological-weighting-and-core-metabolism" id="toc-biological-weighting-and-core-metabolism" class="nav-link" data-scroll-target="#biological-weighting-and-core-metabolism">Biological weighting and core metabolism</a>
   <ul class="collapse">
-  <li><a href="#the-special-case-biota-superdomain" id="toc-the-special-case-biota-superdomain" class="nav-link" data-scroll-target="#the-special-case-biota-superdomain">The Special Case: “Biota” Superdomain</a></li>
+  <li><a href="#the-biota-placeholder" id="toc-the-biota-placeholder" class="nav-link" data-scroll-target="#the-biota-placeholder">The “Biota” placeholder</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -775,24 +775,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>Before using this vignette, install <code>tima</code> from r-universe and run <code>tima::install_tima()</code> once in an interactive session.</p>
-<p>This vignette describes the philosophy behind the infrastructure of <strong>TIMA</strong>.</p>
+<p>This vignette describes how <strong>TIMA</strong> is organized and how to start it.</p>
 <section id="philosophy" class="level2">
 <h2 class="anchored" data-anchor-id="philosophy">Philosophy</h2>
-<p>Our main goals were <strong>flexibility</strong> and <strong>reproducibility</strong>.</p>
+<p>The two design goals are flexibility and reproducibility.</p>
 <section id="flexibility" class="level3">
 <h3 class="anchored" data-anchor-id="flexibility">Flexibility</h3>
-<p>To ensure flexibility, we tried to split the process in as much tiny parts as needed. So you can decide whether to skip an optional part, add your own processing, etc. We tried to cover most use cases, but of course they are not exhaustive. If you feel like something useful to other users is missing, please fill an <a href="https://github.com/taxonomicallyinformedannotation/tima/issues">issue</a>.</p>
+<p>The process is split into small steps, so you can skip an optional one or add your own processing. If something useful to other users is missing, please open an <a href="https://github.com/taxonomicallyinformedannotation/tima/issues">issue</a>.</p>
 </section>
 <section id="reproducibility" class="level3">
 <h3 class="anchored" data-anchor-id="reproducibility">Reproducibility</h3>
-<p>After some time using TIMA, you will probably wonder: “<em>What was the parameters I used to generate this file?</em>” … Or a collaborator might ask you to share your data and parameters. Writing them down each time might be time-consuming and not really in line with modern computational approaches. Therefore, we chose to implement all parameters of all steps as YAML files. They are human-readable and can be used in batches. If you do not like YAML, parameters of each step can also be given as command line arguments. They will then be saved as YAML you will be able to share.</p>
-<p>To ensure optimal reproducibility and avoiding re-computing endlessly steps that did not change, we decided to build a <a href="https://books.ropensci.org/targets/">{targets}</a> pipeline. Each step of the whole pipeline will be described next.</p>
+<p>All parameters of all steps are stored as YAML files, so the parameters used to generate a file can be found again and shared. Parameters of each step can also be given as command line arguments; they are then saved as YAML.</p>
+<p>The steps are chained in a <a href="https://books.ropensci.org/targets/">{targets}</a> pipeline, which avoids re-computing steps that did not change.</p>
 </section>
 </section>
 <section id="use" class="level2">
 <h2 class="anchored" data-anchor-id="use">Use</h2>
-<p>All coming steps admit you already installed <code>tima</code>:</p>
+<p>Install <code>tima</code> and its dependencies, download the example files, and move to the cache directory:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"tima"</span>,</span>
@@ -806,9 +805,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>tima<span class="sc">::</span><span class="fu">get_example_files</span>()</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>tima<span class="sc">::</span><span class="fu">go_to_cache</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>We now recommend you to read the following vignettes:</p>
+<p>The steps are described in the following articles:</p>
 <ul>
-<li><a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html" class="uri">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html</a> <strong>Start here!</strong> Validate your data before running the pipeline</li>
+<li><a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html" class="uri">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html</a></li>
 <li><a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/I-gathering.html" class="uri">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/I-gathering.html</a></li>
 <li><a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/II-preparing.html" class="uri">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/II-preparing.html</a></li>
 <li><a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html" class="uri">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html</a></li>
@@ -816,7 +815,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
 <section id="tldr" class="level3">
 <h3 class="anchored" data-anchor-id="tldr">tl;dr</h3>
-<p><strong>Important:</strong> Always validate your data to catch issues early!</p>
+<p>Validate your inputs first:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>tima<span class="sc">::</span><span class="fu">validate_inputs</span>(</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">features =</span> <span class="st">"data/source/example_features.csv"</span>,</span>
@@ -836,7 +835,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>tima<span class="sc">::</span><span class="fu">run_tima</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>In case you just want to change some small parameters between jobs, a convenience function is available:</p>
+<p>To change a few parameters between jobs:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>tima<span class="sc">::</span><span class="fu">change_params_small</span>(</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">fil_pat =</span> <span class="st">"myExamplePattern"</span>,</span>
@@ -853,17 +852,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 </section>
 <section id="biological-weighting-and-core-metabolism" class="level2">
-<h2 class="anchored" data-anchor-id="biological-weighting-and-core-metabolism">Biological Weighting and Core Metabolism</h2>
-<p>TIMA’s core principle is that candidates that are close to your sample’s taxonomic origin receive higher biological scores. For example, if you are analyzing a plant extract (<em>Gentiana lutea</em>), metabolites reported from plants will score higher than those only reported from bacteria or animals.</p>
-<section id="the-special-case-biota-superdomain" class="level3">
-<h3 class="anchored" data-anchor-id="the-special-case-biota-superdomain">The Special Case: “Biota” Superdomain</h3>
-<p>However, some metabolites are <em>universal</em>, they are part of the shared core metabolism found across all domains of life. To ensure these universal metabolites are always considered in annotations regardless of sample taxonomy, TIMA implements a special <code>"Biota" Superdomain</code>. When preparing structure-organism pair libraries (e.g., from BiGG metabolic models), metabolites present in all model organisms are assigned to the special “Biota” organism with:</p>
+<h2 class="anchored" data-anchor-id="biological-weighting-and-core-metabolism">Biological weighting and core metabolism</h2>
+<p>Candidates reported in organisms close to your sample’s taxonomic origin receive higher biological scores. For example, if you are analyzing a plant extract (<em>Gentiana lutea</em>), metabolites reported from plants will score higher than those only reported from bacteria or animals.</p>
+<section id="the-biota-placeholder" class="level3">
+<h3 class="anchored" data-anchor-id="the-biota-placeholder">The “Biota” placeholder</h3>
+<p>Some metabolites are part of the core metabolism shared across all domains of life. When preparing the BiGG structure-organism pair library, metabolites present in all models are assigned to a “Biota” organism with:</p>
 <ul>
 <li><code>organism_taxonomy_01domain = "Biota"</code></li>
 <li><code>organism_taxonomy_ottid = 0</code></li>
 </ul>
-<p>Note: this Biota placeholder is different from the PubChem Lite exposomics placeholder used for xenobiotics (<code>organism_taxonomy_ottid = "93302", cellular organisms</code>), which is only a label for that library source and should not be interpreted as the Biota superdomain.</p>
-<p>During biological weighting, any candidate from the Biota domain receives the maximal biological score. This ensures that core metabolic pathways are never inappropriately filtered out due to taxonomic mismatches, while still maintaining the taxonomic prioritization for organism-specific specialized metabolism.</p>
+<p>During biological weighting, a candidate from the Biota domain receives the <code>biota</code> score (<code>weights.biological.biota</code>, <code>1.0</code> by default) for any sample whose organism is known.</p>
+<p>This placeholder is different from the one used for PubChem Lite xenobiotics (<code>organism_taxonomy_ottid = "93302"</code>, cellular organisms), which only labels that library source.</p>
 
 
 </section>
