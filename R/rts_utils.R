@@ -1,13 +1,10 @@
 #' @title Normalize retention times to minutes
 #' @description Converts a numeric retention time vector to minutes, either
 #'     from an explicit `unit` or by detection (`unit = "auto"`). Detection
-#'     treats values as seconds if every non-missing RT is > 120 or the 95th
-#'     percentile is > 180, i.e. if read as minutes the run would start after
-#'     2 h or mostly elute after 3 h. When `unit = "auto"` and the 95th
-#'     percentile falls in the ambiguous range (60, 240], a warning is
-#'     emitted advising users to verify or set `rt_unit` explicitly.
-#'     Seconds-scale runs shorter than 3 min are otherwise read as minutes;
-#'     pass an explicit `unit` for those.
+#'     reads the values as minutes when their 95th percentile is at most 60
+#'     and as seconds when it is above 240. In between, a run of up to 4 min
+#'     in seconds cannot be told from a run longer than 1 h in minutes, so
+#'     detection aborts and `rt_unit` must be set explicitly.
 #'
 #' @include logs_utils.R
 #' @param rt_vec [numeric] Vector (character allowed; will be coerced)
@@ -60,28 +57,23 @@ normalize_rt_to_minutes <- function(
   decided_unit <- unit
   if (unit == "auto") {
     q95 <- stats::quantile(x = rts_finite, probs = 0.95, na.rm = TRUE, type = 7)
-    min_val <- min(rts_finite, na.rm = TRUE)
-    if ((min_val > 120) || (q95 > 180)) {
-      decided_unit <- "seconds"
-    } else {
-      decided_unit <- "minutes"
-    }
-    if (!quiet && q95 > 60 && q95 <= 240) {
-      log_warn(
-        paste0(
-          "Feature RT auto-detection is in the ambiguous range ",
-          "(95th percentile = %.2f; treated as '%s'). ",
-          "Short runs in seconds (<= 4 min) or long runs in minutes ",
-          "(> 60 min) can be misclassified; set `rt_unit` explicitly ",
-          "('seconds' or 'minutes') in prepare_features_tables or ",
-          "prepare_params_advanced."
+    if (q95 > 60 && q95 <= 240) {
+      cli::cli_abort(
+        c(
+          "cannot tell whether retention times are in seconds or minutes",
+          "x" = paste0(
+            "95th percentile = ",
+            format(as.numeric(q95)),
+            ": a run of up to 4 min in seconds or longer than 1 h in minutes"
+          ),
+          "i" = "set `rt_unit` to 'seconds' or 'minutes'"
         ),
-        as.numeric(q95),
-        decided_unit
+        class = c("tima_validation_error", "tima_error"),
+        call = NULL
       )
     }
+    decided_unit <- if (q95 > 240) "seconds" else "minutes"
   }
-
   if (!quiet) {
     log_debug(
       "Feature RT normalization: detected unit '%s' (requested: '%s')",
