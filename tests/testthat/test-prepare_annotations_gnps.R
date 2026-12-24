@@ -142,3 +142,27 @@ test_that("prepare_annotations_gnps handles NA, empty string, and list(NA_charac
     expect_true(all(is.na(tbl$feature_id)))
   }
 })
+
+test_that("GNPS adducts without brackets get the usual notation", {
+  bracketed <- c(
+    "M+H" = "[M+H]+",
+    "M-H2O+H" = "[M-H2O+H]+",
+    "2M+Na" = "[2M+Na]+",
+    "M+2H" = "[M+2H]2+",
+    "M-H" = "[M-H]-",
+    "M+FA" = "[M+FA]-",
+    "M+FA-H" = "[M+FA-H]-",
+    "[M+K]+" = "[M+K]+",
+    "M" = NA,
+    "M+H2O" = NA,
+    "M+Ca-H" = NA
+  )
+  expect_identical(
+    .bracket_gnps_adducts(
+      tidytable::tidytable(candidate_adduct = names(bracketed))
+    )$candidate_adduct,
+    unname(bracketed)
+  )
+  no_adduct <- tidytable::tidytable(feature_id = "F1")
+  expect_identical(.bracket_gnps_adducts(no_adduct), no_adduct)
+})

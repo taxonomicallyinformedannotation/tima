@@ -134,6 +134,7 @@ prepare_annotations_gnps <- function(
         candidate_structure_tax_cla_chemontid = NA,
         candidate_structure_tax_cla_01kin = NA
       ) |>
+      .bracket_gnps_adducts() |>
       select_annotations_columns(
         str_stereo = str_stereo,
         str_met = str_met,
@@ -177,4 +178,49 @@ prepare_annotations_gnps <- function(
     1E-6 *
     .parse_numeric_vector(df$Precursor_MZ)
   df
+}
+
+#' Write GNPS adducts without brackets (`M+H`) in the usual notation (`[M+H]+`)
+#'
+#' The charge follows from the terms. Adducts for which it does not are unknown.
+#' @noRd
+.bracket_gnps_adducts <- function(table) {
+  if (!"candidate_adduct" %in% names(table)) {
+    return(table)
+  }
+  adducts <- gsub("\\s+", "", table$candidate_adduct)
+  bare <- unique(adducts[grepl("^[0-9]*M([+-][A-Za-z0-9+-]+)?$", adducts)])
+  carriers <- c(H = 1L, Na = 1L, K = 1L, Li = 1L, NH4 = 1L)
+  anions <- c(Cl = -1L, Br = -1L, FA = -1L, HCOO = -1L, CH3COO = -1L)
+  neutrals <- c(H2O = 0L, NH3 = 0L, ACN = 0L, MeOH = 0L, CO2 = 0L)
+  term <- "([+-])([0-9]*)([A-Za-z][A-Za-z0-9]*)"
+  bracketed <- vapply(
+    bare,
+    function(adduct) {
+      terms <- regmatches(adduct, gregexec(term, adduct))[[1L]]
+      if (length(terms) == 0L) {
+        return(NA_character_)
+      }
+      count <- as.integer(ifelse(nzchar(terms[3L, ]), terms[3L, ], "1"))
+      sign <- ifelse(terms[2L, ] == "+", 1L, -1L)
+      if ("FA" %in% terms[4L, ] && any(terms[4L, ] %in% names(carriers))) {
+        anions[["FA"]] <- 0L
+      }
+      z <- sum(sign * count * c(carriers, anions, neutrals)[terms[4L, ]])
+      if (is.na(z) || z == 0L) {
+        return(NA_character_)
+      }
+      paste0(
+        "[",
+        adduct,
+        "]",
+        if (abs(z) > 1L) abs(z),
+        if (z > 0L) "+" else "-"
+      )
+    },
+    character(1L)
+  )
+  is_bare <- adducts %in% bare
+  adducts[is_bare] <- bracketed[match(adducts[is_bare], bare)]
+  tidytable::mutate(table, candidate_adduct = adducts)
 }

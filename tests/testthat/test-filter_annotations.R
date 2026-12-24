@@ -1239,3 +1239,18 @@ test_that("apply_rt_filter prefers measured over predicted retention times", {
   )
   expect_equal(res$candidate_structure_error_rt, c(-4, -0.2))
 })
+
+test_that("an adduct that cannot be read does not contradict the MS1 one", {
+  annotations <- tidytable::tidytable(
+    feature_id = "F1",
+    mz = "181.0707",
+    candidate_library = c("TIMA MS1", "GNPS", "GNPS"),
+    candidate_adduct = c("[M+H]+", "unknown", "[M+Na]+"),
+    candidate_annotation_level = c("primary", NA, NA),
+    candidate_evidence_tier = c("supported_strong", NA, NA)
+  )
+  expect_identical(
+    enforce_ms1_adduct_semantics(annotations)$candidate_adduct,
+    c("[M+H]+", "unknown")
+  )
+})

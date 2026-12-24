@@ -667,6 +667,7 @@ enforce_ms1_adduct_semantics <- function(
     !is_ms1_row & has_strong & !is.na(cand_adducts) & !exact_adduct_match
   )
   m_delta_rescued <- logical(n_total)
+  unknown_adduct <- is.na(cand_adducts)
   if (length(idx_m) > 0L && "mz" %in% names(out)) {
     fa_m_key <- as.double(f_int[idx_m] - 1L) * n_add_map + m_add[idx_m]
     u_fa_m_idx <- which(!duplicated(fa_m_key))
@@ -684,11 +685,12 @@ enforce_ms1_adduct_semantics <- function(
       (mass_diff <= ppm_window | mass_diff <= tolerance_dalton)
     u_rescued[is.na(u_rescued)] <- FALSE
     m_delta_rescued[idx_m] <- u_rescued[fa_m_grp]
+    unknown_adduct[idx_m] <- is.na(u_cand_M)[fa_m_grp]
   }
 
   keep_row <- is_ms1_row |
     !has_strong |
-    is.na(out$candidate_adduct) |
+    unknown_adduct |
     exact_adduct_match |
     m_delta_rescued
 

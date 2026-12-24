@@ -142,7 +142,7 @@ prepare_annotations_mzmine <- function(
     raw_df,
     c("mz_diff", "mz_error")
   ))
-  if (all(is.na(mz_err))) {
+  if (anyNA(mz_err)) {
     ppm_err <- .parse_numeric_vector(.pick_first_col(
       raw_df,
       c("mz_diff_ppm", "mz_error_ppm")
@@ -151,7 +151,7 @@ prepare_annotations_mzmine <- function(
       raw_df,
       c("precursor_mz", "mz")
     ))
-    mz_err <- ppm_err * 1E-6 * prec_mz
+    mz_err <- tidytable::coalesce(mz_err, ppm_err * 1E-6 * prec_mz)
   }
 
   rt_err <- .parse_numeric_vector(.pick_first_col(

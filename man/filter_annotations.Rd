@@ -25,8 +25,9 @@ if absent, RT filtering is skipped even when an RT library is provided.}
 
 \item{output}{Character string path for filtered annotations output}
 
-\item{tolerance_rt}{Numeric RT tolerance in minutes (used for deduplication
-of multiple RT library matches; no hard cutoff is applied)}
+\item{tolerance_rt}{Numeric RT tolerance in minutes. It does not change the
+output: every deviation is reported in \code{candidate_structure_error_rt}
+and judged by the high-evidence filter of \code{\link[=weight_annotations]{weight_annotations()}}}
 }
 \value{
 Character string path to the filtered annotations file

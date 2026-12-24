@@ -25,8 +25,9 @@
 #' @param rts Character string path to prepared retention time library
 #'     (optional)
 #' @param output Character string path for filtered annotations output
-#' @param tolerance_rt Numeric RT tolerance in minutes (used for deduplication
-#'     of multiple RT library matches; no hard cutoff is applied)
+#' @param tolerance_rt Numeric RT tolerance in minutes. It does not change the
+#'     output: every deviation is reported in `candidate_structure_error_rt`
+#'     and judged by the high-evidence filter of [weight_annotations()]
 #'
 #' @return Character string path to the filtered annotations file
 #'
