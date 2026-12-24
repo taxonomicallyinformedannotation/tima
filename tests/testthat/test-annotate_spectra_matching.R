@@ -215,7 +215,7 @@ test_that("finalize_results returns empty tidytable for empty similarity input",
   expect_equal(nrow(out), 0L)
 })
 
-test_that("compute_similarity_safe returns empty table on calculation error", {
+test_that("compute_similarity_safe does not report a failed calculation as no match", {
   withr::local_dir(new = temp_test_dir("ann_spe_compute_safe"))
   query_path <- tempfile(fileext = ".mgf")
   lib_path <- tempfile(fileext = ".mgf")
@@ -243,17 +243,18 @@ test_that("compute_similarity_safe returns empty table on calculation error", {
     }
   )
 
-  out <- compute_similarity_safe(
-    lib_sp = lib_sp,
-    query_sp = query_sp,
-    method = "gnps",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0,
-    approx = TRUE
+  expect_error(
+    compute_similarity_safe(
+      lib_sp = lib_sp,
+      query_sp = query_sp,
+      method = "gnps",
+      dalton = 0.01,
+      ppm = 10,
+      threshold = 0,
+      approx = TRUE
+    ),
+    "forced similarity failure"
   )
-
-  expect_equal(nrow(out), 0L)
 })
 
 test_that("annotate_spectra_handle_empty_result returns path and writes empty template", {

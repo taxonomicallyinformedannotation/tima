@@ -157,8 +157,25 @@ test_that("approx mode keeps more library spectra than strict mode", {
   )
   df_strict <- safe_fread(out_strict)
   df_approx <- safe_fread(out_approx)
-  # Approximated search should not have fewer distinct library candidates when any matches occur
-  expect_true(nrow(df_approx) >= nrow(df_strict) || nrow(df_approx) == 0)
+  expect_true(nrow(df_strict) > 0L)
+  expect_true(nrow(df_approx) >= nrow(df_strict))
+})
+
+test_that("query spectra without a feature identifier are an error, not an absence of match", {
+  query <- withr::local_tempfile(fileext = ".mgf")
+  library <- withr::local_tempfile(fileext = ".mgf")
+  write_minimal_mgf(query, precursors = 150, ids = FALSE)
+  write_minimal_mgf(library, precursors = 150)
+  expect_error(
+    annotate_spectra(
+      input = query,
+      libraries = library,
+      polarity = "pos",
+      output = withr::local_tempfile(fileext = ".tsv")
+    ),
+    "no feature identifier",
+    class = "tima_validation_error"
+  )
 })
 
 # Empty template behavior ----
@@ -973,10 +990,12 @@ test_that("annotate_spectra and helpers cover validation, preflight, RDS librari
       expect_s4_class(sp_err_red, "Spectra")
     }
   )
+  sp_query_obj <- sp_lib_obj
+  sp_query_obj$FEATURE_ID <- "Q1"
   expect_identical(
     nrow(compute_similarity_safe(
       lib_sp = sp_lib_obj,
-      query_sp = sp_lib_obj,
+      query_sp = sp_query_obj,
       method = "gnps",
       dalton = 0.01,
       ppm = 10,
