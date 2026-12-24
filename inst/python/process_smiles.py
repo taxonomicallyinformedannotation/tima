@@ -296,7 +296,10 @@ def process_smiles(
         ):
             # Match RDKit SmilesMolSupplier default titleLine=True
             raw_f.readline()
-            raw_lines = (line for line in raw_f if line.strip())
+            # and its handling of blank lines and of `#` comments (`#N/A`)
+            raw_lines = (
+                line for line in raw_f if line.strip() and not line.startswith("#")
+            )
             try:
                 for mol in supplier:
                     raw_line = next(raw_lines, "")
