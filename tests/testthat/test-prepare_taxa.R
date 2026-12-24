@@ -1265,3 +1265,31 @@ test_that("SOP coverage helpers handle empty, missing, pipe-delimited, and >25 t
   expect_identical(res_cov$species_sop_pairs, 2L)
   expect_identical(res_cov$genus_sop_pairs, 2L)
 })
+
+test_that("prepare_taxa keeps the requested taxa that OTT does not know", {
+  input <- temp_test_path("features.tsv")
+  ott <- temp_test_path("ott.tsv")
+  writeLines("feature_id\trt\tmz\nFT001\t1.5\t200\nFT002\t2.0\t300", input)
+  write_test_ott_tsv(make_test_ott_taxonomy(kingdom = "Animalia"), path = ott)
+  local_mocked_bindings(
+    get_organism_taxonomy_ott = function(df, ...) {
+      make_test_ott_taxonomy(kingdom = "Animalia")[0L, ]
+    }
+  )
+  names_for <- function(taxon) {
+    out <- prepare_taxa(
+      input = input,
+      org_tax_ott = ott,
+      taxon = taxon,
+      output = temp_test_path("output.tsv"),
+      extension = FALSE,
+      metadata = NULL
+    )
+    tidytable::fread(out)$sample_organism_name
+  }
+  expect_identical(names_for("Nomen nudum"), rep("Nomen nudum", 2L))
+  expect_identical(
+    unique(names_for("Homo sapiens|Nomen nudum")),
+    "Homo sapiens $ Nomen nudum"
+  )
+})
