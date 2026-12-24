@@ -1,6 +1,9 @@
 .SIRIUS_ZIP_LIST_CACHE <- new.env(hash = TRUE, parent = emptyenv())
 
 .get_sirius_zip_names <- function(sirius_zip) {
+  if (dir.exists(sirius_zip)) {
+    return(list.files(sirius_zip, recursive = TRUE))
+  }
   info <- file.info(sirius_zip)
   cache_key <- paste(
     sirius_zip,
@@ -29,7 +32,8 @@
 #' @include logs_utils.R
 #' @include validations_params.R
 #'
-#' @param sirius_zip [character] Path to compressed SIRIUS workspace (.zip)
+#' @param sirius_zip [character] Path to a SIRIUS workspace, as a directory or
+#'     compressed (.zip)
 #' @param file [character] Pattern to match files within the archive
 #'
 #' @return Data frame (tidytable) containing the parsed file contents
@@ -88,8 +92,11 @@ read_from_sirius_zip <- function(sirius_zip, file) {
 
   log_debug("Extracting file: %s", matching_file)
 
-  con <- unz(description = sirius_zip, filename = matching_file)
-  result <- .read_sirius_tabular(con)
-
-  result
+  .read_sirius_tabular(
+    if (dir.exists(sirius_zip)) {
+      file.path(sirius_zip, matching_file)
+    } else {
+      unz(description = sirius_zip, filename = matching_file)
+    }
+  )
 }

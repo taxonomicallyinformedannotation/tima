@@ -1034,32 +1034,28 @@ test_that("SIRIUS utility helpers cover low-duplicate key guard, whitespace over
     )
   )
 
-  # 5. .build_formula_error_fallback and .apply_candidate_error_mz_fallback edge cases
-  expect_identical(
-    nrow(.build_formula_error_fallback(tidytable::tidytable())),
-    0L
-  )
-  expect_identical(
-    nrow(
-      .build_formula_error_fallback(
-        tidytable::tidytable(
-          feature_id = "F1",
-          candidate_structure_error_mz = NA_real_
-        )
-      )
-    ),
-    0L
+  # 5. .apply_candidate_error_mz_fallback fills from the same formula only
+  df_fb <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1"),
+    candidate_structure_molecular_formula = c("A", "B", "A"),
+    candidate_structure_error_mz = c(NA_real_, NA_real_, 0.001)
   )
   fb_tbl <- tidytable::tidytable(
-    feature_id = c("F1", NA_character_),
-    candidate_structure_error_mz_fallback = c(0.002, 0.005)
+    feature_id = "F1",
+    candidate_structure_molecular_formula = "A",
+    candidate_structure_error_mz = 0.002
   )
-  df_fb <- tidytable::tidytable(
-    feature_id = c("F1", NA_character_),
-    candidate_structure_error_mz = c(NA_real_, NA_real_)
+  expect_equal(
+    .apply_candidate_error_mz_fallback(
+      df_fb,
+      fb_tbl
+    )$candidate_structure_error_mz,
+    c(0.002, NA, 0.001)
   )
-  res_fb <- .apply_candidate_error_mz_fallback(df_fb, fb_tbl)
-  expect_equal(res_fb$candidate_structure_error_mz, c(0.002, 0.005))
+  expect_identical(
+    .apply_candidate_error_mz_fallback(df_fb, tidytable::tidytable()),
+    df_fb
+  )
 
   # 6. max_radix_space overflow paste fallback in .fast_distinct_with_key_guard and .fast_match_rows,
   # single-col all-key distinct, and get_sirius_filenames default branch

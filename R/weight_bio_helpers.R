@@ -1192,8 +1192,15 @@
     zodiac_num <- .parse_numeric_vector(
       annot_table_wei_bio$candidate_score_sirius_zodiac
     )
-    ok_z <- is.finite(zodiac_num)
-    sirius_tmp[ok_z] <- sirius_tmp[ok_z] * pmin(pmax(zodiac_num[ok_z], 0), 1)
+    zodiac_num <- pmin(pmax(zodiac_num, 0), 1)
+    # ZODIAC is a probability over the formulas of a feature: a formula without
+    # score cannot exceed what the best scored one leaves
+    feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
+    left <- 1 -
+      stats::ave(zodiac_num, feature, FUN = function(v) {
+        if (all(is.na(v))) 0 else max(v, na.rm = TRUE)
+      })
+    sirius_tmp <- sirius_tmp * tidytable::coalesce(zodiac_num, left)
   }
   sim_num <- .parse_numeric_vector(
     annot_table_wei_bio$candidate_score_similarity
