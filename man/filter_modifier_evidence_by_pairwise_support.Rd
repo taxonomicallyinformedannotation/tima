@@ -11,7 +11,9 @@ filter_modifier_evidence_by_pairwise_support(
   cluster_edges,
   loss_edges,
   baseline_adduct,
-  features_table
+  features_table,
+  tolerance_ppm = 5,
+  tolerance_dalton = 0.0025
 )
 }
 \description{

@@ -187,3 +187,58 @@ test_that("prepare_libraries_spectra creates empty templates when input is missi
     )
   ))
 })
+
+test_that("prepare_libraries_spectra rebuilds outdated and empty libraries", {
+  withr::local_dir(new = temp_test_dir("prepare_libraries_stale"))
+  outputs <- c("LIB_pos.rds", "LIB_neg.rds", "LIB_prepared.tsv.gz")
+  file.create(outputs, "new.mgf")
+  Sys.setFileTime(outputs, Sys.time() - 60)
+  expect_true(.is_up_to_date(outputs, "missing.mgf"))
+  expect_true(.is_up_to_date(outputs, NULL))
+  expect_false(.is_up_to_date(outputs, "new.mgf"))
+  expect_false(.is_up_to_date("missing.rds", "new.mgf"))
+
+  prepare <- function(input) {
+    paths <- prepare_libraries_spectra(
+      input = input,
+      min_fragments = 1L,
+      nam_lib = "LIB",
+      col_ad = "ADDUCT",
+      col_ce = "CE",
+      col_ci = "CID",
+      col_in = "INCHI",
+      col_io = "INCHI2D",
+      col_ik = "INCHIKEY",
+      col_il = "LAYER",
+      col_na = "NAME",
+      col_po = "IONMODE",
+      col_sm = "SMILES",
+      col_sn = "SMILES2D",
+      col_si = "SPECTRUMID",
+      col_sp = "SPLASH",
+      col_sy = "SYNONYMS"
+    )
+    safe_fread(paths[["sop"]], file_type = "library")$structure_smiles
+  }
+  expect_true(all(is.na(prepare(NULL))))
+  writeLines(
+    c(
+      "BEGIN IONS",
+      "NAME=ethanol",
+      "SMILES=CCO",
+      "CHARGE=1+",
+      "IONMODE=positive",
+      "PEPMASS=47.05",
+      "20.1 100",
+      "30.1 50",
+      "40.2 30",
+      "END IONS"
+    ),
+    "old.mgf"
+  )
+  Sys.setFileTime("old.mgf", Sys.time() - 60)
+  local_mocked_bindings(
+    harmonize_spectra = function(...) stop("rebuilding from the input")
+  )
+  expect_error(prepare("old.mgf"), "rebuilding from the input")
+})

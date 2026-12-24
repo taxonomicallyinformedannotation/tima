@@ -137,7 +137,7 @@ select_sop_columns <- function(df) {
       new = "structure_name"
     )
   }
-  if (isTRUE(add_na_doi)) {
+  if (isTRUE(add_na_doi) && !"reference_doi" %in% names(df)) {
     data.table::set(
       df,
       j = "reference_doi",

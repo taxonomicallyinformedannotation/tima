@@ -99,6 +99,13 @@ create_empty_sop_library <- function() {
   )
 }
 
+#' Whether a prepared library is the template written without input
+#' @noRd
+.is_empty_sop_library <- function(file) {
+  sop <- safe_fread(file = file, file_type = "prepared spectral library")
+  all(is.na(sop$structure_smiles))
+}
+
 #' @title Prepare libraries of spectra
 #'
 #' @description Prepares spectral libraries for matching by importing,
@@ -108,7 +115,8 @@ create_empty_sop_library <- function() {
 #' @details
 #' This function:
 #' \itemize{
-#'   \item Checks if output files already exist (idempotent).
+#'   \item Reuses existing output files, unless an input file is newer or they
+#'     are the empty template. Give another library another name.
 #'   \item Imports spectral data from input files.
 #'   \item Extracts and harmonizes spectra for positive and negative modes.
 #'   \item Fixes precursor m/z and InChIKey connectivity layer issues.
@@ -123,6 +131,7 @@ create_empty_sop_library <- function() {
 #' @include harmonize_spectra.R
 #' @include import_spectra.R
 #' @include logs_utils.R
+#' @include safe_fread.R
 #' @include export_params.R
 #' @include export_output.R
 #'
@@ -220,8 +229,12 @@ prepare_libraries_spectra <-
       get_default_paths()$data$interim$libraries$sop$path,
       paste0(nam_lib, "_prepared.tsv.gz")
     )
-    outputs_exist <- all(file.exists(c(output_pos, output_neg, output_sop)))
-    if (outputs_exist) {
+    outputs <- c(output_pos, output_neg, output_sop)
+    has_input <- any(file.exists(input %||% character(0L)))
+    if (
+      .is_up_to_date(outputs, input) &&
+        !(has_input && .is_empty_sop_library(output_sop))
+    ) {
       log_complete(
         ctx,
         status = "cached",

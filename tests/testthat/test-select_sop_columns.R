@@ -120,3 +120,10 @@ test_that("select_sop_columns errors with exact missing column names when requir
     "Column\\(s\\) structure_smiles_2D, reference_doi don't exist\\."
   )
 })
+
+test_that(".standardize_sop_table keeps the references a source provides", {
+  expect_identical(
+    .standardize_sop_table(sop_row(), add_na_doi = TRUE)$reference_doi,
+    "10.1234/example"
+  )
+})

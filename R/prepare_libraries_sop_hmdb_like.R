@@ -62,7 +62,7 @@ prepare_libraries_sop_hmdb_like <- function(
     tag = ifelse(is.na(tag), "NA", tag)
   )
 
-  if (!file.exists(output) || file.size(output) < 100000) {
+  if (!.is_up_to_date(output, input) || file.size(output) < 100000) {
     if (!file.exists(input)) {
       log_warn("%s file not found: %s", source_name, input)
       hmdb_like_prepared <- fake_sop_columns()
@@ -231,7 +231,6 @@ parse_hmdb_like_sdf_lines <- function(sdf_lines) {
     INCHIKEY = "inchikey",
     FORMULA = "formula",
     EXACT_MASS = "mass",
-    MOLECULAR_WEIGHT = "mass",
     JCHEM_LOGP = "logp",
     ALOGPS_LOGP = "logp",
     XLOGP3 = "logp",

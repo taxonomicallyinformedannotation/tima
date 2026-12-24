@@ -79,3 +79,14 @@ export_output <- function(x, file) {
 
   invisible(file)
 }
+
+#' Whether output files exist and are at least as recent as their inputs
+#'
+#' Inputs that do not exist are ignored.
+#' @noRd
+.is_up_to_date <- function(output, input) {
+  input <- input[file.exists(input %||% character(0L))]
+  all(file.exists(output)) &&
+    (length(input) == 0L ||
+      min(file.mtime(output)) >= max(file.mtime(input)))
+}
