@@ -15,7 +15,7 @@ metadata_defaults:
   "study_variable[1]-description": "TIMA annotation study variable"
   "database[1]-prefix": "IK"
   "database[1]-version": "Unknown"
-  "database[1]-uri": "https://lotus.naturalproducts.net"
+  "database[1]-uri": "https://www.inchi-trust.org"
   "id_confidence_measure[1]": "[, , TIMA combined annotation score, ]"
   "id_confidence_measure[2]": "[, , TIMA biological (taxonomic context) score, ]"
   "id_confidence_measure[3]": "[, , TIMA chemical (structural consistency) score, ]"
@@ -35,7 +35,7 @@ params:
   assay: "Assay_1"
   study_variable_group: "[, , annotation_group, ]"
   study_variable: "TIMA_annotation"
-  default_database: "[, , LOTUS natural-product database, ]"
+  default_database: "[, , InChIKey, ]"
 
 cv_registry:
   - label: MS

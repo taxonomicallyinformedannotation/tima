@@ -98,8 +98,8 @@ plain-text format.  The output is a compliant mzTab-M file containing:
 ms_run, sample, assay, study_variable).
 \item \strong{SMF} – one row per chromatographic feature (feature_id, m/z, RT).
 \item \strong{SME} – one row per identification evidence (candidate annotation).
-\item \strong{SML} – one row per unique compound, linking all associated SMF and SME
-rows.
+\item \strong{SML} – one row per annotated feature with its candidates, linking the
+associated SMF and SME rows. Features of the same compound are not merged.
 }
 }
 \details{

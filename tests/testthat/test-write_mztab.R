@@ -102,8 +102,9 @@ test_that("write_mztab produces valid MTD section", {
     "id_confidence_measure\\[3\\].*\\[, , TIMA chemical \\(structural consistency\\) score, \\]",
     mtd
   )))
-  # database URI should be the LOTUS URL
-  expect_true(any(grepl("database\\[1\\]-uri.*naturalproducts\\.net", mtd)))
+  # Candidates are identified by their InChIKey whatever library they come from
+  expect_true(any(grepl("database\\[1\\]\t\\[, , InChIKey, \\]", mtd)))
+  expect_false(any(grepl("lotus", mtd, ignore.case = TRUE)))
 })
 
 test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
