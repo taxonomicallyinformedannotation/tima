@@ -1059,3 +1059,14 @@ test_that("formic acid adducts written with FA and a proton loss add CH2O2", {
   expect_equal(calculate_mz_from_mass(100, "[M+FA]-"), formate)
   expect_equal(calculate_mz_from_mass(100, "[2M+FA-H]-") - 100, formate)
 })
+
+test_that("FA is formic acid next to any charge carrier, formate otherwise", {
+  mz <- function(adduct) calculate_mz_from_mass(300, adduct)
+  expect_equal(mz("[M+FA+H]+"), mz("[M+CH2O2+H]+"))
+  expect_equal(mz("[M+FA+Na]+"), mz("[M+CH2O2+Na]+"))
+  expect_equal(mz("[M+FA-2H]2-"), mz("[M+CH2O2-2H]2-"))
+  expect_equal(mz("[M-H-H2O+FA]-"), mz("[M-H-H2O+CH2O2]-"))
+  expect_equal(mz("[M-H+2FA]-"), mz("[M-H+2CH2O2]-"))
+  # CO2 and H lost with the water: 300 - 18.0106 + 44.9977 + electron
+  expect_equal(mz("[M-H2O+FA]-"), 326.98764, tolerance = 1e-7)
+})
