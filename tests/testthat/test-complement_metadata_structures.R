@@ -882,12 +882,16 @@ test_that(".normalize_enrichment_text handles sentinels and preserves valid n/e 
       .lk_molecular_formula = "C2H6O"
     ),
     nam_lookup = tidytable::tidytable(),
-    stereo_bridge = .build_stereo_bridge(tidytable::tidytable(
-      structure_inchikey = character(0),
-      structure_smiles = character(0),
-      structure_inchikey_connectivity_layer = character(0),
-      structure_inchikey_no_stereo = character(0)
-    )),
+    stereo_bridge = .build_stereo_bridge(
+      tidytable::tidytable(
+        structure_inchikey = character(0),
+        structure_smiles = character(0),
+        structure_inchikey_connectivity_layer = character(0),
+        structure_inchikey_no_stereo = character(0)
+      ),
+      tax_cla = tidytable::tidytable(),
+      tax_npc = tidytable::tidytable()
+    ),
     tax_cla = tidytable::tidytable(),
     tax_npc = tidytable::tidytable(),
     allowed_inchikey_no_stereo = NULL
@@ -1002,15 +1006,19 @@ test_that(".resolve_structure_identifiers keeps a candidate's own structure over
 })
 
 test_that(".build_stereo_bridge prefers the no-stereo InChIKey over the connectivity layer", {
-  bridge <- .build_stereo_bridge(tidytable::tidytable(
-    structure_inchikey = c(
-      "AAAAAAAAAAAAAA-UHFFFAOYSA-O",
-      "AAAAAAAAAAAAAA-UHFFFAOYSA-N"
+  bridge <- .build_stereo_bridge(
+    tidytable::tidytable(
+      structure_inchikey = c(
+        "AAAAAAAAAAAAAA-UHFFFAOYSA-O",
+        "AAAAAAAAAAAAAA-UHFFFAOYSA-N"
+      ),
+      structure_smiles = c("C[N+](C)(C)CCO", "CN(C)(C)CCO"),
+      structure_inchikey_connectivity_layer = rep("AAAAAAAAAAAAAA", 2L),
+      structure_inchikey_no_stereo = c("AAAAAAAAAAAAAA-O", "AAAAAAAAAAAAAA-N")
     ),
-    structure_smiles = c("C[N+](C)(C)CCO", "CN(C)(C)CCO"),
-    structure_inchikey_connectivity_layer = rep("AAAAAAAAAAAAAA", 2L),
-    structure_inchikey_no_stereo = c("AAAAAAAAAAAAAA-O", "AAAAAAAAAAAAAA-N")
-  ))
+    tax_cla = tidytable::tidytable(),
+    tax_npc = tidytable::tidytable()
+  )
   lk <- .build_structure_key_lookup_fast(
     structure_keys = tidytable::tidytable(
       candidate_structure_inchikey_no_stereo = c("AAAAAAAAAAAAAA-N", NA),
@@ -1250,4 +1258,22 @@ test_that(".normalize_lookup_cols and .prewarm_fmatch handle absent columns and 
   expect_null(attr(tbl$b, "normalized"))
   expect_null(.prewarm_fmatch(character()))
   expect_null(.prewarm_fmatch(c("k1", "k2")))
+})
+
+test_that(".build_stereo_bridge borrows classes from the stereoisomer that has some", {
+  inchikeys <- c("FTVWIRXFELQLPI-UHFFFAOYSA-N", "FTVWIRXFELQLPI-ZDUSSCGKSA-N")
+  bridge <- .build_stereo_bridge(
+    tidytable::tidytable(
+      structure_inchikey = inchikeys,
+      structure_smiles = c("flat", "stereo"),
+      structure_inchikey_connectivity_layer = "FTVWIRXFELQLPI",
+      structure_inchikey_no_stereo = "FTVWIRXFELQLPI-N"
+    ),
+    tax_cla = tidytable::tidytable(
+      candidate_structure_inchikey = inchikeys[2L]
+    ),
+    tax_npc = tidytable::tidytable(candidate_structure_smiles = "stereo")
+  )
+  expect_identical(bridge$by_no_stereo$.bridge_inchikey, inchikeys[2L])
+  expect_identical(bridge$by_connectivity$.bridge_smiles, "stereo")
 })

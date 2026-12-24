@@ -232,22 +232,33 @@ NULL
   out
 }
 
-.build_stereo_bridge <- function(stereo_k) {
-  ns <- stereo_k$structure_inchikey_no_stereo
-  cl <- stereo_k$structure_inchikey_connectivity_layer
-  keep_ns <- !is.na(ns) & !duplicated(ns)
-  keep_cl <- !is.na(cl) & !duplicated(cl)
-  list(
-    by_no_stereo = tidytable::tidytable(
-      candidate_structure_inchikey_no_stereo = ns[keep_ns],
-      .bridge_inchikey = stereo_k$structure_inchikey[keep_ns],
-      .bridge_smiles = stereo_k$structure_smiles[keep_ns]
-    ),
-    by_connectivity = tidytable::tidytable(
-      candidate_structure_inchikey_connectivity_layer = cl[keep_cl],
-      .bridge_inchikey = stereo_k$structure_inchikey[keep_cl],
-      .bridge_smiles = stereo_k$structure_smiles[keep_cl]
+.build_stereo_bridge <- function(stereo_k, tax_cla, tax_npc) {
+  # Each key borrows the classes of one of its stereoisomers: the first one
+  # that has some, as many libraries list structures without class
+  prefer_classified <- function(key, value, classified) {
+    ord <- order(!(value %in% classified))
+    value[ord][match(unique(key[!is.na(key)]), key[ord])]
+  }
+  bridge <- function(key) {
+    tidytable::tidytable(
+      key = unique(key[!is.na(key)]),
+      .bridge_inchikey = prefer_classified(
+        key,
+        stereo_k$structure_inchikey,
+        tax_cla$candidate_structure_inchikey
+      ),
+      .bridge_smiles = prefer_classified(
+        key,
+        stereo_k$structure_smiles,
+        tax_npc$candidate_structure_smiles
+      )
     )
+  }
+  list(
+    by_no_stereo = bridge(stereo_k$structure_inchikey_no_stereo) |>
+      tidytable::rename(candidate_structure_inchikey_no_stereo = key),
+    by_connectivity = bridge(stereo_k$structure_inchikey_connectivity_layer) |>
+      tidytable::rename(candidate_structure_inchikey_connectivity_layer = key)
   )
 }
 
