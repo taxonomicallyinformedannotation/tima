@@ -244,3 +244,24 @@ parse_cli_params <- function(arguments, parameters) {
     init = parameters
   )
 }
+
+#' Refuse the flags of a pipeline step script
+#'
+#' The step scripts run the `targets` pipeline, whose steps read their
+#' parameters from the YAML files in a separate process and never see the
+#' command line.
+#' @noRd
+.refuse_cli_flags <- function(args = commandArgs(trailingOnly = TRUE)) {
+  if (length(args) > 0L) {
+    cli::cli_abort(
+      c(
+        "Command line flags are not applied by this script",
+        "x" = "Got: {.val {args}}",
+        "i" = "Set the parameters in the YAML files of the cache instead"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(NULL)
+}
