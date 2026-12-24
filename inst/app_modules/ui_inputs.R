@@ -226,11 +226,9 @@
     ) |>
       .with_help(c(
         "Your GNPS job ID.",
-        "If you provide one, all files will be taken from there.",
-        "You still need to provide a path for
-              where we will store the files,",
-        "in case your GNPS job gets deleted for you to find them back.",
-        "Annotations will also be downloaded."
+        "It names the metadata file expected when none is uploaded",
+        "('<job ID>_metadata.tsv').",
+        "Nothing is downloaded from GNPS: upload its files yourself."
       )),
     shiny::selectInput(
       inputId = "gnps_workflow",

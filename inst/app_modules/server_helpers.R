@@ -67,10 +67,8 @@
     return(NULL)
   }
   dest <- file.path(dest_dir, upload_df[[1L]])
-  if (!file.exists(dest)) {
-    .create_dir(dest_dir)
-    file.copy(from = upload_df[[4L]], to = dest, overwrite = TRUE)
-  }
+  .create_dir(dest_dir)
+  file.copy(from = upload_df[[4L]], to = dest, overwrite = TRUE)
   dest
 }
 
@@ -80,13 +78,23 @@
   }
   dest_paths <- file.path(dest_dir, basename(upload_df[[1L]]))
   .create_dir(dest_dir)
-  to_copy <- !file.exists(dest_paths)
-  if (any(to_copy)) {
-    file.copy(
-      from = upload_df[[4L]][to_copy],
-      to = dest_paths[to_copy],
-      overwrite = TRUE
-    )
-  }
+  file.copy(from = upload_df[[4L]], to = dest_paths, overwrite = TRUE)
   dest_paths
+}
+
+# Newest result table of each tier, named "full", "filtered" and "mini"
+.latest_result_files <- function(dir) {
+  files <- list.files(
+    path = dir,
+    pattern = "[.]tsv$",
+    full.names = TRUE,
+    recursive = TRUE
+  )
+  files <- files[order(file.mtime(files), decreasing = TRUE)]
+  names(files) <- ifelse(
+    grepl("_(filtered|mini)[.]tsv$", files),
+    sub("^.*_(filtered|mini)[.]tsv$", "\\1", files),
+    "full"
+  )
+  files[!duplicated(names(files))]
 }

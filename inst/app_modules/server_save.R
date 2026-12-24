@@ -182,11 +182,11 @@
 
   ya$gnps$id <- staged$gnps_job_id
   ya$gnps$workflow <- input$gnps_workflow
-  ya$ms$adducts$neg <- input$ms_add_neg
-  ya$ms$adducts$pos <- input$ms_add_pos
+  ya$ms$adducts$neg <- unique(as.character(input$ms_add_neg))
+  ya$ms$adducts$pos <- unique(as.character(input$ms_add_pos))
   ya$ms$clusters <- unique(as.character(input$ms_clu))
   ya$ms$solvents <- unique(as.character(input$ms_sol))
-  ya$ms$neutral_losses <- input$ms_neu
+  ya$ms$neutral_losses <- unique(as.character(input$ms_neu))
   ya$ms$polarity <- staged$ms_pol
   ya$ms$thresholds$ms2$intensity <- input$ms_thr_ms2_int
   ya$ms$thresholds$ms2$min_fragments <- input$ms_thr_ms2_min_fragments
