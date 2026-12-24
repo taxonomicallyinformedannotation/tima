@@ -30,7 +30,7 @@ mzTab-M 2.1.0-M. Key design decisions:
 }
 \details{
 \itemize{
-\item All \code{id_confidence_measure[n]} entries use mzTab-M user parameters
+\item All \code{id_confidence_measure[n]} entries of TIMA use mzTab-M user parameters
 (\verb{[, , TIMA ... score, ]}) rather than an unpublished \code{TIMA} CV, because no
 PSI-MS accession or OBO/OWL ontology exists for composite TIMA scores.
 \item \code{ms_level} values in the SME section use \verb{[MS, MS:1000511, ms level, 1]}

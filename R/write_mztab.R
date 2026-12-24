@@ -55,6 +55,10 @@
 #' * `[4]` – `candidate_score_similarity` (`TIMA spectral similarity score`;
 #'   omitted when no spectral evidence is present)
 #'
+#' When `base_mztab` already defines other measures under these numbers, those
+#' of TIMA take the next free ones. When it grades reliability on another scale,
+#' the reliability of the rows added by TIMA is `null`.
+#'
 #' ## Ontology alignment
 #'
 #' * `ms_level` uses PSI-MS accession `MS:1000511` (`ms level` 1 or 2).
@@ -63,9 +67,9 @@
 #' * `retention_time_in_seconds` is declared in
 #'   `colunit-small_molecule_feature` with UO accession `UO:0000010`.
 #' * `theoretical_neutral_mass` is declared with `UO:0000221` (dalton).
-#' * `spectra_ref` is formatted as `ms_run[1]:{spectrum_native_id}`,
-#'   prefixing numeric IDs with the key matching `ms_run_id_format` (defaulting
-#'   to `scan={id}`).
+#' * `spectra_ref` gives the run only (`ms_run[1]`): the results do not say
+#'   which spectrum of the run was matched. The identifier of the matched
+#'   library spectrum is in `opt_global_candidate_spectrum_id`.
 #' * `instrument[1]` is populated from the `instrument` parameter using a
 #'   PSI-MS CV Param when provided.
 #' * `quantification_method` is set to
@@ -220,11 +224,7 @@ write_mztab <- function(
   tables <- .write_mztab_build_tables(
     results = results,
     xrefs_index = xrefs_index,
-    base = base,
-    id_format = .write_mztab_effective_id_format(
-      p$ms_run_id_format,
-      base$metadata
-    )
+    base = base
   )
 
   metadata_table <- .write_mztab_metadata(
@@ -450,32 +450,6 @@ write_mztab <- function(
   .mztab_expand_summarized(results)
 }
 
-#' Pick the effective spectrum ID format
-#'
-#' @description Keeps `id_format` unless it is `NULL`, `"null"` or empty, in
-#'   which case the first `ms_run[1]-id_format` value of the base metadata is
-#'   used (when present).
-#'
-#' @param id_format `character | NULL` User-supplied ID format.
-#' @param metadata Data frame with `key` and `value` columns, or `NULL`.
-#'
-#' @return `character | NULL` Effective ID format.
-#' @noRd
-.write_mztab_effective_id_format <- function(id_format, metadata) {
-  if (
-    (is.null(id_format) ||
-      identical(id_format, "null") ||
-      !nzchar(id_format)) &&
-      !is.null(metadata)
-  ) {
-    idx_fmt <- which(metadata$key == "ms_run[1]-id_format")
-    if (length(idx_fmt) > 0L) {
-      id_format <- metadata$value[[idx_fmt[[1L]]]]
-    }
-  }
-  id_format
-}
-
 #' Build the SML, SMF and SME tables
 #'
 #' @description Builds the three mzTab-M tables from `results`, merges them
@@ -485,17 +459,15 @@ write_mztab <- function(
 #' @param results Expanded TIMA results.
 #' @param xrefs_index Cross-reference index (or `NULL`).
 #' @param base `list | NULL` Parsed base mzTab-M from `.mztab_read_base()`.
-#' @param id_format `character | NULL` Effective spectrum ID format.
 #'
 #' @return `list(sml, smf, sme)`.
 #' @noRd
-.write_mztab_build_tables <- function(results, xrefs_index, base, id_format) {
+.write_mztab_build_tables <- function(results, xrefs_index, base) {
   smf_table <- .mztab_build_smf(results)
   sme_table <- .mztab_build_sme(
     results,
     smf_table,
-    xrefs_index,
-    ms_run_id_format = id_format
+    xrefs_index
   )
   sml_table <- .mztab_build_sml(results, smf_table, sme_table)
 
@@ -513,6 +485,11 @@ write_mztab <- function(
 
   # Keep SMF -> SME evidence links explicit in the exported table.
   smf_table <- .mztab_refresh_smf_sme_refs(smf = smf_table, sme = sme_table)
+  # SMF_ID is a running number: the feature identifier is kept beside it
+  smf_table$opt_global_feature_id <- .mztab_smf_feature_ids(
+    smf_table,
+    column = "feature_id"
+  )
   list(sml = sml_table, smf = smf_table, sme = sme_table)
 }
 
@@ -696,10 +673,6 @@ write_mztab <- function(
   }
 
   sml_df <- .mztab_prepare_df_for_write(tables$sml)
-  if ("feature_id" %in% colnames(tables$smf)) {
-    # SMF_ID is a running number: the feature identifier is kept beside it
-    tables$smf$opt_global_feature_id <- tables$smf$feature_id
-  }
   smf_df <- .mztab_prepare_df_for_write(tables$smf)
   sme_df <- .mztab_prepare_df_for_write(tables$sme)
   rm(metadata_table, tables)

@@ -2,11 +2,14 @@
 % Please edit documentation in R/write_mztab_merge.R
 \name{.mztab_refresh_smf_sme_refs}
 \alias{.mztab_refresh_smf_sme_refs}
-\title{Refresh SMF SME_ID_REFS and ambiguity code from SME definitions}
+\title{Link SMF rows to the SME rows that no feature references yet}
 \usage{
 .mztab_refresh_smf_sme_refs(smf, sme)
 }
 \description{
-Refresh SMF SME_ID_REFS and ambiguity code from SME definitions
+Evidence is linked by feature identifier, or by
+\code{evidence_input_id} without one. References already present are kept. The
+ambiguity code is that of the mzTab-M specification: 1 for several
+molecules, 2 for several evidence streams of one molecule, 3 for both.
 }
 \keyword{internal}

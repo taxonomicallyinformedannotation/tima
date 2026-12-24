@@ -191,8 +191,11 @@ prepare_annotations_gnps <- function(
   adducts <- gsub("\\s+", "", table$candidate_adduct)
   bare <- unique(adducts[grepl("^[0-9]*M([+-][A-Za-z0-9+-]+)?$", adducts)])
   carriers <- c(H = 1L, Na = 1L, K = 1L, Li = 1L, NH4 = 1L)
-  anions <- c(Cl = -1L, Br = -1L, FA = -1L, HCOO = -1L, CH3COO = -1L)
-  neutrals <- c(H2O = 0L, NH3 = 0L, ACN = 0L, MeOH = 0L, CO2 = 0L)
+  charges <- c(
+    carriers,
+    c(Cl = -1L, Br = -1L, FA = -1L, HCOO = -1L, CH3COO = -1L),
+    c(H2O = 0L, NH3 = 0L, ACN = 0L, MeOH = 0L, CO2 = 0L)
+  )
   term <- "([+-])([0-9]*)([A-Za-z][A-Za-z0-9]*)"
   bracketed <- vapply(
     bare,
@@ -203,10 +206,12 @@ prepare_annotations_gnps <- function(
       }
       count <- as.integer(ifelse(nzchar(terms[3L, ]), terms[3L, ], "1"))
       sign <- ifelse(terms[2L, ] == "+", 1L, -1L)
-      if ("FA" %in% terms[4L, ] && any(terms[4L, ] %in% names(carriers))) {
-        anions[["FA"]] <- 0L
+      charge <- charges[terms[4L, ]]
+      if (any(terms[4L, ] %in% names(carriers))) {
+        # Formic acid next to a charge carrier, formate alone
+        charge[terms[4L, ] == "FA"] <- 0L
       }
-      z <- sum(sign * count * c(carriers, anions, neutrals)[terms[4L, ]])
+      z <- sum(sign * count * charge)
       if (is.na(z) || z == 0L) {
         return(NA_character_)
       }

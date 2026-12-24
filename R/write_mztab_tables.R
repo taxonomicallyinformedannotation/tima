@@ -19,13 +19,16 @@
       perl = TRUE
     )
   ]
-  if (length(multi_cols) == 0L || nrow(results) == 0L) {
+  # A name can hold a "|" of its own ("PC 34:1|PC 16:0_18:1"): the other
+  # columns tell how many candidates there are
+  counted <- setdiff(multi_cols, "candidate_structure_name")
+  if (length(counted) == 0L || nrow(results) == 0L) {
     return(results)
   }
 
   # Short-circuit check: skip numeric/integer/logical columns
   has_multivalue <- any(vapply(
-    multi_cols,
+    counted,
     function(col) {
       v <- results[[col]]
       if (is.numeric(v) || is.logical(v)) {
@@ -78,9 +81,23 @@
   )
   split_values <- lapply(split_res, `[[`, "vals")
   lengths_list <- lapply(split_res, `[[`, "lens")
+  names(lengths_list) <- multi_cols
 
   # Compute number of output rows per input row (elementwise max across cols)
-  n_vals_per_row <- do.call(pmax, c(lengths_list, list(1L)))
+  n_vals_per_row <- do.call(
+    pmax,
+    c(unname(lengths_list[counted]), list(1L))
+  )
+
+  k <- match("candidate_structure_name", multi_cols)
+  if (!is.na(k)) {
+    # Names that cannot be told apart are given to no candidate
+    unsplit <- lengths_list[[k]] > 1L & lengths_list[[k]] != n_vals_per_row
+    names_raw <- as.character(results$candidate_structure_name)
+    names_raw[n_vals_per_row > 1L] <- NA_character_
+    split_values[[k]][unsplit] <- names_raw[unsplit]
+    lengths_list[[k]][unsplit] <- 1L
+  }
 
   row_idx <- rep.int(seq_len(n_rows), n_vals_per_row)
   first_in_row <- if (length(row_idx) > 1L) {
@@ -370,7 +387,7 @@
   # substring, which would misclassify e.g. a library named "MS1QuantDB".
   u_lib <- unique(lib_col)
   u_ms_level <- ifelse(
-    grepl("tima ms1", u_lib, ignore.case = TRUE),
+    grepl("tima ms1|exact mass", u_lib, ignore.case = TRUE),
     "[MS, MS:1000511, ms level, 1]",
     "[MS, MS:1000511, ms level, 2]"
   )
@@ -437,7 +454,6 @@
     "candidate_adduct",
     "feature_mz",
     "candidate_structure_exact_mass",
-    "candidate_spectrum_id",
     "candidate_library",
     "rank_final",
     "score_final",
@@ -481,8 +497,7 @@
 .mztab_build_sme <- function(
   results,
   smf_table,
-  xrefs_index = NULL,
-  ms_run_id_format = NULL
+  xrefs_index = NULL
 ) {
   ann <- as.data.frame(results, stringsAsFactors = FALSE, check.names = FALSE)
   n_rows <- nrow(ann)
@@ -507,13 +522,6 @@
   ms_level_val <- .mztab_sme_ms_level(lib_col)
 
   feature_ids <- col("feature_id")
-  raw_spectra_ref <- col("candidate_spectrum_id")
-  spectra_ref_formatted <- .mztab_format_spectra_ref(
-    raw_spectra_ref = raw_spectra_ref,
-    feature_ids = feature_ids,
-    ms_run_id_format = ms_run_id_format
-  )
-
   ids <- .mztab_sme_identifiers(
     inchikey_col = col("candidate_structure_inchikey_connectivity_layer"),
     uri_col = col("candidate_structure_uri"),
@@ -542,7 +550,7 @@
     exp_mass_to_charge = .mztab_format_decimal(col("feature_mz")),
     charge = charge_from_adduct,
     theoretical_mass_to_charge = theo_mz,
-    spectra_ref = spectra_ref_formatted,
+    spectra_ref = rep.int("ms_run[1]", n_ann_rows),
     identification_method = .mztab_library_to_identification_method(lib_col),
     ms_level = ms_level_val,
     "id_confidence_measure[1]" = .mztab_format_decimal(col("score_final")),
@@ -606,91 +614,6 @@
     method = .mztab_norm_scalar(sme_src$identification_method),
     score_raw = .parse_numeric_vector(sme_src[["id_confidence_measure[1]"]])
   )
-}
-
-#' Neutral exact mass per SME row, looked up in the annotation results
-#'
-#' @description Matches each SME row to a result row by feature and InChIKey,
-#'   then by feature, name and formula; rows still unmatched take their
-#'   feature's best-scored mass (`theoretical_neutral_mass[fid_idx]`). Without
-#'   exact masses in the results, every row takes its feature's mass.
-#' @noRd
-.mztab_sml_sme_neutral_mass <- function(
-  results_src,
-  sme_fids_chr,
-  cols,
-  fid_idx,
-  theoretical_neutral_mass
-) {
-  if (
-    !("candidate_structure_exact_mass" %in%
-      colnames(results_src) &&
-      "feature_id" %in% colnames(results_src))
-  ) {
-    return(theoretical_neutral_mass[fid_idx])
-  }
-  sme_em_vec <- rep.int("null", length(sme_fids_chr))
-  res_em_fmt <- .mztab_format_decimal(
-    results_src$candidate_structure_exact_mass
-  )
-  res_ik <- if (
-    "candidate_structure_inchikey_connectivity_layer" %in%
-      colnames(results_src)
-  ) {
-    .mztab_norm_scalar(
-      results_src$candidate_structure_inchikey_connectivity_layer
-    )
-  } else {
-    rep.int("null", nrow(results_src))
-  }
-  key_res <- paste(
-    as.character(results_src$feature_id),
-    sub("^IK:", "", res_ik),
-    sep = "\r"
-  )
-  key_sme <- paste(sme_fids_chr, sub("^IK:", "", cols$db), sep = "\r")
-  m_em <- fastmatch::fmatch(key_sme, key_res)
-  hit_em <- which(!is.na(m_em) & res_em_fmt[m_em] != "null")
-  if (length(hit_em) > 0L) {
-    sme_em_vec[hit_em] <- res_em_fmt[m_em[hit_em]]
-  }
-  miss_em <- which(sme_em_vec == "null")
-  if (
-    length(miss_em) > 0L &&
-      all(
-        c(
-          "candidate_structure_name",
-          "candidate_structure_molecular_formula"
-        ) %in%
-          colnames(results_src)
-      )
-  ) {
-    key_res2 <- paste(
-      as.character(results_src$feature_id),
-      .mztab_norm_scalar(results_src$candidate_structure_name),
-      .mztab_norm_scalar(results_src$candidate_structure_molecular_formula),
-      sep = "\r"
-    )
-    key_sme2 <- paste(
-      sme_fids_chr[miss_em],
-      cols$cn[miss_em],
-      cols$cf[miss_em],
-      sep = "\r"
-    )
-    m_em2 <- fastmatch::fmatch(key_sme2, key_res2)
-    ok2 <- which(!is.na(m_em2) & res_em_fmt[m_em2] != "null")
-    if (length(ok2) > 0L) {
-      sme_em_vec[miss_em[ok2]] <- res_em_fmt[m_em2[ok2]]
-    }
-  }
-  miss_em <- which(sme_em_vec == "null")
-  if (
-    length(miss_em) > 0L &&
-      any(theoretical_neutral_mass[fid_idx[miss_em]] != "null")
-  ) {
-    sme_em_vec[miss_em] <- theoretical_neutral_mass[fid_idx[miss_em]]
-  }
-  sme_em_vec
 }
 
 #' SML table when every feature has exactly one SME row
@@ -771,9 +694,12 @@
     return(.mztab_sml_skeleton(n_sk = 0L, smf_id_refs = character(0)))
   }
 
-  theoretical_neutral_mass <- .mztab_compute_theoretical_neutral_mass(
-    results_src = results_src,
-    feature_ids = feature_ids
+  # SME rows are the annotated result rows, in the same order
+  sme_em_vec <- .mztab_format_decimal(
+    .mztab_safe_scalar(
+      .mztab_sme_annotated_rows(results_src)$candidate_structure_exact_mass,
+      n = nrow(sme_src)
+    )
   )
 
   smf_match <- fastmatch::fmatch(
@@ -786,20 +712,12 @@
   if (!all(valid_sme_mask)) {
     sme_src <- sme_src[valid_sme_mask, , drop = FALSE]
     sme_fids_chr <- sme_fids_chr[valid_sme_mask]
+    sme_em_vec <- sme_em_vec[valid_sme_mask]
   }
   fid_idx <- fastmatch::fmatch(sme_fids_chr, feature_ids)
   counts <- tabulate(fid_idx, nbins = n_fids)
 
   cols <- .mztab_sml_sme_columns(sme_src)
-
-  # Build per-SME neutral mass vector aligned with sme_src rows for pipe collapsing.
-  sme_em_vec <- .mztab_sml_sme_neutral_mass(
-    results_src = results_src,
-    sme_fids_chr = sme_fids_chr,
-    cols = cols,
-    fid_idx = fid_idx,
-    theoretical_neutral_mass = theoretical_neutral_mass
-  )
 
   best_icm_param <- "[, , TIMA combined annotation score, ]"
 
@@ -832,49 +750,6 @@
     score_raw = cols$score_raw,
     best_icm_param = best_icm_param
   )
-}
-
-#' @noRd
-.mztab_compute_theoretical_neutral_mass <- function(results_src, feature_ids) {
-  n_fids <- length(feature_ids)
-  theoretical_neutral_mass <- rep.int("null", n_fids)
-  if (
-    nrow(results_src) == 0L ||
-      !"feature_id" %in% colnames(results_src) ||
-      !"candidate_structure_exact_mass" %in% colnames(results_src)
-  ) {
-    return(theoretical_neutral_mass)
-  }
-  res_fid_idx <- fastmatch::fmatch(
-    as.character(results_src$feature_id),
-    feature_ids
-  )
-  valid_res <- which(!is.na(res_fid_idx))
-  if (length(valid_res) == 0L) {
-    return(theoretical_neutral_mass)
-  }
-  if ("score_final" %in% colnames(results_src)) {
-    rs <- .parse_numeric_vector(results_src$score_final[valid_res])
-    rs[is.na(rs)] <- -Inf
-    ord_res <- order(res_fid_idx[valid_res], -rs, method = "radix")
-    valid_res_sorted <- valid_res[ord_res]
-    first_res <- valid_res_sorted[!duplicated(res_fid_idx[valid_res_sorted])]
-  } else {
-    first_res <- valid_res[!duplicated(res_fid_idx[valid_res])]
-  }
-  em <- .parse_numeric_vector(
-    results_src$candidate_structure_exact_mass[first_res]
-  )
-  fin <- is.finite(em)
-  if (any(fin)) {
-    theoretical_neutral_mass[res_fid_idx[first_res[
-      fin
-    ]]] <- .mztab_format_decimal(
-      em[fin],
-      digits = 6L
-    )
-  }
-  theoretical_neutral_mass
 }
 
 #' @noRd
@@ -1035,59 +910,4 @@
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
-}
-
-#' Format SME spectra_ref values against the declared ms_run id_format
-#' @keywords internal
-.mztab_format_spectra_ref <- function(
-  raw_spectra_ref,
-  feature_ids,
-  ms_run_id_format = NULL
-) {
-  id_fmt <- as.character(ms_run_id_format %||% "")[1L]
-  if (grepl("MS:1000824", id_fmt, fixed = TRUE)) {
-    return(rep.int("ms_run[1]", length(feature_ids)))
-  }
-
-  key_prefix <- if (grepl("MS:1000774", id_fmt, fixed = TRUE)) {
-    "index="
-  } else if (grepl("MS:1000777", id_fmt, fixed = TRUE)) {
-    "spectrum="
-  } else if (grepl("MS:1001508", id_fmt, fixed = TRUE)) {
-    "scanId="
-  } else {
-    "scan="
-  }
-  strict_int <- grepl(
-    "MS:1000774|MS:1000777|MS:1001508|MS:1000776|MS:1000771|MS:1000772|MS:1002898",
-    id_fmt,
-    perl = TRUE
-  )
-
-  vals <- ifelse(
-    raw_spectra_ref != "null" &
-      !is.na(raw_spectra_ref) &
-      nzchar(raw_spectra_ref),
-    raw_spectra_ref,
-    feature_ids
-  )
-  out <- paste0("ms_run[1]:", vals)
-
-  has_run <- grepl("^ms_run\\[\\d+\\]", vals, perl = TRUE)
-  has_eq <- !has_run & grepl("=", vals, fixed = TRUE)
-  is_int <- !has_run & !has_eq & grepl("^[0-9]+$", vals, perl = TRUE)
-  other <- !has_run & !has_eq & !is_int
-
-  if (any(has_run)) {
-    out[has_run] <- vals[has_run]
-  }
-  if (any(is_int)) {
-    out[is_int] <- paste0("ms_run[1]:", key_prefix, vals[is_int])
-  }
-  if (strict_int && any(other)) {
-    digits_only <- gsub("[^0-9]", "", vals[other], perl = TRUE)
-    digits_only[!nzchar(digits_only)] <- "1"
-    out[other] <- paste0("ms_run[1]:", key_prefix, digits_only)
-  }
-  out
 }

@@ -204,6 +204,11 @@ read_mztab <- function(
     sample_labels,
     assay_labels
   )
+  # Assays of one sample are told apart by their own name, else by their key
+  for (label in list(assay_labels, abundance_cols)) {
+    repeated <- out_vals %in% out_vals[duplicated(out_vals)]
+    out_vals[repeated] <- label[repeated]
+  }
   keep <- !is.na(out_vals) & nzchar(out_vals)
   stats::setNames(out_vals[keep], abundance_cols[keep])
 }
@@ -226,103 +231,6 @@ read_mztab <- function(
       }
     }
   )
-}
-
-#' Build the SMF lookup used to back-fill SML values
-#' @description Returns `list(ids, lookup)`; `lookup` is `NULL` when the SMF
-#'   table is empty or lacks `SMF_ID`.
-#' @noRd
-.mztab_features_smf_lookup <- function(smf) {
-  if (nrow(smf) == 0L || !"SMF_ID" %in% names(smf)) {
-    return(list(ids = character(0), lookup = NULL))
-  }
-  opt_chr <- function(col) {
-    if (col %in% names(smf)) as.character(smf[[col]]) else NULL
-  }
-  list(
-    ids = as.character(smf$SMF_ID),
-    lookup = list(
-      mz = as.character(smf$exp_mass_to_charge),
-      rt_s = opt_chr("retention_time_in_seconds"),
-      rt_m = opt_chr("retention_time_in_minutes"),
-      adduct = opt_chr("adduct_ion")
-    )
-  )
-}
-
-#' Resolve the first usable SMF reference of each source row
-#' @description Splits pipe-separated `SMF_ID_REFS` and keeps the first
-#'   non-empty, non-"null" entry; `NA` otherwise.
-#' @noRd
-.mztab_features_smf_refs <- function(src, n) {
-  out_ref <- rep(NA_character_, n)
-  if (!"SMF_ID_REFS" %in% names(src)) {
-    return(out_ref)
-  }
-  raw_refs <- as.character(src$SMF_ID_REFS)
-  valid_r <- which(!is.na(raw_refs) & nzchar(raw_refs) & raw_refs != "null")
-  if (length(valid_r) == 0L) {
-    return(out_ref)
-  }
-  rv <- raw_refs[valid_r]
-  has_pipe <- grepl("|", rv, fixed = TRUE)
-  if (!all(has_pipe)) {
-    out_ref[valid_r[!has_pipe]] <- rv[!has_pipe]
-  }
-  if (any(has_pipe)) {
-    pipe_splits <- strsplit(rv[has_pipe], "|", fixed = TRUE)
-    out_ref[valid_r[has_pipe]] <- vapply(
-      pipe_splits,
-      function(refs) {
-        refs <- refs[nzchar(refs) & refs != "null"]
-        if (length(refs) == 0L) NA_character_ else refs[[1L]]
-      },
-      character(1L)
-    )
-  }
-  out_ref
-}
-
-#' Return the first candidate column present in the source table
-#' @noRd
-.mztab_features_first_col <- function(src, candidates) {
-  candidates[candidates %in% names(src)][1L]
-}
-
-#' Pick a source column as character, back-filled from the matched SMF row
-#' @description Placeholder strings become `NA`; missing values (and zero m/z
-#'   for `smf_field = "mz"`) are replaced by the SMF value when available.
-#' @noRd
-.mztab_features_pick <- function(
-  src,
-  n,
-  primary,
-  smf_lookup,
-  smf_match_idx,
-  smf_field = NULL
-) {
-  vals <- if (!is.na(primary) && primary %in% names(src)) {
-    as.character(src[[primary]])
-  } else {
-    rep(NA_character_, n)
-  }
-  vals[vals %in% c("", "null", "NA", "N/A")] <- NA_character_
-  if (
-    !is.null(smf_lookup) &&
-      !is.null(smf_field) &&
-      !is.null(smf_lookup[[smf_field]])
-  ) {
-    smf_vals <- smf_lookup[[smf_field]][smf_match_idx]
-    idx <- if (smf_field == "mz") {
-      # Also replace zero m/z placeholders from SML with SMF values
-      vals_num <- .parse_numeric_vector(vals)
-      is.na(vals) | (!is.na(vals_num) & vals_num == 0)
-    } else {
-      is.na(vals)
-    }
-    vals[idx] <- smf_vals[idx]
-  }
-  vals
 }
 
 #' Combine seconds and minutes retention times into minutes
@@ -402,25 +310,48 @@ read_mztab <- function(
   out
 }
 
-#' Feature identifiers of SML rows as they were before export
-#' @description `write_mztab()` keeps the identifier of each feature in the
-#'   SMF column `opt_global_feature_id`. Returns, for each SML identifier,
-#'   that of its first SMF row, or the SML identifier itself without one.
+#' Feature identifiers of SMF rows
+#' @description `write_mztab()` keeps the identifier of each feature in
+#'   `opt_global_feature_id`. Rows without it are identified by `SMF_ID`, as
+#'   are all rows when mixing both would give two features the same one.
 #' @noRd
-.mztab_original_feature_ids <- function(tabs, sml_ids) {
-  ids <- as.character(sml_ids)
-  if (
-    !all(c("SMF_ID", "opt_global_feature_id") %in% names(tabs$smf)) ||
-      !all(c("SML_ID", "SMF_ID_REFS") %in% names(tabs$sml))
-  ) {
-    return(ids)
+.mztab_smf_feature_ids <- function(smf, column = "opt_global_feature_id") {
+  smf_ids <- as.character(smf$SMF_ID)
+  if (!column %in% names(smf)) {
+    return(smf_ids)
   }
-  smf_ref <- .mztab_features_smf_refs(tabs$sml, nrow(tabs$sml))
-  original <- as.character(tabs$smf$opt_global_feature_id)[
-    match(smf_ref, as.character(tabs$smf$SMF_ID))
-  ]
-  original <- original[match(ids, as.character(tabs$sml$SML_ID))]
-  ifelse(is.na(original) | original == "null", ids, original)
+  ids <- .mztab_norm_scalar(smf[[column]])
+  ids <- ifelse(ids == "null", smf_ids, ids)
+  if (anyDuplicated(ids) > 0L) smf_ids else ids
+}
+
+#' One source row per feature
+#' @description A feature is an SMF row. An SML row summarizes one or several
+#'   of them and gives each its annotation. SML rows without SMF row stand for
+#'   themselves.
+#' @return `list(sml, smf)`: row numbers in both tables, `NA` when absent.
+#' @noRd
+.mztab_feature_rows <- function(tabs) {
+  n_smf <- if ("SMF_ID" %in% names(tabs$smf)) nrow(tabs$smf) else 0L
+  refs <- if ("SMF_ID_REFS" %in% names(tabs$sml)) {
+    lapply(as.character(tabs$sml$SMF_ID_REFS), .mztab_split_ref_ids)
+  } else {
+    rep(list(character(0)), nrow(tabs$sml))
+  }
+  smf <- lapply(refs, function(x) {
+    found <- match(x, as.character(tabs$smf$SMF_ID))
+    found <- found[!is.na(found)]
+    if (length(found) == 0L) NA_integer_ else found
+  })
+  sml <- rep.int(seq_along(smf), lengths(smf))
+  smf <- as.integer(unlist(smf))
+  keep <- is.na(smf) | !duplicated(smf)
+  linked <- "SMF_ID_REFS" %in% names(tabs$sml) || nrow(tabs$sml) == 0L
+  alone <- if (linked) setdiff(seq_len(n_smf), smf) else integer(0)
+  list(
+    sml = c(sml[keep], rep.int(NA_integer_, length(alone))),
+    smf = c(smf[keep], alone)
+  )
 }
 
 #' @keywords internal
@@ -431,94 +362,84 @@ read_mztab <- function(
   name_mz,
   name_adduct
 ) {
-  src <- if (nrow(tabs$sml) > 0L) tabs$sml else tabs$smf
-  n <- nrow(src)
+  rows <- .mztab_feature_rows(tabs)
+  n <- length(rows$smf)
+  has_smf <- !is.na(rows$smf)
+  sml <- as.data.frame(tabs$sml)
+  smf <- as.data.frame(tabs$smf)
 
-  smf_info <- .mztab_features_smf_lookup(tabs$smf)
-  smf_lookup <- smf_info$lookup
-  smf_ref <- .mztab_features_smf_refs(src, n)
-  smf_match_idx <- if (!is.null(smf_lookup)) {
-    fastmatch::fmatch(smf_ref, smf_info$ids)
-  } else {
-    NULL
+  # The feature tells its own values. Those of the summary row serve when it
+  # has none and when they are not shared by several features.
+  shared <- !is.na(rows$sml) & rows$sml %in% rows$sml[duplicated(rows$sml)]
+  value <- function(smf_cols, sml_cols) {
+    first <- function(table, idx, cols) {
+      col <- cols[cols %in% names(table)][1L]
+      if (is.na(col)) {
+        return(rep.int(NA_character_, n))
+      }
+      out <- as.character(table[[col]])[idx]
+      out[out %in% c("", "null", "NA", "N/A")] <- NA_character_
+      out
+    }
+    summary <- first(sml, rows$sml, sml_cols)
+    summary[shared] <- NA_character_
+    tidytable::coalesce(first(smf, rows$smf, smf_cols), summary)
   }
 
-  pick <- function(candidates, smf_field) {
-    .mztab_features_pick(
-      src = src,
-      n = n,
-      primary = .mztab_features_first_col(src, candidates),
-      smf_lookup = smf_lookup,
-      smf_match_idx = smf_match_idx,
-      smf_field = smf_field
-    )
-  }
-
-  id_col <- if ("SML_ID" %in% names(src)) "SML_ID" else "SMF_ID"
-
-  # The neutral mass of an annotation is not the m/z of its feature
-  mz_vals <- pick(c("exp_mass_to_charge", "theoretical_mass_to_charge"), "mz")
-  rt_secs_vals <- pick("retention_time_in_seconds", "rt_s")
-  rt_mins_vals <- pick("retention_time_in_minutes", "rt_m")
-  adduct_vals <- pick(c("adduct_ions", "adduct"), "adduct")
-
-  out <- data.frame(row.names = seq_len(n))
-  out[[name_features]] <- if (id_col == "SML_ID") {
-    .mztab_original_feature_ids(tabs, src$SML_ID)
-  } else if ("opt_global_feature_id" %in% names(src)) {
-    as.character(src$opt_global_feature_id)
-  } else {
-    as.character(src[[id_col]])
-  }
-  mz_num <- .parse_numeric_vector(mz_vals)
-  no_mz <- is.na(mz_num)
-  if (any(no_mz) && "theoretical_neutral_mass" %in% names(src)) {
+  mz <- .parse_numeric_vector(value(
+    "exp_mass_to_charge",
+    c("exp_mass_to_charge", "theoretical_mass_to_charge")
+  ))
+  mz[!is.na(mz) & mz == 0] <- NA_real_
+  adduct <- value("adduct_ion", c("adduct_ions", "adduct_ion", "adduct"))
+  # Several adducts are those of several candidates
+  adduct[grepl("|", adduct, fixed = TRUE)] <- NA_character_
+  no_mz <- is.na(mz) & !has_smf
+  if (any(no_mz) && "theoretical_neutral_mass" %in% names(sml)) {
     # A summary row without feature gets the m/z of its annotated ion
-    mz_num[no_mz] <- suppressWarnings(as.numeric(.mztab_sme_theoretical_mz(
-      .parse_numeric_vector(src$theoretical_neutral_mass[no_mz]),
-      .mztab_norm_scalar(adduct_vals[no_mz])
+    mz[no_mz] <- suppressWarnings(as.numeric(.mztab_sme_theoretical_mz(
+      .parse_numeric_vector(sml$theoretical_neutral_mass[rows$sml[no_mz]]),
+      .mztab_norm_scalar(adduct[no_mz])
     )))
   }
-  out[[name_mz]] <- mz_num
-  out[[name_rt]] <- .mztab_features_rt_minutes(rt_secs_vals, rt_mins_vals)
-  out[[name_adduct]] <- adduct_vals
 
-  abundance_cols <- grep("^abundance_assay\\[", names(src), value = TRUE)
-  out <- .mztab_features_add_abundance(out, src, abundance_cols, tabs$metadata)
+  ids <- .mztab_smf_feature_ids(smf)[rows$smf]
+  ids[!has_smf] <- as.character(sml$SML_ID)[rows$sml[!has_smf]]
+  clash <- !has_smf & ids %in% ids[has_smf]
+  ids[clash] <- paste0("SML_", ids[clash])
 
-  # Pass-through: preserve optional mzTab columns
-  out <- .mztab_features_add_passthrough(out, src, id_col, abundance_cols)
+  out <- data.frame(row.names = seq_len(n))
+  out[[name_features]] <- ids
+  out[[name_mz]] <- mz
+  rt_cols <- c("retention_time_in_seconds", "retention_time_in_minutes")
+  out[[name_rt]] <- .mztab_features_rt_minutes(
+    value(rt_cols[[1L]], rt_cols[[1L]]),
+    value(rt_cols[[2L]], rt_cols[[2L]])
+  )
+  out[[name_adduct]] <- adduct
 
-  if (id_col == "SML_ID" && "opt_global_feature_id" %in% names(tabs$smf)) {
-    # Features exported without annotation have an SMF row only
-    annotated <- unlist(strsplit(
-      as.character(src$SMF_ID_REFS),
-      "|",
-      fixed = TRUE
-    ))
-    unannotated <- tabs$smf[
-      !as.character(tabs$smf$SMF_ID) %in% annotated,
-      ,
-      drop = FALSE
-    ]
-    if (nrow(unannotated) > 0L) {
-      out <- tidytable::bind_rows(
-        out,
-        .mztab_to_features(
-          tabs = list(
-            sml = tabs$sml[0L, , drop = FALSE],
-            smf = unannotated,
-            metadata = tabs$metadata
-          ),
-          name_features = name_features,
-          name_rt = name_rt,
-          name_mz = name_mz,
-          name_adduct = name_adduct
-        )
-      )
-    }
-  }
-  out
+  abundance_cols <- grep(
+    "^abundance_assay\\[",
+    union(names(sml), names(smf)),
+    value = TRUE
+  )
+  abundances <- lapply(
+    stats::setNames(nm = abundance_cols),
+    function(col) value(col, col)
+  )
+  out <- .mztab_features_add_abundance(
+    out,
+    tidytable::as_tidytable(abundances),
+    abundance_cols,
+    tabs$metadata
+  )
+
+  # Optional columns of both tables, those of the summary first
+  extra <- sml[rows$sml, , drop = FALSE]
+  smf_opt <- setdiff(grep("^opt_", names(smf), value = TRUE), names(sml))
+  extra[smf_opt] <- smf[rows$smf, smf_opt, drop = FALSE]
+  rownames(extra) <- NULL
+  .mztab_features_add_passthrough(out, extra, "SML_ID", abundance_cols)
 }
 
 #' Parse the human-readable name from an mzTab CV term string.
@@ -640,7 +561,24 @@ read_mztab <- function(
         !nzchar(samples_with_species$ATTRIBUTE_species)
     ] <- NA_character_
 
-    tima_meta <- samples_with_species |>
+    # Assays named otherwise than their sample need a row of their own
+    columns <- .mztab_assay_sample_map(metadata_df)
+    named_assays <- assay_ref |>
+      tidytable::mutate(
+        sample_name = unname(columns[sub(
+          "^assay",
+          "abundance_assay",
+          assay_id
+        )])
+      ) |>
+      tidytable::filter(
+        !is.na(sample_name) & !sample_name %in% samples$sample_name
+      ) |>
+      tidytable::left_join(
+        tidytable::select(samples_with_species, sample_id, ATTRIBUTE_species),
+        by = "sample_id"
+      )
+    tima_meta <- tidytable::bind_rows(samples_with_species, named_assays) |>
       tidytable::select(filename = sample_name, ATTRIBUTE_species)
 
     return(tima_meta)
