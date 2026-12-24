@@ -195,7 +195,11 @@
   ya$ms$tolerances$mass$dalton$ms1 <- input$ms_tol_mas_dal_ms1
   ya$ms$tolerances$mass$dalton$ms2 <- input$ms_tol_mas_dal_ms2
   ya$ms$tolerances$rt$adducts <- input$ms_tol_rt_add
-  ya$ms$tolerances$rt$library <- input$ms_tol_rt_lib
+  ya$ms$tolerances$rt$library <- if (isTRUE(input$ms_tol_rt_lib > 0)) {
+    input$ms_tol_rt_lib
+  } else {
+    Inf
+  }
 
   ya$names$adduct <- input$names_adduct
   ya$names$compound_name <- input$names_compound_name

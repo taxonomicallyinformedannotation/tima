@@ -249,9 +249,10 @@
     shiny::sliderInput(
       inputId = "ms_tol_mas_dal_ms1",
       label = "Absolute mass tolerance for MS1 in Dalton",
-      min = 0.005,
+      min = 0.0005,
       max = 0.02,
-      value = 0.01,
+      value = 0.0025,
+      step = 0.0005,
       ticks = FALSE
     ) |>
       .with_help("Mass tolerance (in Da) used for MS1 annotation."),
@@ -278,78 +279,35 @@
       label = "Retention time tolerance for adducts annotation in minutes",
       min = 0.005,
       max = 0.1,
-      value = 0.05,
+      value = 0.02,
       ticks = FALSE
     ) |>
       .with_help(
         "Retention time tolerance (minutes) used for adducts annotation."
       ),
-    shiny::sliderInput(
+    shiny::numericInput(
       inputId = "ms_tol_rt_lib",
       label = "Retention time tolerance for library annotation in minutes",
+      value = NA,
       min = 0.005,
-      max = 0.2,
-      value = 0.1,
-      ticks = FALSE
+      step = 0.005
     ) |>
       .with_help(c(
-        "Retention time tolerance (minutes) used for library annotation.",
-        "If no experimental library is given, does not impact results."
+        "Candidates deviating more from the retention time library are removed.",
+        "Leave empty to keep them all with their deviation reported."
       )),
     shiny::checkboxGroupInput(
       inputId = "ms_add_pos",
       label = "List of adducts to be used in positive",
-      choices = c(
-        "[M+H3]3+",
-        "[M+Fe]3+",
-        "[M+H2]2+",
-        "[M+H8N2]2+",
-        "[M+Na2]2+",
-        "[M+K2]2+",
-        "[M+Cu2]2+",
-        "[M+Mg]2+",
-        "[M+Ca]2+",
-        "[M+Fe]2+",
-        "[M]+",
-        "[M+H]+",
-        "[M+H4N]+",
-        "[M+Na]+",
-        "[M+K]+",
-        "[M+Cu]+",
-        "[2M+Mg]2+",
-        "[2M+Ca]2+",
-        "[2M+Fe]2+",
-        "[2M+H]+",
-        "[2M+H4N]+",
-        "[2M+Na]+",
-        "[2M+K]+",
-        "[2M+Cu]+"
-      ),
-      selected = c(
-        "[M+H2]2+",
-        "[M+H]+",
-        "[M+H4N]+",
-        "[M+Na]+",
-        "[M+K]+",
-        "[2M+H]+"
-      )
+      choices = .ADDUCT_CHOICES_POS,
+      selected = .ADDUCT_CHOICES_POS
     ) |>
       .with_help(.issue_helper("adduct")),
     shiny::checkboxGroupInput(
       inputId = "ms_add_neg",
       label = "List of adducts to be used in negative",
-      choices = c(
-        "[M-H3]3-",
-        "[M-H2]2-",
-        "[M]-",
-        "[M-H]-",
-        "[M+F]-",
-        "[M+Cl]-",
-        "[M+Br]-",
-        "[2M-H]-",
-        "[3M-H]-"
-      ),
-      selected = c("[M-H2]2-", "[M-H]-", "[2M-H]-")
+      choices = .ADDUCT_CHOICES_NEG,
+      selected = .ADDUCT_CHOICES_NEG
     ) |>
       .with_help(.issue_helper("adduct")),
     shiny::checkboxGroupInput(
@@ -485,7 +443,7 @@
     shiny::textInput(
       inputId = "names_compound_name",
       label = "Name of `compound name` variable in the input",
-      value = NULL
+      value = "structure_name"
     ) |>
       .with_help("Name of the `inchikey` column in your file."),
     shiny::textInput(
@@ -570,7 +528,7 @@
       label = "Weight for the biological part",
       min = 0,
       max = 1,
-      value = 0.500,
+      value = 0.400,
       step = 0.001,
       ticks = FALSE
     ) |>
@@ -585,7 +543,7 @@
       label = "Weight for the chemical part",
       min = 0,
       max = 1,
-      value = 0.166,
+      value = 0.200,
       step = 0.001,
       ticks = FALSE
     ) |>
@@ -599,7 +557,7 @@
       label = "Weight for the spectral part",
       min = 0,
       max = 1,
-      value = 0.333,
+      value = 0.400,
       step = 0.001,
       ticks = FALSE
     ) |>
@@ -642,7 +600,7 @@
     shiny::checkboxInput(
       inputId = "high_evidence",
       label = "High evidence only",
-      value = TRUE
+      value = FALSE
     ) |>
       .with_help(c(
         "The filtered and mini tables always report high-evidence compounds only.",
