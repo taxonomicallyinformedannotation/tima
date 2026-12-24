@@ -458,6 +458,16 @@ compute_similarity_safe <- function(
   query_prec_match <- as.numeric(query_prec)
   lib_prec_match <- as.numeric(lib_prec)
   query_ids <- get_spectra_ids(query_sp)
+  if (is.null(query_ids)) {
+    cli::cli_abort(
+      c(
+        "query spectra carry no feature identifier",
+        "i" = "Add a FEATURE_ID= line to each spectrum"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
 
   eff_threshold <- max(as.numeric(threshold), .Machine$double.eps)
 
@@ -507,97 +517,88 @@ compute_similarity_safe <- function(
     out
   }
 
-  result <- tryCatch(
-    {
-      raw_out <- run_similarity(
-        lib_ids = seq_along(lib_sp),
-        lib_precursors = lib_prec_match,
-        lib_spectra = lib_sp@backend@peaksData,
-        query_ids = query_ids,
-        query_precursors = query_prec_match,
-        query_spectra = query_sp@backend@peaksData,
-        space_label = "precursor_mz"
-      )
-
-      query_neutral <- if (
-        !is.null(query_meta) &&
-          "query_neutral_mass" %in% names(query_meta) &&
-          length(query_meta$query_neutral_mass) == length(query_prec_match)
-      ) {
-        as.numeric(query_meta$query_neutral_mass)
-      } else {
-        query_adducts <- if (
-          !is.null(query_meta) && "query_adduct" %in% names(query_meta)
-        ) {
-          query_meta$query_adduct
-        } else {
-          rep(NA_character_, length(query_prec_match))
-        }
-        convert_precursor_to_neutral_if_possible(
-          precursors = query_prec_match,
-          adducts = query_adducts
-        )
-      }
-      lib_adducts_raw <- extract_vector(
-        lib_sp,
-        c("adduct", "precursor_type"),
-        length(lib_sp),
-        NA_character_
-      )
-      use_query_m <- is.finite(query_neutral) & query_neutral > 0
-
-      neutral_out <- tidytable::tidytable()
-      if (any(use_query_m)) {
-        lib_adducts <- harmonize_adduct_vector(
-          lib_adducts_raw,
-          colname = "target_adduct"
-        )
-        lib_neutral <- convert_precursor_to_neutral_if_possible(
-          precursors = lib_prec_match,
-          adducts = lib_adducts
-        )
-        use_lib_m <- is.finite(lib_neutral) & lib_neutral > 0
-        if (any(use_lib_m)) {
-          keep_neutral <- .match_precursor_windows(
-            library_precursors = lib_neutral,
-            query_precursors = query_neutral,
-            dalton = dalton,
-            ppm = ppm
-          )
-
-          neutral_lib_indices <- which(keep_neutral)
-          neutral_query_indices <- which(use_query_m)
-
-          if (
-            length(neutral_lib_indices) > 0L &&
-              length(neutral_query_indices) > 0L
-          ) {
-            neutral_out <- run_similarity(
-              lib_ids = neutral_lib_indices,
-              lib_precursors = lib_prec_match[neutral_lib_indices],
-              lib_spectra = lib_sp@backend@peaksData[neutral_lib_indices],
-              query_ids = query_ids[neutral_query_indices],
-              query_precursors = query_prec_match[neutral_query_indices],
-              query_spectra = query_sp@backend@peaksData[neutral_query_indices],
-              space_label = "neutral_M",
-              query_window_masses = query_neutral[neutral_query_indices],
-              lib_window_masses = lib_neutral[neutral_lib_indices]
-            )
-          }
-        }
-      }
-
-      combined <- tidytable::bind_rows(raw_out, neutral_out)
-      attr(combined, "lib_precursors_raw") <- lib_prec_match
-      attr(combined, "lib_adducts_raw") <- lib_adducts_raw
-      combined
-    },
-    error = function(e) {
-      log_error("Similarity computation failed: %s", conditionMessage(e))
-      tidytable::tidytable()
-    }
+  raw_out <- run_similarity(
+    lib_ids = seq_along(lib_sp),
+    lib_precursors = lib_prec_match,
+    lib_spectra = lib_sp@backend@peaksData,
+    query_ids = query_ids,
+    query_precursors = query_prec_match,
+    query_spectra = query_sp@backend@peaksData,
+    space_label = "precursor_mz"
   )
-  result
+
+  query_neutral <- if (
+    !is.null(query_meta) &&
+      "query_neutral_mass" %in% names(query_meta) &&
+      length(query_meta$query_neutral_mass) == length(query_prec_match)
+  ) {
+    as.numeric(query_meta$query_neutral_mass)
+  } else {
+    query_adducts <- if (
+      !is.null(query_meta) && "query_adduct" %in% names(query_meta)
+    ) {
+      query_meta$query_adduct
+    } else {
+      rep(NA_character_, length(query_prec_match))
+    }
+    convert_precursor_to_neutral_if_possible(
+      precursors = query_prec_match,
+      adducts = query_adducts
+    )
+  }
+  lib_adducts_raw <- extract_vector(
+    lib_sp,
+    c("adduct", "precursor_type"),
+    length(lib_sp),
+    NA_character_
+  )
+  use_query_m <- is.finite(query_neutral) & query_neutral > 0
+
+  neutral_out <- tidytable::tidytable()
+  if (any(use_query_m)) {
+    lib_adducts <- harmonize_adduct_vector(
+      lib_adducts_raw,
+      colname = "target_adduct"
+    )
+    lib_neutral <- convert_precursor_to_neutral_if_possible(
+      precursors = lib_prec_match,
+      adducts = lib_adducts
+    )
+    use_lib_m <- is.finite(lib_neutral) & lib_neutral > 0
+    if (any(use_lib_m)) {
+      keep_neutral <- .match_precursor_windows(
+        library_precursors = lib_neutral,
+        query_precursors = query_neutral,
+        dalton = dalton,
+        ppm = ppm
+      )
+
+      neutral_lib_indices <- which(keep_neutral)
+      neutral_query_indices <- which(use_query_m)
+
+      if (
+        length(neutral_lib_indices) > 0L &&
+          length(neutral_query_indices) > 0L
+      ) {
+        neutral_out <- run_similarity(
+          lib_ids = neutral_lib_indices,
+          lib_precursors = lib_prec_match[neutral_lib_indices],
+          lib_spectra = lib_sp@backend@peaksData[neutral_lib_indices],
+          query_ids = query_ids[neutral_query_indices],
+          query_precursors = query_prec_match[neutral_query_indices],
+          query_spectra = query_sp@backend@peaksData[neutral_query_indices],
+          space_label = "neutral_M",
+          query_window_masses = query_neutral[neutral_query_indices],
+          lib_window_masses = lib_neutral[neutral_lib_indices]
+        )
+      }
+    }
+  }
+
+  combined <- tidytable::bind_rows(raw_out, neutral_out)
+  attr(combined, "lib_precursors_raw") <- lib_prec_match
+  attr(combined, "lib_adducts_raw") <- lib_adducts_raw
+  combined
 }
 
 #' @keywords internal
