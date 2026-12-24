@@ -8,7 +8,7 @@ filter_library_paths_by_polarity <- function(paths, polarity) {
   if (length(paths) <= 1L) {
     return(paths)
   }
-  filtered <- paths[grepl(polarity, paths, fixed = TRUE)]
+  filtered <- paths[grepl(polarity, basename(paths), fixed = TRUE)]
   if (length(filtered) < length(paths)) {
     log_debug(
       "Filtered libraries by polarity: %d -> %d",
