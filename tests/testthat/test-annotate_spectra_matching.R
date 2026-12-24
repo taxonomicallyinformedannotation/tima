@@ -1320,3 +1320,8 @@ test_that("finalize_results keeps library adduct and precursor mass error for pr
   expect_identical(out$candidate_adduct_match_mode, "precursor_mz")
   expect_equal(out$candidate_structure_error_mz, -0.0001, tolerance = 1e-6)
 })
+
+test_that("filter_library_paths_by_polarity ignores directory names", {
+  paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
+  expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
+})
