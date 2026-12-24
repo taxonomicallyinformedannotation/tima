@@ -244,3 +244,37 @@ test_that("app_ui.R and app_server.R load cleanly from modules", {
     "gnps999_"
   )
 })
+
+test_that("the app stages the last upload and tells result tables apart", {
+  app <- new.env()
+  sys.source(
+    system.file("app_modules", "server_helpers.R", package = "tima"),
+    envir = app
+  )
+  withr::local_dir(withr::local_tempdir())
+  upload <- function(content) {
+    path <- withr::local_tempfile(.local_envir = parent.frame())
+    writeLines(content, path)
+    data.frame(name = "f.csv", size = 1, type = "", datapath = path)
+  }
+  app$.stage_single_upload(upload("old"), "one")
+  expect_identical(
+    readLines(app$.stage_single_upload(upload("new"), "one")),
+    "new"
+  )
+  app$.stage_multi_upload(upload("old"), "many")
+  expect_identical(
+    readLines(app$.stage_multi_upload(upload("new"), "many")),
+    "new"
+  )
+
+  files <- c("R.tsv", "R_filtered.tsv", "R_mini.tsv", "old.tsv")
+  dir.create("processed")
+  file.create(file.path("processed", files))
+  Sys.setFileTime(file.path("processed", "old.tsv"), Sys.time() - 60)
+  results <- app$.latest_result_files("processed")
+  expect_identical(
+    basename(results[c("full", "filtered", "mini")]),
+    files[1:3]
+  )
+})

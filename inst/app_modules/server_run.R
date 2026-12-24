@@ -104,20 +104,7 @@
       )
     }
 
-    result_files <- utils::tail(
-      list.files(
-        path = "data/processed",
-        pattern = "[.]tsv$",
-        full.names = TRUE,
-        recursive = TRUE
-      ),
-      n = 3L
-    )
-    result_slots <- c("filtered", "mini", "full")
-    results <- stats::setNames(
-      result_files,
-      result_slots[seq_along(result_files)]
-    )
+    results <- .latest_result_files("data/processed")
     results_mztab <- targets::tar_read(exp_mzt)
     shinyjs::hide("job_msg")
     shinyjs::show("job_end")
