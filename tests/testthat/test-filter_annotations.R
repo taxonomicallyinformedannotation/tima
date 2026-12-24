@@ -695,13 +695,7 @@ test_that("apply_rt_filter handles mixed single/multi RT entries and pre-existin
       "C"
     ),
     rt_target = c("5.5", "4.9", "8.2", "3.0", "4.0"),
-    type = c(
-      "experimental",
-      "predicted",
-      "experimental",
-      "experimental",
-      "predicted"
-    )
+    type = "experimental"
   )
   res <- apply_rt_filter(features_ann, rt_lib)
   expect_equal(nrow(res), 3L)
@@ -1227,4 +1221,21 @@ test_that("filter_annotations drops NA and blank feature_id placeholder rows fro
   expect_false(anyNA(res_stubs$feature_id))
   expect_true(all(nzchar(trimws(res_stubs$feature_id))))
   expect_setequal(res_stubs$feature_id, c("7589", "7590"))
+})
+
+test_that("apply_rt_filter prefers measured over predicted retention times", {
+  res <- apply_rt_filter(
+    tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      candidate_structure_inchikey_connectivity_layer = c("A", "B"),
+      candidate_library = "lib",
+      rt = "5.0"
+    ),
+    tidytable::tidytable(
+      candidate_structure_inchikey_connectivity_layer = c("A", "A", "B"),
+      rt_target = c("9.0", "5.1", "5.2"),
+      type = c("experimental", "predicted", "predicted")
+    )
+  )
+  expect_equal(res$candidate_structure_error_rt, c(-4, -0.2))
 })
