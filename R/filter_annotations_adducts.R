@@ -279,6 +279,15 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
     )
   }
 
+  # A predicted time only serves structures without a measured standard
+  if ("type" %in% names(rt_table)) {
+    measured <- rt_table[[ik_col]][rt_table$type %in% "experimental"]
+    superseded <- rt_table$type %in%
+      "predicted" &
+      rt_table[[ik_col]] %in% measured
+    rt_table <- rt_table[!superseded, ]
+  }
+
   rt_iks <- rt_table[[ik_col]]
   if (!anyDuplicated(rt_iks)) {
     rt_idx <- fastmatch::fmatch(features_annotated_table[[ik_col]], rt_iks)
