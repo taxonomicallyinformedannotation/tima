@@ -67,8 +67,10 @@ targets_section_libraries <- function() {
       list(
         tar_target(
           name = lib_sop_ecm,
-          command = {
-            tryCatch(
+          command = .lib_sop_raw(
+            configured = par_pre_lib_sop_ecm$files$libraries$sop$raw$ecmdb,
+            default = paths$data$source$libraries$sop$ecmdb,
+            download = tryCatch(
               expr = get_file(
                 url = paths$urls$ecmdb$metabolites,
                 export = paths$data$source$libraries$sop$ecmdb
@@ -83,43 +85,45 @@ targets_section_libraries <- function() {
                 )
               }
             )
-            paths$data$source$libraries$sop$ecmdb
-          },
+          ),
           format = "file"
         ),
         tar_target(
           name = lib_sop_hmd,
           command = {
             hmdb_path <- paths$data$source$libraries$sop$hmdb
-            tryCatch(
-              expr = {
-                withCallingHandlers(
-                  get_file(
-                    url = paths$urls$hmdb$structures,
-                    export = hmdb_path
-                  ),
-                  warning = function(w) {
-                    getFromNamespace("log_warn", "tima")(
-                      "HMDB download warning: %s",
-                      conditionMessage(w)
-                    )
-                    invokeRestart("muffleWarning")
+            .lib_sop_raw(
+              configured = par_pre_lib_sop_hmd$files$libraries$sop$raw$hmdb,
+              default = hmdb_path,
+              download = tryCatch(
+                expr = {
+                  withCallingHandlers(
+                    get_file(
+                      url = paths$urls$hmdb$structures,
+                      export = hmdb_path
+                    ),
+                    warning = function(w) {
+                      getFromNamespace("log_warn", "tima")(
+                        "HMDB download warning: %s",
+                        conditionMessage(w)
+                      )
+                      invokeRestart("muffleWarning")
+                    }
+                  )
+                  if (!file.exists(hmdb_path) || file.size(hmdb_path) == 0) {
+                    stop("downloaded file is missing or empty")
                   }
-                )
-                if (!file.exists(hmdb_path) || file.size(hmdb_path) == 0) {
-                  stop("downloaded file is missing or empty")
+                },
+                error = function(e) {
+                  getFromNamespace("log_warn", "tima")(
+                    "HMDB download failed: %s",
+                    conditionMessage(e)
+                  )
+                  unlink(hmdb_path)
+                  getFromNamespace("fake_hmdb", "tima")(export = hmdb_path)
                 }
-              },
-              error = function(e) {
-                getFromNamespace("log_warn", "tima")(
-                  "HMDB download failed: %s",
-                  conditionMessage(e)
-                )
-                unlink(hmdb_path)
-                getFromNamespace("fake_hmdb", "tima")(export = hmdb_path)
-              }
+              )
             )
-            hmdb_path
           },
           format = "file"
         ),
@@ -144,20 +148,23 @@ targets_section_libraries <- function() {
             ) {
               pub_export <- "data/source/libraries/sop/pubchemlite.csv"
             }
-            tryCatch(
-              expr = get_file(url = pub_url, export = pub_export),
-              error = function(e) {
-                getFromNamespace("log_warn", "tima")(
-                  "PubChem Lite download failed: %s",
-                  conditionMessage(e)
-                )
-                unlink(pub_export)
-                getFromNamespace("fake_pubchemlite", "tima")(
-                  export = pub_export
-                )
-              }
+            .lib_sop_raw(
+              configured = par_pre_lib_sop_pub$files$libraries$sop$raw$pubchemlite,
+              default = pub_export,
+              download = tryCatch(
+                expr = get_file(url = pub_url, export = pub_export),
+                error = function(e) {
+                  getFromNamespace("log_warn", "tima")(
+                    "PubChem Lite download failed: %s",
+                    conditionMessage(e)
+                  )
+                  unlink(pub_export)
+                  getFromNamespace("fake_pubchemlite", "tima")(
+                    export = pub_export
+                  )
+                }
+              )
             )
-            pub_export
           },
           format = "file"
         ),
@@ -169,20 +176,25 @@ targets_section_libraries <- function() {
               X = hmdb_family_names,
               FUN = function(lib_name) {
                 output_file <- paths$data$source$libraries$sop[[lib_name]]
-                tryCatch(
-                  expr = get_file(
-                    url = paths$urls$hmdb_family[[lib_name]],
-                    export = output_file
-                  ),
-                  error = function(e) {
-                    getFromNamespace("log_warn", "tima")(
-                      "HMDB family download failed: %s",
-                      conditionMessage(e)
-                    )
-                    getFromNamespace("fake_hmdb", "tima")(export = output_file)
-                  }
+                .lib_sop_raw(
+                  configured = par_fin_par2$files$libraries$sop$raw[[lib_name]],
+                  default = output_file,
+                  download = tryCatch(
+                    expr = get_file(
+                      url = paths$urls$hmdb_family[[lib_name]],
+                      export = output_file
+                    ),
+                    error = function(e) {
+                      getFromNamespace("log_warn", "tima")(
+                        "HMDB family download failed: %s",
+                        conditionMessage(e)
+                      )
+                      getFromNamespace("fake_hmdb", "tima")(
+                        export = output_file
+                      )
+                    }
+                  )
                 )
-                output_file
               },
               FUN.VALUE = character(1L)
             )
@@ -193,8 +205,10 @@ targets_section_libraries <- function() {
         ),
         tar_target(
           name = lib_sop_lot,
-          command = {
-            tryCatch(
+          command = .lib_sop_raw(
+            configured = par_pre_lib_sop_lot$files$libraries$sop$raw$lotus,
+            default = paths$data$source$libraries$sop$lotus,
+            download = tryCatch(
               expr = get_last_version_from_zenodo(
                 doi = paths$urls$lotus$doi,
                 pattern = paths$urls$lotus$pattern,
@@ -216,8 +230,7 @@ targets_section_libraries <- function() {
                 }
               }
             )
-            paths$data$source$libraries$sop$lotus
-          },
+          ),
           format = "file"
         )
       ),
