@@ -518,3 +518,25 @@ test_that("weight_annotations_params parses and validates sop_coverage_* backoff
     class = "tima_validation_error"
   )
 })
+
+test_that("weight_annotations_params exposes tie retention and cluster consensus", {
+  defaults <- weight_annotations_params()
+  expect_identical(defaults$candidates$per_score, 7L)
+  expect_true(defaults$options$cluster_consensus)
+  expect_error(
+    weight_annotations_params(
+      candidates = list(per_score = 0L),
+      defaults = defaults
+    ),
+    "per_score",
+    class = "tima_validation_error"
+  )
+  expect_error(
+    weight_annotations_params(
+      options = list(cluster_consensus = NA),
+      defaults = defaults
+    ),
+    "cluster_consensus",
+    class = "tima_validation_error"
+  )
+})

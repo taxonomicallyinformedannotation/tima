@@ -339,38 +339,7 @@ rank_and_deduplicate <- function(df) {
   # Compute rank_final (min_rank on combined score) and deduplicate per
   # (feature_id, candidate_structure_inchikey_connectivity_layer), keeping each
   # structure's best-scoring row in original row order.
-  df_result <- rank_candidates(df)
-
-  # Compute rank_initial (dense_rank on spectral score) per feature_id
-  fids <- df_result$feature_id
-  u_fids <- unique(fids)
-  fid_id <- fastmatch::fmatch(fids, u_fids)
-  si <- .parse_numeric_vector(df_result$candidate_score_pseudo_initial)
-  n_res <- nrow(df_result)
-
-  valid <- !is.na(si)
-  rk_init <- rep.int(NA_integer_, n_res)
-  if (any(valid)) {
-    v_idx <- which(valid)
-    g <- fid_id[v_idx]
-    v <- -si[v_idx]
-    ord <- order(g, v, method = "radix")
-    g_o <- g[ord]
-    v_o <- v[ord]
-    m <- length(ord)
-    if (m == 1L) {
-      rk_init[v_idx[ord]] <- 1L
-    } else {
-      new_g <- c(TRUE, g_o[-1L] != g_o[-m])
-      new_v <- new_g | c(TRUE, v_o[-1L] != v_o[-m])
-      cs <- cumsum(as.integer(new_v))
-      g_start_cs <- cummax(ifelse(new_g, cs, 1L))
-      rk_init[v_idx[ord]] <- cs - g_start_cs + 1L
-    }
-  }
-  data.table::set(df_result, j = "rank_initial", value = rk_init)
-
-  df_result
+  rank_candidates(df)
 }
 
 #' Apply Percentile Filter

@@ -547,7 +547,8 @@ weight_annotations <- function(params = NULL, ...) {
         high_evidence = options$high_evidence,
         remove_ties = options$remove_ties,
         summarize = options$summarize,
-        max_per_score = 7L,
+        max_per_score = candidates$per_score,
+        enforce_cluster_consensus = options$cluster_consensus,
         xrefs_table = xrefs_table,
         high_evidence_thresholds = thresholds$high_evidence_thresholds
       ),

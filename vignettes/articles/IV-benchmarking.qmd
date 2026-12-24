@@ -96,7 +96,7 @@ separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 ## Evaluation summary
 
 **Not regenerated.** The counts above and every table and figure below were
-produced before three changes to the benchmark and have not been regenerated:
+produced before four changes to the benchmark and have not been regenerated:
 
 - structure-organism pairs linking a query's structure to its sampled species
   were available to the biological score, so the taxonomically informed regimes
@@ -105,7 +105,10 @@ produced before three changes to the benchmark and have not been regenerated:
   structure;
 - queries duplicated in the experimental reference libraries were kept,
   candidates tied with the true structure were counted in its favor, and each
-  query was annotated with its recorded adduct given.
+  query was annotated with its recorded adduct given;
+- a query could take its answer from another query of the same neutral mass that
+  was already solved, at most 7 of the candidates tied at one score were kept,
+  and the initial rank skipped no position after a tie.
 
 Rerun the benchmark targets before quoting any number.
 
@@ -146,9 +149,13 @@ full open-library query set and the in-library recoverable subset.
 ## Evaluation notes and caveats
 
 - **No retention time:** library spectra carry no shared chromatography, so
-  queries have no `rt`. Each query is annotated on its own: no adduct or
-  neutral-loss relation between queries, no retention time library, and no
-  cross-RT duplicate disambiguation.
+  queries have no `rt`. Each query is ranked on its own: no adduct or
+  neutral-loss relation between queries, no consensus between queries of the
+  same neutral mass, no retention time library, and no cross-RT duplicate
+  disambiguation.
+- **Neighbors in the `chemo` regimes:** the chemical score uses the classes of
+  spectrally similar queries. Those include other adducts of the same structure,
+  more often than in a real sample, so these regimes are upper bounds.
 - **Unknown adduct:** the adduct recorded in GNPS is kept as `reference_adduct`
   for the record only. No step receives it: every query is annotated under all
   configured ion hypotheses, as an unknown feature is.
@@ -168,7 +175,8 @@ full open-library query set and the in-library recoverable subset.
 ## Weighting regimes & reproduction (`30_targets_benchmark.R`)
 
 The pipeline evaluates four weighting combinations per polarity (`pos`, `neg`)
-with `candidates_final = 500`, `high_evidence = FALSE`, and current
+with `candidates_final = 500`, `per_score = 500` (all ties kept),
+`cluster_consensus = FALSE`, `high_evidence = FALSE`, and current
 `weight_annotations()` defaults (`best_percentile = 0.0`,
 `candidates_neighbors = 16`, `score_biological_biota = 1.0`,
 `spectral_fusion = "mean"`, `use_zodiac = FALSE`):

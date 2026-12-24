@@ -126,8 +126,9 @@ targets_section_benchmark <- function() {
           str_stereo = lib_mer_str_stereo,
           pattern = "benchmark"
         ),
-        candidates = list(final = 500L),
-        options = list(high_evidence = FALSE),
+        # Queries are unrelated spectra, and ties are kept to be counted
+        candidates = list(final = 500L, per_score = 500L),
+        options = list(high_evidence = FALSE, cluster_consensus = FALSE),
         defaults = benchmark_def_wei_ann
       )
     }),

@@ -154,6 +154,21 @@
     are the empty template of a run without input; a BiGG preparation in which
     PubChem refused a batch is discarded, not saved incomplete; the closed
     library keeps its references; HMDB-like imports ignore average masses
+  - Benchmark: queries no longer take their answer from another query of the
+    same neutral mass, all candidates tied at a score are kept, and the chemical
+    regimes are documented as upper bounds
+  - `rank_initial` leaves a gap after ties, as `rank_final` does (1, 1, 3)
+  - SIRIUS: formulas and CANOPUS classes of features without structure candidate
+    are kept, a candidate no longer takes the m/z error of another formula,
+    results are read from a directory as well as from a zip, and with
+    `use_zodiac` a formula without ZODIAC score no longer outranks the best one
+  - GNPS adducts written without brackets (`M+H`) are read, and candidates whose
+    adduct cannot be read are no longer removed for contradicting MS1
+  - mzmine m/z errors in ppm are used for each row without an absolute error
+  - Shiny app: an upload replaces a previous one of the same name, unticking all
+    adducts or neutral losses no longer restores the defaults, and the
+    `full`, `filtered` and `mini` downloads hold the table they name
+  - Step scripts in `inst/scripts` stop when given flags, which they ignored
   - Constants: 13C shift from AME2020, electron mass from CODATA 2022
 - **Adduct harmonization and MS1 attribution**:
   - Folded neutral ammonia + proton notations (`[M+NH3+H]+`, `[M+H3N+H]+`,
