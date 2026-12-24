@@ -1315,3 +1315,26 @@ test_that("SOP-coverage backoff matches the documented recurrence", {
     tolerance = 1e-6
   )
 })
+
+test_that("a formula without ZODIAC score cannot outrank the best scored one", {
+  init <- function(zodiac) {
+    .weight_bio_combine_spectral(
+      tidytable::tidytable(
+        feature_id = "F1",
+        candidate_score_sirius_csi = c("-20", "-20"),
+        candidate_score_sirius_zodiac = zodiac,
+        candidate_score_similarity = NA_character_,
+        score_biological = 0
+      ),
+      weight_biological = 0.5,
+      weight_spectral = 0.5,
+      spectral_fusion = "mean",
+      use_zodiac = TRUE
+    )$candidate_score_pseudo_initial
+  }
+  scores <- init(c("0.6", NA))
+  expect_equal(scores[[2L]] / scores[[1L]], 0.4 / 0.6)
+  unscored <- init(c(NA, NA))
+  expect_identical(unscored[[1L]], unscored[[2L]])
+  expect_gt(unscored[[1L]], scores[[1L]])
+})

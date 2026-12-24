@@ -7,7 +7,8 @@
 read_from_sirius_zip(sirius_zip, file)
 }
 \arguments{
-\item{sirius_zip}{\link{character} Path to compressed SIRIUS workspace (.zip)}
+\item{sirius_zip}{\link{character} Path to a SIRIUS workspace, as a directory or
+compressed (.zip)}
 
 \item{file}{\link{character} Pattern to match files within the archive}
 }

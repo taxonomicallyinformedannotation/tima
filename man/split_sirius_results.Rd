@@ -4,10 +4,16 @@
 \alias{split_sirius_results}
 \title{Split SIRIUS Results into Output Tables}
 \usage{
-split_sirius_results(table)
+split_sirius_results(table, canopus = table, formula = table)
 }
 \arguments{
 \item{table}{\link{data.frame} Data frame with combined SIRIUS results.}
+
+\item{canopus}{\link{data.frame} CANOPUS predictions, including those of features
+without structure candidate.}
+
+\item{formula}{\link{data.frame} Molecular formulas, including those of features
+without structure candidate.}
 }
 \value{
 Named list with keys: canopus, formula, structures.

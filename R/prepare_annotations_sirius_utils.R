@@ -186,45 +186,43 @@
 #' @include validations_params.R
 #'
 #' @param table [data.frame] Data frame with combined SIRIUS results.
+#' @param canopus [data.frame] CANOPUS predictions, including those of features
+#'     without structure candidate.
+#' @param formula [data.frame] Molecular formulas, including those of features
+#'     without structure candidate.
 #'
 #' @return Named list with keys: canopus, formula, structures.
 #' @keywords internal
-split_sirius_results <- function(table) {
+split_sirius_results <- function(table, canopus = table, formula = table) {
   model <- columns_model()
-  tbl_names <- names(table)
-  fid_col <- model$features_columns[1]
-  valid_fid <- if (fid_col %in% tbl_names) {
-    !is.na(table[[fid_col]])
-  } else {
-    rep(TRUE, nrow(table))
+  has_feature <- function(df) {
+    if ("feature_id" %in% names(df)) {
+      !is.na(df$feature_id)
+    } else {
+      rep(TRUE, nrow(df))
+    }
+  }
+  valid_fid <- has_feature(table)
+  select_filled <- function(df, cols, filled) {
+    keep <- has_feature(df)
+    if (filled %in% names(df)) {
+      keep <- keep & !is.na(df[[filled]])
+    }
+    cols <- intersect(cols, names(df))
+    tidytable::distinct(
+      tidytable::as_tidytable(as.list(df)[cols])[which(keep), ]
+    )
   }
 
-  can_cols <- intersect(
+  canopus <- select_filled(
+    canopus,
     c(model$features_columns, model$features_calculated_columns),
-    tbl_names
+    filled = model$features_calculated_columns[5]
   )
-  can_filter_col <- model$features_calculated_columns[5]
-  keep_can <- if (can_filter_col %in% tbl_names) {
-    which(valid_fid & !is.na(table[[can_filter_col]]))
-  } else {
-    which(valid_fid)
-  }
-  canopus <- tidytable::distinct(
-    tidytable::as_tidytable(as.list(table)[can_cols])[keep_can, ]
-  )
-
-  for_cols <- intersect(
+  formula <- select_filled(
+    formula,
     c(model$features_columns, model$candidates_sirius_for_columns),
-    tbl_names
-  )
-  for_filter_col <- model$candidates_sirius_for_columns[2]
-  keep_for <- if (for_filter_col %in% tbl_names) {
-    which(valid_fid & !is.na(table[[for_filter_col]]))
-  } else {
-    which(valid_fid)
-  }
-  formula <- tidytable::distinct(
-    tidytable::as_tidytable(as.list(table)[for_cols])[keep_for, ]
+    filled = model$candidates_sirius_for_columns[2]
   )
 
   str_cols <- intersect(
@@ -234,7 +232,7 @@ split_sirius_results <- function(table) {
       model$candidates_spectra_columns,
       model$candidates_sirius_str_columns
     ),
-    tbl_names
+    names(table)
   )
   str_sub <- tidytable::as_tidytable(as.list(table)[str_cols])
   if (!all(valid_fid)) {
@@ -550,56 +548,32 @@ merge_sirius_structures_with_spectral <- function(
   spectral_keyed[ord[keep], ]
 }
 
-.build_formula_error_fallback <- function(formulas_prepared) {
+#' Fill missing m/z errors with the error of the same molecular formula
+#' @noRd
+.apply_candidate_error_mz_fallback <- function(df, formulas_prepared) {
+  key <- c("feature_id", "candidate_structure_molecular_formula")
   if (
-    nrow(formulas_prepared) == 0L ||
-      !"feature_id" %in% names(formulas_prepared) ||
-      !"candidate_structure_error_mz" %in% names(formulas_prepared)
+    !all(key %in% names(df)) ||
+      !all(c(key, "candidate_structure_error_mz") %in% names(formulas_prepared))
   ) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      candidate_structure_error_mz_fallback = numeric()
-    ))
+    return(df)
   }
-  fid <- formulas_prepared$feature_id
-  err <- as.numeric(formulas_prepared$candidate_structure_error_mz)
-  ok <- which(!is.na(fid) & !is.na(err))
-  if (length(ok) == 0L) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      candidate_structure_error_mz_fallback = numeric()
-    ))
-  }
-  fid_ok <- fid[ok]
-  err_ok <- err[ok]
-  ord <- order(fid_ok, abs(err_ok), method = "radix")
-  keep <- ord[!duplicated(fid_ok[ord])]
-  tidytable::tidytable(
-    feature_id = fid_ok[keep],
-    candidate_structure_error_mz_fallback = err_ok[keep]
-  )
-}
-
-.apply_candidate_error_mz_fallback <- function(df, formula_error_fallback) {
   out <- tidytable::as_tidytable(as.list(df))
-  err <- if ("candidate_structure_error_mz" %in% names(out)) {
-    as.numeric(out$candidate_structure_error_mz)
-  } else {
-    rep(NA_real_, nrow(out))
-  }
-  na_idx <- which(is.na(err))
-  if (length(na_idx) > 0L && nrow(formula_error_fallback) > 0L) {
-    fb_f <- formula_error_fallback$feature_id
-    q_f <- out$feature_id[na_idx]
-    m <- if (anyNA(fb_f) || anyNA(q_f)) {
-      match(q_f, fb_f)
-    } else {
-      fastmatch::fmatch(q_f, fb_f)
-    }
-    err[na_idx] <- formula_error_fallback$candidate_structure_error_mz_fallback[
-      m
-    ]
-  }
+  err <- as.numeric(
+    out[["candidate_structure_error_mz"]] %||% rep(NA_real_, nrow(out))
+  )
+  known <- formulas_prepared[
+    !is.na(formulas_prepared$candidate_structure_error_mz) &
+      !is.na(formulas_prepared$candidate_structure_molecular_formula),
+  ]
+  idx <- match(
+    do.call(paste, as.list(out)[key]),
+    do.call(paste, as.list(known)[key])
+  )
+  err <- tidytable::coalesce(
+    err,
+    as.numeric(known$candidate_structure_error_mz)[idx]
+  )
   data.table::set(out, j = "candidate_structure_error_mz", value = err)
   out
 }
@@ -685,14 +659,13 @@ join_sirius_annotation_tables <- function(
       )
     )
 
-  formula_error_fallback <- .build_formula_error_fallback(formulas_prepared)
   structures_with_fallback <- .apply_candidate_error_mz_fallback(
     structures_enriched,
-    formula_error_fallback
+    formulas_prepared
   )
   denovo_only_enriched <- .apply_candidate_error_mz_fallback(
     denovo_only_enriched,
-    formula_error_fallback
+    formulas_prepared
   )
 
   .fast_distinct_with_key_guard(

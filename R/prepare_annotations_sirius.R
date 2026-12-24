@@ -153,9 +153,9 @@ prepare_annotations_sirius <-
       log_warn(
         "SIRIUS input directory does not exist; returning empty template"
       )
-      table <- create_empty_sirius_annotations()
+      splits <- split_sirius_results(create_empty_sirius_annotations())
     } else {
-      table <- .prepare_sirius_annotations_table(
+      splits <- .prepare_sirius_annotations_table(
         input_directory = input_directory,
         sirius_version = sirius_version,
         max_analog_abs_mz_error = max_analog_abs_mz_error,
@@ -165,10 +165,6 @@ prepare_annotations_sirius <-
         str_tax_npc = str_tax_npc
       )
     }
-    log_debug(
-      "Splitting results into CANOPUS, formula, and structure tables"
-    )
-    splits <- split_sirius_results(table)
 
     log_complete(
       ctx,
@@ -257,12 +253,19 @@ prepare_annotations_sirius <-
   )
 
   log_debug("Selecting annotation columns and integrating metadata")
-  select_annotations_columns(
+  table <- select_annotations_columns(
     table,
     str_stereo = str_stereo,
     str_met = str_met,
     str_tax_cla = str_tax_cla,
     str_tax_npc = str_tax_npc
+  )
+
+  log_debug("Splitting results into CANOPUS, formula, and structure tables")
+  split_sirius_results(
+    table,
+    canopus = prepared$canopus,
+    formula = prepared$formulas
   )
 }
 

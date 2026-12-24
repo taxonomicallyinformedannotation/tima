@@ -141,14 +141,8 @@ test_that("test-prepare_annotations_sirius uses populated input branch when dire
 
   res <- with_mocked_bindings(
     .prepare_sirius_annotations_table = function(...) {
-      tidytable::tidytable(feature_id = "F1")
-    },
-    split_sirius_results = function(table) {
-      list(
-        canopus = tidytable::tidytable(feature_id = table$feature_id),
-        formula = tidytable::tidytable(feature_id = table$feature_id),
-        structures = table
-      )
+      f1 <- tidytable::tidytable(feature_id = "F1")
+      list(canopus = f1, formula = f1, structures = f1)
     },
     .export_sirius_outputs = function(
       splits,
@@ -292,9 +286,13 @@ test_that("prepare_sirius_annotations_table orchestrates joins and metadata sele
     )
   )
 
-  expect_true("candidate_structure_tax_cla_chemontid" %in% names(result))
-  expect_true("candidate_structure_tax_cla_01kin" %in% names(result))
-  expect_true(isTRUE(result$merged[[1L]]))
+  expect_true(all(
+    c(
+      "candidate_structure_tax_cla_chemontid",
+      "candidate_structure_tax_cla_01kin"
+    ) %in%
+      names(result$structures)
+  ))
 })
 
 ## Internal Helper Tests ----
@@ -615,4 +613,71 @@ test_that(".prepare_sirius_table_components maps mappingFeatureId for SIRIUS v6"
     .prepare_sirius_table_components(tables, summaries, sirius_version = "6")
   )
   expect_true(all(c("SUM6", "M6_1") %in% out$structures$feature_id))
+})
+
+test_that("SIRIUS directories keep formulas and classes without structure", {
+  s <- stage_structure_fixtures("sirius_dir")
+  dir <- temp_test_dir("sirius_dir_input")
+  write <- function(x, name) {
+    data.table::fwrite(x, file.path(dir, name), sep = "\t")
+  }
+  write(
+    data.frame(
+      formulaRank = 1,
+      molecularFormula = c("C6H12O6", "C15H10O5"),
+      adduct = "[M + H]+",
+      "NPC#pathway" = "Polyketides",
+      "NPC#pathway Probability" = 0.9,
+      "ClassyFire#superclass" = "x",
+      "ClassyFire#superclass probability" = 0.9,
+      mappingFeatureId = 1:2,
+      check.names = FALSE
+    ),
+    "canopus_formula_summary.tsv"
+  )
+  write(
+    data.frame(
+      formulaRank = 1,
+      molecularFormula = c("C6H12O6", "C15H10O5"),
+      adduct = "[M + H]+",
+      SiriusScore = 10,
+      numExplainedPeaks = 5,
+      "massErrorPrecursor(ppm)" = c(2, -3),
+      ionMass = c(181.07, 271.06),
+      mappingFeatureId = 1:2,
+      check.names = FALSE
+    ),
+    "formula_identifications.tsv"
+  )
+  write(
+    data.frame(
+      structurePerIdRank = 1:2,
+      ConfidenceScoreApproximate = c("0.7", "N/A"),
+      "CSI:FingerIDScore" = c("-20", "-90"),
+      molecularFormula = c("C6H12O6", "C9H8O4"),
+      adduct = "[M + H]+",
+      name = "n",
+      smiles = c("OCC1OC(O)C(O)C(O)C1O", "CC(=O)Oc1ccccc1C(=O)O"),
+      mappingFeatureId = 1,
+      check.names = FALSE
+    ),
+    "structure_identifications.tsv"
+  )
+  splits <- .prepare_sirius_annotations_table(
+    input_directory = dir,
+    sirius_version = "6",
+    max_analog_abs_mz_error = 0.02,
+    str_stereo = s$stereo,
+    str_met = s$met,
+    str_tax_cla = s$cla,
+    str_tax_npc = s$npc
+  )
+  expect_setequal(splits$canopus$feature_id, c("1", "2"))
+  expect_setequal(splits$formula$feature_id, c("1", "2"))
+  expect_identical(unique(splits$structures$feature_id), "1")
+  # The second candidate has no error of its own formula to report
+  expect_identical(
+    is.na(splits$structures$candidate_structure_error_mz),
+    c(FALSE, TRUE)
+  )
 })
