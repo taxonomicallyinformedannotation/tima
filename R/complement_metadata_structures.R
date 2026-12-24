@@ -190,7 +190,7 @@ complement_metadata_structures <- function(
   row_to_sk <- attr(structure_keys, "row_to_sk")
   log_debug("Structure keys: %d unique combinations", nrow(structure_keys))
 
-  stereo_bridge <- .build_stereo_bridge(stereo_k)
+  stereo_bridge <- .build_stereo_bridge(stereo_k, tax_cla, tax_npc)
 
   key_lookup <- .build_structure_key_lookup_fast(
     structure_keys = structure_keys,
