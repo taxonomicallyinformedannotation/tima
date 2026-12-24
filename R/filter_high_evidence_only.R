@@ -118,10 +118,7 @@ filter_high_evidence_only <- function(
     ""
   }
 
-  inh <- .inherit_consensus_anchor_scores(df_src)
-  df_src <- inh$df_src
-  prom_idx <- inh$prom_idx
-  rm(inh)
+  prom_idx <- .consensus_child_rows(df_src)
 
   eval_res <- .evaluate_high_evidence_gates(
     df_src = df_src,
@@ -401,8 +398,12 @@ filter_high_evidence_only <- function(
   validate_logical(rt_offset_correction, param_name = "rt_offset_correction")
 }
 
+#' Rows promoted from an anchor feature that share its structure
+#'
+#' Their retention follows the anchor's (`.reconcile_consensus_parent_rows()`);
+#' their scores stay those measured on their own feature.
 #' @noRd
-.inherit_consensus_anchor_scores <- function(df_src) {
+.consensus_child_rows <- function(df_src) {
   has_consensus_cols <- all(
     c(
       "cluster_consensus_promoted_from_anchor",
@@ -413,12 +414,14 @@ filter_high_evidence_only <- function(
       names(df_src)
   )
   if (!has_consensus_cols) {
-    return(list(df_src = df_src, prom_idx = integer(0L)))
+    return(integer(0L))
   }
 
   grp_col <- df_src$cluster_consensus_group_id
   prom_col <- df_src$cluster_consensus_promoted_from_anchor
-  rk_col <- df_src$rank_final
+  is_top <- !is.na(grp_col) &
+    !is.na(df_src$rank_final) &
+    df_src$rank_final == 1L
   is_cross_rt_prom <- if ("annotation_note" %in% names(df_src)) {
     notes_v <- as.character(df_src$annotation_note)
     !is.na(notes_v) &
@@ -426,80 +429,22 @@ filter_high_evidence_only <- function(
   } else {
     rep.int(FALSE, nrow(df_src))
   }
-  prom_idx <- which(
-    !is.na(grp_col) &
-      !is.na(prom_col) &
-      prom_col &
-      !is_cross_rt_prom &
-      !is.na(rk_col) &
-      rk_col == 1L
+  child_idx <- which(is_top & !is.na(prom_col) & prom_col & !is_cross_rt_prom)
+  anchor_idx <- which(
+    is_top & df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
   )
-  if (length(prom_idx) == 0L) {
-    return(list(df_src = df_src, prom_idx = prom_idx))
+  if (length(child_idx) == 0L || length(anchor_idx) == 0L) {
+    return(child_idx)
   }
 
-  inherit_cols <- intersect(
-    c(
-      "score_biological",
-      "candidate_score_pseudo_initial",
-      "score_weighted_chemo",
-      "candidate_structure_error_rt",
-      "candidate_score_sirius_confidence",
-      "candidate_similarity",
-      "candidate_score_similarity",
-      "candidate_score_similarity_forward",
-      "candidate_score_similarity_reverse",
-      "candidate_count_similarity_peaks_matched",
-      "feature_spectrum_entropy",
-      "candidate_spectrum_entropy",
-      "candidate_adduct_origin",
-      "candidate_annotation_level",
-      "candidate_evidence_tier",
-      "adduct_support",
-      "annotation_note"
-    ),
-    names(df_src)
-  )
-  anchor_idx <- which(
-    !is.na(grp_col) &
-      !is.na(rk_col) &
-      rk_col == 1L &
-      df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
-  )
-  if (length(inherit_cols) > 0L && length(anchor_idx) > 0L) {
-    anchor_u_idx <- anchor_idx[!duplicated(grp_col[anchor_idx])]
-    m_anc <- fastmatch::fmatch(grp_col[prom_idx], grp_col[anchor_u_idx])
-    has_anc <- which(!is.na(m_anc))
-    if (
-      length(has_anc) > 0L &&
-        "candidate_structure_inchikey_connectivity_layer" %in% names(df_src)
-    ) {
-      ik_col <- df_src$candidate_structure_inchikey_connectivity_layer
-      p_ik <- ik_col[prom_idx[has_anc]]
-      a_ik <- ik_col[anchor_u_idx[m_anc[has_anc]]]
-      same_ik <- !is.na(p_ik) & !is.na(a_ik) & p_ik == a_ik
-      has_anc <- has_anc[same_ik]
-    }
-    if (length(has_anc) > 0L) {
-      cols <- as.list(df_src)
-      p_sub <- prom_idx[has_anc]
-      a_sub <- anchor_u_idx[m_anc[has_anc]]
-      cols[inherit_cols] <- lapply(
-        cols[inherit_cols],
-        function(cur_v) {
-          anc_v <- cur_v[a_sub]
-          use_anc <- !is.na(anc_v)
-          if (any(use_anc)) {
-            cur_v[p_sub[use_anc]] <- anc_v[use_anc]
-          }
-          cur_v
-        }
-      )
-      df_src <- tidytable::as_tidytable(cols)
-    }
-    prom_idx <- prom_idx[has_anc]
+  child_anchor <- anchor_idx[match(grp_col[child_idx], grp_col[anchor_idx])]
+  same_structure <- !is.na(child_anchor)
+  if ("candidate_structure_inchikey_connectivity_layer" %in% names(df_src)) {
+    ik_col <- df_src$candidate_structure_inchikey_connectivity_layer
+    same_structure <- same_structure &
+      ik_col[child_idx] == ik_col[child_anchor]
   }
-  list(df_src = df_src, prom_idx = prom_idx)
+  child_idx[which(same_structure)]
 }
 
 #' @noRd

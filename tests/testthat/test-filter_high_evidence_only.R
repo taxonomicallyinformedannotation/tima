@@ -385,7 +385,7 @@ test_that("filter_high_evidence_only makes promoted children follow parent decis
   expect_false(any(c("C", "D") %in% out2$feature_id))
 })
 
-test_that("filter_high_evidence_only lets promoted children inherit anchor evidence fields", {
+test_that("filter_high_evidence_only reports the own evidence of promoted children", {
   df <- tidytable::tidytable(
     feature_id = c("A", "B"),
     rank_final = c(1L, 1L),
@@ -416,19 +416,13 @@ test_that("filter_high_evidence_only lets promoted children inherit anchor evide
     matched_peaks_min = 3
   )
 
-  expect_equal(nrow(out), 2L)
-  child <- out |> tidytable::filter(feature_id == "B")
-
-  expect_equal(child$score_biological[[1L]], 0.95)
-  expect_equal(child$candidate_score_pseudo_initial[[1L]], 0.97)
-  expect_equal(child$score_weighted_chemo[[1L]], 0.96)
-  expect_equal(child$candidate_structure_error_rt[[1L]], 0.01)
-  expect_equal(child$candidate_score_sirius_confidence[[1L]], 0.92)
-  expect_equal(child$candidate_count_similarity_peaks_matched[[1L]], 5L)
-  expect_equal(child$candidate_adduct_origin[[1L]], "supported")
-  expect_equal(child$candidate_annotation_level[[1L]], "primary")
-  expect_equal(child$candidate_evidence_tier[[1L]], "supported_strong")
-  expect_equal(child$adduct_support[[1L]], 3L)
+  # B follows A into the table with the scores of its own spectrum
+  expect_setequal(out$feature_id, c("A", "B"))
+  child <- out[out$feature_id == "B", ]
+  expect_identical(
+    as.list(child)[setdiff(names(df), "feature_id")],
+    as.list(df[2L, ])[setdiff(names(df), "feature_id")]
+  )
 })
 
 test_that("filter_high_evidence_only removes candidates with 0 matched peaks", {
