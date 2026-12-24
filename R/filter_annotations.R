@@ -25,9 +25,11 @@
 #' @param rts Character string path to prepared retention time library
 #'     (optional)
 #' @param output Character string path for filtered annotations output
-#' @param tolerance_rt Numeric RT tolerance in minutes. It does not change the
-#'     output: every deviation is reported in `candidate_structure_error_rt`
-#'     and judged by the high-evidence filter of [weight_annotations()]
+#' @param tolerance_rt Numeric RT tolerance in minutes. Candidates deviating
+#'     more from the RT library are removed; those absent from it are kept.
+#'     `Inf` (default of the parameters) removes none: every deviation is
+#'     reported in `candidate_structure_error_rt` and judged by the
+#'     high-evidence filter of [weight_annotations()]
 #'
 #' @return Character string path to the filtered annotations file
 #'
@@ -141,7 +143,8 @@ filter_annotations <- function(
   features_annotated_table_2 <- .filter_annotations_apply_rt(
     features_annotated_table_1 = features_annotated_table_1,
     rts = rts,
-    has_rt = has_rt
+    has_rt = has_rt,
+    tolerance_rt = tolerance_rt
   )
   rm(features_annotated_table_1)
 
@@ -255,7 +258,8 @@ filter_annotations <- function(
 .filter_annotations_apply_rt <- function(
   features_annotated_table_1,
   rts,
-  has_rt
+  has_rt,
+  tolerance_rt
 ) {
   if (!is.null(rts) && !has_rt) {
     log_warn(
@@ -308,6 +312,18 @@ filter_annotations <- function(
   n_dedup_rt <- n_before_rt - nrow(out)
   if (n_dedup_rt > 0L) {
     log_info("Removed %d duplicate RT library matches during join", n_dedup_rt)
+  }
+  if (!is.null(rts)) {
+    error_rt <- abs(out$candidate_structure_error_rt)
+    beyond <- !is.na(error_rt) & error_rt > tolerance_rt
+    if (any(beyond)) {
+      log_info(
+        "Removed %d annotations beyond the RT tolerance of %s minutes",
+        sum(beyond),
+        format(tolerance_rt)
+      )
+      out <- out[!beyond, ]
+    }
   }
   out
 }

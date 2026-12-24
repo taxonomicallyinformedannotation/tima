@@ -700,6 +700,8 @@ ms:
       adducts: 0.02
 
       #' Retention time tolerance for library in minutes. FLOAT
+      #' Candidates deviating more are removed. The default removes none and
+      #' leaves the deviation to the high-evidence filter.
       library: .inf
 
     #' For intensity co-variance correlation p-value.

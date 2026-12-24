@@ -586,6 +586,42 @@ test_that("filter_annotations accepts RT libraries already using rt_target", {
   expect_true(file.exists(res))
 })
 
+test_that("filter_annotations removes candidates beyond a finite RT tolerance", {
+  dir <- withr::local_tempdir()
+  write <- function(name, ...) {
+    path <- file.path(dir, name)
+    tidytable::fwrite(data.frame(...), path, sep = "\t")
+    path
+  }
+  annotations <- write(
+    "ann.tsv",
+    feature_id = "F1",
+    candidate_library = "spectral",
+    candidate_structure_inchikey_connectivity_layer = c("NEAR", "FAR", "NONE"),
+    candidate_score_similarity = 0.8
+  )
+  features <- write("feat.tsv", feature_id = "F1", rt = 1, mz = 200)
+  rts <- write(
+    "rt.tsv",
+    candidate_structure_inchikey_connectivity_layer = c("NEAR", "FAR"),
+    rt = c(1.1, 3)
+  )
+  kept <- function(tolerance_rt) {
+    out <- filter_annotations(
+      annotations = annotations,
+      features = features,
+      rts = rts,
+      output = file.path(dir, "out.tsv"),
+      tolerance_rt = tolerance_rt
+    )
+    sort(
+      tidytable::fread(out)$candidate_structure_inchikey_connectivity_layer
+    )
+  }
+  expect_identical(kept(0.2), c("NEAR", "NONE"))
+  expect_identical(kept(Inf), c("FAR", "NEAR", "NONE"))
+})
+
 test_that("enforce_ms1_adduct_semantics drops incompatible non-MS1 adducts and keeps exact matches", {
   df <- tidytable::tidytable(
     feature_id = c("F1", "F1", "F1"),
