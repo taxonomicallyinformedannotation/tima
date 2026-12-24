@@ -130,9 +130,9 @@
     every feature when listed in `adducts`, and no longer as `[M+H]+` or
     `[M+Na]+`; neutral structures are not proposed as `[M]+` from mass alone.
     The exact mass of a charged structure counts all its electrons
-  - MS1 hypotheses keep intensity covariance as evidence after a cluster or
-    loss was found, and modifier support uses the tolerances of the run instead
-    of 5 ppm / 0.0025 Da
+  - MS1 hypotheses keep intensity covariance as evidence after a cluster or loss
+    was found, and modifier support uses the tolerances of the run instead of 5
+    ppm / 0.0025 Da
   - A spectral library is matched to a polarity by its file name, not by its
     directory (`repository/a_neg.rds` counted as positive)
   - `filter_high_evidence_only()`: a feature that follows its cluster anchor
@@ -145,13 +145,13 @@
     the first one listed
   - A `#N/A` SMILES no longer shifts the results of all following structures by
     one row
-  - A predicted retention time no longer hides the deviation from a measured
-    one of the same structure
+  - A predicted retention time no longer hides the deviation from a measured one
+    of the same structure
   - Genus names shared between kingdoms (`Aotus`) no longer place an organism,
     and ambiguous species names are reported; `taxon` values unknown to OTT are
     kept without ranks instead of being dropped
-  - Prepared libraries are rebuilt when an input file is newer, or when they
-    are the empty template of a run without input; a BiGG preparation in which
+  - Prepared libraries are rebuilt when an input file is newer, or when they are
+    the empty template of a run without input; a BiGG preparation in which
     PubChem refused a batch is discarded, not saved incomplete; the closed
     library keeps its references; HMDB-like imports ignore average masses
   - Benchmark: queries no longer take their answer from another query of the
@@ -165,9 +165,9 @@
   - GNPS adducts written without brackets (`M+H`) are read, and candidates whose
     adduct cannot be read are no longer removed for contradicting MS1
   - mzmine m/z errors in ppm are used for each row without an absolute error
-  - Shiny app: an upload replaces a previous one of the same name, unticking all
-    adducts or neutral losses no longer restores the defaults, and the
-    `full`, `filtered` and `mini` downloads hold the table they name
+  - Shiny app: an upload replaces a previous one of the same name, clearing all
+    adducts or neutral losses no longer restores the defaults, and the `full`,
+    `filtered` and `mini` downloads hold the table they name
   - Step scripts in `inst/scripts` stop when given flags, which they ignored
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
     abundances and is named by `SMF_ID`, or by the identifier it had before

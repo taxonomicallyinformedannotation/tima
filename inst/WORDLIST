@@ -81,6 +81,8 @@ InterJournal
 JJ
 Jeroen
 Jonge
+KEGG
+KNApSAcK
 Kaempferol
 Kalinowski
 Kirill
@@ -203,6 +205,7 @@ canonicalized
 canonicalizes
 canopus
 chemontid
+choline
 chromatographic
 cli
 cliqueMS
@@ -248,6 +251,7 @@ fbmn
 filesystem
 filesystems
 fn
+formate
 fread
 fs
 github
@@ -353,10 +357,12 @@ shinytest
 shinyvalidate
 silico
 sirius
+spectrally
 spectrometry
 sprintf
 sqlite
 stereochemistry
+stereoisomer
 stereoisomers
 stoichiometric
 subcomponents
@@ -366,6 +372,7 @@ subscores
 subtribe
 summarization
 superdomain
+tautomers
 taxo
 taxonomically
 testability
