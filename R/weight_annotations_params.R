@@ -48,7 +48,9 @@
 #'   `npc_superclass`, `npc_class`.
 #' @param candidates Optional named list of candidate retention limits. Allowed
 #'   keys: `neighbors` (integer >= 1), `final` (integer >= 1),
-#'   `best_percentile` (numeric in `[0, 1]`).
+#'   `best_percentile` (numeric in `[0, 1]`), `per_score` (integer >= 1, number
+#'   of candidates kept among those tied at one score of a feature, default
+#'   `7`).
 #' @param thresholds Optional named list of filtering thresholds. Allowed keys:
 #'   `minimal_consistency`, `minimal_ms1_bio`, `minimal_ms1_chemo` (numeric in
 #'   `[0, 1]`), `minimal_ms1_condition` (`"OR"` or `"AND"`), and
@@ -56,7 +58,9 @@
 #'   thresholds, or `NULL`).
 #' @param options Optional named list of behavior flags and fusion settings.
 #'   Allowed keys: `ms1_only`, `compounds_names`, `high_evidence`,
-#'   `remove_ties`, `summarize`, `force`, `use_zodiac` (logical flags),
+#'   `remove_ties`, `summarize`, `force`, `use_zodiac`, `cluster_consensus`
+#'   (logical flags; `cluster_consensus = FALSE` ranks every feature on its own,
+#'   for spectra that do not come from one chromatographic run),
 #'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`),
 #'   `sop_coverage_pseudocount` (numeric `>= 0`; `0` disables Empirical-Bayes
 #'   SOP-coverage taxonomic backoff; YAML templates default to `1000`),
@@ -333,7 +337,14 @@ print.tima_weight_params <- function(x, ...) {
   "npc_class"
 )
 
-.WEIGHT_CANDIDATES_KEYS <- c("neighbors", "final", "best_percentile")
+.WEIGHT_CANDIDATES_KEYS <- c(
+  "neighbors",
+  "final",
+  "best_percentile",
+  "per_score"
+)
+
+.DEFAULT_CANDIDATES_PER_SCORE <- 7L
 
 .WEIGHT_THRESHOLDS_KEYS <- c(
   "minimal_consistency",
@@ -350,6 +361,7 @@ print.tima_weight_params <- function(x, ...) {
   "remove_ties",
   "summarize",
   "force",
+  "cluster_consensus",
   "spectral_fusion",
   "use_zodiac",
   "sop_coverage_pseudocount",
@@ -446,9 +458,11 @@ print.tima_weight_params <- function(x, ...) {
       vector("list", length(.WEIGHT_CHEMO_KEYS)),
       .WEIGHT_CHEMO_KEYS
     ),
-    candidates = stats::setNames(
-      vector("list", length(.WEIGHT_CANDIDATES_KEYS)),
-      .WEIGHT_CANDIDATES_KEYS
+    candidates = list(
+      neighbors = NULL,
+      final = NULL,
+      best_percentile = NULL,
+      per_score = .DEFAULT_CANDIDATES_PER_SCORE
     ),
     thresholds = stats::setNames(
       vector("list", length(.WEIGHT_THRESHOLDS_KEYS)),
@@ -461,6 +475,7 @@ print.tima_weight_params <- function(x, ...) {
       remove_ties = NULL,
       summarize = NULL,
       force = NULL,
+      cluster_consensus = TRUE,
       spectral_fusion = "mean",
       use_zodiac = FALSE,
       sop_coverage_pseudocount = 0,
@@ -572,7 +587,8 @@ print.tima_weight_params <- function(x, ...) {
       best_percentile = .pluck_path(
         yaml_params,
         c("annotations", "candidates", "best_percentile")
-      )
+      ),
+      per_score = .DEFAULT_CANDIDATES_PER_SCORE
     ),
     thresholds = list(
       minimal_consistency = .pluck_path(
@@ -606,6 +622,7 @@ print.tima_weight_params <- function(x, ...) {
       remove_ties = .pluck_path(yaml_params, c("options", "remove_ties")),
       summarize = .pluck_path(yaml_params, c("options", "summarize")),
       force = .pluck_path(yaml_params, c("options", "force")),
+      cluster_consensus = TRUE,
       spectral_fusion = .pluck_path(
         yaml_params,
         c("options", "spectral_fusion")
@@ -897,6 +914,12 @@ print.tima_weight_params <- function(x, ...) {
     "best_percentile",
     min = 0,
     max = 1
+  )
+
+  assert_positive_integer(params$candidates$per_score, "per_score")
+  validate_logical(
+    params$options$cluster_consensus,
+    param_name = "cluster_consensus"
   )
 
   assert_choice(

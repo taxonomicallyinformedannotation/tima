@@ -578,3 +578,14 @@ test_that("filter_ms1_annotations drops MS1-only rows when feature has quality M
     c("IK_MS2", "IK_LOW", "IK_MS1_KEEP", "IK_MS1_ONLY")
   )
 })
+
+test_that("rank_initial counts all better candidates, as rank_final does", {
+  ranked <- rank_and_deduplicate(tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = c("A", "B", "C"),
+    score_weighted_chemo = c(0.9, 0.9, 0.8),
+    candidate_score_pseudo_initial = c(0.9, 0.9, 0.8)
+  ))
+  expect_identical(ranked$rank_initial, c(1L, 1L, 3L))
+  expect_identical(ranked$rank_initial, ranked$rank_final)
+})

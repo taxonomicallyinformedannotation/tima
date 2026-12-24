@@ -48,7 +48,9 @@ taxonomy match scores in \verb{[0, 1]}. Allowed keys: \code{cla_kingdom},
 
 \item{candidates}{Optional named list of candidate retention limits. Allowed
 keys: \code{neighbors} (integer >= 1), \code{final} (integer >= 1),
-\code{best_percentile} (numeric in \verb{[0, 1]}).}
+\code{best_percentile} (numeric in \verb{[0, 1]}), \code{per_score} (integer >= 1, number
+of candidates kept among those tied at one score of a feature, default
+\code{7}).}
 
 \item{thresholds}{Optional named list of filtering thresholds. Allowed keys:
 \code{minimal_consistency}, \code{minimal_ms1_bio}, \code{minimal_ms1_chemo} (numeric in
@@ -58,7 +60,9 @@ thresholds, or \code{NULL}).}
 
 \item{options}{Optional named list of behavior flags and fusion settings.
 Allowed keys: \code{ms1_only}, \code{compounds_names}, \code{high_evidence},
-\code{remove_ties}, \code{summarize}, \code{force}, \code{use_zodiac} (logical flags),
+\code{remove_ties}, \code{summarize}, \code{force}, \code{use_zodiac}, \code{cluster_consensus}
+(logical flags; \code{cluster_consensus = FALSE} ranks every feature on its own,
+for spectra that do not come from one chromatographic run),
 \code{spectral_fusion} (\code{"mean"}, \code{"corroborated"}, or \code{"noisy_or"}),
 \code{sop_coverage_pseudocount} (numeric \verb{>= 0}; \code{0} disables Empirical-Bayes
 SOP-coverage taxonomic backoff; YAML templates default to \code{1000}),
