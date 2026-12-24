@@ -31,6 +31,45 @@
   )
 }
 
+.ADDUCT_CHOICES_POS <- c(
+  "[M+H3]3+",
+  "[M+Fe]3+",
+  "[M+H2]2+",
+  "[M+H8N2]2+",
+  "[M+Na2]2+",
+  "[M+K2]2+",
+  "[M+Cu2]2+",
+  "[M+Mg]2+",
+  "[M+Ca]2+",
+  "[M+Fe]2+",
+  "[M]+",
+  "[M+H]+",
+  "[M+H4N]+",
+  "[M+Na]+",
+  "[M+K]+",
+  "[M+Cu]+",
+  "[2M+Mg]2+",
+  "[2M+Ca]2+",
+  "[2M+Fe]2+",
+  "[2M+H]+",
+  "[2M+H4N]+",
+  "[2M+Na]+",
+  "[2M+K]+",
+  "[2M+Cu]+"
+)
+
+.ADDUCT_CHOICES_NEG <- c(
+  "[M-H3]3-",
+  "[M-H2]2-",
+  "[M]-",
+  "[M-H]-",
+  "[M+F]-",
+  "[M+Cl]-",
+  "[M+Br]-",
+  "[2M-H]-",
+  "[3M-H]-"
+)
+
 .CLUSTER_CHOICES <- c(
   "H4ClN",
   "NaCl",
@@ -167,47 +206,24 @@
 
 .UNSELECTED_NEUTRAL_LOSSES <- c(
   "H2 (dihydrogen)",
-  "H3N (ammonia)",
-  "CH3N (methanimine)",
-  "H2S (dihydrosulphur)",
-  "H2O2",
-  "C3H6 (propene)",
-  "CHON",
-  "CHN",
-  "HN",
-  "C3H6O2 (propionic)",
-  "C2H2O3 (CH2O-CO2)",
-  "H2O3S (sulfate)",
-  "C3O3 (3xCO)",
-  "C4H9NO",
-  "C2O4 (2xCO2)",
-  "C3H4O3 (pyruvic)",
-  "C4H8O2 (butyric)",
-  "C3H7NO2 (alanine)",
-  "C5H10O2 (valeric)",
-  "C3H4O4 (malonic)",
-  "C2H2O5 (CO2-CO2-H2O)",
-  "C3H8O4 (combination)",
-  "C5H9NO2 (proline)",
-  "C4O4H6 (CO2-CO2-CH3-CH3)",
-  "C2H4O6 (CO2-CO2-H2O-H2O)"
+  "H3N (ammonia)"
 )
 
 .mgf_name_inputs <- function() {
   specs <- list(
     list("names_mgf_ad", "adduct", NULL),
     list("names_mgf_ce", "collision energy", NULL),
-    list("names_mgf_ci", "compound id", "SPECTRUMID"),
+    list("names_mgf_ci", "compound id", "FILENAME"),
     list("names_mgf_in", "InChI", "INCHI"),
     list("names_mgf_io", "InChI no stereo", NULL),
     list("names_mgf_ik", "InChIKey", NULL),
     list("names_mgf_il", "InChIKey connectivity layer", NULL),
-    list("names_mgf_na", "name", NULL),
+    list("names_mgf_na", "name", "NAME"),
     list("names_mgf_po", "polarity", "IONMODE"),
     list("names_mgf_rt", "retention time", "RTINSECONDS"),
     list("names_mgf_sm", "SMILES", "SMILES"),
     list("names_mgf_sn", "SMILES no stereo", NULL),
-    list("names_mgf_si", "spectrum ID", NULL),
+    list("names_mgf_si", "spectrum ID", "SPECTRUMID"),
     list("names_mgf_sp", "SPLASH", NULL),
     list("names_mgf_sy", "synonyms", NULL)
   )

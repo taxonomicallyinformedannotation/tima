@@ -278,3 +278,71 @@ test_that("the app stages the last upload and tells result tables apart", {
     files[1:3]
   )
 })
+
+test_that("the app starts from the parameters shipped with the package", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("shinyjs")
+  skip_if_not_installed("shinyhelper")
+  input <- new.env()
+  record <- function(argument) {
+    function(inputId, ...) {
+      assign(inputId, list(...)[[argument]], envir = input)
+      NULL
+    }
+  }
+  local_mocked_bindings(
+    sliderInput = record("value"),
+    numericInput = record("value"),
+    textInput = record("value"),
+    checkboxInput = record("value"),
+    selectInput = record("selected"),
+    checkboxGroupInput = record("selected"),
+    .package = "shiny"
+  )
+  local_mocked_bindings(
+    helper = function(shiny_tag, ...) shiny_tag,
+    .package = "shinyhelper"
+  )
+  app <- new.env(parent = globalenv())
+  sys.source(system.file("app_ui.R", package = "tima"), envir = app)
+  sys.source(
+    system.file("app_modules", "server_save.R", package = "tima"),
+    envir = app
+  )
+  app$.log_trace <- function(...) NULL
+  app$.get_params <- function(...) list(files = list(pattern = "example"))
+  app$.replace_id <- function(x, ...) x
+  app$.stage_multi_upload <- function(..., default) default
+
+  shipped <- yaml::read_yaml(
+    system.file("params", "prepare_params_advanced.yaml", package = "tima")
+  )
+  saved <- withr::local_tempfile(fileext = ".yaml")
+  input <- as.list(input)
+  app$.save_write_advanced_yaml(
+    input = input,
+    yamls_params = list(prepare_params_advanced = shipped),
+    default_paths = list(params = list(prepare_params_advanced = saved)),
+    staged = list(
+      ms_pol = input$ms_pol,
+      hig_evi = input$high_evidence,
+      summarize = input$summarize
+    )
+  )
+  sections <- c(
+    "annotations",
+    "ms",
+    "names",
+    "options",
+    "organisms",
+    "similarities",
+    "tools",
+    "units",
+    "weights"
+  )
+  flat <- function(x) {
+    x <- unlist(x[sections])
+    x[order(names(x))]
+  }
+  expect_equal(flat(yaml::read_yaml(saved)), flat(shipped))
+})
