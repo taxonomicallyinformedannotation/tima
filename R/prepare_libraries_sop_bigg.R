@@ -171,13 +171,18 @@ prepare_libraries_sop_bigg <- function(
     )
     resp <- httr2::request(url) |>
       httr2::req_timeout(60) |>
+      httr2::req_retry(max_tries = 5L) |>
       httr2::req_error(is_error = function(x) FALSE) |>
       httr2::req_perform()
     txt <- httr2::resp_body_string(resp)
     if (grepl("NotFound", txt)) {
       return(data.frame(InChIKey = batch, SMILES = NA_character_))
     }
-    jsonlite::fromJSON(txt)$PropertyTable$Properties
+    properties <- jsonlite::fromJSON(txt)$PropertyTable$Properties
+    if (is.null(properties)) {
+      stop("PubChem did not answer a batch of BiGG metabolites: ", txt)
+    }
+    properties
   }) |>
     tidytable::bind_rows()
 }

@@ -80,7 +80,9 @@
   - `read_mztab()` takes the m/z of an annotated feature from its measured
     feature row, or from the annotated ion, never from the neutral mass, and
     InChIKeys written with the `IK:` prefix are read back
-  - `[M+FA-H]-` and `[M-H+FA]-` add formic acid (`CH2O2`), not `CHO2`
+  - `FA` is formic acid (`CH2O2`) next to any charge carrier (`[M+FA-H]-`,
+    `[M+FA+H]+`, `[M+FA-2H]2-`) and formate (`CHO2`) only when it carries the
+    charge itself (`[M+FA]-`)
   - A feature pair that fits the 13C spacing is no longer read as an
     `[M]+`/`[M+H]+` pair (above m/z 447 with the 10 ppm default)
   - Network edges are listed from both their features when loaded, so the
@@ -124,6 +126,34 @@
   - Imports: GNPS m/z error from `MZErrorPPM`, mzTab exact mass only from
     `theoretical_neutral_mass`, hybrid organism names and `.mzXML` samples
     receive taxonomy, taxonomic filters match whole names
+  - Permanently charged structures (choline) match as `[M]+`, now tested on
+    every feature when listed in `adducts`, and no longer as `[M+H]+` or
+    `[M+Na]+`; neutral structures are not proposed as `[M]+` from mass alone.
+    The exact mass of a charged structure counts all its electrons
+  - MS1 hypotheses keep intensity covariance as evidence after a cluster or
+    loss was found, and modifier support uses the tolerances of the run instead
+    of 5 ppm / 0.0025 Da
+  - A spectral library is matched to a polarity by its file name, not by its
+    directory (`repository/a_neg.rds` counted as positive)
+  - `filter_high_evidence_only()`: a feature that follows its cluster anchor
+    into the table reports the scores of its own spectrum, not the anchor's
+  - Structure-organism pairs are no longer lost when sources draw tautomers of
+    one InChIKey differently or repeat a pair without reference
+  - Isotope-labelled structures keep their own formula and mass instead of
+    sharing those of the natural compound, whichever came first
+  - Structure classes are borrowed from a stereoisomer that has some, not from
+    the first one listed
+  - A `#N/A` SMILES no longer shifts the results of all following structures by
+    one row
+  - A predicted retention time no longer hides the deviation from a measured
+    one of the same structure
+  - Genus names shared between kingdoms (`Aotus`) no longer place an organism,
+    and ambiguous species names are reported; `taxon` values unknown to OTT are
+    kept without ranks instead of being dropped
+  - Prepared libraries are rebuilt when an input file is newer, or when they
+    are the empty template of a run without input; a BiGG preparation in which
+    PubChem refused a batch is discarded, not saved incomplete; the closed
+    library keeps its references; HMDB-like imports ignore average masses
   - Constants: 13C shift from AME2020, electron mass from CODATA 2022
 - **Adduct harmonization and MS1 attribution**:
   - Folded neutral ammonia + proton notations (`[M+NH3+H]+`, `[M+H3N+H]+`,

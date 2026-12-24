@@ -572,3 +572,14 @@ test_that("prepare_libraries_sop_bigg writes a placeholder if a model fails", {
   )
   expect_true(file.exists(out_unk))
 })
+
+test_that(".query_bigg_pubchem_batches does not skip a batch PubChem refuses", {
+  httr2::local_mocked_responses(list(httr2::response(
+    503L,
+    body = charToRaw('{"Fault":{"Code":"PUGREST.ServerBusy"}}')
+  )))
+  expect_error(
+    .query_bigg_pubchem_batches("A", batch_size = 1L),
+    "PubChem did not answer"
+  )
+})

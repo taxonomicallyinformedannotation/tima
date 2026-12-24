@@ -43,7 +43,7 @@ prepare_libraries_sop_pubchemlite <- function(
 
   ctx <- log_operation("prepare_libraries_sop_pubchemlite", input = input)
 
-  if (!file.exists(output) || file.size(output) < 100000) {
+  if (!.is_up_to_date(output, input) || file.size(output) < 100000) {
     if (!file.exists(input)) {
       log_warn("PubChem Lite file not found: %s", input)
       pubchemlite_prepared <- fake_sop_columns()

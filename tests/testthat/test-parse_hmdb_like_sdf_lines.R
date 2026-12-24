@@ -303,3 +303,12 @@ test_that("parse_hmdb_like_sdf_lines always returns expected column names", {
   out_single <- parse_hmdb_like_sdf_lines(single_block())
   expect_named(out_single, expected_cols)
 })
+
+test_that("parse_hmdb_like_sdf_lines does not take the average mass for the exact one", {
+  out <- parse_hmdb_like_sdf_lines(make_sdf_block(
+    SMILES = "CC(=O)O",
+    EXACT_MASS = "60.02113",
+    MOLECULAR_WEIGHT = "60.0520"
+  ))
+  expect_equal(as.numeric(out$mass), 60.02113)
+})
