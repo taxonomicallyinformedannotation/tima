@@ -238,3 +238,44 @@ test_that("enforce_loss_formula_compatibility large-table path (>10k rows) colla
   expect_true(is.na(f_loss_rows$candidate_structure_error_mz))
   expect_true(is.na(f_loss_rows$candidate_structure_molecular_formula))
 })
+
+test_that("permanent cations match as their own ion and neutral structures do not", {
+  formulas <- c(
+    "C5H14NO+",
+    "C5H14NO+",
+    "C5H14NO+",
+    "Ca+2",
+    "C6H12O6",
+    "C6H12O6"
+  )
+  annotations <- tidytable::tidytable(
+    feature_id = paste0("F", seq_along(formulas)),
+    adduct = c("[M]+", "[M+H]+", "[M-H2O]+", "[M]+", "[M]+", "[M+H]+"),
+    source = c("baseline", "baseline", "loss", "baseline", "baseline", "pair"),
+    candidate_structure_molecular_formula = formulas,
+    candidate_structure_error_mz = 0.001,
+    candidate_library = "lib"
+  )
+  out <- enforce_structure_charge_compatibility(annotations)
+  expect_identical(
+    is.na(out$candidate_library),
+    c(FALSE, TRUE, FALSE, TRUE, TRUE, FALSE)
+  )
+  expect_identical(
+    vapply(
+      c(
+        "[M]2+",
+        "[M+Na]+",
+        "[M+NH4]+",
+        "[M+H2O]+",
+        "[2M]+",
+        "[M]-",
+        "[M+2H]2+"
+      ),
+      adduct_charge_from_structure,
+      integer(1L),
+      USE.NAMES = FALSE
+    ),
+    c(2L, 0L, 0L, 1L, 0L, -1L, 0L)
+  )
+})

@@ -437,23 +437,7 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  struct_cols <- unique(c(
-    grep("^candidate_structure_", colnames(annotations), value = TRUE),
-    intersect(
-      colnames(annotations),
-      c("candidate_library", "structure_exact_mass", "error_mz")
-    )
-  ))
-
-  out_list <- as.list(annotations)
-  out_list[struct_cols] <- lapply(
-    out_list[struct_cols],
-    function(v) {
-      v[idx_drop] <- NA
-      v
-    }
-  )
-  out <- tidytable::distinct(tidytable::as_tidytable(out_list))
+  out <- .demote_structural_matches(annotations, idx_drop)
 
   log_info(
     paste0(
@@ -463,6 +447,105 @@ enforce_loss_formula_compatibility <- function(annotations) {
     length(idx_drop)
   )
   out
+}
+
+#' Turn annotation rows into unmatched adduct hypotheses
+#' @keywords internal
+.demote_structural_matches <- function(annotations, idx_drop) {
+  struct_cols <- unique(c(
+    grep("^candidate_structure_", colnames(annotations), value = TRUE),
+    intersect(
+      colnames(annotations),
+      c("candidate_library", "structure_exact_mass", "error_mz")
+    )
+  ))
+  out_list <- as.list(annotations)
+  out_list[struct_cols] <- lapply(
+    out_list[struct_cols],
+    function(v) {
+      v[idx_drop] <- NA
+      v
+    }
+  )
+  tidytable::distinct(tidytable::as_tidytable(out_list))
+}
+
+#' Demote structural matches whose adduct contradicts the structure's charge
+#'
+#' A permanently charged structure (choline) is its own ion: it is observed as
+#' `[M]+`, with or without neutral clusters and losses, while `[M+H]+` would
+#' carry two charges. Conversely, a neutral structure is not proposed as `[M]+`
+#' from its mass alone.
+#' @keywords internal
+enforce_structure_charge_compatibility <- function(annotations) {
+  required_cols <- c(
+    "adduct",
+    "source",
+    "candidate_structure_molecular_formula",
+    "candidate_structure_error_mz"
+  )
+  if (
+    nrow(annotations) == 0L || !all(required_cols %in% colnames(annotations))
+  ) {
+    return(annotations)
+  }
+  structure_charge <- formula_charge(
+    annotations$candidate_structure_molecular_formula
+  )
+  u_add <- unique(annotations$adduct)
+  carried <- vapply(u_add, adduct_charge_from_structure, integer(1L))
+  carried <- carried[match(annotations$adduct, u_add)]
+  contradicts <- ifelse(
+    structure_charge == 0L,
+    carried != 0L & annotations$source %in% "baseline",
+    carried != structure_charge
+  )
+  idx_drop <- which(
+    !is.na(annotations$candidate_structure_error_mz) & contradicts
+  )
+  if (length(idx_drop) == 0L) {
+    return(annotations)
+  }
+  log_info(
+    "Charge filter demoted %d structural match row(s)",
+    length(idx_drop)
+  )
+  .demote_structural_matches(annotations, idx_drop)
+}
+
+#' Charge an ion takes from M itself rather than from a charge carrier
+#'
+#' 1 for `[M]+` and `[M-H2O]+`, 0 for `[M+H]+` and `[M+Na]+`. A charge carrier
+#' changes the number of odd-valence atoms of an even-electron ion by an odd
+#' number, a neutral molecule by an even one.
+#' @keywords internal
+adduct_charge_from_structure <- function(adduct) {
+  parsed <- parse_adduct(adduct)
+  if (parsed[["n_mer"]] != 1L || parsed[["n_charges"]] == 0L) {
+    return(0L)
+  }
+  terms <- regmatches(
+    adduct,
+    gregexpr("(?<=[+-])[0-9]*[A-Z][A-Za-z0-9]*", adduct, perl = TRUE)
+  )[[1L]]
+  if (length(terms) > 0L && parsed[["n_charges"]] > 1L) {
+    return(0L)
+  }
+  n_odd <- vapply(
+    terms,
+    function(term) {
+      atoms <- parse_atomic_formula(sub("^[0-9]+", "", term))
+      count <- suppressWarnings(as.integer(sub("[A-Z].*$", "", term)))
+      odd <- names(atoms) %in%
+        c("H", "D", "N", "P", "F", "Cl", "Br", "I", "Li", "Na", "K", "Cu")
+      sum(atoms[odd]) * (if (is.na(count)) 1L else count)
+    },
+    numeric(1L)
+  )
+  if (sum(n_odd) %% 2 != 0) {
+    return(0L)
+  }
+  as.integer(parsed[["n_charges"]] * parsed[["charge"]])
 }
 
 #' Keep only annotation adducts that agree with edge evidence

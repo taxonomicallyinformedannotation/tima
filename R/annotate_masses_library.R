@@ -113,7 +113,9 @@ filter_modifier_evidence_by_pairwise_support <- function(
   cluster_edges,
   loss_edges,
   baseline_adduct,
-  features_table
+  features_table,
+  tolerance_ppm = 5,
+  tolerance_dalton = 0.0025
 ) {
   if (
     is.null(evidence_signal) ||
@@ -163,7 +165,9 @@ filter_modifier_evidence_by_pairwise_support <- function(
       adduct = character()
     ),
     baseline_adducts = baseline_adduct,
-    features_table = features_table
+    features_table = features_table,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
   ) |>
     tidytable::filter(source %in% c("pair", "cluster", "loss")) |>
     tidytable::distinct(feature_id, adduct)

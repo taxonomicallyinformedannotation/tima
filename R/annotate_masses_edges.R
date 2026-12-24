@@ -728,7 +728,9 @@ discover_annotate_masses_edge_sets <- function(
       cluster_edges = cluster_edges,
       loss_edges = loss_edges,
       baseline_adduct = switch(ms_mode, "pos" = "[M+H]+", "neg" = "[M-H]-"),
-      features_table = features_table
+      features_table = features_table,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton
     )
 
   adduct_edges_combined <- tidytable::bind_rows(

@@ -766,7 +766,8 @@ annotate_masses <- function(
       multi_adducts = multi_adducts,
       adduct_lookup = adduct_lookup,
       tolerance_ppm = tolerance_ppm,
-      tolerance_dalton = tolerance_dalton
+      tolerance_dalton = tolerance_dalton,
+      covariance_edges = covariance_edges
     )
     node_hypotheses <- append_component_weak_hypotheses(
       node_hypotheses = node_hypotheses,
@@ -1220,7 +1221,8 @@ build_annotate_masses_annotations <- function(
   # Structural matches are kept only when atoms removed in the adduct (e.g.
   # -H2O, -C6H10O5) are actually available in candidate molecular formula.
   # Incompatible rows are demoted to unmatched adduct hypotheses.
-  annotations <- enforce_loss_formula_compatibility(annotations)
+  annotations <- enforce_loss_formula_compatibility(annotations) |>
+    enforce_structure_charge_compatibility()
 
   annotations <- enforce_annotation_edge_adduct_agreement(
     annotations = annotations,

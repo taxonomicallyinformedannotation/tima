@@ -284,18 +284,54 @@ process_smiles <- function(
 #' Add InChIKey connectivity layer and no-stereo columns
 #' @description Adds `structure_inchikey_connectivity_layer` (first 14
 #'     characters) and `structure_inchikey_no_stereo` (connectivity layer,
-#'     dash, protonation character; NA when the InChIKey is NA).
+#'     dash, protonation character; NA when the InChIKey is NA), and refers
+#'     `structure_exact_mass` to the uncharged composition.
 #' @noRd
 .process_smiles_add_inchikey_layers <- function(tbl) {
   ik <- tbl$structure_inchikey
   cl <- stri_sub(str = ik, from = 1L, to = 14L)
   tbl$structure_inchikey_connectivity_layer <- cl
-  tbl$structure_inchikey_no_stereo <- ifelse(
-    is.na(ik),
-    NA_character_,
-    paste0(cl, "-", stri_sub(str = ik, from = -1L, to = -1L))
+  tbl$structure_inchikey_no_stereo <- .inchikey_no_stereo(
+    ik,
+    tbl$structure_smiles
   )
+  # RDKit gives the mass of the charged species, while adduct masses are
+  # relative to M with all its electrons ("[M]+" removes one)
+  tbl$structure_exact_mass <- tbl$structure_exact_mass +
+    formula_charge(tbl$structure_molecular_formula) * ELECTRON_MASS_DALTONS
   tbl
+}
+
+#' InChIKey without its stereochemistry
+#'
+#' The second InChIKey block holds stereochemistry and isotopes together: a
+#' labelled structure keeps it, as its formula and mass are its own.
+#' @noRd
+.inchikey_no_stereo <- function(inchikey, smiles) {
+  labelled <- !is.na(smiles) & grepl("\\[[0-9]+[A-Za-z]", smiles)
+  out <- paste0(
+    stri_sub(str = inchikey, from = 1L, to = 14L),
+    "-",
+    stri_sub(str = inchikey, from = -1L, to = -1L)
+  )
+  out[labelled] <- inchikey[labelled]
+  out[is.na(inchikey)] <- NA_character_
+  out
+}
+
+#' Net charge written at the end of a molecular formula
+#'
+#' `"C5H14NO+"` gives 1, `"Ca+2"` 2, `"C2H3O2-"` -1 and `"C6H12O6"` 0.
+#' @keywords internal
+formula_charge <- function(formula) {
+  formula <- as.character(formula)
+  charge <- integer(length(formula))
+  hit <- which(grepl("[+-][0-9]*$", formula))
+  count <- sub("^.*[+-]", "", formula[hit])
+  count[!nzchar(count)] <- "1"
+  negative <- grepl("-[0-9]*$", formula[hit])
+  charge[hit] <- ifelse(negative, -1L, 1L) * as.integer(count)
+  charge
 }
 
 #' Assemble the result when every SMILES was found in the cache
