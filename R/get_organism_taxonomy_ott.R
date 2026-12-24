@@ -272,6 +272,18 @@ get_organism_taxonomy_ott <- function(
       .fns = as.character
     ))
 
+  homonyms <- which(new_matched_otl_exact$number_matches > 1L)
+  if (length(homonyms) > 0L) {
+    log_warn(
+      "Names with several OTT matches, first one used: %s",
+      paste0(
+        new_matched_otl_exact$search_string[homonyms],
+        " -> ",
+        new_matched_otl_exact$unique_name[homonyms],
+        collapse = "; "
+      )
+    )
+  }
   new_ott_id <- new_matched_otl_exact |>
     tidytable::filter(!is.na(ott_id)) |>
     tidytable::distinct(ott_id)
@@ -406,6 +418,16 @@ get_organism_taxonomy_ott <- function(
       .cols = tidyselect::where(fn = is.logical),
       .fns = as.character
     ))
+
+  # A genus name shared by two kingdoms does not place the organism
+  ambiguous <- retry_matches$number_matches > 1L
+  if (any(ambiguous)) {
+    log_warn(
+      "Genus names with several OTT matches, left without taxonomy: %s",
+      paste(retry_matches$search_string[ambiguous], collapse = ", ")
+    )
+    retry_matches <- retry_matches[!ambiguous, ]
+  }
 
   retry_ott_ids <- retry_matches |>
     tidytable::distinct(ott_id)

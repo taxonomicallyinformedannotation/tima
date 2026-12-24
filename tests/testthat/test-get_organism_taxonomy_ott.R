@@ -690,3 +690,22 @@ test_that("get_organism_taxonomy_ott extracts all 5 biological sub-ranks and emp
     "Homo sapiens neanderthalensis"
   )
 })
+
+test_that("a genus name shared between kingdoms does not place an organism", {
+  local_fake_ott_api()
+  local_mocked_bindings(
+    tnrs_match_names = function(names, ...) {
+      res <- .fake_tnrs_match_names(names)
+      res$number_matches[res$search_string == "gentiana"] <- 2L
+      res
+    },
+    .package = "rotl"
+  )
+  res <- get_organism_taxonomy_ott(
+    data.frame(organism = c("Gentiana unknownii", "Homo sapiens"))
+  )
+  expect_identical(
+    res$organism_name[!is.na(res$organism_taxonomy_ottid)],
+    "Homo sapiens"
+  )
+})

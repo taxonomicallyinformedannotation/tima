@@ -165,6 +165,14 @@ prepare_taxa <- function(
     rm(ott_res)
   }
 
+  # Requested organisms unknown to OTT are kept, without ranks
+  if (!is.null(taxon)) {
+    biological_metadata <- tidytable::tidytable(
+      organism_name = unique(trimws(strsplit(taxon, "|", fixed = TRUE)[[1L]]))
+    ) |>
+      tidytable::left_join(biological_metadata, by = "organism_name")
+  }
+
   if (
     is.null(taxon) &&
       !extension &&
