@@ -999,11 +999,12 @@ test_that("filter_modifier_evidence_by_pairwise_support uses the given tolerance
 })
 
 test_that("the hypothesis refinement keeps intensity covariance as evidence", {
-  passed <- list()
+  passed <- new.env()
   build <- build_annotate_masses_candidate_hypotheses
   local_mocked_bindings(
     build_annotate_masses_candidate_hypotheses = function(...) {
-      passed[[length(passed) + 1L]] <<- list(...)$covariance_edges
+      key <- paste0("call_", length(passed) + 1L)
+      passed[[key]] <- list(...)$covariance_edges
       build(...)
     }
   )
@@ -1056,5 +1057,8 @@ test_that("the hypothesis refinement keeps intensity covariance as evidence", {
     tolerance_dalton = 0.0025,
     covariance_edges = covariance
   )
-  expect_identical(passed, list(covariance, covariance))
+  expect_identical(
+    unname(mget(ls(passed), passed)),
+    list(covariance, covariance)
+  )
 })

@@ -326,7 +326,7 @@ process_smiles <- function(
 formula_charge <- function(formula) {
   formula <- as.character(formula)
   charge <- integer(length(formula))
-  hit <- which(grepl("[+-][0-9]*$", formula))
+  hit <- grep("[+-][0-9]*$", formula)
   count <- sub("^.*[+-]", "", formula[hit])
   count[!nzchar(count)] <- "1"
   negative <- grepl("-[0-9]*$", formula[hit])
