@@ -268,3 +268,16 @@ test_that("prepare_annotations_mzmine handles NA, empty string, and list(NA_char
     expect_true(all(is.na(tbl$feature_id)))
   }
 })
+
+test_that("the ppm error serves the mzmine rows without absolute error", {
+  out <- .prepare_mzmine_raw_table(tidytable::tidytable(
+    id = c("1", "2"),
+    smiles = "C",
+    adduct = "[M+H]+",
+    score = "0.9",
+    mz_diff = c(NA, "0.002"),
+    mz_diff_ppm = "5",
+    precursor_mz = "200"
+  ))
+  expect_equal(out$candidate_structure_error_mz, c(0.001, 0.002))
+})
