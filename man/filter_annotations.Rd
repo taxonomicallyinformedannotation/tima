@@ -25,9 +25,11 @@ if absent, RT filtering is skipped even when an RT library is provided.}
 
 \item{output}{Character string path for filtered annotations output}
 
-\item{tolerance_rt}{Numeric RT tolerance in minutes. It does not change the
-output: every deviation is reported in \code{candidate_structure_error_rt}
-and judged by the high-evidence filter of \code{\link[=weight_annotations]{weight_annotations()}}}
+\item{tolerance_rt}{Numeric RT tolerance in minutes. Candidates deviating
+more from the RT library are removed; those absent from it are kept.
+\code{Inf} (default of the parameters) removes none: every deviation is
+reported in \code{candidate_structure_error_rt} and judged by the
+high-evidence filter of \code{\link[=weight_annotations]{weight_annotations()}}}
 }
 \value{
 Character string path to the filtered annotations file

@@ -40,4 +40,6 @@ ms:
     #' For retention time.
     rt:
       #' Retention time tolerance for library in minutes. FLOAT
+      #' Candidates deviating more are removed. The default removes none and
+      #' leaves the deviation to the high-evidence filter.
       library: .inf

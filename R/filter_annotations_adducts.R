@@ -271,7 +271,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
   ) {
     features_annotated_table$candidate_structure_error_rt <- NA_real_
     log_info(
-      "RT deltas computed for 0 annotations (no hard cutoff applied; evaluated downstream)"
+      "RT deltas computed for 0 annotations"
     )
     return(
       features_annotated_table |>
@@ -299,7 +299,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
     }
     features_annotated_table$candidate_structure_error_rt <- err_rt
     log_info(
-      "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
+      "RT deltas computed for %d annotations",
       sum(!is.na(err_rt))
     )
     drop_rt_cols <- intersect(
@@ -357,7 +357,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
     )
   }
   log_info(
-    "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
+    "RT deltas computed for %d annotations",
     sum(!is.na(joined$candidate_structure_error_rt))
   )
   joined |> tidytable::select(-tidyselect::any_of(x = c("rt_target", "type")))
@@ -464,7 +464,7 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
     )
   }
   log_info(
-    "RT deltas computed for %d annotations (no hard cutoff applied; evaluated downstream)",
+    "RT deltas computed for %d annotations",
     sum(!is.na(out$candidate_structure_error_rt))
   )
   drop_rt_cols <- intersect(c("rt_target", "type"), names(out))
