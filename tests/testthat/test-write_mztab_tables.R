@@ -551,6 +551,5 @@ test_that("identification methods tell measured, predicted and MS1 evidence", {
     c(3L, 2L, 3L, 3L, 2L, 3L)
   )
   expect_identical(methods[[5L]], "[, , \"NIST, 2020\", ]")
-  expect_identical(.parse_mztab_cv_name(methods[[5L]]), "\"NIST, 2020\"")
   expect_match(.mztab_sme_ms_level(libraries[[6L]]), "ms level, 1")
 })

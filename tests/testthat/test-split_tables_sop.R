@@ -447,7 +447,9 @@ test_that("split_tables_sop drops NA reference_doi only when non-NA reference ex
 test_that("split_tables_sop keeps pairs whose sources draw different tautomers", {
   drawings <- c("N[C@@H](Cc1cnc[nH]1)C(=O)O", "N[C@@H](Cc1c[nH]cn1)C(=O)O")
   sop <- load_fixture("sop_table_minimal")[c(1L, 1L), ]
-  sop[grep("^structure_|^reference_", names(sop))] <- NA_character_
+  for (col in grep("^structure_|^reference_", names(sop), value = TRUE)) {
+    sop[[col]] <- NA_character_
+  }
   sop$structure_smiles <- drawings
   sop$structure_name <- "histidine"
   sop$structure_tax_npc_03cla <- c(NA_character_, "Aminoacids")
