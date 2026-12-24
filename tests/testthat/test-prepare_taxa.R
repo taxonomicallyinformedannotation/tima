@@ -381,6 +381,34 @@ test_that("prepare_taxa works with multiple taxon assignment", {
   expect_equal(nrow(df), 2) # Both features assigned to same organism
 })
 
+test_that("prepare_taxa labels several taxa in the order OTT returns them", {
+  input <- temp_test_path("features.tsv")
+  ott <- temp_test_path("ott.tsv")
+  writeLines("feature_id\trt\tmz\nFT001\t1.5\t200", input)
+  write_test_ott_tsv(make_test_ott_taxonomy(kingdom = "Animalia"), path = ott)
+  local_mocked_bindings(
+    get_organism_taxonomy_ott = function(df, ...) {
+      make_test_ott_taxonomy(
+        organism_name = c("Arabidopsis thaliana", "Oryza sativa"),
+        ottid = c("309275", "709898"),
+        kingdom = "Plantae"
+      )
+    }
+  )
+  output <- prepare_taxa(
+    input = input,
+    org_tax_ott = ott,
+    taxon = "Oryza sativa|Arabidopsis thaliana",
+    output = temp_test_path("output.tsv"),
+    extension = FALSE,
+    metadata = NULL
+  )
+  expect_identical(
+    tidytable::fread(output)$sample_organism_name,
+    "Arabidopsis thaliana $ Oryza sativa"
+  )
+})
+
 test_that("prepare_taxa works with metadata-based assignment", {
   input <- temp_test_path("features.tsv")
   ott <- temp_test_path("ott.tsv")
