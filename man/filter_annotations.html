@@ -780,7 +780,7 @@ Character string path for filtered annotations output
 <code id="tolerance_rt">tolerance_rt</code>
 </td>
 <td>
-Numeric RT tolerance in minutes (used for deduplication of multiple RT library matches; no hard cutoff is applied)
+Numeric RT tolerance in minutes. Candidates deviating more from the RT library are removed; those absent from it are kept. <code>Inf</code> (default of the parameters) removes none: every deviation is reported in <code>candidate_structure_error_rt</code> and judged by the high-evidence filter of <code>weight_annotations()</code>
 </td>
 </tr>
 </tbody></table>

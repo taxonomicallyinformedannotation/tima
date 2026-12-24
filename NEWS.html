@@ -776,7 +776,7 @@ ul.task-list li input[type="checkbox"] {
 <li>mzTab-M <code>reliability</code> follows the kind of evidence, not the score: 2 for a spectral library match, 3 for exact mass and in-silico candidates, 4 without structure. Level 1 (reference standard) is never assigned</li>
 <li>mzTab-M <code>charge</code> is a positive integer in negative mode, as specified</li>
 <li><code>read_mztab()</code> takes the m/z of an annotated feature from its measured feature row, or from the annotated ion, never from the neutral mass, and InChIKeys written with the <code>IK:</code> prefix are read back</li>
-<li><code>[M+FA-H]-</code> and <code>[M-H+FA]-</code> add formic acid (<code>CH2O2</code>), not <code>CHO2</code></li>
+<li><code>FA</code> is formic acid (<code>CH2O2</code>) next to any charge carrier (<code>[M+FA-H]-</code>, <code>[M+FA+H]+</code>, <code>[M+FA-2H]2-</code>) and formate (<code>CHO2</code>) only when it carries the charge itself (<code>[M+FA]-</code>)</li>
 <li>A feature pair that fits the 13C spacing is no longer read as an <code>[M]+</code>/<code>[M+H]+</code> pair (above m/z 447 with the 10 ppm default)</li>
 <li>Network edges are listed from both their features when loaded, so the <code>neighbors</code> cap and the chemical consistency vote apply to every feature (both only served the feature written as edge source and changed with feature numbering); <code>notClassified</code> no longer votes as a class</li>
 <li>Co-eluting adduct hypotheses count as evidence for each other only when their implied neutral masses agree, not when they match library masses that merely lie close to one another</li>
@@ -794,6 +794,36 @@ ul.task-list li input[type="checkbox"] {
 <li>Networks: entropy edges report matched peaks, Leiden is seeded and honors <code>resolution</code> (default <code>1</code>), edges with similarity <code>&lt;= 0</code> are ignored, and edge score / matched-peak thresholds are configurable</li>
 <li>Cross-RT duplicate resolution uses the documented <code>0.05</code> min co-elution window; ties at <code>candidates_final</code> are broken by InChIKey, not row order</li>
 <li>Imports: GNPS m/z error from <code>MZErrorPPM</code>, mzTab exact mass only from <code>theoretical_neutral_mass</code>, hybrid organism names and <code>.mzXML</code> samples receive taxonomy, taxonomic filters match whole names</li>
+<li>Permanently charged structures (choline) match as <code>[M]+</code>, now tested on every feature when listed in <code>adducts</code>, and no longer as <code>[M+H]+</code> or <code>[M+Na]+</code>; neutral structures are not proposed as <code>[M]+</code> from mass alone. The exact mass of a charged structure counts all its electrons</li>
+<li>MS1 hypotheses keep intensity covariance as evidence after a cluster or loss was found, and modifier support uses the tolerances of the run instead of 5 ppm / 0.0025 Da</li>
+<li>A spectral library is matched to a polarity by its file name, not by its directory (<code>repository/a_neg.rds</code> counted as positive)</li>
+<li><code>filter_high_evidence_only()</code>: a feature that follows its cluster anchor into the table reports the scores of its own spectrum, not the anchor’s</li>
+<li>Structure-organism pairs are no longer lost when sources draw tautomers of one InChIKey differently or repeat a pair without reference</li>
+<li>Isotope-labelled structures keep their own formula and mass instead of sharing those of the natural compound, whichever came first</li>
+<li>Structure classes are borrowed from a stereoisomer that has some, not from the first one listed</li>
+<li>A <code>#N/A</code> SMILES no longer shifts the results of all following structures by one row</li>
+<li>A predicted retention time no longer hides the deviation from a measured one of the same structure</li>
+<li>Genus names shared between kingdoms (<code>Aotus</code>) no longer place an organism, and ambiguous species names are reported; <code>taxon</code> values unknown to OTT are kept without ranks instead of being dropped</li>
+<li>Prepared libraries are rebuilt when an input file is newer, or when they are the empty template of a run without input; a BiGG preparation in which PubChem refused a batch is discarded, not saved incomplete; the closed library keeps its references; HMDB-like imports ignore average masses</li>
+<li>Benchmark: queries no longer take their answer from another query of the same neutral mass, all candidates tied at a score are kept, and the chemical regimes are documented as upper bounds</li>
+<li><code>rank_initial</code> leaves a gap after ties, as <code>rank_final</code> does (1, 1, 3)</li>
+<li>SIRIUS: formulas and CANOPUS classes of features without structure candidate are kept, a candidate no longer takes the m/z error of another formula, results are read from a directory as well as from a zip, and with <code>use_zodiac</code> a formula without ZODIAC score no longer outranks the best one</li>
+<li>GNPS adducts written without brackets (<code>M+H</code>) are read, and candidates whose adduct cannot be read are no longer removed for contradicting MS1</li>
+<li>mzmine m/z errors in ppm are used for each row without an absolute error</li>
+<li>Shiny app: an upload replaces a previous one of the same name, clearing all adducts or neutral losses no longer restores the defaults, and the <code>full</code>, <code>filtered</code> and <code>mini</code> downloads hold the table they name</li>
+<li>Step scripts in <code>inst/scripts</code> stop when given flags, which they ignored</li>
+<li>Shiny app: it starts from the parameters shipped with the package. Its weights, MS1 and retention time tolerances, adducts, neutral losses, MGF names and <code>high_evidence</code> option differed, so runs with untouched settings change</li>
+<li><code>annotate_spectra()</code> stops when the similarity calculation fails or when the query spectra have no feature identifier (<code>FEATURE_ID=</code>). Both gave an empty result, as if nothing had matched</li>
+<li>A finite library retention time tolerance (<code>ms$tolerances$rt$library</code>) now removes the candidates beyond it. It was ignored; the default (<code>.inf</code>) still removes none. Parameters saved by the app held <code>0.1</code>: set <code>.inf</code> to keep all</li>
+<li>Raw library paths set under <code>files$libraries$sop$raw</code> are used by the pipeline, which stops if the file is missing. Only <code>closed</code> was</li>
+<li>mzTab-M export: the database of the identifiers is declared as InChIKey, not as LOTUS, since candidates come from any library</li>
+<li>mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and abundances and is named by <code>SMF_ID</code>, or by the identifier it had before export; it was named by <code>SML_ID</code>, and all features of a summary row but the first were lost. Features files made from external mzTab-M files before should be read again</li>
+<li>mzTab-M import: evidence goes to the features that refer to it, and only a measure declared as a spectral similarity is used as one</li>
+<li>mzTab-M import: assays of one sample keep separate columns</li>
+<li>mzTab-M merge: annotations are attached to the feature they were computed for (same identifier, m/z and retention time); isomers could be swapped</li>
+<li>mzTab-M merge: evidence links, confidence measures and named annotations of the base file are kept, and scores of a previous TIMA run are replaced</li>
+<li>mzTab-M export: <code>spectra_ref</code> is <code>ms_run[1]</code>. It showed the identifier of the library spectrum, now in <code>opt_global_candidate_spectrum_id</code>, as a spectrum of the run</li>
+<li>mzTab-M export: a <code>|</code> in a name no longer makes two candidates, every candidate has its own neutral mass, KNApSAcK has its own prefix (it shared <code>C</code> with KEGG), JSON files keep the feature identifiers, libraries of predicted spectra have reliability 3 and SIRIUS spectral matches 2</li>
 <li>Constants: 13C shift from AME2020, electron mass from CODATA 2022</li>
 </ul></li>
 <li><strong>Adduct harmonization and MS1 attribution</strong>:

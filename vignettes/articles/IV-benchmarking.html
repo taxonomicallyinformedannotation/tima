@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Adriano Rutz">
-<meta name="dcterms.date" content="2026-12-23">
+<meta name="dcterms.date" content="2026-12-24">
 
 <title>4 Benchmarking Performance – tima</title>
 <style>
@@ -129,10 +129,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <meta name="citation_title" content="4 Benchmarking Performance">
 <meta name="citation_author" content="Adriano Rutz">
-<meta name="citation_publication_date" content="2026-12-23">
-<meta name="citation_cover_date" content="2026-12-23">
+<meta name="citation_publication_date" content="2026-12-24">
+<meta name="citation_cover_date" content="2026-12-24">
 <meta name="citation_year" content="2026">
-<meta name="citation_online_date" content="2026-12-23">
+<meta name="citation_online_date" content="2026-12-24">
 <meta name="citation_fulltext_html_url" content="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">
 <meta name="citation_language" content="en">
 </head>
@@ -773,7 +773,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 23, 2026</p>
+      <p class="date">December 24, 2026</p>
     </div>
   </div>
   
@@ -813,11 +813,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="evaluation-summary" class="level2">
 <h2 class="anchored" data-anchor-id="evaluation-summary">Evaluation summary</h2>
-<p><strong>Not regenerated.</strong> The counts above and every table and figure below were produced before three changes to the benchmark and have not been regenerated:</p>
+<p><strong>Not regenerated.</strong> The counts above and every table and figure below were produced before four changes to the benchmark and have not been regenerated:</p>
 <ul>
 <li>structure-organism pairs linking a query’s structure to its sampled species were available to the biological score, so the taxonomically informed regimes are upper bounds;</li>
 <li>queries of the same 2D structure shared a retention time derived from that structure;</li>
-<li>queries duplicated in the experimental reference libraries were kept, candidates tied with the true structure were counted in its favor, and each query was annotated with its recorded adduct given.</li>
+<li>queries duplicated in the experimental reference libraries were kept, candidates tied with the true structure were counted in its favor, and each query was annotated with its recorded adduct given;</li>
+<li>a query could take its answer from another query of the same neutral mass that was already solved, at most 7 of the candidates tied at one score were kept, and the initial rank skipped no position after a tie.</li>
 </ul>
 <p>Rerun the benchmark targets before quoting any number.</p>
 <p>The metrics below measure exact 2D InChIKey connectivity-layer recovery across <code>data/interim/benchmark/benchmark_lotus_*_{pos,neg}.tsv.gz</code>, evaluating both the full open-library query set and the in-library recoverable subset.</p>
@@ -1059,7 +1060,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="evaluation-notes-and-caveats" class="level2">
 <h2 class="anchored" data-anchor-id="evaluation-notes-and-caveats">Evaluation notes and caveats</h2>
 <ul>
-<li><strong>No retention time:</strong> library spectra carry no shared chromatography, so queries have no <code>rt</code>. Each query is annotated on its own: no adduct or neutral-loss relation between queries, no retention time library, and no cross-RT duplicate disambiguation.</li>
+<li><strong>No retention time:</strong> library spectra carry no shared chromatography, so queries have no <code>rt</code>. Each query is ranked on its own: no adduct or neutral-loss relation between queries, no consensus between queries of the same neutral mass, no retention time library, and no cross-RT duplicate disambiguation.</li>
+<li><strong>Neighbors in the <code>chemo</code> regimes:</strong> the chemical score uses the classes of spectrally similar queries. Those include other adducts of the same structure, more often than in a real sample, so these regimes are upper bounds.</li>
 <li><strong>Unknown adduct:</strong> the adduct recorded in GNPS is kept as <code>reference_adduct</code> for the record only. No step receives it: every query is annotated under all configured ion hypotheses, as an unknown feature is.</li>
 <li><strong>Single-taxon SOP sampling (<code>benchmark_taxize_spectra()</code>):</strong> each feature’s biological origin is sampled reproducibly (<code>set.seed(42L)</code>) as one reported organism from the merged SOP keys per <code>inchikey_connectivity_layer</code>.</li>
 <li><strong>Held-out structure-organism pairs (<code>benchmark_hold_out_pairs()</code>):</strong> the pairs used for biological scoring exclude, for every query, those linking its true 2D structure to the species of its sampled organism. The true candidate can only be supported by reports in other taxa, as for a compound not yet reported in the organism under study. Pairs of other structures in that species are kept.</li>
@@ -1068,7 +1070,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="weighting-regimes-reproduction-30_targets_benchmark.r" class="level2">
 <h2 class="anchored" data-anchor-id="weighting-regimes-reproduction-30_targets_benchmark.r">Weighting regimes &amp; reproduction (<code>30_targets_benchmark.R</code>)</h2>
-<p>The pipeline evaluates four weighting combinations per polarity (<code>pos</code>, <code>neg</code>) with <code>candidates_final = 500</code>, <code>high_evidence = FALSE</code>, and current <code>weight_annotations()</code> defaults (<code>best_percentile = 0.0</code>, <code>candidates_neighbors = 16</code>, <code>score_biological_biota = 1.0</code>, <code>spectral_fusion = "mean"</code>, <code>use_zodiac = FALSE</code>):</p>
+<p>The pipeline evaluates four weighting combinations per polarity (<code>pos</code>, <code>neg</code>) with <code>candidates_final = 500</code>, <code>per_score = 500</code> (all ties kept), <code>cluster_consensus = FALSE</code>, <code>high_evidence = FALSE</code>, and current <code>weight_annotations()</code> defaults (<code>best_percentile = 0.0</code>, <code>candidates_neighbors = 16</code>, <code>score_biological_biota = 1.0</code>, <code>spectral_fusion = "mean"</code>, <code>use_zodiac = FALSE</code>):</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -1172,13 +1174,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" id="quarto-reuse"><h2 class="anchored quarto-appendix-heading">Reuse</h2><div class="quarto-appendix-contents"><div><a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></section><section class="quarto-appendix-contents" id="quarto-citation"><h2 class="anchored quarto-appendix-heading">Citation</h2><div><div class="quarto-appendix-secondary-label">BibTeX citation:</div><div class="code-copy-outer-scaffold"><pre class="sourceCode quarto-appendix-bibtex code-with-copy"><code class="sourceCode bibtex">@online{rutz2026,
   author = {Rutz, Adriano},
   title = {4 {Benchmarking} {Performance}},
-  date = {2026-12-23},
+  date = {2026-12-24},
   url = {https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html},
   langid = {en}
 }
 </code></pre><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div><div class="quarto-appendix-secondary-label">For attribution, please cite this work as:</div><div id="ref-rutz2026" class="csl-entry quarto-appendix-citeas" role="listitem">
 Rutz, Adriano. 2026. <span>“4 Benchmarking Performance.”</span> December
-23. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
+24. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
 </div></div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {

@@ -740,7 +740,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><strong>SME</strong> – one row per identification evidence (candidate annotation).</p>
 </li>
 <li>
-<p><strong>SML</strong> – one row per unique compound, linking all associated SMF and SME rows.</p>
+<p><strong>SML</strong> – one row per annotated feature with its candidates, linking the associated SMF and SME rows. Features of the same compound are not merged.</p>
 </li>
 </ul>
 </section>
@@ -945,6 +945,7 @@ id_confidence_measure columns
 <p><code style="white-space: pre;">[4]</code> – <code>candidate_score_similarity</code> (<code style="white-space: pre;">TIMA spectral similarity score</code>; omitted when no spectral evidence is present)</p>
 </li>
 </ul>
+<p>When <code>base_mztab</code> already defines other measures under these numbers, those of TIMA take the next free ones. When it grades reliability on another scale, the reliability of the rows added by TIMA is <code>null</code>.</p>
 <h4 class="anchored">
 Ontology alignment
 </h4>
@@ -962,7 +963,7 @@ Ontology alignment
 <p><code>theoretical_neutral_mass</code> is declared with <code>UO:0000221</code> (dalton).</p>
 </li>
 <li>
-<p><code>spectra_ref</code> is formatted as <code>ms_run[1]:{spectrum_native_id}</code>, prefixing numeric IDs with the key matching <code>ms_run_id_format</code> (defaulting to <code>scan={id}</code>).</p>
+<p><code>spectra_ref</code> gives the run only (<code>ms_run[1]</code>): the results do not say which spectrum of the run was matched. The identifier of the matched library spectrum is in <code>opt_global_candidate_spectrum_id</code>.</p>
 </li>
 <li>
 <p><code>instrument[1]</code> is populated from the <code>instrument</code> parameter using a PSI-MS CV Param when provided.</p>
