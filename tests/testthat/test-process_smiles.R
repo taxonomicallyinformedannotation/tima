@@ -1226,3 +1226,26 @@ test_that("a labelled SMILES does not take the unlabelled key of a cached 2D ent
     "[13CH3]C(N)C(=O)O"
   )
 })
+
+test_that("structure masses count all electrons and isotopologues keep their key", {
+  out <- .process_smiles_add_inchikey_layers(tidytable::tidytable(
+    structure_smiles = c("C[N+](C)(C)CCO", "[Ca+2]", "CC(=O)[O-]", "[13CH4]"),
+    structure_inchikey = c(
+      "OEYIOHPDSNJKLS-UHFFFAOYSA-N",
+      "BHPQYMZQTOCNFJ-UHFFFAOYSA-N",
+      "QTBSBXVTEAMEQO-UHFFFAOYSA-M",
+      "VNWKTOKETHGBQD-OUBTZVSYSA-N"
+    ),
+    structure_molecular_formula = c("C5H14NO+", "Ca+2", "C2H3O2-", "[13C]H4"),
+    structure_exact_mass = c(104.106990, 39.961493, 59.013853, 17.034655)
+  ))
+  expect_equal(
+    out$structure_exact_mass,
+    c(104.107539, 39.962590, 59.013304, 17.034655),
+    tolerance = 1e-8
+  )
+  expect_identical(
+    out$structure_inchikey_no_stereo[3:4],
+    c("QTBSBXVTEAMEQO-M", "VNWKTOKETHGBQD-OUBTZVSYSA-N")
+  )
+})

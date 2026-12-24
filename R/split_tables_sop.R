@@ -141,16 +141,27 @@ split_tables_sop <- function(table, cache) {
   )
 
   if ("structure_inchikey" %in% names(table_structural_standardized)) {
+    # Sources draw tautomers of one InChIKey differently: one drawing per
+    # InChIKey, as SMILES are join keys downstream
+    first_row <- match(
+      table_structural_standardized$structure_inchikey,
+      table_structural_standardized$structure_inchikey
+    )
+    has_ik <- !is.na(table_structural_standardized$structure_inchikey)
+    for (col in intersect(
+      c("structure_smiles", "structure_smiles_no_stereo"),
+      names(table_structural_standardized)
+    )) {
+      table_structural_standardized[[col]][has_ik] <-
+        table_structural_standardized[[col]][first_row[has_ik]]
+    }
     ik_std <- table_structural_standardized$structure_inchikey
     valid_ik_std <- !is.na(ik_std) & nchar(ik_std) >= 27L
-    ik_ns_std <- rep(NA_character_, length(ik_std))
-    if (any(valid_ik_std)) {
-      ik_ns_std[valid_ik_std] <- paste0(
-        stri_sub(str = ik_std[valid_ik_std], from = 1L, to = 14L),
-        "-",
-        stri_sub(str = ik_std[valid_ik_std], from = -1L, to = -1L)
-      )
-    }
+    ik_ns_std <- .inchikey_no_stereo(
+      ik_std,
+      table_structural_standardized$structure_smiles
+    )
+    ik_ns_std[!valid_ik_std] <- NA_character_
     table_structural_standardized$structure_inchikey_no_stereo <- ik_ns_std
   }
 
@@ -216,12 +227,9 @@ split_tables_sop <- function(table, cache) {
     org_id_k <- fastmatch::fmatch(table_keys$organism_name, u_org_k)
     n_org_k <- length(u_org_k)
     io_key <- as.double(ik_id_k - 1L) * n_org_k + org_id_k
-    dup_io <- unique(io_key[duplicated(io_key)])
-    if (length(dup_io) > 0L) {
-      drop_na <- na_doi & !is.na(fastmatch::fmatch(io_key, dup_io))
-      if (any(drop_na)) {
-        table_keys <- table_keys[!drop_na, ]
-      }
+    drop_na <- na_doi & io_key %in% io_key[!na_doi]
+    if (any(drop_na)) {
+      table_keys <- table_keys[!drop_na, ]
     }
   }
   log_with_count("Referenced structure-organism pairs", n = nrow(table_keys))

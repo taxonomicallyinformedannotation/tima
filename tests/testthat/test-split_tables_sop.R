@@ -443,3 +443,39 @@ test_that("split_tables_sop drops NA reference_doi only when non-NA reference ex
     "notClassified" %in% res_il$org_tax_ott$organism_taxonomy_01domain
   )
 })
+
+test_that("split_tables_sop keeps pairs whose sources draw different tautomers", {
+  drawings <- c("N[C@@H](Cc1cnc[nH]1)C(=O)O", "N[C@@H](Cc1c[nH]cn1)C(=O)O")
+  sop <- load_fixture("sop_table_minimal")[c(1L, 1L), ]
+  sop[grep("^structure_|^reference_", names(sop))] <- NA_character_
+  sop$structure_smiles <- drawings
+  sop$structure_name <- "histidine"
+  sop$structure_tax_npc_03cla <- c(NA_character_, "Aminoacids")
+  sop$organism_name <- "Bos taurus"
+  local_mocked_bindings(
+    process_smiles = function(df, ...) {
+      n <- match(df$structure_smiles_initial, drawings)
+      tidytable::tidytable(
+        structure_smiles_initial = df$structure_smiles_initial,
+        structure_smiles = drawings[n],
+        structure_smiles_no_stereo = gsub(
+          "[C@@H]",
+          "C",
+          drawings[n],
+          fixed = TRUE
+        ),
+        structure_inchikey = "HNDVDQJCIGZPNO-YFKPBYRVSA-N",
+        structure_inchikey_connectivity_layer = "HNDVDQJCIGZPNO",
+        structure_molecular_formula = "C6H9N3O2",
+        structure_exact_mass = 155.069477,
+        structure_xlogp = NA_real_
+      )
+    }
+  )
+  res <- split_tables_sop(sop, cache = NULL)
+  expect_identical(nrow(res$key), 1L)
+  expect_identical(res$key$organism_name, "Bos taurus")
+  expect_true(
+    res$str_tax_npc$structure_smiles %in% res$str_stereo$structure_smiles
+  )
+})

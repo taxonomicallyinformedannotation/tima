@@ -942,3 +942,119 @@ test_that("a pair that fits the 13C spacing is not matched to an adduct differen
   matched <- match_pairs_to_adduct_diffs(pairs, adduct_diffs)
   expect_identical(matched$feature_id, "RADICAL")
 })
+
+test_that("filter_modifier_evidence_by_pairwise_support uses the given tolerances", {
+  adducts <- c("[M+H]+", "[M+C2H3N+H]+")
+  features <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    rt = 1,
+    mz = c(
+      calculate_mz_from_mass(300, adducts[[1L]]),
+      calculate_mz_from_mass(300, adducts[[2L]]) + 0.004
+    ),
+    adduct = NA_character_,
+    sample = "s"
+  )
+  edges <- tidytable::tidytable(
+    feature_id = "F1",
+    adduct = adducts[[1L]],
+    feature_id_dest = "F2",
+    adduct_dest = adducts[[2L]]
+  )
+  kept <- function(tolerance_dalton) {
+    out <- filter_modifier_evidence_by_pairwise_support(
+      evidence_signal = list(
+        hypotheses = tidytable::tidytable(
+          feature_id = c("F1", "F2"),
+          adduct = adducts,
+          source = "evidence",
+          is_preassigned = FALSE,
+          adduct_support = 1L
+        ),
+        edges = edges
+      ),
+      universe = NULL,
+      adduct_edges = edges,
+      cluster_edges = tidytable::tidytable(
+        feature_id = character(),
+        cluster = character(),
+        mass = numeric(),
+        feature_id_dest = character()
+      ),
+      loss_edges = tidytable::tidytable(
+        feature_id = character(),
+        loss = character(),
+        mass = numeric(),
+        feature_id_dest = character()
+      ),
+      baseline_adduct = adducts[[1L]],
+      features_table = features,
+      tolerance_ppm = 10,
+      tolerance_dalton = tolerance_dalton
+    )
+    adducts[[2L]] %in% out$hypotheses$adduct
+  }
+  expect_true(kept(0.01))
+  expect_false(kept(0.0025))
+})
+
+test_that("the hypothesis refinement keeps intensity covariance as evidence", {
+  passed <- list()
+  build <- build_annotate_masses_candidate_hypotheses
+  local_mocked_bindings(
+    build_annotate_masses_candidate_hypotheses = function(...) {
+      passed[[length(passed) + 1L]] <<- list(...)$covariance_edges
+      build(...)
+    }
+  )
+  covariance <- tidytable::tidytable(
+    feature_id = "F1",
+    feature_id_dest = "F2"
+  )
+  .refine_annotate_masses_hypotheses(
+    adduct_edges_combined = tidytable::tidytable(
+      feature_id = "F1",
+      adduct = "[M+H]+",
+      feature_id_dest = "F2",
+      adduct_dest = "[M+Na]+"
+    ),
+    cluster_edges = tidytable::tidytable(
+      feature_id = c("F1", "F1"),
+      cluster = "H2O",
+      mass = 18.0105647,
+      feature_id_dest = c("F3", "F9")
+    ),
+    loss_edges = tidytable::tidytable(
+      feature_id = "F1",
+      loss = "H2O",
+      mass = 18.0105647,
+      feature_id_dest = "F3"
+    ),
+    evidence_hypotheses = NULL,
+    already_assigned = tidytable::tidytable(
+      feature_id = character(),
+      adduct = character()
+    ),
+    baseline_adducts = "[M+H]+",
+    features_table = tidytable::tidytable(
+      feature_id = c("F1", "F2", "F3"),
+      rt = 1,
+      mz = c(301.1410, 323.1229, 283.1304),
+      adduct = NA_character_,
+      sample = "s"
+    ),
+    multi_adducts = tidytable::tidytable(
+      adduct = character(),
+      n_mer = integer(),
+      z = integer()
+    ),
+    adduct_lookup = NULL,
+    neutral_losses_list = "H2O",
+    clusters = "H2O",
+    ms_mode = "pos",
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025,
+    covariance_edges = covariance
+  )
+  expect_identical(passed, list(covariance, covariance))
+})

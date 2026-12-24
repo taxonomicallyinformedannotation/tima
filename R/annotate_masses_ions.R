@@ -64,11 +64,13 @@ build_annotate_masses_ion_tables <- function(
     strip_label = TRUE
   )
   # Common ions tested on every feature, as far as they are configured: the
-  # protonation state always, the others when listed as adduct or cluster
+  # protonation state always, the others when listed as adduct or cluster.
+  # `[M]+` serves permanent cations (enforce_structure_charge_compatibility())
   baseline_family <- switch(
     ms_mode,
     "pos" = c(
       "[M+H2]2+",
+      "[M]+",
       "[M+H]+",
       "[M+H4N]+",
       "[M+Na]+",
