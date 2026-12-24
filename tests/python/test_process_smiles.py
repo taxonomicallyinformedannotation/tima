@@ -45,8 +45,10 @@ def process_smiles_mod(monkeypatch: pytest.MonkeyPatch):
         def __init__(self, path: str, nameColumn: int = -1) -> None:
             del nameColumn
             raw = Path(path).read_text(encoding="utf-8").splitlines()
-            # Match RDKit SmilesMolSupplier default titleLine=True
-            self._rows = [line for line in raw[1:] if line.strip()]
+            # Match RDKit SmilesMolSupplier: title line, blank lines, comments
+            self._rows = [
+                line for line in raw[1:] if line.strip() and not line.startswith("#")
+            ]
 
         def __iter__(self):
             for row in self._rows:
@@ -157,6 +159,19 @@ def test_process_smiles_valid_salts_and_malformed(
         assert rows[1]["structure_smiles_no_stereo"] == "CC(O)C(=O)O"
         assert len(rows[2]["structure_inchikey"]) == 27
         assert "[Na+]" in rows[2]["structure_smiles"]
+
+
+def test_process_smiles_missing_value_marker_does_not_shift_rows(
+    process_smiles_mod, tmp_path: Path
+) -> None:
+    smi_file = tmp_path / "inputs.smi"
+    smi_file.write_text("smiles\nCCO\n#N/A\nCCN\nCCC\n", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    process_smiles_mod.process_smiles(str(smi_file), str(out))
+    with out.open("r", encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    assert [r["structure_smiles_initial"] for r in rows] == ["CCO", "CCN", "CCC"]
+    assert [r["structure_smiles"] for r in rows] == ["CCO", "CCN", "CCC"]
 
 
 def test_process_smiles_empty_and_malformed_tsv(
