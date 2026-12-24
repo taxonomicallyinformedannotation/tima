@@ -169,6 +169,20 @@
     adducts or neutral losses no longer restores the defaults, and the `full`,
     `filtered` and `mini` downloads hold the table they name
   - Step scripts in `inst/scripts` stop when given flags, which they ignored
+  - Shiny app: it starts from the parameters shipped with the package. Its
+    weights, MS1 and retention time tolerances, adducts, neutral losses, MGF
+    names and `high_evidence` option differed, so runs with untouched settings
+    change
+  - `annotate_spectra()` stops when the similarity calculation fails or when the
+    query spectra have no feature identifier (`FEATURE_ID=`). Both gave an empty
+    result, as if nothing had matched
+  - A finite library retention time tolerance (`ms$tolerances$rt$library`) now
+    removes the candidates beyond it. It was ignored; the default (`.inf`) still
+    removes none. Parameters saved by the app held `0.1`: set `.inf` to keep all
+  - Raw library paths set under `files$libraries$sop$raw` are used by the
+    pipeline, which stops if the file is missing. Only `closed` was
+  - mzTab-M export: the database of the identifiers is declared as InChIKey, not
+    as LOTUS, since candidates come from any library
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
     abundances and is named by `SMF_ID`, or by the identifier it had before
     export; it was named by `SML_ID`, and all features of a summary row but the
