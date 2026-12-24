@@ -7,8 +7,8 @@
 #'   ms_run, sample, assay, study_variable).
 #' * **SMF** – one row per chromatographic feature (feature_id, m/z, RT).
 #' * **SME** – one row per identification evidence (candidate annotation).
-#' * **SML** – one row per unique compound, linking all associated SMF and SME
-#'   rows.
+#' * **SML** – one row per annotated feature with its candidates, linking the
+#'   associated SMF and SME rows. Features of the same compound are not merged.
 #'
 #' @details
 #' The function intentionally writes in **Summary** mode because TIMA

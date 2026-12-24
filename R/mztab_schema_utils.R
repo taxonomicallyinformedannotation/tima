@@ -87,7 +87,7 @@ MZTAB_TERM_FALLBACKS <- list(
     assay = "Assay_1",
     study_variable_group = "[, , annotation_group, ]",
     study_variable = "TIMA_annotation",
-    default_database = "[, , LOTUS natural-product database, ]"
+    default_database = "[, , InChIKey, ]"
   )
 )
 
