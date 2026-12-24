@@ -161,3 +161,26 @@ test_that("prepare_features_tables --rt-unit round-trips through parse_cli_param
   )
   expect_identical(res_ft$options$rt_unit, "seconds")
 })
+
+test_that("pipeline step scripts refuse flags they would ignore", {
+  expect_null(.refuse_cli_flags(character(0L)))
+  expect_error(
+    .refuse_cli_flags("--wei-glo-bio=0.9"),
+    "not applied",
+    class = "tima_validation_error"
+  )
+  scripts <- system.file("scripts", package = "tima")
+  steps <- sub(
+    "[.]txt$",
+    ".R",
+    list.files(file.path(scripts, "docopt"), pattern = "[.]txt$")
+  )
+  guarded <- vapply(
+    file.path(scripts, steps),
+    function(path) {
+      any(grepl(".refuse_cli_flags", readLines(path), fixed = TRUE))
+    },
+    logical(1L)
+  )
+  expect_true(length(guarded) > 0L && all(guarded))
+})

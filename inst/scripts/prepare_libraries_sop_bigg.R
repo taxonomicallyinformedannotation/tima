@@ -2,6 +2,8 @@ start <- Sys.time()
 
 library(tima)
 
+getFromNamespace(".refuse_cli_flags", "tima")()
+
 .log_trace <- getFromNamespace("log_trace", "tima")
 .log_success <- getFromNamespace("log_success", "tima")
 
