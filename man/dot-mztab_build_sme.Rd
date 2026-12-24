@@ -4,12 +4,7 @@
 \alias{.mztab_build_sme}
 \title{Build SME (Small Molecule Evidence) table – one row per evidence}
 \usage{
-.mztab_build_sme(
-  results,
-  smf_table,
-  xrefs_index = NULL,
-  ms_run_id_format = NULL
-)
+.mztab_build_sme(results, smf_table, xrefs_index = NULL)
 }
 \description{
 Build SME (Small Molecule Evidence) table – one row per evidence

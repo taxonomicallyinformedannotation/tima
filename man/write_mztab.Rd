@@ -149,6 +149,10 @@ composite scores:
 \item \verb{[4]} – \code{candidate_score_similarity} (\verb{TIMA spectral similarity score};
 omitted when no spectral evidence is present)
 }
+
+When \code{base_mztab} already defines other measures under these numbers, those
+of TIMA take the next free ones. When it grades reliability on another scale,
+the reliability of the rows added by TIMA is \code{null}.
 }
 
 \subsection{Ontology alignment}{
@@ -159,9 +163,9 @@ omitted when no spectral evidence is present)
 \item \code{retention_time_in_seconds} is declared in
 \code{colunit-small_molecule_feature} with UO accession \code{UO:0000010}.
 \item \code{theoretical_neutral_mass} is declared with \code{UO:0000221} (dalton).
-\item \code{spectra_ref} is formatted as \code{ms_run[1]:{spectrum_native_id}},
-prefixing numeric IDs with the key matching \code{ms_run_id_format} (defaulting
-to \code{scan={id}}).
+\item \code{spectra_ref} gives the run only (\code{ms_run[1]}): the results do not say
+which spectrum of the run was matched. The identifier of the matched
+library spectrum is in \code{opt_global_candidate_spectrum_id}.
 \item \code{instrument[1]} is populated from the \code{instrument} parameter using a
 PSI-MS CV Param when provided.
 \item \code{quantification_method} is set to

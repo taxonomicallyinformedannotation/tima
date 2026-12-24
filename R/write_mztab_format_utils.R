@@ -95,22 +95,17 @@
   x
 }
 
-#' Shared length-bucket pipe-concatenation helper for contiguous sorted runs
+#' Write names as mzTab user parameters
 #' @noRd
-.mztab_paste_grouped_runs <- function(lookup_refs, u_fid, idx1, grp_len, vals) {
-  Reduce(
-    function(cur_refs, L) {
-      f_pos <- which(grp_len == L)
-      f_ids_L <- u_fid[f_pos]
-      starts <- idx1[f_pos]
-      cols_L <- lapply(0L:(L - 1L), function(off) vals[starts + off])
-      cur_refs[f_ids_L] <- do.call(paste, c(cols_L, list(sep = "|")))
-      cur_refs
-    },
-    sort(unique(grp_len)),
-    init = lookup_refs
-  )
+.mztab_user_param <- function(name) {
+  comma <- grepl(",", name, fixed = TRUE)
+  name[comma] <- paste0('"', name[comma], '"')
+  paste0("[, , ", name, ", ]")
 }
+
+#' Names that mark a library of predicted spectra
+#' @noRd
+.MZTAB_IN_SILICO <- "in[ -]?silico|isdb|lipidblast|cfm-?id"
 
 #' Map a TIMA candidate_library string to an mzTab-M Param for identification_method.
 #'
@@ -136,8 +131,15 @@
     grepl("^\\[.*,.*,.*,.*\\]$", u_trimmed),
     u_trimmed,
     tidytable::case_when(
+      grepl("sirius spectral.*analog", u_lib, ignore.case = TRUE) ~
+        "[, , SIRIUS spectral library matching (analog), ]",
+      grepl("sirius spectral", u_lib, ignore.case = TRUE) ~
+        "[, , SIRIUS spectral library matching, ]",
       grepl("sirius", u_lib, ignore.case = TRUE) ~
         "[, , SIRIUS in-silico structure elucidation, ]",
+      grepl(.MZTAB_IN_SILICO, u_lib, ignore.case = TRUE) ~ .mztab_user_param(
+        u_trimmed
+      ),
       grepl("gnps", u_lib, ignore.case = TRUE) ~
         "[, , GNPS spectral library matching, ]",
       grepl("mzmine|mztab", u_lib, ignore.case = TRUE) ~
@@ -148,7 +150,7 @@
         "[, , exact mass database search, ]",
       is.na(u_lib) | u_lib %in% c("", "null", "NULL", "NA") ~
         "[, , unknown identification method, ]",
-      TRUE ~ paste0("[, , ", u_trimmed, ", ]")
+      TRUE ~ .mztab_user_param(u_trimmed)
     )
   )
   u_out[fastmatch::fmatch(lib_chr, u_lib)]
@@ -244,7 +246,10 @@
 #' @keywords internal
 .mztab_method_to_reliability <- function(method, identifier) {
   predicted <- grepl(
-    "exact mass|sirius|isdb|in[ -]?silico|unknown identification method",
+    paste0(
+      "exact mass|analog|unknown identification method|",
+      .MZTAB_IN_SILICO
+    ),
     method,
     ignore.case = TRUE
   )
@@ -312,7 +317,7 @@
   knapsack = list(
     name = "KNApSAcK",
     uri = "https://www.knapsackfamily.com/knapsack_core/information.php?word=",
-    prefix = "C"
+    prefix = "KNApSAcK"
   ),
   drugbank = list(
     name = "DrugBank",

@@ -836,7 +836,7 @@ test_that("write_mztab uses TIMA spectral similarity user param (not PSM-specifi
   expect_false(any(grepl("MS:1001143|TIMA:004", measure4_lines)))
 })
 
-test_that("write_mztab spectra_ref is formatted as 'ms_run[1]:{id}'", {
+test_that("write_mztab keeps the library spectrum out of spectra_ref", {
   tmpdir <- withr::local_tempdir()
   in_path <- file.path(tmpdir, "spectraref.tsv")
   out <- file.path(tmpdir, "spectraref.mztab")
@@ -868,8 +868,12 @@ test_that("write_mztab spectra_ref is formatted as 'ms_run[1]:{id}'", {
   ref_pos <- which(seh_cols == "spectra_ref")
   expect_length(ref_pos, 1L)
   ref_val <- sme_vals[ref_pos]
-  expect_match(ref_val, "^ms_run\\[1\\]:", info = paste("Got:", ref_val))
-  expect_true(grepl("CCMSLIB00001234", ref_val))
+  # A library spectrum is no spectrum of the run
+  expect_identical(ref_val, "ms_run[1]")
+  expect_identical(
+    sme_vals[seh_cols == "opt_global_candidate_spectrum_id"],
+    "CCMSLIB00001234"
+  )
 })
 
 test_that("write_mztab emits ms_run[1]-scan_polarity with PSI-MS CV term", {
@@ -1625,118 +1629,6 @@ test_that("write_mztab preserves UTF-8 and latin1 text without truncation under 
   expect_true(grepl("\u03b2-", lat_lines[[2L]], useBytes = TRUE))
 })
 
-test_that("write_mztab formats spectra_ref to match declared id_format", {
-  td <- withr::local_tempdir()
-  in_tsv <- file.path(td, "sref_fmt.tsv")
-  tidytable::fwrite(
-    tidytable::tidytable(
-      feature_id = c("1000", "2000", "3000"),
-      feature_mz = c(200.1, 201.1, 202.1),
-      feature_rt = c(1.0, 2.0, 3.0),
-      candidate_structure_name = c("A", "B", "C"),
-      candidate_structure_inchikey_connectivity_layer = c(
-        "AAAAAAAAAAAAAA",
-        "BBBBBBBBBBBBBB",
-        "CCCCCCCCCCCCCC"
-      ),
-      candidate_structure_molecular_formula = c(
-        "C8H10O2",
-        "C8H10O2",
-        "C8H10O2"
-      ),
-      candidate_adduct = c("[M-H]1-", "[M-H]1-", "[M-H]1-"),
-      candidate_spectrum_id = c("null", "scan=42", "ms_run[2]:scan=5"),
-      score_final = c(0.9, 0.8, 0.7),
-      rank_final = c(1L, 1L, 1L)
-    ),
-    in_tsv,
-    sep = "\t"
-  )
-
-  extract_refs <- function(path) {
-    lines <- readLines(path, warn = FALSE)
-    seh <- strsplit(
-      grep("^SEH\t", lines, value = TRUE)[[1L]],
-      "\t",
-      fixed = TRUE
-    )[[1L]]
-    ref_i <- which(seh == "spectra_ref")
-    vapply(
-      strsplit(grep("^SME\t", lines, value = TRUE), "\t", fixed = TRUE),
-      `[[`,
-      character(1L),
-      ref_i
-    )
-  }
-
-  out_scan <- file.path(td, "scan.mztab")
-  write_mztab(input = in_tsv, output = out_scan)
-  expect_identical(
-    extract_refs(out_scan),
-    c("ms_run[1]:scan=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
-  )
-
-  out_idx <- file.path(td, "idx.mztab")
-  write_mztab(
-    input = in_tsv,
-    output = out_idx,
-    ms_run_id_format = "[MS, MS:1000774, multiple peak list nativeID format, ]"
-  )
-  expect_identical(
-    extract_refs(out_idx),
-    c("ms_run[1]:index=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
-  )
-
-  out_none <- file.path(td, "none.mztab")
-  write_mztab(
-    input = in_tsv,
-    output = out_none,
-    ms_run_id_format = "[MS, MS:1000824, no nativeID format, ]"
-  )
-  expect_identical(
-    extract_refs(out_none),
-    c("ms_run[1]", "ms_run[1]", "ms_run[1]")
-  )
-
-  base_path <- file.path(td, "base.mztab")
-  writeLines(
-    c(
-      "MTD\tmzTab-version\t2.1.0-M",
-      "MTD\tmzTab-profile\tM+S+F",
-      "MTD\tmzTab-ID\tBASE",
-      "MTD\tcv[1]-label\tMS",
-      "MTD\tcv[1]-full_name\tPSI-MS controlled vocabulary",
-      "MTD\tcv[1]-version\t4.1.199",
-      "MTD\tcv[1]-uri\thttps://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo",
-      "MTD\tquantification_method\t[MS, MS:1001834, LC-MS label-free quantitation analysis, ]",
-      "MTD\tsmall_molecule-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
-      "MTD\tsmall_molecule_feature-quantification_unit\t[MS, MS:1001844, MS1 feature area, ]",
-      "MTD\tsample[1]\tS1",
-      "MTD\tms_run[1]-location\thttps://example.org/a.cdf",
-      "MTD\tms_run[1]-format\t[MS, MS:1002441, Andi-MS format, ]",
-      "MTD\tms_run[1]-id_format\t[MS, MS:1000776, scan number only nativeID format, ]",
-      "MTD\tassay[1]\tAssay_1",
-      "MTD\tassay[1]-sample_ref\tsample[1]",
-      "MTD\tassay[1]-ms_run_ref\tms_run[1]",
-      "MTD\tstudy_variable_group[1]\t[, , grp, ]",
-      "MTD\tstudy_variable[1]\tsv1",
-      "",
-      "SMH\tSML_ID\tSMF_ID_REFS\tdatabase_identifier\tchemical_formula\tsmiles\tinchi\tchemical_name\turi\ttheoretical_neutral_mass\tadduct_ions\treliability\tbest_id_confidence_measure\tbest_id_confidence_value",
-      "SML\t1\t1\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull\tnull",
-      "",
-      "SFH\tSMF_ID\tSME_ID_REFS\tSME_ID_REF_ambiguity_code\tadduct_ion\tisotopomer\texp_mass_to_charge\tcharge\tretention_time_in_seconds\tretention_time_in_seconds_start\tretention_time_in_seconds_end\tfeature_id",
-      "SMF\t1\tnull\tnull\tnull\tnull\t200.1\t-1\t60\tnull\tnull\t1000"
-    ),
-    base_path
-  )
-  out_base <- file.path(td, "merged_sref.mztab")
-  write_mztab(input = in_tsv, output = out_base, base_mztab = base_path)
-  expect_identical(
-    extract_refs(out_base),
-    c("ms_run[1]:scan=1000", "ms_run[1]:scan=42", "ms_run[2]:scan=5")
-  )
-})
-
 test_that("write_mztab expands pos/neg polarity abbreviations and treats character(0) optional params as NULL", {
   td <- withr::local_tempdir()
   results <- .make_tima_results(td, n_features = 1L, n_candidates = 1L)
@@ -1933,33 +1825,12 @@ test_that(".write_mztab_read_results reads rows and builds a skeleton", {
   expect_true(all(c("feature_id", "feature_mz", "feature_rt") %in% names(res0)))
 })
 
-test_that(".write_mztab_effective_id_format falls back to base metadata", {
-  meta <- data.frame(
-    key = c("mzTab-version", "ms_run[1]-id_format"),
-    value = c("2.1.0-M", "[MS, MS:1000776, scan number only nativeID format, ]")
-  )
-  expect_identical(
-    .write_mztab_effective_id_format("null", meta),
-    "[MS, MS:1000776, scan number only nativeID format, ]"
-  )
-  expect_identical(
-    .write_mztab_effective_id_format(NULL, meta),
-    "[MS, MS:1000776, scan number only nativeID format, ]"
-  )
-  expect_identical(.write_mztab_effective_id_format("fmt", meta), "fmt")
-  expect_identical(.write_mztab_effective_id_format("null", NULL), "null")
-  expect_identical(
-    .write_mztab_effective_id_format("", meta[1L, , drop = FALSE]),
-    ""
-  )
-})
-
 test_that(".write_mztab_build_tables builds linked SML/SMF/SME tables", {
   tmpdir <- .make_mztab_test_dir()
   results <- .write_mztab_read_results(
     .make_tima_results(tmpdir, n_features = 2L, n_candidates = 1L)
   )
-  tables <- .write_mztab_build_tables(results, NULL, NULL, "null")
+  tables <- .write_mztab_build_tables(results, NULL, NULL)
   expect_identical(names(tables), c("sml", "smf", "sme"))
   expect_identical(nrow(tables$smf), 2L)
   expect_identical(nrow(tables$sme), 2L)
@@ -1969,7 +1840,7 @@ test_that(".write_mztab_build_tables builds linked SML/SMF/SME tables", {
     feature_mz = character(0),
     feature_rt = character(0)
   )
-  tables0 <- .write_mztab_build_tables(empty, NULL, NULL, "null")
+  tables0 <- .write_mztab_build_tables(empty, NULL, NULL)
   expect_identical(nrow(tables0$smf), 0L)
   expect_identical(nrow(tables0$sme), 0L)
 })
@@ -1979,7 +1850,7 @@ test_that(".write_mztab_metadata and .write_mztab_export write a text file", {
   results <- .write_mztab_read_results(
     .make_tima_results(tmpdir, n_features = 1L, n_candidates = 1L)
   )
-  tables <- .write_mztab_build_tables(results, NULL, NULL, "null")
+  tables <- .write_mztab_build_tables(results, NULL, NULL)
   p <- list(
     title = "T",
     description = "D",

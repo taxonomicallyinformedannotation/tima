@@ -959,77 +959,6 @@ test_that(".mztab_to_features falls back to SMF when SML is empty and .parse_mzt
 
 ## Stage helpers ----
 
-test_that(".mztab_features_smf_lookup builds ids and optional fields", {
-  smf <- tidytable::tidytable(
-    SMF_ID = c(1L, 2L),
-    exp_mass_to_charge = c(100.5, 200.5),
-    adduct_ion = c("[M+H]+", "[M+Na]+")
-  )
-  res <- .mztab_features_smf_lookup(smf)
-  expect_identical(res$ids, c("1", "2"))
-  expect_identical(res$lookup$mz, c("100.5", "200.5"))
-  expect_null(res$lookup$rt_s)
-  expect_null(res$lookup$rt_m)
-  expect_identical(res$lookup$adduct, c("[M+H]+", "[M+Na]+"))
-
-  empty <- .mztab_features_smf_lookup(tidytable::tidytable())
-  expect_identical(empty$ids, character(0))
-  expect_null(empty$lookup)
-  no_id <- .mztab_features_smf_lookup(tidytable::tidytable(x = 1))
-  expect_null(no_id$lookup)
-})
-
-test_that(".mztab_features_smf_refs keeps the first usable reference", {
-  src <- tidytable::tidytable(
-    SMF_ID_REFS = c("3", "null|5|6", "", "null", NA, "null|")
-  )
-  expect_identical(
-    .mztab_features_smf_refs(src, 6L),
-    c("3", "5", NA, NA, NA, NA)
-  )
-  expect_identical(
-    .mztab_features_smf_refs(tidytable::tidytable(x = 1:2), 2L),
-    c(NA_character_, NA_character_)
-  )
-  expect_identical(
-    .mztab_features_smf_refs(tidytable::tidytable(SMF_ID_REFS = "null"), 1L),
-    NA_character_
-  )
-})
-
-test_that(".mztab_features_first_col returns first present candidate", {
-  src <- tidytable::tidytable(b = 1, c = 2)
-  expect_identical(.mztab_features_first_col(src, c("a", "c", "b")), "c")
-  expect_identical(.mztab_features_first_col(src, "a"), NA_character_)
-})
-
-test_that(".mztab_features_pick back-fills missing and zero m/z from SMF", {
-  src <- tidytable::tidytable(
-    mz = c("0", "null", "150.1"),
-    add = c("", "[M+H]+", "N/A")
-  )
-  lookup <- list(mz = c("10", "20"), adduct = c("[M+K]+", "[M+Na]+"))
-  idx <- c(2L, 1L, NA)
-  expect_identical(
-    .mztab_features_pick(src, 3L, "mz", lookup, idx, "mz"),
-    c("20", "10", "150.1")
-  )
-  expect_identical(
-    .mztab_features_pick(src, 3L, "add", lookup, idx, "adduct"),
-    c("[M+Na]+", "[M+H]+", NA)
-  )
-  # No primary column, no SMF lookup: all NA
-  expect_identical(
-    .mztab_features_pick(src, 3L, NA_character_, NULL, NULL, "mz"),
-    rep(NA_character_, 3L)
-  )
-  # Field absent from lookup leaves values untouched
-  expect_identical(
-    .mztab_features_pick(src, 3L, "add", lookup, idx, "rt_s"),
-    c(NA, "[M+H]+", NA)
-  )
-})
-
 test_that(".mztab_features_rt_minutes prefers seconds and fills minutes", {
   expect_equal(
     .mztab_features_rt_minutes(c("120", NA, NA), c("5", "3", NA)),
@@ -1159,12 +1088,82 @@ test_that("feature identifiers survive write_mztab() then read_mztab()", {
   unnamed <- tabs
   unnamed$smf$opt_global_feature_id <- "null"
   expect_identical(
-    .mztab_original_feature_ids(unnamed, tabs$sml$SML_ID),
-    as.character(tabs$sml$SML_ID)
+    .mztab_smf_feature_ids(unnamed$smf),
+    as.character(tabs$smf$SMF_ID)
   )
   src <- .prepare_annotations_mztab_source(tabs)
   expect_setequal(
-    .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src),
+    .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src)$feature_id,
     c("10", "20")
   )
+})
+
+test_that("every feature is read with its own m/z, adduct and abundance", {
+  tabs <- list(
+    sml = tidytable::tidytable(
+      SML_ID = c("1", "3"),
+      SMF_ID_REFS = c("1|2", "null"),
+      chemical_name = c("Caffeine", "unmeasured"),
+      theoretical_neutral_mass = c("194.0804", "180.063388"),
+      adduct_ions = c("[M-H]1-|[M+Cl]1-", "[M-H]1-"),
+      `abundance_assay[1]` = c("110", "5")
+    ),
+    smf = tidytable::tidytable(
+      SMF_ID = c("1", "2", "3"),
+      adduct_ion = c("[M+Cl]1-", "[M-H]1-", "null"),
+      exp_mass_to_charge = c("229.0498", "193.0731", "301.0354"),
+      retention_time_in_seconds = c("90", "91", "400"),
+      `abundance_assay[1]` = c("10", "100", "55")
+    ),
+    metadata = tidytable::tidytable()
+  )
+  features <- .mztab_to_features(tabs, "feature_id", "rt", "mz", "adduct")
+  expect_identical(features$feature_id, c("1", "2", "SML_3", "3"))
+  expect_equal(
+    features$mz,
+    c(229.0498, 193.0731, 179.056112, 301.0354),
+    tolerance = 1e-7
+  )
+  expect_identical(features$adduct, c("[M+Cl]1-", "[M-H]1-", "[M-H]1-", NA))
+  expect_equal(features[["abundance_assay[1]"]], c(10, 100, 5, 55))
+  expect_identical(
+    features$chemical_name,
+    c("Caffeine", "Caffeine", "unmeasured", NA)
+  )
+})
+
+test_that("SMF_ID identifies all features when names would repeat it", {
+  smf <- tidytable::tidytable(
+    SMF_ID = c("1", "2"),
+    opt_global_feature_id = c("2", "null")
+  )
+  expect_identical(.mztab_smf_feature_ids(smf), c("1", "2"))
+})
+
+test_that("assays of one sample keep separate columns and its species", {
+  metadata <- tidytable::tidytable(
+    key = c(
+      "sample[1]",
+      "sample[1]-species[1]",
+      "assay[1]",
+      "assay[2]",
+      "assay[1]-sample_ref",
+      "assay[2]-sample_ref"
+    ),
+    value = c(
+      "S1",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]",
+      "A1",
+      "A2",
+      "sample[1]",
+      "sample[1]"
+    )
+  )
+  expect_identical(
+    .mztab_assay_sample_map(metadata),
+    c("abundance_assay[1]" = "A1", "abundance_assay[2]" = "A2")
+  )
+  table <- .mztab_metadata_table(metadata)
+  expect_identical(table$filename, c("S1", "A1", "A2"))
+  expect_identical(table$ATTRIBUTE_species, rep("Homo sapiens", 3L))
 })

@@ -1025,7 +1025,7 @@ test_that("mztab merge helpers handle legacy SML columns, placeholder abundances
     SMF_ID = "9",
     feature_id = "F1",
     exp_mass_to_charge = "100.01",
-    retention_time_in_seconds = "25",
+    retention_time_in_seconds = "12",
     adduct_ion = "[M+H]1+",
     opt_global_note = "filled",
     stringsAsFactors = FALSE
@@ -1060,4 +1060,173 @@ test_that("mztab merge helpers handle legacy SML columns, placeholder abundances
     remap_refs(c("1|2", "2|99"), list("1" = "10", "2" = "20")),
     c("10|20", "20|99")
   )
+})
+
+.merge_base <- function(sml, smf, sme = NULL, metadata = NULL) {
+  as_table <- function(x) {
+    tidytable::as_tidytable(x %||% data.frame())
+  }
+  list(
+    metadata = as_table(metadata),
+    sml = as_table(sml),
+    smf = as_table(smf),
+    sme = as_table(sme)
+  )
+}
+
+.merge_results <- function(...) {
+  results <- data.frame(
+    feature_id = "1",
+    feature_mz = "449.1078",
+    feature_rt = "5",
+    candidate_structure_name = "isomer",
+    candidate_structure_inchikey_connectivity_layer = "AAAAAAAAAAAAAA",
+    candidate_library = "MassBank",
+    score_final = "0.8",
+    rank_final = "1"
+  )
+  values <- list(...)
+  results <- results[rep(1L, max(1L, lengths(values))), ]
+  results[names(values)] <- values
+  results
+}
+
+test_that("annotations join the feature they were computed for", {
+  base <- .merge_base(
+    sml = data.frame(
+      SML_ID = c("1", "2"),
+      SMF_ID_REFS = c("2", "1"),
+      `abundance_assay[1]` = c("100", "900"),
+      check.names = FALSE
+    ),
+    smf = data.frame(
+      SMF_ID = c("1", "2"),
+      exp_mass_to_charge = "449.1078",
+      retention_time_in_seconds = c("600", "300"),
+      `abundance_assay[1]` = c("900", "100"),
+      check.names = FALSE
+    )
+  )
+  features <- .mztab_to_features(base, "feature_id", "rt", "mz", "adduct")
+  results <- .merge_results(
+    feature_id = features$feature_id,
+    feature_rt = as.character(features$rt),
+    candidate_structure_name = paste("isomer at", features$rt),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "AAAAAAAAAAAAAA",
+      "BBBBBBBBBBBBBB"
+    )
+  )
+  merged <- .write_mztab_build_tables(results, NULL, base)
+  expect_identical(nrow(merged$smf), 2L)
+  expect_identical(
+    merged$sml$chemical_name[match("900", merged$sml[["abundance_assay[1]"]])],
+    "isomer at 10"
+  )
+  linked <- merged$smf$SME_ID_REFS[merged$smf$retention_time_in_seconds == 600]
+  expect_identical(
+    merged$sme$chemical_name[merged$sme$SME_ID == linked],
+    "isomer at 10"
+  )
+
+  # The same identifier at another retention time is another feature
+  other <- .write_mztab_build_tables(
+    .merge_results(feature_rt = "20"),
+    NULL,
+    base
+  )
+  expect_identical(nrow(other$smf), 3L)
+})
+
+test_that("merging keeps the evidence, measures and annotations of the base", {
+  hr_ms <- "[MS, MS:1002955, hr-ms compound identification confidence level, ]"
+  base <- .merge_base(
+    sml = data.frame(
+      SML_ID = "1",
+      SMF_ID_REFS = "1",
+      database_identifier = "null",
+      chemical_name = "authentic standard",
+      reliability = "1"
+    ),
+    smf = data.frame(
+      SMF_ID = "1",
+      SME_ID_REFS = "1",
+      exp_mass_to_charge = "449.1078",
+      retention_time_in_seconds = "300"
+    ),
+    sme = data.frame(
+      SME_ID = "1",
+      evidence_input_id = "scan 10",
+      chemical_name = "authentic standard",
+      identification_method = "[, , in-house standard, ]",
+      `id_confidence_measure[1]` = "99",
+      check.names = FALSE
+    ),
+    metadata = data.frame(
+      key = c(
+        "id_confidence_measure[1]",
+        "small_molecule-identification_reliability"
+      ),
+      value = c("[, , percent match, ]", hr_ms)
+    )
+  )
+  merged <- .write_mztab_build_tables(.merge_results(), NULL, base)
+  expect_identical(merged$smf$SME_ID_REFS, "1|2")
+  expect_identical(merged$smf$SME_ID_REF_ambiguity_code, "3")
+  expect_identical(merged$sme[["id_confidence_measure[1]"]], c("99", "null"))
+  expect_identical(merged$sme[["id_confidence_measure[5]"]], c("null", "0.8"))
+  expect_identical(
+    merged$sml$chemical_name,
+    c("authentic standard", "isomer")
+  )
+  expect_identical(merged$sml$reliability, c("1", "null"))
+
+  metadata <- .mztab_build_metadata_table(
+    mztab_id = "id",
+    title = "t",
+    description = "d",
+    software_version = "1",
+    ms_run_location = "null",
+    sme_table = merged$sme,
+    existing_metadata = base$metadata
+  )
+  expect_identical(
+    metadata$value[match(
+      paste0("id_confidence_measure[", c(1, 5), "]"),
+      metadata$key
+    )],
+    c("[, , percent match, ]", "[, , TIMA combined annotation score, ]")
+  )
+})
+
+test_that("merging a new run replaces the scores of the previous one", {
+  first <- .write_mztab_build_tables(
+    .merge_results(score_final = c("0.3", "0.2"), rank_final = c("1", "2")),
+    NULL,
+    NULL
+  )
+  merged <- .write_mztab_build_tables(
+    .merge_results(score_final = c("0.1", "0.05"), rank_final = c("2", "3")),
+    NULL,
+    .merge_base(first$sml, first$smf, first$sme)
+  )
+  expect_identical(
+    merged$sme[["id_confidence_measure[1]"]],
+    c("0.1", "0.05")
+  )
+  expect_identical(merged$sme$rank, c("2", "3"))
+  expect_identical(merged$sml$best_id_confidence_value, "0.1")
+
+  # A score of another feature does not replace a better one
+  partial <- .write_mztab_build_tables(
+    .merge_results(
+      feature_id = "2",
+      feature_mz = "471.0897",
+      score_final = "0.05"
+    ),
+    NULL,
+    .merge_base(first$sml, first$smf, first$sme)
+  )
+  expect_identical(partial$sml$SMF_ID_REFS, "1|2")
+  expect_identical(partial$sml$best_id_confidence_value, "0.3")
 })

@@ -3,7 +3,7 @@
 #' Returns a complete, ontology-aligned metadata table conforming to
 #' mzTab-M 2.1.0-M. Key design decisions:
 #'
-#' * All `id_confidence_measure[n]` entries use mzTab-M user parameters
+#' * All `id_confidence_measure[n]` entries of TIMA use mzTab-M user parameters
 #'   (`[, , TIMA ... score, ]`) rather than an unpublished `TIMA` CV, because no
 #'   PSI-MS accession or OBO/OWL ontology exists for composite TIMA scores.
 #' * `ms_level` values in the SME section use `[MS, MS:1000511, ms level, 1]`
@@ -20,6 +20,7 @@
 #'
 #' @keywords internal
 #' @include mztab_parser.R write_mztab_comments.R write_mztab_format_utils.R
+#' @include write_mztab_merge.R
 .mztab_build_metadata_table <- function(
   mztab_id,
   title,
@@ -40,10 +41,9 @@
   has_smf = TRUE
 ) {
   has_sme <- !is.null(sme_table) && nrow(sme_table) > 0L
-  has_bio <- has_sme && ("id_confidence_measure[2]" %in% colnames(sme_table))
-  has_chemo <- has_sme && ("id_confidence_measure[3]" %in% colnames(sme_table))
-  has_spectral <- has_sme &&
-    ("id_confidence_measure[4]" %in% colnames(sme_table))
+  numbers <- .mztab_confidence_numbers(existing_metadata)
+  present <- has_sme &
+    paste0("id_confidence_measure[", numbers, "]") %in% colnames(sme_table)
 
   meta <- .mztab_meta_init(existing_metadata)
   software_version <- if (
@@ -87,10 +87,8 @@
     meta = meta,
     has_sml = has_sml,
     has_smf = has_smf,
-    has_sme = has_sme,
-    has_bio = has_bio,
-    has_chemo = has_chemo,
-    has_spectral = has_spectral,
+    numbers = numbers,
+    present = present,
     catalog = catalog
   )
 
@@ -698,40 +696,18 @@
   meta,
   has_sml = TRUE,
   has_smf = TRUE,
-  has_sme = TRUE,
-  has_bio = FALSE,
-  has_chemo = FALSE,
-  has_spectral = FALSE,
+  numbers = 1:4,
+  present = rep(FALSE, 4L),
   catalog
 ) {
   defaults <- catalog$terms$metadata_defaults
-  if (isTRUE(has_sme)) {
+  measures <- paste0("id_confidence_measure[", seq_along(numbers), "]")
+  for (i in which(present)) {
     meta <- .mztab_meta_add(
       meta,
-      "id_confidence_measure[1]",
-      defaults[["id_confidence_measure[1]"]]
+      paste0("id_confidence_measure[", numbers[[i]], "]"),
+      defaults[[measures[[i]]]]
     )
-    if (has_bio) {
-      meta <- .mztab_meta_add(
-        meta,
-        "id_confidence_measure[2]",
-        defaults[["id_confidence_measure[2]"]]
-      )
-    }
-    if (has_chemo) {
-      meta <- .mztab_meta_add(
-        meta,
-        "id_confidence_measure[3]",
-        defaults[["id_confidence_measure[3]"]]
-      )
-    }
-    if (has_spectral) {
-      meta <- .mztab_meta_add(
-        meta,
-        "id_confidence_measure[4]",
-        defaults[["id_confidence_measure[4]"]]
-      )
-    }
   }
   meta <- .mztab_meta_add(
     meta,

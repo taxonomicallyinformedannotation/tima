@@ -239,17 +239,6 @@ test_that(".mztab_build_sml returns a skeleton row for empty SME data", {
   expect_equal(sml$database_identifier, "null")
 })
 
-test_that(".mztab_compute_theoretical_neutral_mass returns 'null' when no feature_ids match", {
-  res_src <- tidytable::tidytable(
-    feature_id = "F_OTHER",
-    candidate_structure_exact_mass = "180.0634"
-  )
-  expect_identical(
-    .mztab_compute_theoretical_neutral_mass(res_src, c("F1", "F2")),
-    c("null", "null")
-  )
-})
-
 test_that(".mztab_expand_summarized skips multi-DOI occurrence metadata and sanitizes formulas", {
   df <- data.frame(
     feature_id = "F1",
@@ -288,66 +277,6 @@ test_that(".mztab_expand_summarized handles non-character/factor candidate cols 
   )
   expect_identical(.mztab_prefix_db_id(character(0)), character(0))
   expect_identical(.mztab_sanitize_formula(character(0)), character(0))
-})
-
-test_that(".mztab_build_sml falls back to name+formula exact mass lookup and .mztab_format_spectra_ref formats MS:1000777, MS:1001508, and strict_int", {
-  smf <- data.frame(
-    SMF_ID = "1",
-    feature_id = "F1",
-    stringsAsFactors = FALSE
-  )
-  sme <- data.frame(
-    SME_ID = "1",
-    feature_id = "F1",
-    database_identifier = "CUSTOM:999",
-    chemical_formula = "C6H12O6",
-    smiles = "OCC1OC(O)C(O)C(O)C1O",
-    inchi = "InChI=1S/C6H12O6/c7-1-2-3(8)4(9)5(10)6(11)12-2/h2-11H,1H2",
-    chemical_name = "Glucose",
-    uri = "https://example.org/glucose",
-    adduct_ion = "[M+H]+",
-    identification_method = "[, , TIMA, ]",
-    `id_confidence_measure[1]` = "0.9",
-    stringsAsFactors = FALSE,
-    check.names = FALSE
-  )
-  results <- data.frame(
-    feature_id = "F1",
-    candidate_structure_exact_mass = "180.0634",
-    candidate_structure_inchikey_connectivity_layer = "WQZGKKKJIJFFOK",
-    candidate_structure_name = "Glucose",
-    candidate_structure_molecular_formula = "C6H12O6",
-    score_final = "0.9",
-    stringsAsFactors = FALSE
-  )
-  sml <- mztab_build_sml(results = results, smf_table = smf, sme_table = sme)
-  expect_identical(sml$theoretical_neutral_mass, "180.0634")
-
-  fmt_ref <- get(".mztab_format_spectra_ref", envir = ns)
-  expect_identical(
-    fmt_ref(
-      c("10", "spec_42", "no_digits"),
-      c("1", "2", "3"),
-      ms_run_id_format = "[MS, MS:1000777, spectrum identifier nativeID format, ]"
-    ),
-    c("ms_run[1]:spectrum=10", "ms_run[1]:spectrum=42", "ms_run[1]:spectrum=1")
-  )
-  expect_identical(
-    fmt_ref(
-      "7",
-      "1",
-      ms_run_id_format = "[MS, MS:1001508, Agilent MassHunter nativeID format, ]"
-    ),
-    "ms_run[1]:scanId=7"
-  )
-  expect_identical(
-    fmt_ref(
-      c("spec_42", "no_digits"),
-      c("1", "2"),
-      ms_run_id_format = "[MS, MS:1000774, multiple peak list nativeID format, ]"
-    ),
-    c("ms_run[1]:index=42", "ms_run[1]:index=1")
-  )
 })
 
 ## Stage helpers ----
@@ -511,42 +440,6 @@ test_that(".mztab_sml_sme_columns normalizes the SME vectors", {
   expect_identical(cols$score_raw, c(0.5, NA_real_))
 })
 
-test_that(".mztab_sml_sme_neutral_mass matches by InChIKey, then name+formula, then feature", {
-  sme_neutral_mass <- get(".mztab_sml_sme_neutral_mass", envir = ns)
-  results_src <- data.frame(
-    feature_id = c("F1", "F2"),
-    candidate_structure_exact_mass = c("180.0634", "120"),
-    candidate_structure_inchikey_connectivity_layer = c("AAAA", NA),
-    candidate_structure_name = c("glc", "x"),
-    candidate_structure_molecular_formula = c("C6H12O6", "C8H8"),
-    stringsAsFactors = FALSE
-  )
-  cols <- list(
-    db = c("IK:AAAA", "null", "null"),
-    cn = c("null", "x", "other"),
-    cf = c("null", "C8H8", "C1")
-  )
-  # Row 1: InChIKey hit; row 2: name+formula hit; row 3: feature fallback.
-  out <- sme_neutral_mass(
-    results_src = results_src,
-    sme_fids_chr = c("F1", "F2", "F3"),
-    cols = cols,
-    fid_idx = 1:3,
-    theoretical_neutral_mass = c("180.0634", "120", "99")
-  )
-  expect_identical(out, c("180.0634", "120", "99"))
-
-  # Without exact masses in the results, every row takes its feature's mass.
-  no_mass <- sme_neutral_mass(
-    results_src = data.frame(feature_id = "F1"),
-    sme_fids_chr = c("F1", "F1"),
-    cols = cols,
-    fid_idx = c(1L, 1L),
-    theoretical_neutral_mass = "50"
-  )
-  expect_identical(no_mass, c("50", "50"))
-})
-
 test_that(".mztab_sml_single_rows orders one SME row per feature", {
   single_rows <- get(".mztab_sml_single_rows", envir = ns)
   cols <- list(
@@ -590,4 +483,74 @@ test_that(".mztab_build_smf writes retention time in seconds from minutes", {
   ))
   expect_identical(smf$retention_time_in_seconds, c("90", "15"))
   expect_identical(smf$exp_mass_to_charge, c("200.5", "300.25"))
+})
+
+test_that("each candidate keeps its own neutral mass and its database", {
+  xrefs <- withr::local_tempfile(fileext = ".tsv")
+  data.table::fwrite(
+    data.frame(
+      inchikey = c("RYYVLZVUVIJVGH", "VEVZSMAEJFVWIL"),
+      prefix = c("kegg", "knapsack"),
+      id = c("C07481", "C00006614")
+    ),
+    xrefs,
+    sep = "\t"
+  )
+  results <- data.frame(
+    feature_id = "1",
+    candidate_structure_name = c("Caffeine", "Cyanidin", "Unknown"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "RYYVLZVUVIJVGH",
+      "VEVZSMAEJFVWIL",
+      NA
+    ),
+    candidate_structure_exact_mass = c("194.080376", "287.055", NA),
+    score_final = c("0.8", "0.5", "0.1"),
+    rank_final = c("1", "2", "3")
+  )
+  smf <- mztab_build_smf(results)
+  sme <- mztab_build_sme(results, smf, .mztab_build_xrefs_index(xrefs))
+  sml <- mztab_build_sml(results, smf, sme)
+  expect_identical(
+    sml$database_identifier,
+    "C:C07481|KNApSAcK:C00006614|null"
+  )
+  expect_identical(sml$theoretical_neutral_mass, "194.080376|287.055|null")
+})
+
+test_that("a pipe inside a name makes no candidate", {
+  name <- "PC 34:1|PC 16:0_18:1"
+  one <- data.frame(
+    feature_id = "1",
+    candidate_structure_name = name,
+    score_final = "0.8"
+  )
+  expect_identical(mztab_expand_summarized(one), one)
+
+  mixed <- mztab_expand_summarized(data.frame(
+    feature_id = c("1", "2", "3"),
+    candidate_structure_name = c(name, "A|B", "A|B|C"),
+    score_final = c("0.8", "0.7|0.6", "0.5|0.4")
+  ))
+  expect_identical(mixed$feature_id, c("1", "2", "2", "3", "3"))
+  expect_identical(mixed$candidate_structure_name, c(name, "A", "B", NA, NA))
+})
+
+test_that("identification methods tell measured, predicted and MS1 evidence", {
+  libraries <- c(
+    "SIRIUS",
+    "SIRIUS spectral",
+    "SIRIUS spectral (analog)",
+    "in-silico MS2 library",
+    "NIST, 2020",
+    "[, , exact mass database search, ]"
+  )
+  methods <- .mztab_library_to_identification_method(libraries)
+  expect_identical(
+    .mztab_method_to_reliability(methods, rep("IK:A", 6L)),
+    c(3L, 2L, 3L, 3L, 2L, 3L)
+  )
+  expect_identical(methods[[5L]], "[, , \"NIST, 2020\", ]")
+  expect_identical(.parse_mztab_cv_name(methods[[5L]]), "\"NIST, 2020\"")
+  expect_match(.mztab_sme_ms_level(libraries[[6L]]), "ms level, 1")
 })

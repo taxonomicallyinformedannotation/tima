@@ -7,6 +7,7 @@
 .mztab_sme_key(tbl)
 }
 \description{
-Build stable key for SME deduplication
+Identifies the candidate and its evidence. Scores and ranks are left out:
+they are the result of a run, which a later run replaces.
 }
 \keyword{internal}

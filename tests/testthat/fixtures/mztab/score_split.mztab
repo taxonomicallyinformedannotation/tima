@@ -2,6 +2,8 @@ MTD	mzTab-version	2.1.0-M
 MTD	mzTab-mode	Summary
 MTD	mzTab-type	Identification
 MTD	small_molecule-identification_method	[,,tima,https://taxonomicallyinformedannotation.github.io/tima]
+MTD	id_confidence_measure[1]	[, , TIMA combined annotation score, ]
+MTD	id_confidence_measure[4]	[, , TIMA spectral similarity score, ]
 SMH	SML_ID	SMF_ID_REFS	SME_ID_REFS	database_identifier	chemical_formula	smiles	inchi	chemical_name	uri	theoretical_neutral_mass	adduct_ions
 SML	1	1	1	-	C2H4O2	C(C(=O)O)	InChI=1S/C2H4O2/c1-2(3)4/h1H3,(H,3,4)	Glu-MS1	-	60.02	-
 SML	2	2	2	-	C2H4O2	C(C(=O)O)	InChI=1S/C2H4O2/c1-2(3)4/h1H3,(H,3,4)	Glu-MS2	-	60.02	-

@@ -97,7 +97,7 @@ test_that("prepare_annotations_mztab maps pipe-separated SME_ID_REFS, handles fa
   local_mocked_bindings(
     read_mztab_tables = function(input) {
       list(
-        mtd = tidytable::tidytable(),
+        metadata = tidytable::tidytable(),
         sml = tidytable::tidytable(
           SML_ID = c("10", "20"),
           SME_ID_REFS = c("1|2", "null")
@@ -144,7 +144,7 @@ test_that("prepare_annotations_mztab maps pipe-separated SME_ID_REFS, handles fa
   local_mocked_bindings(
     read_mztab_tables = function(input) {
       list(
-        mtd = tidytable::tidytable(),
+        metadata = tidytable::tidytable(),
         sml = tidytable::tidytable(
           SML_ID = "10",
           SME_ID_REFS = "null"
@@ -178,7 +178,7 @@ test_that("prepare_annotations_mztab maps pipe-separated SME_ID_REFS, handles fa
   local_mocked_bindings(
     read_mztab_tables = function(input) {
       list(
-        mtd = tidytable::tidytable(),
+        metadata = tidytable::tidytable(),
         sml = tidytable::tidytable(),
         sme = tidytable::tidytable(),
         smf = tidytable::tidytable(
@@ -227,7 +227,7 @@ test_that("prepare_annotations_mztab handles non-piped SMF_ID_REFS and null-only
   local_mocked_bindings(
     read_mztab_tables = function(input) {
       list(
-        mtd = tidytable::tidytable(),
+        metadata = tidytable::tidytable(),
         sml = tidytable::tidytable(
           SML_ID = c("10", "20"),
           SMF_ID_REFS = c("1", "2")
@@ -265,7 +265,7 @@ test_that("prepare_annotations_mztab handles non-piped SMF_ID_REFS and null-only
   local_mocked_bindings(
     read_mztab_tables = function(input) {
       list(
-        mtd = tidytable::tidytable(),
+        metadata = tidytable::tidytable(),
         sml = tidytable::tidytable(
           SML_ID = "10",
           SMF_ID_REFS = "null"
@@ -349,48 +349,6 @@ test_that(".prepare_annotations_mztab_source prefers SME, then SML, then SMF", {
   )
 })
 
-test_that(".prepare_annotations_mztab_map_refs maps piped refs and falls back", {
-  expect_identical(
-    .prepare_annotations_mztab_map_refs(
-      refs = c("1|2", "null", "2|3"),
-      sml_ids = c("10", "20", "30"),
-      query = c("1", "2", "3", "4", "5"),
-      fallback = c("a", "b", "c", "null", "d")
-    ),
-    c("10", "10", "30", NA, "d")
-  )
-  # Non-piped refs map one-to-one
-  expect_identical(
-    .prepare_annotations_mztab_map_refs(
-      refs = c("1", "2"),
-      sml_ids = c("10", "20"),
-      query = c("2", "1"),
-      fallback = c("x", "y")
-    ),
-    c("20", "10")
-  )
-  # No usable refs: everything falls back
-  expect_identical(
-    .prepare_annotations_mztab_map_refs(
-      refs = c("null", NA, ""),
-      sml_ids = c("10", "20", "30"),
-      query = c("1", "2"),
-      fallback = c("F1", "")
-    ),
-    c("F1", NA)
-  )
-  # Empty query
-  expect_identical(
-    .prepare_annotations_mztab_map_refs(
-      refs = "1",
-      sml_ids = "10",
-      query = character(0L),
-      fallback = character(0L)
-    ),
-    character(0L)
-  )
-})
-
 test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref mapping", {
   empty <- tidytable::tidytable()
   # SML source uses SML_ID directly
@@ -399,7 +357,7 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = empty, sml = sml, smf = empty),
       src = sml
-    ),
+    )$feature_id,
     c("1", "2")
   )
   # SME source mapped via SME_ID_REFS on SME_ID
@@ -411,7 +369,7 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = sme, sml = sml, smf = empty),
       src = sme
-    ),
+    )$feature_id,
     c("1", "2")
   )
   # SME source mapped via SMF_ID_REFS on evidence_input_id
@@ -420,7 +378,7 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = sme, sml = sml_smf, smf = empty),
       src = sme
-    ),
+    )$feature_id,
     c("E1", "10")
   )
   # No SML section: evidence_input_id as is
@@ -428,7 +386,7 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = sme, sml = empty, smf = empty),
       src = sme
-    ),
+    )$feature_id,
     c("E1", "E2")
   )
   # SML present but lacking SME_ID_REFS and SMF_ID_REFS: fall back to evidence_input_id
@@ -437,7 +395,7 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = sme, sml = sml_no_refs, smf = empty),
       src = sme
-    ),
+    )$feature_id,
     c("E1", "E2")
   )
   # SMF-only source
@@ -446,34 +404,67 @@ test_that(".prepare_annotations_mztab_feature_ids picks the id column and ref ma
     .prepare_annotations_mztab_feature_ids(
       tabs = list(sme = empty, sml = empty, smf = smf),
       src = smf
-    ),
+    )$feature_id,
     "7"
   )
 })
 
-test_that(".prepare_annotations_mztab_similarity drops MS1 and invalid scores", {
+test_that("only a declared spectral similarity is read as one", {
+  similarity <- function(src, ...) {
+    measures <- c(...)
+    .prepare_annotations_mztab_similarity(
+      src = src,
+      metadata = tidytable::tidytable(
+        key = as.character(names(measures)),
+        value = as.character(measures)
+      )
+    )
+  }
   src <- tidytable::tidytable(
-    `id_confidence_measure[4]` = c("0.9", "0.8", "bad", "Inf")
+    `id_confidence_measure[2]` = c("0.9", "85", "bad", "Inf"),
+    `id_confidence_measure[4]` = c("0.7", "0.1", "0.2", "0.3")
   )
-  lib <- c("GNPS", "Exact Mass Database Search", NA, "GNPS")
   expect_identical(
-    .prepare_annotations_mztab_similarity(src = src, lib_col = lib),
+    similarity(
+      src,
+      "id_confidence_measure[2]" = "[, , cosine score, ]",
+      "id_confidence_measure[4]" = "[, , mass error in ppm, ]"
+    ),
     c(0.9, NA, NA, NA)
   )
-  # No similarity column at all
-  expect_identical(
-    .prepare_annotations_mztab_similarity(
-      src = tidytable::tidytable(x = 1:2),
-      lib_col = c(NA_character_, NA_character_)
+  expect_identical(similarity(src), rep(NA_real_, 4L))
+
+  summary <- tidytable::tidytable(
+    best_id_confidence_measure = c(
+      "[, , TIMA combined annotation score, ]",
+      "[, , TIMA spectral similarity score, ]"
     ),
-    c(NA_real_, NA_real_)
+    best_id_confidence_value = c("0.35", "0.91")
   )
+  expect_identical(similarity(summary), c(NA, 0.91))
+})
+
+test_that("evidence goes to the features that refer to it", {
+  tabs <- list(
+    sml = tidytable::tidytable(SML_ID = "1", SMF_ID_REFS = "1|2"),
+    smf = tidytable::tidytable(
+      SMF_ID = c("1", "2", "3"),
+      SME_ID_REFS = c("8", "7", "7")
+    ),
+    sme = tidytable::tidytable(
+      SME_ID = c("7", "8", "9"),
+      evidence_input_id = c("1", "ms_run[1]:229.05", "null")
+    )
+  )
+  map <- .prepare_annotations_mztab_feature_ids(tabs, tabs$sme)
+  expect_identical(map$row, c(1L, 1L, 2L, 3L))
+  expect_identical(map$feature_id, c("2", "3", "1", NA))
 })
 
 test_that(".prepare_annotations_mztab_candidates maps source columns", {
   src <- tidytable::tidytable(
     identification_method = c("[, , exact mass database search, ]", ""),
-    best_id_confidence_value = c("0.7", "0.6"),
+    candidate_score_similarity = c("null", "0.6"),
     chemical_name = c("Caffeine", "X"),
     database_identifier = c("RYYVLZVUVIJVGH-UHFFFAOYSA-N", "chebi:1"),
     theoretical_neutral_mass = c("194.08", "null"),
@@ -481,7 +472,8 @@ test_that(".prepare_annotations_mztab_candidates maps source columns", {
   )
   ann <- .prepare_annotations_mztab_candidates(
     src = src,
-    mapped = c("f1", "f2")
+    mapped = c("f1", "f2"),
+    metadata = tidytable::tidytable()
   )
   expect_identical(ann$feature_id, c("f1", "f2"))
   expect_identical(
@@ -504,7 +496,8 @@ test_that(".prepare_annotations_mztab_candidates maps source columns", {
 
   empty <- .prepare_annotations_mztab_candidates(
     src = tidytable::tidytable(SMF_ID = character(0L)),
-    mapped = character(0L)
+    mapped = character(0L),
+    metadata = tidytable::tidytable()
   )
   expect_identical(nrow(empty), 0L)
   expect_identical(ncol(empty), 22L)

@@ -169,6 +169,25 @@
     adducts or neutral losses no longer restores the defaults, and the
     `full`, `filtered` and `mini` downloads hold the table they name
   - Step scripts in `inst/scripts` stop when given flags, which they ignored
+  - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
+    abundances and is named by `SMF_ID`, or by the identifier it had before
+    export; it was named by `SML_ID`, and all features of a summary row but the
+    first were lost. Features files made from external mzTab-M files before
+    should be read again
+  - mzTab-M import: evidence goes to the features that refer to it, and only a
+    measure declared as a spectral similarity is used as one
+  - mzTab-M import: assays of one sample keep separate columns
+  - mzTab-M merge: annotations are attached to the feature they were computed
+    for (same identifier, m/z and retention time); isomers could be swapped
+  - mzTab-M merge: evidence links, confidence measures and named annotations of
+    the base file are kept, and scores of a previous TIMA run are replaced
+  - mzTab-M export: `spectra_ref` is `ms_run[1]`. It showed the identifier of
+    the library spectrum, now in `opt_global_candidate_spectrum_id`, as a
+    spectrum of the run
+  - mzTab-M export: a `|` in a name no longer makes two candidates, every
+    candidate has its own neutral mass, KNApSAcK has its own prefix (it shared
+    `C` with KEGG), JSON files keep the feature identifiers, libraries of
+    predicted spectra have reliability 3 and SIRIUS spectral matches 2
   - Constants: 13C shift from AME2020, electron mass from CODATA 2022
 - **Adduct harmonization and MS1 attribution**:
   - Folded neutral ammonia + proton notations (`[M+NH3+H]+`, `[M+H3N+H]+`,
