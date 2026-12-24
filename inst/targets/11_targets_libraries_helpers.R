@@ -46,6 +46,19 @@
   })
 }
 
+# Raw file of a structure-organism pairs library: the configured file when it is
+# not the default one, else the default file once downloaded
+.lib_sop_raw <- function(configured, default, download) {
+  if (is.null(configured) || identical(configured, default)) {
+    force(download)
+    return(default)
+  }
+  if (!file.exists(configured)) {
+    stop("Library file not found: ", configured, call. = FALSE)
+  }
+  configured
+}
+
 .lib_sop_cache_targets <- function() {
   cache_specs <- list(
     list(

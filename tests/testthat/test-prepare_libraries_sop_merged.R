@@ -628,3 +628,36 @@ test_that("load_and_merge_libraries, export_library_tables, and apply_taxonomic_
     class = "tima_validation_error"
   )
 })
+
+test_that("a configured raw library is used in place of the default one", {
+  env <- new.env()
+  sys.source(
+    system.file("targets/11_targets_libraries_helpers.R", package = "tima"),
+    envir = env
+  )
+  own <- withr::local_tempfile(lines = "own")
+  expect_identical(
+    env$.lib_sop_raw(own, "default.csv", stop("downloaded")),
+    own
+  )
+  expect_error(
+    env$.lib_sop_raw("missing.csv", "default.csv", NULL),
+    "missing.csv"
+  )
+  downloaded <- withr::local_tempfile()
+  expect_identical(
+    env$.lib_sop_raw("default.csv", "default.csv", file.create(downloaded)),
+    "default.csv"
+  )
+  expect_true(file.exists(downloaded))
+
+  # Every configurable raw path reaches the pipeline
+  configured <- yaml::read_yaml(
+    system.file("params/prepare_params_advanced.yaml", package = "tima")
+  )$files$libraries$sop$raw
+  defaults <- get_default_paths()
+  expect_identical(
+    configured[names(configured) != "closed"],
+    defaults$data$source$libraries$sop[setdiff(names(configured), "closed")]
+  )
+})
