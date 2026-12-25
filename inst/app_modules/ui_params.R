@@ -30,7 +30,8 @@
       .with_help(c(
         "Number of final candidates to consider.",
         "For 12 candidates, with 10, only the first 10 will be kept.",
-        "This can end to more than n candidates, if some are ex aequo."
+        "Candidates of the same rank are taken in the order of their InChIKey.",
+        "The full results list the others, unless ties are removed."
       )),
     shiny::sliderInput(
       inputId = "ann_can_nei",
