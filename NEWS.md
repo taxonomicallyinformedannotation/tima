@@ -326,9 +326,17 @@
     results of the version before; `install_tima()` was meant to discard them
     but looked for them in the working directory. Prepared libraries in
     `~/.tima/data/interim/libraries` are still kept: delete them to rebuild them
+  - Imported candidates that are permanently charged (berberine) keep the adduct
+    of the ion: SIRIUS and others describe them as `[M+H]+` of a neutral
+    formula, which became `[M+H]+` of the charged one, a proton too heavy. They
+    are now `[M]+`, and SIRIUS candidates keep their formula scores
+  - `prepare_params()` leaves the path of your own GNPS results alone. It
+    renamed the file after the job, did not find it and went on without GNPS
+    annotations. Output paths without a prefix (`results.tsv`) are kept, and a
+    job name with an underscore is no longer repeated in them
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
-    `tools$taxonomies`, `options$force` of `annotate_masses()` and the merged
-    organism and structure `names` files
+    `tools$taxonomies`, `options$force` (`--force`) and the merged organism and
+    structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
     abundances and is named by `SMF_ID`, or by the identifier it had before
     export; it was named by `SML_ID`, and all features of a summary row but the
