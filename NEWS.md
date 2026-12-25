@@ -300,7 +300,9 @@
     charged precursors. They were removed as noise
   - A match to a library spectrum without adduct takes the adduct of the feature
     only if the mass of the structure agrees. A 478.40 Da structure at `m/z`
-    443.39 was reported as `[M-C12H20O10]+`; the adduct is now missing
+    443.39 was reported as `[M-C12H20O10]+`; the adduct is now missing. It is
+    also missing when the library does not give the mass (`EXACTMASS` in raw
+    `.mgf` files)
   - MS2 denoising (`adaptive_noise`) keeps every peak from 1% of the base peak.
     It took the weaker fragments of clean spectra for noise, up to 44% of the
     base peak: 5 of the 279 positive spectra of the example library were lost,
@@ -369,6 +371,13 @@
     these were read as a single value
   - The help of `summarize` says what it does: only the best candidate of each
     feature is kept
+  - A pair of features has a single row in the edges file, whichever feature the
+    MS1 and the spectral edges list first. Most pairs with both kinds of evidence
+    had two rows, neither of `edge_type` `ms1_structural;spectral` (163 of 263 in
+    the example)
+  - `candidates_evaluated` counts structures. It was 1 for features without any
+  - A `filtered` table without any row has the column names of the others
+    (`feature_rt`, `feature_mz`)
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
