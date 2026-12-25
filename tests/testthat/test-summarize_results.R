@@ -636,13 +636,19 @@ test_that("removing ties keeps the same candidate whatever the row order", {
       "DDDDDDDDDDDDDD"
     )
   )
-  kept <- function(x) {
-    out <- .summarize_dedup_and_collapse(
-      x,
-      remove_ties = TRUE,
-      summarize = FALSE
-    )
+  kept <- function(x, ...) {
+    out <- .summarize_dedup_and_collapse(x, ...)
     sort(out$candidate_structure_inchikey_connectivity_layer)
   }
-  expect_identical(kept(ties), kept(ties[c(2L, 1L, 4L, 3L), ]))
+  other_order <- ties[c(2L, 1L, 4L, 3L), ]
+  expect_identical(
+    kept(ties, remove_ties = TRUE, summarize = FALSE),
+    kept(other_order, remove_ties = TRUE, summarize = FALSE)
+  )
+  for (x in list(ties, other_order)) {
+    expect_identical(
+      kept(x, remove_ties = FALSE, summarize = TRUE),
+      c("AAAAAAAAAAAAAA", "DDDDDDDDDDDDDD")
+    )
+  }
 })

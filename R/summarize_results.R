@@ -404,6 +404,15 @@ summarize_results <- function(
 }
 
 .summarize_dedup_and_collapse <- function(df_joined, remove_ties, summarize) {
+  # Among ties the first structure in alphabetical order is kept, so the
+  # choice does not depend on the row order
+  tie_cols <- intersect(
+    c(
+      "candidate_structure_inchikey_connectivity_layer",
+      "candidate_adduct"
+    ),
+    names(df_joined)
+  )
   if (remove_ties) {
     log_info("Removing ties")
     if (nrow(df_joined) > 1L) {
@@ -413,15 +422,6 @@ summarize_results <- function(
       u_r_rt <- unique(r_rt)
       r_id_rt <- match(r_rt, u_r_rt)
       key_rt <- as.double(f_id_rt - 1L) * max(1L, length(u_r_rt)) + r_id_rt
-      # Among ties the first structure in alphabetical order is kept, so the
-      # choice does not depend on the row order
-      tie_cols <- intersect(
-        c(
-          "candidate_structure_inchikey_connectivity_layer",
-          "candidate_adduct"
-        ),
-        names(df_joined)
-      )
       ord_rt <- do.call(
         order,
         c(list(key_rt), unname(as.list(df_joined)[tie_cols]))
@@ -450,13 +450,13 @@ summarize_results <- function(
   fids_sum <- df_joined$feature_id
   u_fids_sum <- sort(unique(fids_sum), na.last = TRUE)
   fid_id_sum <- match(fids_sum, u_fids_sum)
-  ord <- order(
-    fid_id_sum,
-    rank_num,
-    score_final_num,
-    initial_num,
-    na.last = TRUE,
-    method = "radix"
+  ord <- do.call(
+    order,
+    c(
+      list(fid_id_sum, rank_num, score_final_num, initial_num),
+      unname(as.list(df_joined)[tie_cols]),
+      list(na.last = TRUE, method = "radix")
+    )
   )
   keep <- !duplicated(fid_id_sum[ord])
   df_joined[ord[keep], , drop = FALSE]
