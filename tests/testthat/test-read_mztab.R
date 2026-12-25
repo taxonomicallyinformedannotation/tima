@@ -135,6 +135,46 @@ test_that("read_mztab preserves opt_* and SML annotation columns in feature outp
   expect_identical(feat$opt_global_lipid_class[[1]], "Sphingolipid")
 })
 
+test_that("numeric annotations of a mzTab are not taken as samples", {
+  dir <- withr::local_tempdir()
+  input <- file.path(dir, "numeric.mztab")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.0.0-M",
+      paste(
+        "SMH\tSML_ID\tSMF_ID_REFS\treliability\tbest_id_confidence_value",
+        "opt_global_cluster\tabundance_assay[1]\tabundance_assay[2]",
+        sep = "\t"
+      ),
+      "SML\t1\t1\t2\t0.9\t7\t0.1\t0.2",
+      paste(
+        "SFH\tSMF_ID\texp_mass_to_charge\tretention_time_in_seconds",
+        "abundance_assay[1]\tabundance_assay[2]",
+        sep = "\t"
+      ),
+      "SMF\t1\t123.45\t60\t0.1\t0.2"
+    ),
+    input
+  )
+  features <- file.path(dir, "features.tsv")
+  output <- file.path(dir, "prepared.tsv")
+  read_mztab(input = input, output_features = features)
+  local_mocked_bindings(export_params = function(...) NULL)
+  prepare_features_tables(
+    features = features,
+    output = output,
+    candidates = 5L,
+    name_adduct = "adduct",
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz"
+  )
+  expect_setequal(
+    tidytable::fread(output)$sample,
+    c("abundance_assay[1]", "abundance_assay[2]")
+  )
+})
+
 test_that("read_mztab exports TIMA-compatible metadata with ATTRIBUTE_species for lipidcompass", {
   mztab_file <- resolve_fixture_path(
     "mztab/lipidcompass-script_226ea96_MTD_SML_LCS-00001-01.mztab"

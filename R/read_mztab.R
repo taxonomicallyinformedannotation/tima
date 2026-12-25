@@ -260,6 +260,22 @@ read_mztab <- function(
   out
 }
 
+#' Annotation columns from SML worth retaining alongside feature data
+#' @noRd
+.MZTAB_SML_ANNOTATION_COLS <- c(
+  "database_identifier",
+  "chemical_formula",
+  "smiles",
+  "inchi",
+  "chemical_name",
+  "uri",
+  "adduct_ions",
+  "reliability",
+  "best_id_confidence_measure",
+  "best_id_confidence_value",
+  "best_id_evidence_value"
+)
+
 #' Append pass-through SML annotation and opt_* columns
 #' @description Keeps optional mzTab columns not already mapped to TIMA names.
 #' @noRd
@@ -279,26 +295,12 @@ read_mztab <- function(
     "adduct_ions",
     abundance_cols
   )
-  # Annotation columns from SML worth retaining alongside feature data.
-  sml_annotation_cols <- c(
-    "database_identifier",
-    "chemical_formula",
-    "smiles",
-    "inchi",
-    "chemical_name",
-    "uri",
-    "adduct_ions",
-    "reliability",
-    "best_id_confidence_measure",
-    "best_id_confidence_value",
-    "best_id_evidence_value"
-  )
   # opt_* columns: any optional column the upstream tool added.
   opt_cols <- grep("^opt_", names(src), value = TRUE)
 
   pass_cols <- setdiff(
     union(
-      intersect(sml_annotation_cols, names(src)),
+      intersect(.MZTAB_SML_ANNOTATION_COLS, names(src)),
       opt_cols
     ),
     c(core_mapped, names(out))

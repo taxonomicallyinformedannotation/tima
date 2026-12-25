@@ -282,7 +282,10 @@ prepare_features_tables <- function(
     selected <- tidytable::as_tidytable(as.list(tbl)[keep_cols])
   } else {
     core_present <- intersect(core_cols, all_cols)
-    candidate_cols <- setdiff(all_cols, core_cols)
+    # Annotations that read_mztab() keeps next to the abundances
+    is_annotation <- startsWith(all_cols, "opt_") |
+      all_cols %in% .MZTAB_SML_ANNOTATION_COLS
+    candidate_cols <- setdiff(all_cols[!is_annotation], core_cols)
 
     is_numeric_like <- function(x) {
       vals <- if (is.character(x)) x else as.character(x)
