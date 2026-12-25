@@ -14,8 +14,8 @@
 #'   4. Similarity computation via `calculate_entropy_and_similarity()`.
 #'   5. Candidate metadata extraction (formula, name, etc.).
 #'   6. Result shaping: derive error (mz), select canonical output columns,
-#'      threshold filtering, keep best per (feature_id, library,
-#'      connectivity layer).
+#'      threshold filtering, keep best per feature, library, structure
+#'      (without stereochemistry) and adduct.
 #'   7. Export of parameters & results to the configured output path.
 #'
 #' If no annotations are produced (empty inputs or below threshold), a
@@ -24,8 +24,8 @@
 #'
 #' @section Error handling:
 #'   The function performs strict validation and logs informative messages.
-#'   File existence is checked early; similarity computation is wrapped in a
-#'   `tryCatch` to surface errors without leaving partially allocated objects.
+#'   File existence is checked early. A failure of the similarity computation
+#'   stops the step.
 #'
 #' @section Performance:
 #'   Library precursor reduction (when `approx = FALSE`) limits similarity
@@ -58,7 +58,9 @@
 #' @include annotate_spectra_ms1_tracker.R
 #'
 #' @param input [character] Path to the query spectral file (.mgf).
-#' @param libraries [character] Vector or list of library spectral file paths
+#' @param libraries [character] Vector or list of library spectral file paths.
+#'     If there are several, those whose file name marks the other polarity
+#'     (`neg` or `pos`) are left out
 #'   (.mgf / Spectra-supported). Must contain at least one path.
 #' @param polarity [character] MS polarity; one of `VALID_MS_MODES` ("pos",
 #'     "neg").

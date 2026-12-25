@@ -3,12 +3,23 @@
 #' @include logs_utils.R
 NULL
 
-#' @keywords internal
+#' Drop the libraries whose file name marks the other polarity
+#'
+#' @description A library without mark in its name is kept.
+#' @noRd
 filter_library_paths_by_polarity <- function(paths, polarity) {
   if (length(paths) <= 1L) {
     return(paths)
   }
-  filtered <- paths[grepl(polarity, basename(paths), fixed = TRUE)]
+  # "pos" or "neg" at the start or end of a word: not the one in "composite"
+  is_marked <- function(mark) {
+    grepl(
+      paste0("(^|[^a-z])", mark, "|", mark, "([^a-z]|$)"),
+      tolower(basename(paths))
+    )
+  }
+  other <- if (identical(polarity, "pos")) "neg" else "pos"
+  filtered <- paths[is_marked(polarity) | !is_marked(other)]
   if (length(filtered) < length(paths)) {
     log_debug(
       "Filtered libraries by polarity: %d -> %d",

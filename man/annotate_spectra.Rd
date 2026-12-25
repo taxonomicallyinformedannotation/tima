@@ -27,7 +27,9 @@ annotate_spectra(
 \arguments{
 \item{input}{\link{character} Path to the query spectral file (.mgf).}
 
-\item{libraries}{\link{character} Vector or list of library spectral file paths
+\item{libraries}{\link{character} Vector or list of library spectral file paths.
+If there are several, those whose file name marks the other polarity
+(\code{neg} or \code{pos}) are left out
 (.mgf / Spectra-supported). Must contain at least one path.}
 
 \item{polarity}{\link{character} MS polarity; one of \code{VALID_MS_MODES} ("pos",
@@ -103,8 +105,8 @@ stays bounded by a single library instead of the full library set.
 \item Similarity computation via \code{calculate_entropy_and_similarity()}.
 \item Candidate metadata extraction (formula, name, etc.).
 \item Result shaping: derive error (mz), select canonical output columns,
-threshold filtering, keep best per (feature_id, library,
-connectivity layer).
+threshold filtering, keep best per feature, library, structure
+(without stereochemistry) and adduct.
 \item Export of parameters & results to the configured output path.
 }
 
@@ -115,8 +117,8 @@ to ensure downstream code receives expected columns.
 \section{Error handling}{
 
 The function performs strict validation and logs informative messages.
-File existence is checked early; similarity computation is wrapped in a
-\code{tryCatch} to surface errors without leaving partially allocated objects.
+File existence is checked early. A failure of the similarity computation
+stops the step.
 }
 
 \section{Performance}{

@@ -104,13 +104,22 @@ test_that("filter_library_paths_by_polarity filters correctly", {
     "neutral.mgf"
   )
 
-  result_pos <- filter_library_paths_by_polarity(paths, "pos")
-  expect_true(all(grepl("pos", result_pos)))
-  expect_equal(length(result_pos), 2)
-
-  result_neg <- filter_library_paths_by_polarity(paths, "neg")
-  expect_true(all(grepl("neg", result_neg)))
-  expect_equal(length(result_neg), 1)
+  # A library whose name marks no polarity is searched in both
+  expect_identical(
+    filter_library_paths_by_polarity(paths, "pos"),
+    c("lib_pos.mgf", "lib_pos_2.mgf", "neutral.mgf")
+  )
+  expect_identical(
+    filter_library_paths_by_polarity(paths, "neg"),
+    c("lib_neg.mgf", "neutral.mgf")
+  )
+  expect_identical(
+    filter_library_paths_by_polarity(
+      c("composite_neg.mgf", "libPos.mgf"),
+      "pos"
+    ),
+    "libPos.mgf"
+  )
 
   # Single path unchanged
   result <- filter_library_paths_by_polarity("lib.mgf", "pos")
