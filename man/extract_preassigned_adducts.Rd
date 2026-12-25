@@ -7,6 +7,7 @@
 extract_preassigned_adducts(features_table)
 }
 \description{
-Extract any non-NA pre-assigned adducts as explicit hypotheses
+Labels that name no ion (\code{unknown}, \verb{[M+?]+}) are left out, so their features
+are treated as features without label.
 }
 \keyword{internal}
