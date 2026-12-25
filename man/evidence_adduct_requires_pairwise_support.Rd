@@ -7,8 +7,8 @@
 evidence_adduct_requires_pairwise_support(adduct)
 }
 \description{
-Carrier-only states such as \verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M+2H]2+}, \verb{[2M+H]+}, or
-\verb{[M+Fe-H2]+} remain eligible for evidence-only recovery. States containing
+Carrier-only states such as \verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M+2H]2+}, \verb{[M+Na2]2+},
+\verb{[2M+H]+}, or \verb{[M+Fe-H2]+} remain eligible for evidence-only recovery. States containing
 non-carrier modifiers (e.g. ACN/DMSO/NaCl/H2O losses) are considered
 modifier-bearing and must also be backed by the pairwise mass-difference graph.
 }

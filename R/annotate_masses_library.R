@@ -264,8 +264,8 @@ filter_modifier_evidence_by_pairwise_support <- function(
 
 #' Detect whether an evidence-derived adduct should require direct pairwise support
 #'
-#' Carrier-only states such as `[M+H]+`, `[M+Na]+`, `[M+2H]2+`, `[2M+H]+`, or
-#' `[M+Fe-H2]+` remain eligible for evidence-only recovery. States containing
+#' Carrier-only states such as `[M+H]+`, `[M+Na]+`, `[M+2H]2+`, `[M+Na2]2+`,
+#' `[2M+H]+`, or `[M+Fe-H2]+` remain eligible for evidence-only recovery. States containing
 #' non-carrier modifiers (e.g. ACN/DMSO/NaCl/H2O losses) are considered
 #' modifier-bearing and must also be backed by the pairwise mass-difference graph.
 #' @keywords internal
@@ -291,11 +291,21 @@ evidence_adduct_requires_pairwise_support <- function(adduct) {
   ) {
     return(FALSE)
   }
-  elems <- parsed$elements
-  carrier_like <- elems %in%
-    names(CARRIER_INTRINSIC_CHARGE) |
-    grepl("^H[0-9]*$", elems)
-  !all(carrier_like)
+  !all(vapply(parsed$elements, .is_charge_carrier, logical(1L)))
+}
+
+#' Whether a formula is a charge carrier or several of one (`Na2`, `H8N2`)
+#' @noRd
+.is_charge_carrier <- function(formula) {
+  atoms <- parse_atomic_formula(formula)
+  any(vapply(
+    X = lapply(names(CARRIER_INTRINSIC_CHARGE), parse_atomic_formula),
+    FUN = function(carrier) {
+      setequal(names(atoms), names(carrier)) &&
+        length(unique(atoms[names(carrier)] / carrier)) == 1L
+    },
+    FUN.VALUE = logical(1L)
+  ))
 }
 
 #' Generate multi-adduct hypotheses constrained by node-inferred neutral masses

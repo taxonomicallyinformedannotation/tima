@@ -961,3 +961,80 @@ test_that("ions that differ by a neutral molecule are strong evidence only with 
     rep("supported_strong", 2L)
   )
 })
+
+test_that("13C peaks are no evidence and ions with two carriers are annotated", {
+  local_quiet_logging()
+  adducts <- function(mzs, mode) {
+    env <- prepare_annotation_fixture_env(
+      feature_fixture = "features_small.csv",
+      library_fixture = "library_realistic.csv",
+      dir_root = withr::local_tempdir()
+    )
+    withr::local_dir(env$dirs$root)
+    library <- utils::read.csv(env$library)
+    library$structure_exact_mass[[1L]] <- 610.15338
+    utils::write.csv(library, env$library, row.names = FALSE)
+    features <- data.frame(feature_id = seq_along(mzs), mz = mzs, rt = 1)
+    utils::write.csv(features, env$features, row.names = FALSE)
+    out <- annotate_masses(
+      features = env$features,
+      library = env$library,
+      str_stereo = env$str_stereo,
+      str_met = env$str_met,
+      str_tax_cla = env$str_tax_cla,
+      str_tax_npc = env$str_tax_npc,
+      ms_mode = mode,
+      output_annotations = env$output_annotations,
+      output_edges = env$output_edges
+    )
+    res <- tidytable::fread(out[["annotations"]])
+    res <- res[res$candidate_annotation_level == "primary", ]
+    edges <- tidytable::fread(out[["edges"]])
+    linked <- edges$CLUSTERID1 != edges$CLUSTERID2
+    list(
+      adducts = res$candidate_adduct[match(seq_along(mzs), res$feature_id)],
+      tiers = res$candidate_evidence_tier[match(
+        seq_along(mzs),
+        res$feature_id
+      )],
+      linked = sort(unique(c(
+        edges$CLUSTERID1[linked],
+        edges$CLUSTERID2[linked]
+      )))
+    )
+  }
+  mz <- function(adduct) calculate_mz_from_mass(610.15338, adduct)
+  isotope <- ISOTOPE_MASS_SHIFT_DALTONS
+
+  alone <- adducts(mz("[M-H]-") + c(0, isotope), "neg")
+  expect_identical(alone$adducts, rep("[M-H]-", 2L))
+  expect_identical(alone$tiers, rep("baseline", 2L))
+  for (partner in c("[M+Cl]-", "[M-H+CH2O2]-")) {
+    ions <- adducts(
+      c(mz("[M-H]-"), mz(partner), mz("[M-H]-") + isotope),
+      "neg"
+    )
+    expect_identical(ions$adducts, c("[M-H]-", partner, "[M-H]-"))
+    expect_identical(
+      ions$tiers,
+      c("supported_weak", "supported_weak", "baseline")
+    )
+    expect_identical(ions$linked, 1:2)
+  }
+  # The same three ions with the spacing of hydrogen
+  radical <- c("[M-H]-", "[M+Cl]-", "[M]-")
+  expect_identical(
+    adducts(vapply(radical, mz, 0, USE.NAMES = FALSE), "neg")$adducts,
+    radical
+  )
+
+  for (dication in c("[M+Na2]2+", "[M+K2]2+", "[M+Cu2]2+", "[M+H8N2]2+")) {
+    expected <- c("[M+H]+", "[M+Na]+", dication)
+    expect_identical(
+      adducts(vapply(expected, mz, 0, USE.NAMES = FALSE), "pos")$adducts,
+      expected
+    )
+  }
+  expect_true(evidence_adduct_requires_pairwise_support("[M+C2H3N+H]+"))
+  expect_true(evidence_adduct_requires_pairwise_support("[M+NaCl+H]+"))
+})

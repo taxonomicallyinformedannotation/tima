@@ -463,6 +463,49 @@ build_evidence_supported_hypotheses <- function(
   )
 }
 
+#' Hypotheses that read the 13C isotopologue of an ion as another adduct
+#'
+#' @description Within the mass tolerance, the 13C peak of `[M-H]-` can also be
+#'   `[M]-`, and the one of `[M]+` can be `[M+H]+`. It is the isotopologue when
+#'   the spacing of both peaks is closer to 13C than to the adduct difference.
+#'
+#' @return Row indices of the hypotheses of the heavier peak
+#' @noRd
+.evidence_isotopologue_rows <- function(
+  f_idx_vec,
+  a_idx_vec,
+  cid,
+  feature_mzs,
+  n_mer_v,
+  z_v,
+  am_v
+) {
+  adducts <- seq_along(am_v)
+  pairs <- expand.grid(light = adducts, heavy = adducts)
+  pairs <- pairs[
+    n_mer_v[pairs$light] == n_mer_v[pairs$heavy] &
+      z_v[pairs$light] == z_v[pairs$heavy] &
+      round(am_v[pairs$heavy] - am_v[pairs$light]) == 1,
+  ]
+  rows <- which(!is.na(cid) & a_idx_vec %in% unlist(pairs))
+  unlist(lapply(seq_len(nrow(pairs)), function(p) {
+    light <- rows[a_idx_vec[rows] == pairs$light[p]]
+    heavy <- rows[a_idx_vec[rows] == pairs$heavy[p]]
+    couples <- merge(
+      data.frame(cluster = cid[light], light = light),
+      data.frame(cluster = cid[heavy], heavy = heavy),
+      by = "cluster"
+    )
+    spacing <- abs(z_v[pairs$light[p]]) *
+      (feature_mzs[f_idx_vec[couples$heavy]] -
+        feature_mzs[f_idx_vec[couples$light]])
+    difference <- am_v[pairs$heavy[p]] - am_v[pairs$light[p]]
+    couples$heavy[
+      abs(spacing - ISOTOPE_MASS_SHIFT_DALTONS) < abs(spacing - difference)
+    ]
+  }))
+}
+
 .evidence_finalize_hypotheses <- function(
   clustered,
   n_feat,
@@ -494,6 +537,15 @@ build_evidence_supported_hypotheses <- function(
 
   t_score <- Sys.time()
   n_h <- length(f_idx_vec)
+  cid[.evidence_isotopologue_rows(
+    f_idx_vec = f_idx_vec,
+    a_idx_vec = a_idx_vec,
+    cid = cid,
+    feature_mzs = feature_mzs,
+    n_mer_v = n_mer_v,
+    z_v = z_v,
+    am_v = am_v
+  )] <- NA_integer_
   valid_idx <- which(!is.na(cid))
   c_v <- cid[valid_idx]
   f_v <- f_idx_vec[valid_idx]

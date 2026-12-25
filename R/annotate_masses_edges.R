@@ -788,7 +788,6 @@ discover_annotate_masses_edge_sets <- function(
 ) {
   adduct_diffs <- transition_tables$adduct_diffs
   adduct_edges <- match_pairs_to_adduct_diffs(pairs, adduct_diffs)
-  adduct_edges <- apply_adduct_consistency_filter(df_add = adduct_edges)
 
   cluster_edges <- match_pairs_to_mass_diffs(
     pairs = pairs,
@@ -801,6 +800,18 @@ discover_annotate_masses_edge_sets <- function(
     diffs = transition_tables$loss_transitions,
     diff_col = "loss"
   )
+
+  edges <- drop_isotopologue_edges(
+    edges = list(
+      adduct = adduct_edges,
+      cluster = cluster_edges,
+      loss = loss_edges
+    ),
+    pairs = pairs
+  )
+  adduct_edges <- apply_adduct_consistency_filter(df_add = edges$adduct)
+  cluster_edges <- edges$cluster
+  loss_edges <- edges$loss
 
   evidence_candidate_adducts <- unique(stats::na.omit(c(
     evidence_seed_adducts,

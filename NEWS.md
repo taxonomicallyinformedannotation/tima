@@ -86,8 +86,13 @@
   - `FA` is formic acid (`CH2O2`) next to any charge carrier (`[M+FA-H]-`,
     `[M+FA+H]+`, `[M+FA-2H]2-`) and formate (`CHO2`) only when it carries the
     charge itself (`[M+FA]-`)
-  - A feature pair that fits the 13C spacing is no longer read as an
-    `[M]+`/`[M+H]+` pair (above m/z 447 with the 10 ppm default)
+  - The 13C peak of an ion is no longer read as another ion one hydrogen heavier
+    (`[M]-` next to `[M-H]-`, `[M+H]+` next to `[M]+`), nor used as evidence for
+    adducts, clusters or losses, when the spacing of both peaks is closer to
+    13C. The 10 ppm default covers both above m/z 447
+  - `[M+Na2]2+`, `[M+K2]2+`, `[M+Cu2]2+` and `[M+H8N2]2+`, which are among the
+    default adducts, are annotated next to another ion of the compound. They
+    were always discarded and their peaks read as `[M+H]+` of half the mass
   - Network edges are listed from both their features when loaded, so the
     `neighbors` cap and the chemical consistency vote apply to every feature
     (both only served the feature written as edge source and changed with
