@@ -35,6 +35,8 @@ processing multiple datasets with consistent naming conventions.
 \details{
 The function extracts the ID portion (everything before the first
 underscore) and replaces it with either a GNPS job ID or custom pattern.
+A file name without underscore has no ID and is returned as is, like
+one that already starts with the new ID.
 Example files are automatically detected and normalized.
 }
 \examples{

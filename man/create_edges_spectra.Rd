@@ -76,7 +76,9 @@ uses the session RNG state, so results vary between runs. Default: 42.}
 
 \item{symmetric}{\link{logical} If \code{TRUE}, computes symmetric GNPS/cosine
 pairwise scores by averaging both directions. Default \code{FALSE} preserves
-exact \code{MsCoreUtils::join_gnps()} parity.}
+exact \code{MsCoreUtils::join_gnps()} parity: when a peak has several partners
+within tolerance, the score depends on which spectrum comes first, so
+another order of the spectra can give other edges and components.}
 }
 \value{
 Character string path to the created spectral edges file.

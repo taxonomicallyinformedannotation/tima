@@ -26,7 +26,6 @@ validate_weight_annotations_inputs(
   high_evidence,
   remove_ties,
   summarize,
-  force,
   candidates_neighbors,
   candidates_final
 )
@@ -74,8 +73,6 @@ high-evidence candidates (the filtered and mini tables always are).}
 \item{remove_ties}{Logical, remove tied candidates.}
 
 \item{summarize}{Logical, summarize to one row per feature.}
-
-\item{force}{Logical, force execution (override warnings).}
 
 \item{candidates_neighbors}{Integer >= 1, neighbors to keep.}
 

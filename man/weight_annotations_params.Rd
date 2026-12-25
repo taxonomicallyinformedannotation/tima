@@ -60,7 +60,7 @@ thresholds, or \code{NULL}).}
 
 \item{options}{Optional named list of behavior flags and fusion settings.
 Allowed keys: \code{ms1_only}, \code{compounds_names}, \code{high_evidence},
-\code{remove_ties}, \code{summarize}, \code{force}, \code{use_zodiac}, \code{cluster_consensus}
+\code{remove_ties}, \code{summarize}, \code{use_zodiac}, \code{cluster_consensus}
 (logical flags; \code{cluster_consensus = FALSE} ranks every feature on its own,
 for spectra that do not come from one chromatographic run),
 \code{spectral_fusion} (\code{"mean"}, \code{"corroborated"}, or \code{"noisy_or"}),

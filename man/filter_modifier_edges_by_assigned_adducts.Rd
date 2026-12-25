@@ -15,6 +15,8 @@ An edge is kept if:
 \itemize{
 \item one or both endpoints lack assigned nodes (insufficient evidence to reject), or
 \item at least one assigned adduct combination supports the modifier relation.
+An m/z difference equals the mass of the cluster or loss for singly charged
+ions only, so features assigned to other charges have no such edge.
 }
 }
 \keyword{internal}
