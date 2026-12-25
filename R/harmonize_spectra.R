@@ -286,6 +286,14 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 #'     and replaces the raw SMILES columns by the processed ones.
 #' @noRd
 .harmonize_join_smiles <- function(spectra_harmonized) {
+  has_smiles <- !is.na(spectra_harmonized$smiles)
+  if (!all(has_smiles)) {
+    log_warn(
+      "Dropping %d spectra without SMILES from the library",
+      sum(!has_smiles)
+    )
+    spectra_harmonized <- spectra_harmonized[has_smiles, ]
+  }
   smiles_harmonized <- spectra_harmonized |>
     process_smiles(smiles_colname = "smiles")
   colnames(smiles_harmonized) <- c(
