@@ -264,9 +264,9 @@
   - An output name without `.tsv` no longer makes the `full` table overwrite the
     `filtered` and `mini` ones
   - `candidate_structure_error_mz` is the measured minus the theoretical `m/z`
-    of the ion in `annotate_masses()` and `annotate_spectra()` (it was
-    theoretical minus measured, and a neutral mass difference for multimers and
-    multicharged ions)
+    of the ion in `annotate_masses()`, and the measured minus the library one in
+    `annotate_spectra()` (it was the opposite, and a neutral mass difference for
+    multimers and multicharged ions)
   - `method = "entropy"` matches peaks within `dalton` plus `ppm`, as the other
     methods (`dalton` was ignored), and its matched peaks are counted one to one
   - Without any adduct edge in the data, each feature keeps its best adduct

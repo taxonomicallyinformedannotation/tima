@@ -80,8 +80,8 @@ the MS1 primary assignment (preferably \code{primary} + \code{supported_strong})
 \value{
 Character scalar: the output file path (invisible). Side effect:
 writes the annotations table to \code{output}. In it,
-\code{candidate_structure_error_mz} is the measured minus the theoretical
-\code{m/z} of the ion. If the library spectrum has no adduct,
+\code{candidate_structure_error_mz} is the precursor \code{m/z} of the query minus
+the one of the library spectrum, which can itself be a measured value. If the library spectrum has no adduct,
 \code{candidate_adduct} is the one of the feature, or missing when it
 contradicts the exact mass of the structure.
 }
