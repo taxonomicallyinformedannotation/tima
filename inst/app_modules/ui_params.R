@@ -625,7 +625,7 @@
     ) |>
       .with_help(c(
         "If checked, the output will be a Cytoscape-ready table,",
-        "with multiple candidates per line, separated by pipes (|).",
+        "with only the best candidate of each feature.",
         "If unchecked, will output multiple lines per features (one per candidate)."
       ))
   )

@@ -986,7 +986,7 @@ options:
   #' Spectral fusion method combining library similarity and SIRIUS. STRING
   spectral_fusion: mean
 
-  #' Summarize all candidates per feature to a single row. BOOLEAN
+  #' Keep only the best candidate of each feature, on a single row. BOOLEAN
   summarize: false
 
   #' Weight SIRIUS scores by ZODIAC score when available. BOOLEAN

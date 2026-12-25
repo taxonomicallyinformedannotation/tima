@@ -55,8 +55,8 @@ parameter has a small help menu you can click on, as illustrated below.
 ![Screenshot showing how the help menu looks like when
 opened](./figures/screenshot-2.svg)\
 
-For example, if you want to have an output compatible with Cytoscape, with
-multiple annotations per features:
+For example, if you want to have an output compatible with Cytoscape, with only
+the best candidate of each feature:
 
 ![Screenshot showing an example box ticked](./figures/screenshot-3.svg)\
 

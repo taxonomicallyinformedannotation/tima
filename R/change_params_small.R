@@ -115,7 +115,7 @@ create_yaml_null_handler <- function() {
 #' @param ms_pol Character. MS polarity: "pos" or "neg"
 #' @param org_tax Character. Scientific name for single-taxon experiments
 #' @param hig_evi Logical. Filter for high evidence candidates only
-#' @param summarize Logical. Summarize all candidates per feature to single row
+#' @param summarize Logical. Keep only the best candidate of each feature
 #' @param cache_dir Character. Cache directory path (for testing; uses
 #'     go_to_cache() if NULL)
 #'

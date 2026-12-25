@@ -101,10 +101,10 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      class vote by its edge similarity score; edges with similarity `<= 0` are
      ignored.
 3. **Chemical class weighting (`weight_chemo`):**
-   - ClassyFire and NPClassifier agreement with the component's consensus
-     chemical class is combined with the spectral and biological scores as a
-     weighted mean, with weights summing to 1 and missing evidence counted as
-     0.
+   - ClassyFire and NPClassifier agreement with the class most supported by the
+     direct network neighbors (at least two of them) or predicted by CANOPUS is
+     combined with the spectral and biological scores as a weighted mean, with
+     weights summing to 1 and missing evidence counted as 0.
 
 ## Avoiding duplicate final candidates across retention times
 

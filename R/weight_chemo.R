@@ -3,7 +3,7 @@
 #' @description Weights biologically weighted annotations according to their
 #'     chemical consistency by comparing chemical taxonomy (ClassyFire,
 #'     NPClassifier) across molecular network neighbors. Higher chemical
-#'     consistency within network components results in higher chemical scores.
+#'     consistency with these neighbors results in higher chemical scores.
 #'     Internal helper for weight_annotations().
 #'
 #' @include coerce_utils.R
