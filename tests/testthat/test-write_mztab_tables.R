@@ -152,6 +152,16 @@ test_that(".mztab_build_sme handles empty and populated annotation tables", {
   expect_equal(sme$chemical_name, c("CmpdA", "CmpdB"))
   expect_equal(sme$adduct_ion, c("[M+H]1+", "[M+Na]1+"))
   expect_false("id_confidence_measure[4]" %in% names(sme))
+
+  # Without adduct, the theoretical m/z is the one of the library spectrum
+  results$candidate_adduct <- c("[M+H]+", NA)
+  results$candidate_structure_error_mz <- c("0.002", "0.002")
+  sme <- mztab_build_sme(results, smf)
+  expect_equal(
+    as.numeric(sme$theoretical_mass_to_charge),
+    c(calculate_mz_from_mass(100.1, "[M+H]+"), 100.098),
+    tolerance = 1e-8
+  )
 })
 
 test_that(".mztab_build_sml emits one row per feature and aligns ambiguity values", {
@@ -317,10 +327,14 @@ test_that(".mztab_sme_theoretical_mz computes m/z only for valid mass-adduct pai
   # [M+H]+ of 100: 100 + 1.007276 (proton) = 101.007276
   out <- theoretical_mz(
     exact_mass_raw = c(100, 100, NA, 0, 100),
-    adduct_raw = c("[M+H]+", "[M+H]+", "[M+H]+", "[M+H]+", "null")
+    adduct_raw = c("[M+H]+", "[M+H]+", "[M+H]+", "[M+H]+", "null"),
+    library_mz = c(NA, NA, NA, NA, NA_real_)
   )
   expect_identical(out, c("101.007276", "101.007276", "null", "null", "null"))
-  expect_identical(theoretical_mz(numeric(0), character(0)), character(0))
+  expect_identical(
+    theoretical_mz(numeric(0), character(0), numeric(0)),
+    character(0)
+  )
 })
 
 test_that(".mztab_sme_ms_level maps only the TIMA MS1 library to ms level 1", {

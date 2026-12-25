@@ -478,7 +478,9 @@ NULL
     return(tidytable::tidytable())
   }
   col_names <- trimws(colnames(df))
-  empty_idx <- which(is.na(col_names) | !nzchar(col_names))
+  # mztabm gives several blank headers as the text of a vector: 'c("", "")'
+  is_blank <- is.na(col_names) | grepl('^(c\\((""(, )?)+\\))?$', col_names)
+  empty_idx <- which(is_blank)
   if (length(empty_idx) > 0L) {
     col_names[empty_idx] <- paste0("opt_global_unnamed_col_", empty_idx)
   }

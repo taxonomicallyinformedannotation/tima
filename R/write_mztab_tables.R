@@ -346,10 +346,11 @@
 #' Theoretical m/z per SME row from exact mass and adduct
 #'
 #' @description Rows with a positive exact mass and a non-null adduct get the
-#'   m/z computed once per unique (mass, adduct) pair; all others stay "null".
+#'   m/z computed once per unique (mass, adduct) pair. Without adduct, it is the
+#'   precursor m/z of the library spectrum, else "null".
 #' @noRd
-.mztab_sme_theoretical_mz <- function(exact_mass_raw, adduct_raw) {
-  theo_mz <- rep.int("null", length(adduct_raw))
+.mztab_sme_theoretical_mz <- function(exact_mass_raw, adduct_raw, library_mz) {
+  theo_mz <- .mztab_format_decimal(library_mz, digits = 6L)
   valid_idx <- which(
     !is.na(exact_mass_raw) &
       exact_mass_raw > 0 &
@@ -514,7 +515,10 @@
 
   exact_mass_raw <- .parse_numeric_vector(col("candidate_structure_exact_mass"))
   adduct_raw <- col("candidate_adduct")
-  theo_mz <- .mztab_sme_theoretical_mz(exact_mass_raw, adduct_raw)
+  library_mz <- .parse_numeric_vector(col("feature_mz")) -
+    .parse_numeric_vector(col("candidate_structure_error_mz"))
+  library_mz[adduct_raw != "null" & nzchar(adduct_raw)] <- NA_real_
+  theo_mz <- .mztab_sme_theoretical_mz(exact_mass_raw, adduct_raw, library_mz)
 
   lib_col <- col("candidate_library")
   adduct_norm <- .mztab_normalize_adduct(adduct_raw)

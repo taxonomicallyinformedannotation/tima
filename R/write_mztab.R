@@ -13,7 +13,10 @@
 #' @details
 #' The profile follows from the sections written: `M+S+F+E` for annotated
 #' features.  TIMA does not quantify, so the abundances it adds are `null`, and
-#' so are the fields without TIMA equivalent.
+#' so are the fields without TIMA equivalent. The `charge` of an evidence row is
+#' `null` where the adduct is unknown (a match to a library spectrum without
+#' adduct), although the specification does not allow it: the results hold no
+#' charge for it.
 #'
 #' TIMA columns are mapped to canonical mzTab fields where a direct
 #' equivalent exists; only truly unmapped columns fall back to
