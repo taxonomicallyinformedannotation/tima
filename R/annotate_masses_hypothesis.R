@@ -609,17 +609,21 @@ collect_node_adduct_hypotheses <- function(
       tidytable::mutate(candidate_adduct_origin = "supported")
   }
 
+  # Evidence whose edges belong to another mass is weak
+  evidence_hyps <- evidence_hypotheses |>
+    tidytable::filter(candidate_adduct_origin == "supported") |>
+    tidytable::distinct(feature_id, adduct, source, is_preassigned) |>
+    tidytable::mutate(
+      candidate_adduct_origin = ifelse(
+        paste(feature_id, adduct) %in%
+          paste(pair_hyps$feature_id, pair_hyps$adduct),
+        "supported",
+        "supported_weak"
+      )
+    )
   supported_seed <- tidytable::bind_rows(
     pair_hyps,
-    evidence_hypotheses |>
-      tidytable::distinct(
-        feature_id,
-        adduct,
-        source,
-        is_preassigned,
-        candidate_adduct_origin
-      ) |>
-      tidytable::filter(candidate_adduct_origin == "supported"),
+    evidence_hyps,
     pre_hyps,
     pre_prop_hyps
   ) |>

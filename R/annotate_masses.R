@@ -554,8 +554,18 @@ annotate_masses <- function(
   tolerance_ppm,
   tolerance_dalton
 ) {
+  # Edges of another mass than the one kept for their ions support nothing
+  adduct_edges <- solve_consistent_adduct_assignments(
+    adduct_edges = network$adduct_edges_combined,
+    features_table = inputs$features_table,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    adduct_lookup = network$adduct_lookup,
+    preassigned = network$already_assigned
+  )$consistent_edges
+
   hyp_res <- .refine_annotate_masses_hypotheses(
-    adduct_edges_combined = network$adduct_edges_combined,
+    adduct_edges_combined = adduct_edges,
     cluster_edges = network$cluster_edges,
     loss_edges = network$loss_edges,
     evidence_hypotheses = network$evidence_signal$hypotheses,
@@ -580,7 +590,7 @@ annotate_masses <- function(
     structure_table = inputs$lib$structures,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_edges = network$adduct_edges_combined,
+    adduct_edges = adduct_edges,
     baseline_adduct = inputs$baseline_adduct
   )
   coverage_audit <- attr(annotations, "coverage_audit")
@@ -597,7 +607,7 @@ annotate_masses <- function(
   )
 
   supported_graph <- retain_supported_single_m_edges(
-    adduct_edges = network$adduct_edges_combined,
+    adduct_edges = adduct_edges,
     cluster_edges = hyp_res$cluster_edges,
     loss_edges = hyp_res$loss_edges,
     annotations = annotations

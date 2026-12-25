@@ -453,6 +453,10 @@
     Read as the latter, they removed the correct spectral matches of large
     compounds. So are ions whose adduct no other ion supports any more, as the
     other ones belong to another mass
+  - `[M-H+C2HF3O2]-` ions keep their compound next to a formate adduct. Both
+    adducts differ by the mass of sodium formate, so the ion was read as one of
+    another, heavier compound, although the ions had been assigned to one mass.
+    It was `supported_strong`, so its correct spectral matches were removed
   - Whether two co-eluting ions support each other's adduct no longer depends on
     the ions that elute elsewhere, which separated 435 of the 3385 agreeing
     pairs of the example

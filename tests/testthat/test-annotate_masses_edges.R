@@ -1003,6 +1003,17 @@ test_that("ions that fit half or twice the mass equally well are weak evidence",
   )
 })
 
+test_that("edges of another mass than the one kept are no support", {
+  local_quiet_logging()
+  # Formate and trifluoroacetate differ by the mass of sodium formate, so b and
+  # c also fit [M-H]- and [M-H+CHNaO2]- of a compound heavier by formic acid
+  ions <- c(a = "[M-H]-", b = "[M-H+CH2O2]-", c = "[M-H+C2HF3O2]-")
+  expect_identical(
+    primary_tiers(ions, "neg", masses = c(300.15, 346.15548)),
+    c("supported_weak", "supported_weak", "supported_strong")
+  )
+})
+
 test_that("ions whose partners belong to another mass are weak evidence", {
   # b had only c as support, which belongs to a
   annotations <- tidytable::tidytable(
