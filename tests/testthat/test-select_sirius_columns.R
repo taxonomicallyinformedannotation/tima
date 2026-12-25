@@ -382,3 +382,39 @@ test_that("test-select_sirius_columns_spectral maps SIRIUS v5 id column", {
   expect_identical(res_v5$feature_id[[1L]], "F9")
   expect_identical(res_v5$candidate_library[[1L]], "SIRIUS spectral")
 })
+
+test_that("the m/z error of ions with an in-source loss is the one of the ion", {
+  # Two readings of the same ion in the example of SIRIUS 6, then the adducts
+  # whose error SIRIUS gives relative to the ion
+  formulas <- tidytable::tidytable(
+    mappingFeatureId = c("39", "39", "46", "46", "1", "2", "3", "4"),
+    adduct = c(
+      "[M - H2O + H]+",
+      "[M + H]+",
+      "[M - H4O2 + H]+",
+      "[M + H]+",
+      "[M - H]-",
+      "[M + C2H3N + H]+",
+      "[M - H2O - H]-",
+      NA
+    ),
+    `massErrorPrecursor(ppm)` = c(
+      -87413.493,
+      2.353,
+      -128195.114,
+      -3.103,
+      5,
+      5,
+      5,
+      5
+    ),
+    ionMass = c(206.033, 206.033, 280.994, 280.994, 200, 200, 200, 200)
+  )
+  errors <- select_sirius_columns_formulas(
+    formulas,
+    sirius_version = "6"
+  )$candidate_structure_error_mz
+  expect_lt(abs(errors[[1L]] - errors[[2L]]), 1e-4)
+  expect_lt(abs(errors[[3L]] - errors[[4L]]), 1e-4)
+  expect_equal(errors[5:8], rep(0.001, 4L))
+})

@@ -298,7 +298,9 @@
   - `candidate_structure_error_mz` is the measured minus the theoretical `m/z`
     of the ion in `annotate_masses()`, and the measured minus the library one in
     `annotate_spectra()` (it was the opposite, and a neutral mass difference for
-    multimers and multicharged ions)
+    multimers and multicharged ions). For SIRIUS 6 annotations with an in-source
+    loss, such as `[M-H2O+H]+`, it no longer includes the mass of the loss,
+    which also gave their structure to other peaks in ties
   - `method = "entropy"` matches peaks within `dalton` plus `ppm`, as the other
     methods (`dalton` was ignored), and its matched peaks are counted one to one
   - Without any adduct edge in the data, each feature keeps its best adduct

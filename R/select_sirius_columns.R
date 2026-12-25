@@ -95,9 +95,33 @@ select_sirius_columns_canopus <- function(df, sirius_version) {
   df
 }
 
+#' Mass of the neutral losses of adducts, deprotonation excluded
+#'
+#' @param adducts [character] Adducts, without whitespace.
+#'
+#' @return Numeric vector, 0 without loss.
+#' @noRd
+.mass_of_adduct_losses <- function(adducts) {
+  u_adducts <- unique(adducts)
+  losses <- regmatches(
+    u_adducts,
+    gregexpr("(?<=-)[0-9]*(?!H[]+-])[A-Z][A-Za-z0-9]*", u_adducts, perl = TRUE)
+  )
+  masses <- vapply(
+    X = losses,
+    FUN = function(terms) {
+      count <- as.integer(sub("^$", "1", sub("[A-Z].*$", "", terms)))
+      sum(count * calculate_formula_mass(sub("^[0-9]+", "", terms)))
+    },
+    FUN.VALUE = numeric(1L)
+  )
+  masses[match(adducts, u_adducts)]
+}
+
 #' @title Select SIRIUS formula columns
 #'
-#' @description Standardize SIRIUS formula-level columns.
+#' @description Standardize SIRIUS formula-level columns. The m/z error is the
+#'     one of the ion, also for adducts with an in-source loss.
 #'
 #' @param df [data.frame] Data frame of SIRIUS formula results.
 #' @param sirius_version [character] SIRIUS version ("5" or "6").
@@ -135,6 +159,9 @@ select_sirius_columns_formulas <- function(df, sirius_version) {
   out_list <- list(feature_id = fid_val)
   if ("adduct" %in% nms) {
     out_list[["candidate_adduct"]] <- .fast_strip_whitespace(df[["adduct"]])
+    # SIRIUS 6 compares the ion to its formula before the in-source loss
+    err_ion <- err_mz + .mass_of_adduct_losses(out_list[["candidate_adduct"]])
+    err_mz <- ifelse(abs(err_ion) < abs(err_mz), err_ion, err_mz)
   }
   if ("molecularFormula" %in% nms) {
     out_list[["candidate_structure_molecular_formula"]] <- df[[
