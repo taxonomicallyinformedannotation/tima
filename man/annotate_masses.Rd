@@ -80,7 +80,9 @@ that co-varies counts twice in \code{adduct_support}. Pairs that fail the test
 are not rejected.}
 }
 \value{
-Named character of paths to the annotations and edges files.
+Named character of paths to the annotations and edges files. In the
+annotations, \code{candidate_structure_error_mz} is the measured minus the
+theoretical \code{m/z} of the ion.
 }
 \description{
 Mass-based MS1 annotation:

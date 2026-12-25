@@ -91,7 +91,9 @@
 #'   that co-varies counts twice in `adduct_support`. Pairs that fail the test
 #'   are not rejected.
 #'
-#' @return Named character of paths to the annotations and edges files.
+#' @return Named character of paths to the annotations and edges files. In the
+#'   annotations, `candidate_structure_error_mz` is the measured minus the
+#'   theoretical `m/z` of the ion.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3629 Deisotoping

@@ -852,6 +852,31 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   expect_identical(nrow(pruned_cand), 1L)
 })
 
+test_that("the reported mass error is measured minus theoretical m/z", {
+  exact_mass <- 500
+  adducts <- c("[M+H]+", "[2M+H]+", "[M+H2]2+")
+  mzs <- calculate_mz_from_mass_batch(rep(exact_mass, 3L), adducts) + 0.001
+  matched <- match_candidates_to_library(
+    candidates = tidytable::tidytable(
+      feature_id = c("F1", "F2", "F3"),
+      rt = 1.0,
+      mz = mzs,
+      adduct = adducts,
+      mass = calculate_mass_of_m_batch(adducts, mzs),
+      source = "pair",
+      adduct_support = 1L
+    ),
+    library_em = tidytable::tidytable(
+      value_min = exact_mass - 0.01,
+      value_max = exact_mass + 0.01,
+      exact_mass = exact_mass
+    ),
+    tolerance_ppm = NULL,
+    tolerance_dalton = 0.0025
+  )
+  expect_equal(matched$error_mz, rep(0.001, 3L), tolerance = 1e-6)
+})
+
 test_that("a pair that fits the 13C spacing is not matched to an adduct difference", {
   proton_gap <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
   adduct_diffs <- tidytable::tidytable(

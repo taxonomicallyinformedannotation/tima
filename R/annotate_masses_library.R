@@ -501,13 +501,15 @@ match_candidates_to_library <- function(
       candidate_adduct_origin = src_origin,
       adduct_support = src_support,
       loss_term = src_loss_term,
-      structure_exact_mass = exact_mass,
-      error_mz = exact_mass - src_mass_out
+      structure_exact_mass = exact_mass
     )
   ] |>
     tidytable::as_tidytable() |>
     tidytable::mutate(
-      .abs_error = abs(as.numeric(error_mz)),
+      # Tolerances apply to the neutral mass, the reported error to the ion m/z
+      error_mz = as.numeric(mz) -
+        calculate_mz_from_mass_batch(structure_exact_mass, adduct),
+      .abs_error = abs(mass - structure_exact_mass),
       # Same denominator as the library window (structure exact mass)
       .ppm_error = .abs_error * 1e6 / as.numeric(structure_exact_mass),
       .ppm_ok = if (has_ppm) {
