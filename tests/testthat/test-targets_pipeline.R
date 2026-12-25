@@ -21,7 +21,7 @@ target_commands <- function(x) {
   unlist(lapply(x, target_commands), recursive = FALSE)
 }
 
-test_that("the configured spectral libraries are the ones searched", {
+test_that("the configured spectral libraries of the polarity used are searched", {
   env <- local_pipeline(c(
     "11_targets_libraries_helpers.R",
     "13_targets_annotations.R"
@@ -30,8 +30,15 @@ test_that("the configured spectral libraries are the ones searched", {
   configured <- list(pos = list("own_pos.rds"), neg = "own_neg.rds")
   for (pol in c("pos", "neg")) {
     expect_identical(
-      commands[[paste0("ann_spe_", pol)]]$libraries,
-      as.symbol(paste0("lib_spe_", pol))
+      eval(
+        commands$ann_spe[[2L]]$libraries,
+        list(
+          par_ann_spe = list(ms = list(polarity = pol)),
+          lib_spe_pos = "pos",
+          lib_spe_neg = "neg"
+        )
+      ),
+      pol
     )
     command <- commands[[paste0("lib_spe_", pol)]]
     upstream <- grep("^lib_spe_", all.vars(command), value = TRUE)

@@ -75,48 +75,40 @@ targets_section_annotations <- function() {
       format = "file"
     ),
     lapply(c("pos", "neg"), .ann_spe_libraries_target),
-    lapply(c("pos", "neg"), function(pol) {
-      tar_target_raw(
-        name = paste0("ann_spe_", pol),
-        command = substitute(
-          annotate_spectra(
-            input = input_spectra,
-            ms1_annotations = ann_ms1_pre_ann,
-            libraries = libs,
-            polarity = pol,
-            output = gsub(
-              pattern = ".tsv.gz",
-              replacement = suffix,
-              x = par_ann_spe$files$annotations$raw$spectral$spectral,
-              fixed = TRUE
-            ),
-            method = par_ann_spe$similarities$methods$annotations,
-            threshold = par_ann_spe$similarities$thresholds$annotations,
-            ppm = par_ann_spe$ms$tolerances$mass$ppm$ms2,
-            dalton = par_ann_spe$ms$tolerances$mass$dalton$ms2,
-            cutoff = par_ann_spe$ms$thresholds$ms2$intensity,
-            min_fragments = par_ann_spe$ms$thresholds$ms2$min_fragments,
-            relative_intensity = par_ann_spe$ms$thresholds$ms2$relative_intensity,
-            adaptive_noise = par_ann_spe$ms$thresholds$ms2$adaptive_noise,
-            artifact_min_prevalence = par_ann_spe$ms$thresholds$ms2$artifact_min_prevalence,
-            mask_recurring_artifacts = par_ann_spe$ms$thresholds$ms2$mask_recurring_artifacts,
-            approx = par_ann_spe$annotations$ms2approx
+    tar_target(
+      name = ann_spe,
+      command = {
+        annotate_spectra(
+          input = input_spectra,
+          ms1_annotations = ann_ms1_pre_ann,
+          libraries = switch(
+            par_ann_spe$ms$polarity,
+            pos = lib_spe_pos,
+            neg = lib_spe_neg
           ),
-          list(
-            libs = as.symbol(paste0("lib_spe_", pol)),
-            pol = pol,
-            suffix = paste0("_", pol, ".tsv.gz")
-          )
-        ),
-        format = "file",
-        garbage_collection = TRUE
-      )
-    }),
+          polarity = par_ann_spe$ms$polarity,
+          output = par_ann_spe$files$annotations$raw$spectral$spectral,
+          method = par_ann_spe$similarities$methods$annotations,
+          threshold = par_ann_spe$similarities$thresholds$annotations,
+          ppm = par_ann_spe$ms$tolerances$mass$ppm$ms2,
+          dalton = par_ann_spe$ms$tolerances$mass$dalton$ms2,
+          cutoff = par_ann_spe$ms$thresholds$ms2$intensity,
+          min_fragments = par_ann_spe$ms$thresholds$ms2$min_fragments,
+          relative_intensity = par_ann_spe$ms$thresholds$ms2$relative_intensity,
+          adaptive_noise = par_ann_spe$ms$thresholds$ms2$adaptive_noise,
+          artifact_min_prevalence = par_ann_spe$ms$thresholds$ms2$artifact_min_prevalence,
+          mask_recurring_artifacts = par_ann_spe$ms$thresholds$ms2$mask_recurring_artifacts,
+          approx = par_ann_spe$annotations$ms2approx
+        )
+      },
+      format = "file",
+      garbage_collection = TRUE
+    ),
     tar_target(
       name = ann_spe_pre,
       command = {
         prepare_annotations_spectra(
-          input = c(ann_spe_neg, ann_spe_pos),
+          input = ann_spe,
           output = par_pre_ann_spe$files$annotations$prepared$structural$spectral,
           str_stereo = lib_mer_str_stereo,
           str_met = lib_mer_str_met,
