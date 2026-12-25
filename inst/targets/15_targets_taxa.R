@@ -1,3 +1,14 @@
+# The taxonomy is asked again as long as Open Tree of Life was unavailable
+.taxa_cue <- function() {
+  unavailable <- targets::tar_exist_meta() &&
+    any(grepl(
+      "Open Tree of Life API is unavailable",
+      targets::tar_meta(names = "tax_pre", fields = "warnings")$warnings,
+      fixed = TRUE
+    ))
+  targets::tar_cue(mode = if (unavailable) "always" else "thorough")
+}
+
 targets_section_taxa <- function() {
   tar_target(
     name = tax_pre,
@@ -15,6 +26,7 @@ targets_section_taxa <- function() {
         sop_library = lib_mer_key
       )
     },
-    format = "file"
+    format = "file",
+    cue = .taxa_cue()
   )
 }

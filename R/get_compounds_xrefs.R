@@ -4,7 +4,9 @@
 #' queries QLever for compound identifiers, and returns a tidy long data.frame
 #' with one row per InChIKey × database combination, including Wikidata QIDs.
 #' Results are cached to disk; the query is only re-run when the cached file
-#' is older than \code{max_age_hours} (default 24 h) or does not exist.
+#' is older than \code{max_age_hours} (default 24 h), is empty after a failed
+#' query, or does not exist. The pipeline runs this step once, and again only
+#' while the file is empty.
 #'
 #' @include create_dir.R
 #' @include export_output.R
@@ -64,7 +66,8 @@ get_compounds_xrefs <- function(
     age_hours <- as.numeric(
       difftime(Sys.time(), file.mtime(output), units = "hours")
     )
-    if (age_hours < max_age_hours) {
+    is_empty <- nrow(tidytable::fread(output, nrows = 1L)) == 0L
+    if (age_hours < max_age_hours && !is_empty) {
       log_debug(
         "Cached cross-references are %.1f h old (< %d h), skipping refresh: %s",
         age_hours,
@@ -74,9 +77,9 @@ get_compounds_xrefs <- function(
       return(invisible(output))
     }
     log_debug(
-      "Cached cross-references are %.1f h old (>= %d h), refreshing",
+      "Cached cross-references are %.1f h old%s, refreshing",
       age_hours,
-      max_age_hours
+      if (is_empty) " and empty" else ""
     )
   }
 

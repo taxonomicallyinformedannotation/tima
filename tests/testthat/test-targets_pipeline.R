@@ -340,3 +340,49 @@ test_that("steps run again when the content of a file of the user changes", {
     existing
   )
 })
+
+test_that("taxonomy and cross-references are asked again after an outage", {
+  env <- local_pipeline(c("12_targets_xrefs.R", "15_targets_taxa.R"))
+  withr::local_dir(temp_test_dir("outage"))
+  cue <- function(section) {
+    target <- env[[paste0("targets_section_", section)]]()
+    if (!inherits(target, "tar_target")) {
+      target <- target[[1L]]
+    }
+    target$cue$mode
+  }
+  expect_identical(cue("taxa"), "thorough")
+  expect_identical(cue("xrefs"), "thorough")
+
+  xrefs <- get_default_paths()$data$interim$xrefs$compounds
+  dir.create(dirname(xrefs), recursive = TRUE)
+  tidytable::fwrite(data.frame(id = character()), xrefs)
+  expect_identical(cue("xrefs"), "always")
+  tidytable::fwrite(data.frame(id = "Q1"), xrefs)
+  expect_identical(cue("xrefs"), "thorough")
+
+  writeLines("FALSE", "available")
+  targets::tar_script(
+    targets::tar_target(tax_pre, {
+      if (readLines("available") == "FALSE") {
+        getFromNamespace(".check_ott_api_available", "tima")(
+          "file:///nowhere",
+          1L
+        )
+      }
+      1
+    }),
+    ask = FALSE
+  )
+  make <- function() {
+    suppressWarnings(
+      targets::tar_make(callr_function = NULL, reporter = "silent")
+    )
+  }
+  make()
+  expect_identical(cue("taxa"), "always")
+  writeLines("TRUE", "available")
+  targets::tar_invalidate("tax_pre")
+  make()
+  expect_identical(cue("taxa"), "thorough")
+})

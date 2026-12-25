@@ -412,3 +412,17 @@ test_that("get_compounds_xrefs writes a complete QLever response", {
     }
   )
 })
+
+test_that("the empty file of a failed query is not fresh", {
+  output_file <- temp_test_path("xrefs_failed.tsv.gz")
+  .mock_xrefs_network(paste(.qlever_header, .qlever_row, sep = "\n"))
+  local_mocked_bindings(
+    fromJSON = function(...) stop("no network"),
+    .package = "jsonlite"
+  )
+  get_compounds_xrefs(props = "P683", output = output_file)
+  expect_identical(nrow(tidytable::fread(output_file)), 0L)
+  .mock_xrefs_network(paste(.qlever_header, .qlever_row, sep = "\n"))
+  get_compounds_xrefs(props = "P683", output = output_file)
+  expect_gt(nrow(tidytable::fread(output_file)), 0L)
+})
