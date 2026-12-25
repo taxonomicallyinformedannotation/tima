@@ -49,7 +49,6 @@ data:
           keys: data/interim/libraries/sop/merged/keys.tsv.gz
           organisms:
             path: data/interim/libraries/sop/merged/organisms
-            names: data/interim/libraries/sop/merged/organisms/names.tsv.gz
             taxonomies:
               path: data/interim/libraries/sop/merged/organisms/taxonomies
               ott: data/interim/libraries/sop/merged/organisms/taxonomies/ott.tsv.gz

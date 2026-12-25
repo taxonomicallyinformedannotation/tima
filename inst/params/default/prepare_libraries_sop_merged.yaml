@@ -73,9 +73,6 @@ files:
 
         #' Organisms libraries.
         organisms:
-          #' Organisms names. STRING
-          names: data/interim/libraries/sop/merged/organisms/names.tsv.gz
-
           #' Organisms taxonomies.
           taxonomies:
             #' OTT organisms taxonomy. STRING

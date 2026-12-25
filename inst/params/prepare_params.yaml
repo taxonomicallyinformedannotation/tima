@@ -3,8 +3,8 @@ files:
   #' The pattern identifying your whole job. You can put whatever you want. STRING
   pattern: example
   mztab:
-    #' Optional top-level mzTab-M source file used to derive
-    #' features/spectra/metadata. Should be under data/source. STRING
+    #' Optional mzTab-M file whose identifications are used as annotations.
+    #' Features and spectra must be given below too. STRING
     raw: null
   features:
     #' The path to the file containing your features' intensities.

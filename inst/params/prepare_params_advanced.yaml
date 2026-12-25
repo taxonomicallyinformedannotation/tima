@@ -315,9 +315,6 @@ files:
 
         #' Organisms libraries.
         organisms:
-          #' Organisms names. STRING
-          names: data/interim/libraries/sop/merged/organisms/names.tsv.gz
-
           #' Organisms taxonomies.
           taxonomies:
             #' OTT organisms taxonomy. STRING
@@ -333,9 +330,6 @@ files:
 
           #' Structures metadata. STRING
           metadata: data/interim/libraries/sop/merged/structures/metadata.tsv.gz
-
-          #' Structures names. STRING
-          names: data/interim/libraries/sop/merged/structures/names.tsv.gz
 
           #' Structures taxonomies.
           taxonomies:
@@ -855,22 +849,6 @@ similarities:
 
 #' Tools used for each step.
 tools:
-  #' Tool used to store metadata.
-  #' Currently "gnps" or "manual" supported. STRING
-  metadata: gnps
-
-  #' Networks related parameters.
-  networks:
-    #' Spectral networks related parameters.
-    spectral:
-      #' Tool used to generate components.
-      #' Currently "gnps" or "manual" supported. STRING
-      components: gnps
-
-      #' Tool used to generate edges.
-      #' Currently "gnps" or "manual" supported. STRING
-      edges: gnps
-
   #' Sirius.
   sirius:
     #' Sirius version.
@@ -880,16 +858,6 @@ tools:
     #' Maximum absolute precursor m/z deviation (Da) allowed for
     #' keeping SIRIUS spectral analog hits. NUMERIC
     max_analog_abs_mz_error: 0.01
-
-  #' Taxonomies related parameters.
-  taxonomies:
-    #' Biological taxonomy used for matching.
-    #' Currently only "otl" supported. STRING
-    biological: otl
-
-    #' Chemical taxonomy used for matching.
-    #' Currently only "npc" or supported. STRING
-    chemical: npc
 
 #' Units of the different variables in the input files.
 units:
