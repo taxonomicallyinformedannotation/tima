@@ -303,6 +303,7 @@ init_ms1_zero_tracker <- function(
   env$library <- rep.int(NA_character_, n_pairs)
   env$spectrum_id <- rep.int(NA_character_, n_pairs)
   env$target_adduct <- rep.int(NA_character_, n_pairs)
+  env$spectrum_entropy <- rep.int(NA_real_, n_pairs)
   env
 }
 
@@ -431,10 +432,17 @@ update_ms1_zero_tracker <- function(tracker, lib_sp) {
     colname = "target_adduct"
   )
 
+  entropies <- vapply(
+    X = lib_sp@backend@peaksData[u_hit_lib],
+    FUN = msentropy::calculate_spectral_entropy,
+    FUN.VALUE = numeric(1L)
+  )
+
   tracker$measured[matched_unm] <- TRUE
   tracker$library[matched_unm] <- lib_names[m_hit]
   tracker$spectrum_id[matched_unm] <- spec_ids[m_hit]
   tracker$target_adduct[matched_unm] <- adducts_sub[m_hit]
+  tracker$spectrum_entropy[matched_unm] <- entropies[m_hit]
   invisible(NULL)
 }
 
@@ -489,7 +497,7 @@ finalize_ms1_zero_tracker <- function(tracker, df_final) {
     candidate_structure_error_mz = tracker$error_mz[m_idx],
     candidate_structure_name = tracker$structure_name[m_idx],
     candidate_structure_smiles_no_stereo = tracker$smiles_no_stereo[m_idx],
-    candidate_spectrum_entropy = rep.int(0, n_z),
+    candidate_spectrum_entropy = tracker$spectrum_entropy[m_idx],
     candidate_score_similarity = rep.int(0, n_z),
     candidate_score_similarity_forward = rep.int(0, n_z),
     candidate_score_similarity_reverse = rep.int(0, n_z),

@@ -1420,6 +1420,29 @@ test_that("a raw spectral library is sanitized like the query", {
   expect_equal(out$candidate_score_similarity, 1, tolerance = 1e-6)
 })
 
+test_that("a similarity of zero keeps the entropy of the library spectrum", {
+  query <- .caffeine_block("[M+H]+", "FEATURE_ID=1")
+  query <- sub("^(83|110|138|163)[.]", "\\1.5", query)
+  out <- .annotate_mgf_blocks(
+    query = query,
+    library = .caffeine_block("[M+H]+", .library_headers),
+    approx = FALSE,
+    ms1_annotations = tidytable::tidytable(
+      feature_id = "1",
+      candidate_structure_smiles_no_stereo = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+      candidate_adduct = "[M+H]+",
+      candidate_structure_error_mz = 0,
+      candidate_structure_name = "caffeine"
+    )
+  )
+  expect_identical(as.numeric(out$candidate_score_similarity), 0)
+  expect_equal(
+    out$candidate_spectrum_entropy,
+    msentropy::calculate_spectral_entropy(cbind(1:4, c(40, 100, 80, 60))),
+    tolerance = 1e-5
+  )
+})
+
 test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
