@@ -242,7 +242,8 @@ test_that("sanitize_metadata reports partial filename matches against features",
     data.frame(
       feature_id = c("f1", "f2"),
       sample1 = c("10", "20"),
-      sample2_peak = c("30", "40")
+      `sample2.mzML Peak area` = c("30", "40"),
+      check.names = FALSE
     ),
     features,
     sep = "\t",
@@ -254,7 +255,7 @@ test_that("sanitize_metadata reports partial filename matches against features",
   expect_true(result$filenames_match)
   expect_equal(result$n_matched, 2L)
   expect_equal(result$n_unmatched, 1L)
-  expect_identical(result$unmatched_files, "sample3")
+  expect_identical(result$unmatched_files, "sample3.mzML")
 })
 
 test_that("sanitize_metadata fails when no metadata filenames match features", {
@@ -691,30 +692,13 @@ test_that(".sanitize_metadata_organism counts and flags organisms", {
   expect_identical(res_none$issues, character(0))
 })
 
-test_that(".sanitize_metadata_match_basenames uses stripped and substring matches", {
-  cols <- c(
-    "row ID",
-    "datafile:s1.mzML Peak area",
-    "quant_s2",
-    "prefix_s3_suffix"
-  )
-  expect_identical(
-    unname(.sanitize_metadata_match_basenames(c("s1", "s2", "s3", "s4"), cols)),
-    c(TRUE, TRUE, TRUE, FALSE)
-  )
-  expect_identical(
-    .sanitize_metadata_match_basenames(character(0), cols),
-    logical(0)
-  )
-})
-
 test_that(".sanitize_metadata_report_matches classifies outcomes", {
   none <- .sanitize_metadata_report_matches(c("a", "b"), 2L, 0L)
   expect_false(none$filenames_match)
   expect_identical(
     none$issues,
     paste(
-      "No metadata filenames (without extension)",
+      "No metadata filenames",
       "found in features columns (checked 2 filenames)"
     )
   )
@@ -739,7 +723,7 @@ test_that(".sanitize_metadata_features matches files and reports read errors", {
   expect_true(res$filenames_match)
   expect_identical(res$n_matched, 1L)
   expect_identical(res$n_unmatched, 1L)
-  expect_identical(res$unmatched_files, "s2")
+  expect_identical(res$unmatched_files, "s2.mzML")
   expect_identical(res$issues, character(0))
 
   local_mocked_bindings(safe_fread = function(...) stop("no header"))

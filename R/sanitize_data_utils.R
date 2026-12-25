@@ -559,30 +559,24 @@ sanitize_metadata <- function(
         nrows = 0L
       )
 
-      feature_cols <- names(features)
-
       metadata_filenames <- unique(metadata[[filename_col_actual]])
       metadata_filenames <- metadata_filenames[!is.na(metadata_filenames)]
       metadata_filenames <- as.character(metadata_filenames)
 
-      # Remove file extensions from metadata filenames for matching
-      metadata_basenames <- gsub("\\.[^.]*$", "", metadata_filenames)
+      samples <- .sample_names_of_columns(names(features))
+      file_found <- metadata_filenames %in%
+        samples |
+        .strip_spectra_extension(metadata_filenames) %in% samples
 
-      basename_found <- .sanitize_metadata_match_basenames(
-        metadata_basenames = metadata_basenames,
-        feature_cols = feature_cols
-      )
+      missing_files <- metadata_filenames[!file_found]
 
-      matched_files <- metadata_basenames[basename_found]
-      missing_files <- metadata_basenames[!basename_found]
-
-      n_matched <- length(matched_files)
+      n_matched <- sum(file_found)
       n_unmatched <- length(missing_files)
       unmatched_files <- missing_files
 
       report <- .sanitize_metadata_report_matches(
         missing_files = missing_files,
-        n_basenames = length(metadata_basenames),
+        n_files = length(metadata_filenames),
         n_matched = n_matched
       )
       issues <- report$issues
@@ -610,39 +604,10 @@ sanitize_metadata <- function(
   )
 }
 
-#' Find which metadata basenames appear in the feature columns
-#'
-#' @description Fast path: exact match against feature columns stripped of
-#'     common prefixes and suffixes. Remaining basenames are then searched as
-#'     fixed substrings of the raw column names.
-#'
+#' Remove the extension of spectra files
 #' @noRd
-.sanitize_metadata_match_basenames <- function(
-  metadata_basenames,
-  feature_cols
-) {
-  # Check if metadata filenames (without extension) are PART OF feature
-  # column names; fast-path common stripped sample column patterns first
-  stripped_cols <- sub(
-    "(\\.mzML|\\.mzXML|\\.raw)?([ :_-]*(Peak area|Peak height|area|height))?$",
-    "",
-    sub("^(quant_|datafile:)", "", feature_cols, ignore.case = TRUE),
-    ignore.case = TRUE
-  )
-  basename_found <- !is.na(
-    fastmatch::fmatch(metadata_basenames, stripped_cols)
-  )
-  if (!all(basename_found)) {
-    rem_idx <- which(!basename_found)
-    basename_found[rem_idx] <- vapply(
-      X = metadata_basenames[rem_idx],
-      FUN = function(basename) {
-        any(grepl(basename, feature_cols, fixed = TRUE))
-      },
-      FUN.VALUE = logical(1L)
-    )
-  }
-  basename_found
+.strip_spectra_extension <- function(x) {
+  sub("\\.(mzML|mzXML)$", "", x, ignore.case = TRUE)
 }
 
 #' Report the outcome of the filename matching
@@ -653,20 +618,20 @@ sanitize_metadata <- function(
 #' @noRd
 .sanitize_metadata_report_matches <- function(
   missing_files,
-  n_basenames,
+  n_files,
   n_matched
 ) {
   issues <- character(0)
   filenames_match <- NA
-  if (n_matched == 0L && n_basenames > 0L) {
+  if (n_matched == 0L && n_files > 0L) {
     # ERROR: None matched
     issues <- sprintf(
       paste(
-        "No metadata filenames (without extension)",
+        "No metadata filenames",
         "found in features columns",
         "(checked %d filenames)"
       ),
-      n_basenames
+      n_files
     )
     filenames_match <- FALSE
   } else if (length(missing_files) > 0L) {
@@ -674,7 +639,7 @@ sanitize_metadata <- function(
     log_warn(
       "Metadata filenames not found in features columns: %d/%d missing",
       length(missing_files),
-      n_basenames
+      n_files
     )
     if (length(missing_files) <= 5L) {
       log_warn("  Missing: %s", paste(missing_files, collapse = ", "))
@@ -686,7 +651,7 @@ sanitize_metadata <- function(
       )
     }
     filenames_match <- TRUE # Still valid, just a warning
-  } else if (n_basenames > 0L) {
+  } else if (n_files > 0L) {
     filenames_match <- TRUE
     log_debug(
       paste(

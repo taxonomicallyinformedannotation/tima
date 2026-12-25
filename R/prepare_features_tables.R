@@ -364,31 +364,23 @@ prepare_features_tables <- function(
   tbl
 }
 
+#' Name of the sample of each intensity column
+#'
+#' @description Removes the markers of the formats: `<sample> Peak area` or
+#'     `<sample> Peak height`, `datafile:<sample>:area` and `quant_<sample>`.
+#' @noRd
+.sample_names_of_columns <- function(cols) {
+  samples <- sub("( Peak area| Peak height|:area)$", "", cols)
+  marked <- samples != cols
+  samples <- sub("^datafile:", "", samples)
+  samples[!marked] <- sub("^quant_", "", samples[!marked])
+  samples
+}
+
 #' Standardize column names by removing format-specific prefixes/suffixes
 #' @keywords internal
 .standardize_column_names <- function(tbl) {
-  # Pattern replacements: format markers -> clean names
-  replacements <- c(
-    " Peak area" = "",
-    ":area" = "",
-    "datafile:" = "",
-    "quant_" = "",
-    " Peak height" = ""
-  )
-
-  # Sequential replacements
-  col_names_clean <- Reduce(
-    function(names_vec, pattern) {
-      stri_replace_all_fixed(
-        str = names_vec,
-        pattern = pattern,
-        replacement = replacements[[pattern]],
-        vectorize_all = FALSE
-      )
-    },
-    names(replacements),
-    init = colnames(tbl)
-  )
+  col_names_clean <- .sample_names_of_columns(colnames(tbl))
 
   # Safety guard: if stripping suffixes produced duplicate names (e.g. both
 

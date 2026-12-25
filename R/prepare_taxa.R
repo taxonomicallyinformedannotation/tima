@@ -181,11 +181,8 @@ prepare_taxa <- function(
       !extension &&
       name_filename %in% names(metadata_table)
   ) {
-    metadata_table[[name_filename]] <- sub(
-      pattern = "\\.(mzML|mzXML)$",
-      replacement = "",
-      x = metadata_table[[name_filename]],
-      ignore.case = TRUE
+    metadata_table[[name_filename]] <- .strip_spectra_extension(
+      metadata_table[[name_filename]]
     )
   }
   collapse_cols <- c("sample_organism_name", names(.SAMPLE_FROM_OTT_COLS))
@@ -229,9 +226,11 @@ prepare_taxa <- function(
       colname = colname,
       min_rel_intensity = min_rel_intensity
     )
-    if (nrow(metadata_table_joined) == 0L) {
+    if (!any(feature_table_0$sample %in% metadata_table[[name_filename]])) {
       log_warn(
-        "No metadata rows matched features by sample name; exporting ND taxonomy for all features"
+        "No metadata rows matched features by sample name (samples: %s, ...; metadata: %s, ...); exporting ND taxonomy for all features. `names$extension` tells if samples keep their file extension",
+        feature_table_0$sample[1L],
+        metadata_table[[name_filename]][1L]
       )
       return(export_and_return(.prepare_taxa_make_nd_table(
         feature_table_0$feature_id

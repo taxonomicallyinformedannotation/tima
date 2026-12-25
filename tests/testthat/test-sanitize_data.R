@@ -357,7 +357,7 @@ test_that("sanitize_metadata allows partial filename matches with warning semant
   expect_true(result$filenames_match)
   expect_equal(result$n_matched, 2L)
   expect_equal(result$n_unmatched, 1L)
-  expect_equal(result$unmatched_files, "sample2")
+  expect_equal(result$unmatched_files, "sample2.mzML")
 })
 
 ## sanitize_sirius Tests ----
@@ -678,29 +678,6 @@ test_that("validate_inputs accepts custom column names", {
   )
 })
 
-test_that("sanitize_metadata matches custom substring columns via fallback when prefix/suffix differs", {
-  meta_file <- tempfile(fileext = ".tsv")
-  feat_file <- tempfile(fileext = ".tsv")
-  on.exit(unlink(c(meta_file, feat_file)), add = TRUE)
-
-  writeLines(
-    c("filename\tATTRIBUTE_species", "S1.mzML\tTaxon A", "S2.mzML\tTaxon B"),
-    meta_file
-  )
-  writeLines(
-    c(
-      "row_id\tS1.mzML Peak area\tcustom_prefix_S2_custom_suffix",
-      "1\t100\t200"
-    ),
-    feat_file
-  )
-
-  res <- sanitize_metadata(meta_file, features_file = feat_file)
-  expect_true(res$valid)
-  expect_true(res$filenames_match)
-  expect_equal(res$n_matched, 2L)
-})
-
 test_that("sanitize_all_inputs reports MGF issues, >5 unmatched metadata files, and SIRIUS issues", {
   tmp_dir <- withr::local_tempdir()
   features_file <- file.path(tmp_dir, "features.csv")
@@ -799,4 +776,20 @@ test_that("sanitize_all_inputs handles non-matching metadata debug branch and un
     }
   )
   expect_true(sanitize_all_inputs(sirius_dir = "dummy_sirius.zip"))
+})
+
+test_that("sanitize_metadata matches samples like prepare_taxa does", {
+  metadata_file <- temp_test_path("metadata_samples.tsv")
+  features_file <- temp_test_path("features_samples.csv")
+  matched <- function(filename, column) {
+    writeLines(c("filename", filename), metadata_file)
+    writeLines(paste0("feature_id,", column), features_file)
+    sanitize_metadata(metadata_file, features_file)$valid
+  }
+  expect_true(matched("QC_01.mzML", "QC_01.mzML Peak area"))
+  expect_true(matched("QC_01.mzML", "datafile:QC_01.mzML:area"))
+  expect_true(matched("QC_01.mzML", "QC_01 Peak height"))
+  # No setting of prepare_taxa() brings these together
+  expect_false(matched("QC_01", "QC_01.mzML Peak area"))
+  expect_false(matched("QC_1", "QC_10 Peak area"))
 })

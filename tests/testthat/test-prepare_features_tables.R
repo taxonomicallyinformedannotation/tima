@@ -925,3 +925,22 @@ test_that("the number of features is logged, not that of the pairs", {
   )
   expect_identical(logged$n_features, 2L)
 })
+
+test_that("markers of the formats are not removed within sample names", {
+  expect_identical(
+    .sample_names_of_columns(c(
+      "abs_quant_01.mzML Peak area",
+      "quant_02.mzML Peak height",
+      "datafile:quant_03.mzML:area",
+      "quant_abs_quant_04.mzML",
+      "05.mzML"
+    )),
+    c(
+      "abs_quant_01.mzML",
+      "quant_02.mzML",
+      "quant_03.mzML",
+      "abs_quant_04.mzML",
+      "05.mzML"
+    )
+  )
+})
