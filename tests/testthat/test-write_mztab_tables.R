@@ -536,6 +536,23 @@ test_that("a pipe inside a name makes no candidate", {
   expect_identical(mixed$candidate_structure_name, c(name, "A", "B", NA, NA))
 })
 
+test_that("a pipe inside a name keeps the summary aligned", {
+  results <- data.frame(
+    feature_id = c("1", "2", "2"),
+    candidate_structure_name = c("PC 34:1|PC 16:0_18:1", "A|B", "C"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B", "C")
+  )
+  tables <- .write_mztab_build_tables(results, NULL, NULL)
+  expect_identical(
+    tables$sml$chemical_name,
+    c("PC 34:1 / PC 16:0_18:1", "A / B|C")
+  )
+  expect_identical(
+    tables$sme$chemical_name,
+    results$candidate_structure_name
+  )
+})
+
 test_that("identification methods tell measured, predicted and MS1 evidence", {
   libraries <- c(
     "SIRIUS",

@@ -608,7 +608,13 @@
     cf = .mztab_norm_scalar(sme_src$chemical_formula),
     sm = .mztab_norm_scalar(sme_src$smiles),
     inchi = .mztab_norm_scalar(sme_src$inchi),
-    cn = .mztab_norm_scalar(sme_src$chemical_name),
+    # In the summary "|" separates the candidates
+    cn = gsub(
+      "|",
+      " / ",
+      .mztab_norm_scalar(sme_src$chemical_name),
+      fixed = TRUE
+    ),
     ur = .mztab_norm_scalar(sme_src$uri),
     ad = .mztab_normalize_adduct(sme_src$adduct_ion),
     method = .mztab_norm_scalar(sme_src$identification_method),
