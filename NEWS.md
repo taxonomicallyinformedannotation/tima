@@ -76,6 +76,12 @@
     the confidence as score). Only that hit has a
     `candidate_score_sirius_confidence` and counts as confident in the
     high-evidence filter and in the assignment across retention times
+  - The high-evidence filter compares the spectral threshold with the library
+    similarity only. A transformed CSI score reached it too, so that candidates
+    without library match nor sufficient COSMIC confidence, de novo structures
+    among them, entered the `filtered` and `mini` tables and the mzTab-M export.
+    Set the `sirius` threshold to `null` to accept them. Library matches no
+    longer fail the directional threshold for a low CSI score
   - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for a
     spectral library match, 3 for exact mass and in-silico candidates, 4 without
     structure. Level 1 (reference standard) is never assigned

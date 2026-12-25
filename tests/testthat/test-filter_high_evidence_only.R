@@ -1027,6 +1027,24 @@ test_that("the directional threshold holds without a SIRIUS threshold", {
   }
 })
 
+test_that("a CSI score is not taken for a spectral similarity", {
+  df <- tidytable::tidytable(
+    feature_id = c("de_novo", "hit", "library"),
+    # `library`: the CSI score of its structure lowers the initial score
+    candidate_score_similarity = c(NA, NA, 0.5),
+    candidate_score_similarity_forward = c(NA, NA, 0.9),
+    candidate_score_sirius_confidence = c(NA, 0.75, NA),
+    candidate_score_pseudo_initial = c(0.77, 0.75, 0.3),
+    score_biological = 0.1,
+    score_weighted_chemo = 0.3
+  )
+  kept <- filter_high_evidence_only(df)
+  expect_identical(kept$feature_id, c("hit", "library"))
+
+  kept <- filter_high_evidence_only(df, confidence_sirius_min = NULL)
+  expect_identical(kept$feature_id, df$feature_id)
+})
+
 test_that(".evaluate_sirius_or_spectral passes scores equal to the thresholds", {
   evaluate <- function(score, sirius) {
     .evaluate_sirius_or_spectral(

@@ -25,8 +25,10 @@
 #' @param confidence_sirius_min Numeric minimum SIRIUS confidence score
 #'   threshold (default: `DEFAULT_HE_SCORE_SIRIUS_MIN`, `0.4`). Range: 0-1, or
 #'   `NULL` to disable. A candidate must reach the SIRIUS or a spectral
-#'   threshold: without the SIRIUS one, only the spectral ones count. The
-#'   confidence belongs to the best CSI:FingerID hit of a feature.
+#'   threshold. The confidence belongs to the best CSI:FingerID hit of a
+#'   feature: other candidates from SIRIUS alone, or without confidence, only
+#'   pass when the SIRIUS threshold is `NULL` and their initial score reaches
+#'   `similarity_spectral_min`.
 #' @param similarity_spectral_min Numeric minimum spectral similarity threshold
 #'   (default: `DEFAULT_HE_SCORE_SPECTRAL_MIN`, `0.4`). Range: 0-1, or `NULL`
 #'   to disable.
@@ -484,7 +486,14 @@ filter_high_evidence_only <- function(
     min(1, 2 * similarity_spectral_min)
   spec_pass <- rep.int(FALSE, n)
   spec_na <- rep.int(TRUE, n)
-  for (v in list(score_ini, csim1)) {
+  # The initial score of a candidate without library match is its CSI score,
+  # which is no similarity
+  scores <- if (has_sirius_cfg) {
+    list(csim1 %||% score_ini)
+  } else {
+    list(score_ini, csim1)
+  }
+  for (v in scores) {
     if (!is.null(v)) {
       spec_pass <- spec_pass | (!is.na(v) & v >= similarity_spectral_min)
       spec_na <- spec_na & is.na(v)
@@ -776,13 +785,9 @@ filter_high_evidence_only <- function(
   }
   spec_floor <- rep.int(TRUE, n)
   if (!is.null(similarity_spectral_min)) {
-    if (!is.null(score_ini) && !is.null(csim1)) {
-      spec_floor <- (is.na(score_ini) | score_ini >= similarity_spectral_min) &
-        (is.na(csim1) | csim1 >= similarity_spectral_min)
-    } else if (!is.null(score_ini)) {
-      spec_floor <- is.na(score_ini) | score_ini >= similarity_spectral_min
-    } else if (!is.null(csim1)) {
-      spec_floor <- is.na(csim1) | csim1 >= similarity_spectral_min
+    similarity <- csim1 %||% score_ini
+    if (!is.null(similarity)) {
+      spec_floor <- is.na(similarity) | similarity >= similarity_spectral_min
     }
   }
   dir_raw & spec_floor

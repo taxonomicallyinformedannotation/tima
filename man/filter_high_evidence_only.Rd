@@ -41,8 +41,10 @@ corroborated hits (default: \code{DEFAULT_HE_SCORE_FINAL_MIN}, \code{0.75}). Ran
 \item{confidence_sirius_min}{Numeric minimum SIRIUS confidence score
 threshold (default: \code{DEFAULT_HE_SCORE_SIRIUS_MIN}, \code{0.4}). Range: 0-1, or
 \code{NULL} to disable. A candidate must reach the SIRIUS or a spectral
-threshold: without the SIRIUS one, only the spectral ones count. The
-confidence belongs to the best CSI:FingerID hit of a feature.}
+threshold. The confidence belongs to the best CSI:FingerID hit of a
+feature: other candidates from SIRIUS alone, or without confidence, only
+pass when the SIRIUS threshold is \code{NULL} and their initial score reaches
+\code{similarity_spectral_min}.}
 
 \item{similarity_spectral_min}{Numeric minimum spectral similarity threshold
 (default: \code{DEFAULT_HE_SCORE_SPECTRAL_MIN}, \code{0.4}). Range: 0-1, or \code{NULL}
