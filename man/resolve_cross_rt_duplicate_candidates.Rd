@@ -35,7 +35,8 @@ tier. The assignment prioritizes:
 \enumerate{
 \item Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 over weak MS2 matches over MS1-only matches (lower tiers never displace
-higher tiers),
+higher tiers). A peak still gives up the structure it ranks first only
+to another peak, not for a lower-ranked candidate of a higher tier,
 \item Higher convex quality-weighted score (\code{s_eff^2}, combining
 \code{score_weighted_chemo}, spectral similarity, and
 \code{candidate_score_pseudo_initial}, without an arbitrary cardinality
