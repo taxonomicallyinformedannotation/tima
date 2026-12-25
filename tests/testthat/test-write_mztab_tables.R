@@ -327,14 +327,10 @@ test_that(".mztab_sme_theoretical_mz computes m/z only for valid mass-adduct pai
   # [M+H]+ of 100: 100 + 1.007276 (proton) = 101.007276
   out <- theoretical_mz(
     exact_mass_raw = c(100, 100, NA, 0, 100),
-    adduct_raw = c("[M+H]+", "[M+H]+", "[M+H]+", "[M+H]+", "null"),
-    library_mz = c(NA, NA, NA, NA, NA_real_)
+    adduct_raw = c("[M+H]+", "[M+H]+", "[M+H]+", "[M+H]+", "null")
   )
   expect_identical(out, c("101.007276", "101.007276", "null", "null", "null"))
-  expect_identical(
-    theoretical_mz(numeric(0), character(0), numeric(0)),
-    character(0)
-  )
+  expect_identical(theoretical_mz(numeric(0), character(0)), character(0))
 })
 
 test_that(".mztab_sme_ms_level maps only the TIMA MS1 library to ms level 1", {
