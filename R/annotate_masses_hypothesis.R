@@ -109,7 +109,8 @@ solve_consistent_adduct_assignments <- function(
   features_table,
   tolerance_ppm,
   tolerance_dalton,
-  adduct_lookup = NULL
+  adduct_lookup = NULL,
+  preassigned = NULL
 ) {
   empty_result <- function(edges_tbl) {
     list(
@@ -182,7 +183,8 @@ solve_consistent_adduct_assignments <- function(
     features_table = features_table,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_lookup = adduct_lookup
+    adduct_lookup = adduct_lookup,
+    preassigned = preassigned
   )
 
   if (nrow(consistent) == 0L) {
@@ -253,8 +255,9 @@ solve_consistent_adduct_assignments <- function(
 #' 1. For each feature, group its edges by the M they imply (within tolerance)
 #' 2. Join co-eluting ions that agree on M to groups
 #' 3. For each feature, keep the M of the group with the most ions, then with the
-#'    simplest (shortest) adducts, then with the smallest mass error. The pair
-#'    `[M+H]+`/`[M+Na]+` also fits `[2M+H]+`/`[2M+Na]+` of half the mass
+#'    most adducts stated by the input, then with the simplest (shortest)
+#'    adducts, then with the smallest mass error. The pair `[M+H]+`/`[M+Na]+`
+#'    also fits `[2M+H]+`/`[2M+Na]+` of half the mass
 #' 4. Remove the other edges and repeat until global consistency is achieved
 #'
 #' @keywords internal
@@ -263,7 +266,8 @@ enforce_global_m_consistency <- function(
   features_table,
   tolerance_ppm,
   tolerance_dalton,
-  adduct_lookup = NULL
+  adduct_lookup = NULL,
+  preassigned = NULL
 ) {
   if (nrow(consistent_edges) == 0L) {
     return(consistent_edges)
@@ -342,6 +346,11 @@ enforce_global_m_consistency <- function(
     first <- first[order(reading[first])]
     reading_f <- f_id[first]
     n_ions <- tabulate(group[!duplicated(data.frame(group, reading_f))])
+    stated <- unique(reading[
+      paste(feature_ids, adducts) %in%
+        paste(preassigned$feature_id, preassigned$adduct)
+    ])
+    n_stated <- tabulate(group[stated], nbins = length(n_ions))
     notation <- rowsum.default(nchar(adducts[first]), group)[, 1L]
     edge_err <- abs(edge_with_m$m_src - edge_with_m$m_dest)
     group_err <- rowsum.default(edge_err, group[src])[, 1L] /
@@ -350,6 +359,7 @@ enforce_global_m_consistency <- function(
     ord_r <- order(
       reading_f,
       -n_ions[group],
+      -n_stated[group],
       notation[group],
       group_err[group]
     )
@@ -406,7 +416,8 @@ collect_node_adduct_hypotheses <- function(
     features_table = features_table,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_lookup = adduct_lookup
+    adduct_lookup = adduct_lookup,
+    preassigned = preassigned
   )
   consistent_edges <- consistency_result$consistent_edges
   feature_m_map <- consistency_result$feature_m_map

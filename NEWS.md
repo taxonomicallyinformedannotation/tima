@@ -294,7 +294,7 @@
     comment, and qualifies `publication[1]` (`doi:`, `pubmed:`, `uri:`).
     `uri[1]`, the address of the source data, is no longer that of TIMA. A
     candidate gets no identifier of a database that lists several of its
-    stereoisomers: galactose could carry the ChEBI identifier of glucose
+    stereoisomers: one sugar could carry the ChEBI identifier of another
   - Merging into an existing mzTab updates the summary row of the same features
     when a compound has several, and writes the columns of all the assays, study
     variables and confidence measures that the file declares
@@ -444,7 +444,14 @@
     of half its mass, nor its `[M-H]-` and `[2M-H]-` ions as those of a compound
     of twice its mass. The wrong adduct was `supported_strong`, so correct
     spectral matches were removed. The mass that explains the most co-eluting
-    ions is now kept, then the one with the simplest adducts
+    ions is now kept, then the one that agrees with the adducts of the input,
+    then the one with the simplest adducts
+  - The `[M+H2]2+` and `[M+H]+` ions of a compound, which have the same `m/z` as
+    `[M+H]+` and `[2M+H]+` of half its mass, are `supported_weak` when the
+    libraries contain structures of both masses and the input states no adduct.
+    Read as the latter, they removed the correct spectral matches of large
+    compounds, such as saponins. So are ions whose adduct no other ion supports
+    any more, as the other ones belong to another mass
   - Whether two co-eluting ions support each other's adduct no longer depends on
     the ions that elute elsewhere, which separated 435 of the 3385 agreeing
     pairs of the example

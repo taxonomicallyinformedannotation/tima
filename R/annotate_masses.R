@@ -606,7 +606,19 @@ annotate_masses <- function(
   annotations <- demote_neutral_difference_evidence(
     annotations = supported_graph$annotations,
     adduct_edges = supported_graph$adduct_edges
-  )
+  ) |>
+    demote_uncertain_mass_evidence(
+      adduct_edges = supported_graph$adduct_edges,
+      modifier_edges = tidytable::bind_rows(
+        supported_graph$cluster_edges,
+        supported_graph$loss_edges
+      ),
+      candidate_edges = network$adduct_edges_combined,
+      features_table = inputs$features_table,
+      adduct_lookup = network$adduct_lookup,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton
+    )
   .log_annotate_masses_summary(annotations, coverage_audit)
 
   list(

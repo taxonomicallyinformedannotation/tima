@@ -102,7 +102,8 @@ tima::annotate_masses()
   with the same neutral mass `M`. If the ions of a feature fit several masses,
   the one that explains the most co-eluting ions is kept, then the one with the
   simplest ion species: `[M+H]+` and `[M+Na]+` also fit `[2M+H]+` and `[2M+Na]+`
-  of half the mass, but a monomer explains them more simply.
+  of half the mass, but a monomer explains them more simply. Adducts stated in
+  the input come before that.
 - **Secondary (coverage):** additional non-conflicting ion-species hypotheses
   are kept as secondary.
 
@@ -133,7 +134,10 @@ If the MS^1^ adduct of a feature is `supported_strong`, spectral and SIRIUS
 candidates with another adduct and another neutral mass are removed. Two ions
 that differ by a neutral molecule, such as `[M+H]+` and `[M+H4N]+` (NH~3~) or
 `[M-H]-` and `[M+Cl]-` (HCl), are only `supported_weak`: the lighter one can
-also be a fragment that lost it.
+also be a fragment that lost it. So are ions that fit half or twice the mass
+equally well, unless the input states an adduct or all of them are singly charged
+monomers: `[M+H2]2+` and `[M+H]+` have the same `m/z` as `[M+H]+` and `[2M+H]+`
+of half the mass.
 
 #### How adduct names and in-source losses are cleaned up
 

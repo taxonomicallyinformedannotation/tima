@@ -9,7 +9,8 @@ enforce_global_m_consistency(
   features_table,
   tolerance_ppm,
   tolerance_dalton,
-  adduct_lookup = NULL
+  adduct_lookup = NULL,
+  preassigned = NULL
 )
 }
 \description{
@@ -24,8 +25,9 @@ Algorithm:
 \item For each feature, group its edges by the M they imply (within tolerance)
 \item Join co-eluting ions that agree on M to groups
 \item For each feature, keep the M of the group with the most ions, then with the
-simplest (shortest) adducts, then with the smallest mass error. The pair
-\verb{[M+H]+}/\verb{[M+Na]+} also fits \verb{[2M+H]+}/\verb{[2M+Na]+} of half the mass
+most adducts stated by the input, then with the simplest (shortest)
+adducts, then with the smallest mass error. The pair \verb{[M+H]+}/\verb{[M+Na]+}
+also fits \verb{[2M+H]+}/\verb{[2M+Na]+} of half the mass
 \item Remove the other edges and repeat until global consistency is achieved
 }
 }

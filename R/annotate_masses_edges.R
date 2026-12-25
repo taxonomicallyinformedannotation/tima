@@ -234,6 +234,128 @@ demote_neutral_difference_evidence <- function(annotations, adduct_edges) {
   tidytable::mutate(annotations, evidence_tier = tier)
 }
 
+#' Weaken adducts that the co-eluting ions do not settle
+#'
+#' @description The ions `[M+H2]2+`, `[M+H]+`, and `[M+Na]+` have the same `m/z`
+#'   as `[M+H]+`, `[2M+H]+`, and `[2M+Na]+` of half the mass. Unless all ions are
+#'   singly charged monomers, or the input states an adduct, such ions and
+#'   those they lost a neutral to or form a cluster with become
+#'   `supported_weak`. So do ions left without any edge, because the ions that
+#'   supported their adduct belong to another mass.
+#'
+#' @param annotations Annotations with `annotation_level` and `evidence_tier`
+#' @param adduct_edges Edges with the adducts of both ions
+#' @param modifier_edges Cluster and loss edges
+#' @param candidate_edges Adduct edges of all readings of the ions
+#' @param features_table Table with `feature_id` and `mz`
+#' @inheritParams enforce_global_m_consistency
+#'
+#' @return `annotations` with an updated `evidence_tier`
+#' @keywords internal
+demote_uncertain_mass_evidence <- function(
+  annotations,
+  adduct_edges,
+  modifier_edges,
+  candidate_edges,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton
+) {
+  if (nrow(annotations) == 0L) {
+    return(annotations)
+  }
+  edges <- adduct_edges |>
+    tidytable::filter(!is.na(adduct) & !is.na(adduct_dest))
+  linked <- as.character(c(edges$feature_id, edges$feature_id_dest))
+  ambiguous <- .ions_of_multiple_masses(
+    edges = edges,
+    candidate_edges = candidate_edges,
+    stated = annotations$feature_id[annotations$is_preassigned],
+    features_table = features_table,
+    adduct_lookup = adduct_lookup,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  src <- as.character(modifier_edges$feature_id)
+  dest <- as.character(modifier_edges$feature_id_dest)
+  partners <- c(dest[src %in% ambiguous], src[dest %in% ambiguous])
+
+  feature_id <- as.character(annotations$feature_id)
+  weak <- feature_id %in%
+    c(ambiguous, setdiff(partners, linked)) |
+    !feature_id %in% c(linked, src, dest)
+  tier <- annotations$evidence_tier
+  tier[
+    tier == "supported_strong" & !annotations$is_preassigned & weak
+  ] <- "supported_weak"
+  tidytable::mutate(annotations, evidence_tier = tier)
+}
+
+#' Ions of which all co-eluting ones of the same mass also fit half or twice it
+#' @noRd
+.ions_of_multiple_masses <- function(
+  edges,
+  candidate_edges,
+  stated,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton
+) {
+  if (nrow(edges) == 0L) {
+    return(character())
+  }
+  ions_of <- function(edges) {
+    ions <- data.frame(
+      feature_id = as.character(c(edges$feature_id, edges$feature_id_dest)),
+      adduct = c(edges$adduct, edges$adduct_dest)
+    )
+    ions$mass <- calculate_neutral_mass_from_lookup(
+      mzs = features_table$mz[match(
+        ions$feature_id,
+        features_table$feature_id
+      )],
+      adducts = ions$adduct,
+      adduct_lookup = adduct_lookup
+    )
+    ions
+  }
+
+  ions <- ions_of(edges)
+  group_of <- igraph::components(igraph::graph_from_data_frame(
+    matrix(ions$feature_id, ncol = 2L),
+    directed = FALSE
+  ))$membership
+  group <- unname(group_of[ions$feature_id])
+  group_mass <- tapply(ions$mass, group, stats::median)
+  group_size <- tabulate(group_of)
+  simple <- startsWith(ions$adduct, "[M") & is_singly_charged(ions$adduct)
+  possible <- setdiff(group[!simple], group_of[as.character(stated)])
+
+  src <- group_of[as.character(candidate_edges$feature_id)]
+  dest <- group_of[as.character(candidate_edges$feature_id_dest)]
+  readings <- candidate_edges |>
+    tidytable::filter(
+      !is.na(adduct) & !is.na(adduct_dest) & src %in% possible & src == dest
+    ) |>
+    ions_of()
+  reading_group <- unname(group_of[readings$feature_id])
+  fitting <- lapply(c(0.5, 2), function(multiple) {
+    mass <- multiple * group_mass[reading_group]
+    fits <- abs(readings$mass - mass) <=
+      max(1, multiple) *
+        pmax(tolerance_ppm * 1e-6 * mass, tolerance_dalton %||% 0)
+    # Both ions of an edge
+    fits <- which(rep(rowSums(matrix(fits, ncol = 2L)) == 2, 2L))
+    fits <- fits[!duplicated(readings$feature_id[fits])]
+    which(
+      tabulate(reading_group[fits], nbins = length(group_size)) == group_size
+    )
+  })
+  names(group_of)[group_of %in% unlist(fitting)]
+}
+
 #' Whether two ions of the same charge and multimer differ by a whole neutral
 #' molecule: one has all atoms of the other and more, which are non-metals with
 #' an even sum of valences
