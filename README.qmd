@@ -98,6 +98,7 @@ tima::get_example_files()
 Validate your input files before running the pipeline:
 
 ```r
+tima::go_to_cache()
 tima::validate_inputs(
   features = "data/source/example_features.csv",
   spectra = "data/source/example_spectra.mgf",
