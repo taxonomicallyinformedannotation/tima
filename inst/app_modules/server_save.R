@@ -35,18 +35,17 @@
     fil_met_raw <- mztab_plan$resolved$metadata
 
     if (mztab_plan$needs_read) {
-      .log_trace("Rebuilding missing mzTab-derived source files ...")
+      .log_trace("Deriving source files from the mzTab ...")
       mztab_outputs <- tima::read_mztab(
         input = fil_mzt_raw,
-        output_features = mztab_plan$write$features,
+        output_features = mztab_plan$write$features %||%
+          tempfile(fileext = ".tsv"),
         output_spectra = mztab_plan$write$spectra,
         output_metadata = mztab_plan$write$metadata
       )
       fil_fea_raw <- fil_fea_raw %||% mztab_outputs$features
       fil_spe_raw <- fil_spe_raw %||% mztab_outputs$spectra
       fil_met_raw <- fil_met_raw %||% mztab_outputs$metadata
-    } else {
-      .log_trace("Reusing cached mzTab-derived source files")
     }
   }
 

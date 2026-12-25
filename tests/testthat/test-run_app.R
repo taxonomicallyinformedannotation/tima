@@ -279,6 +279,53 @@ test_that("the app stages the last upload and tells result tables apart", {
   )
 })
 
+test_that("the app reads each uploaded mzTab, also next to other files", {
+  app <- new.env()
+  for (module in c("server_helpers.R", "server_save.R")) {
+    sys.source(
+      system.file("app_modules", module, package = "tima"),
+      envir = app
+    )
+  }
+  withr::local_dir(withr::local_tempdir())
+  upload <- function(name, content) {
+    path <- tempfile(tmpdir = getwd())
+    writeLines(content, path)
+    data.frame(name = name, size = 1, type = "", datapath = path)
+  }
+  mztab <- function(mz) {
+    upload(
+      "study.mztab",
+      c(
+        "MTD\tmzTab-version\t2.0.0-M",
+        "SFH\tSMF_ID\texp_mass_to_charge",
+        paste0("SMF\t1\t", mz)
+      )
+    )
+  }
+  paths <- list(
+    data = list(
+      source = list(path = "source"),
+      interim = list(annotations = list(path = "interim"))
+    )
+  )
+  for (mz in c(100.5, 200.5)) {
+    staged <- app$.save_stage_uploads(list(fil_mzt_raw = mztab(mz)), paths)
+    expect_equal(tidytable::fread(staged$fil_fea_raw)$mz, mz)
+  }
+
+  # An uploaded table is not overwritten, whatever its name
+  staged <- app$.save_stage_uploads(
+    list(
+      fil_mzt_raw = mztab(100.5),
+      fil_fea_raw = upload("study_features.tsv", "mine")
+    ),
+    paths
+  )
+  expect_identical(readLines(staged$fil_fea_raw), "mine")
+  expect_true(file.exists(staged$fil_met_raw))
+})
+
 test_that("the app starts from the parameters shipped with the package", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("shinyjs")
