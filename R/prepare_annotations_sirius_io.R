@@ -128,13 +128,8 @@ load_sirius_tables <- function(input_directory, version) {
     canopus <- canopus[which(!is.na(fr_can) & fr_can == 1L), ]
   }
 
+  # Structure candidates can have a formula of any rank
   formulas <- read_from_sirius_zip(input_directory, file = fnames$formulas)
-  if (
-    version == "6" && nrow(formulas) > 0L && "formulaRank" %in% names(formulas)
-  ) {
-    fr_for <- .parse_integer_vector(formulas$formulaRank)
-    formulas <- formulas[which(!is.na(fr_for) & fr_for == 1L), ]
-  }
 
   structures <- read_from_sirius_zip(input_directory, file = fnames$structures)
 
@@ -159,10 +154,7 @@ load_sirius_tables <- function(input_directory, version) {
     if (length(spectral_files) > 0L) {
       spectral <- lapply(
         spectral_files,
-        function(x) {
-          read_sirius_internal_file(input_directory, x) |>
-            tidytable::mutate(.sirius_source_file = x)
-        }
+        function(x) read_sirius_internal_file(input_directory, x)
       ) |>
         tidytable::bind_rows()
     }
@@ -189,7 +181,8 @@ load_sirius_tables <- function(input_directory, version) {
 #' Load SIRIUS Structure Summaries
 #'
 #' @description Internal helper to load per-feature structure candidate
-#'     summaries.
+#'     summaries. The feature is the one of the folder that holds the file
+#'     (`7_name_FEATURE_7/structure_candidates.tsv`).
 #'
 #' @param input_directory [character] Path to SIRIUS output.
 #'
@@ -205,28 +198,19 @@ load_sirius_summaries <- function(input_directory) {
       out
     }
   )
-  summary_files <- zip_list$Name[grepl(
-    "structure_candidates.tsv",
-    zip_list$Name,
-    fixed = TRUE
-  )]
+  summary_files <- zip_list$Name[
+    basename(zip_list$Name) == "structure_candidates.tsv"
+  ]
   if (length(summary_files) == 0L) {
     log_debug("No structure candidate summaries found")
     return(tidytable::tidytable())
   }
-  base_name <- basename(input_directory) |>
-    gsub(pattern = ".zip", replacement = "", fixed = TRUE)
-  summary_files <- summary_files |>
-    gsub(pattern = base_name, replacement = "") |>
-    gsub(pattern = "^/", replacement = "")
   log_debug("Loading %d structure summary files", length(summary_files))
   summaries <- lapply(
     summary_files,
-    function(x) read_from_sirius_zip(input_directory, file = x)
+    function(x) read_sirius_internal_file(input_directory, x)
   )
-  names(summaries) <- summary_files |>
-    pre_harmonize_names_sirius() |>
-    harmonize_names_sirius()
+  names(summaries) <- harmonize_names_sirius(basename(dirname(summary_files)))
   summaries <- summaries[vapply(summaries, nrow, integer(1L)) > 0L]
   if (length(summaries) == 0L) {
     return(tidytable::tidytable())

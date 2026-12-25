@@ -45,9 +45,3 @@
 harmonize_names_sirius <- function(x) {
   .strip_sirius_name_part(x, ".*_", "input {.arg x} must be provided")
 }
-
-#' Strip suffixes after the first forward slash from SIRIUS column names
-#' @noRd
-pre_harmonize_names_sirius <- function(x) {
-  .strip_sirius_name_part(x, "/.*", "input 'x' must be provided")
-}

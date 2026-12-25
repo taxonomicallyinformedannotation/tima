@@ -408,26 +408,26 @@ merge_sirius_structures_with_spectral <- function(
   if (nrow(spectral_prepared) == 0L) {
     return(structures_prepared)
   }
+  spectral_all <- .sirius_prepare_spectral_subset(
+    spectral_prepared = spectral_prepared,
+    max_analog_abs_mz_error = max_analog_abs_mz_error
+  )
   if (nrow(structures_prepared) == 0L) {
-    return(spectral_prepared)
+    return(spectral_all)
   }
 
   smiles_col <- "candidate_structure_smiles_no_stereo"
   if (
-    !smiles_col %in% names(spectral_prepared) ||
-      all(is.na(spectral_prepared[[smiles_col]]))
+    !smiles_col %in% names(spectral_all) ||
+      all(is.na(spectral_all[[smiles_col]]))
   ) {
     return(
-      tidytable::bind_rows(structures_prepared, spectral_prepared) |>
+      tidytable::bind_rows(structures_prepared, spectral_all) |>
         tidytable::distinct()
     )
   }
 
   join_key <- c("feature_id", "candidate_structure_smiles_no_stereo")
-  spectral_all <- .sirius_prepare_spectral_subset(
-    spectral_prepared = spectral_prepared,
-    max_analog_abs_mz_error = max_analog_abs_mz_error
-  )
 
   st_valid <- !is.na(structures_prepared$feature_id) &
     !is.na(structures_prepared$candidate_structure_smiles_no_stereo)

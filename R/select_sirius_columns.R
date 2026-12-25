@@ -310,7 +310,10 @@ select_sirius_columns_spectral <- function(df, sirius_version) {
   feature_id <- switch(
     as.character(sirius_version),
     "5" = harmonize_names_sirius(.get_col_or_na(df, "id")),
-    "6" = .get_col_or_na(df, "mappingFeatureId")
+    "6" = tidytable::coalesce(
+      .get_col_or_na(df, "mappingFeatureId"),
+      .get_col_or_na(df, "providedFeatureId")
+    )
   )
 
   analog_vals <- .get_col_or_na(df, "analogHit")
