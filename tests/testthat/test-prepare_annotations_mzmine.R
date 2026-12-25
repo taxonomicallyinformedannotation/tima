@@ -281,3 +281,21 @@ test_that("the ppm error serves the mzmine rows without absolute error", {
   ))
   expect_equal(out$candidate_structure_error_mz, c(0.001, 0.002))
 })
+
+test_that("only spectral library matches of mzmine are kept", {
+  # `method` as written by the compound annotation export of mzmine
+  raw <- tidytable::tidytable(
+    id = c("1", "2", "3"),
+    smiles = "C",
+    score = c("0.98", "0.75", "0.9"),
+    method = c(
+      "simple_compound_db_annotation",
+      "spectral_library_annotation",
+      "lipid_annotations"
+    )
+  )
+  out <- .prepare_mzmine_raw_table(raw)
+  expect_identical(out$feature_id, "2")
+  expect_identical(out$candidate_score_similarity, "0.75")
+  expect_identical(nrow(.prepare_mzmine_raw_table(raw[1L, ])), 0L)
+})
