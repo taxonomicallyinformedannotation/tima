@@ -414,6 +414,37 @@
   stri_detect_token(str = str_chr, pattern = pat_chr, separator = " $ ")
 }
 
+#' Whether a genus only shares its name with the one of the sample
+#'
+#' @description Names of genera are unique among plants, animals or bacteria,
+#'     not between them: `Pieris` is a shrub and a butterfly. The genus and the
+#'     ranks below it are the same only if a rank from kingdom to tribe is, when
+#'     any of these is known for both organisms.
+#'
+#' @param sample_values Values of `specs` of the sample: one, or one per
+#'     candidate.
+#' @param candidate_values Values of `specs` of the candidate organisms.
+#' @param specs Specifications of the ranks.
+#' @noRd
+.weight_bio_is_homonym <- function(sample_values, candidate_values, specs) {
+  unknown <- c(NA_character_, "", "ND", "notClassified")
+  n <- length(candidate_values[[1L]])
+  known <- logical(n)
+  shared <- logical(n)
+  for (i in seq_along(specs)) {
+    if (specs[[i]]$ord < 2 || specs[[i]]$ord >= 8) {
+      next
+    }
+    samp <- rep_len(as.character(sample_values[[i]]), n)
+    cand <- as.character(candidate_values[[i]])
+    both <- which(!samp %in% unknown & !cand %in% unknown)
+    known[both] <- TRUE
+    shared[both] <- shared[both] |
+      .weight_bio_detect_token(str = samp[both], pattern = cand[both])
+  }
+  known & !shared
+}
+
 .weight_bio_backoff_spec <- function(active_subranks) {
   active_sub_cols <- vapply(
     active_subranks,
@@ -694,9 +725,19 @@
       best_occ = rep.int(NA_character_, n_so)
     )
 
+    cand_so <- lapply(cand_cols, function(cn) df2[[cn]][rows_so])
+    without_homonyms <- function(idx, homonym) {
+      cand_vec <- cand_so[[idx]]
+      if (rank_ords[[idx]] >= 8) {
+        cand_vec[homonym] <- NA_character_
+      }
+      cand_vec
+    }
+
     for (m in seq_along(members)) {
       mem <- members[[m]]
       ew <- eff_list[[m]]
+      homonym <- .weight_bio_is_homonym(mem[rank_names], cand_so, specs)
       for (idx in seq_len(n_specs)) {
         nm <- rank_names[[idx]]
         state <- .weight_bio_apply_rank_match(
@@ -704,7 +745,7 @@
           s_val = mem[[nm]],
           w_val = ew[[nm]],
           ord_val = rank_ords[[idx]],
-          cand_vec = df2[[cand_cols[[idx]]]][rows_so]
+          cand_vec = without_homonyms(idx, homonym)
         )
       }
     }
@@ -712,6 +753,7 @@
     # Ambiguous collapsed ranks (1 < ln < n_members): evaluate tokens
     # independently at their conservative base weight (no summed counts,
     # no cross-member backed-off weight inflation).
+    homonym <- .weight_bio_is_homonym(s_row[samp_cols], cand_so, specs)
     for (idx in seq_len(n_specs)) {
       nm <- rank_names[[idx]]
       tk_amb <- ambiguous[[nm]]
@@ -724,7 +766,7 @@
         s_val = paste(tk_amb, collapse = " $ "),
         w_val = as.numeric(w_val),
         ord_val = rank_ords[[idx]],
-        cand_vec = df2[[cand_cols[[idx]]]][rows_so]
+        cand_vec = without_homonyms(idx, homonym)
       )
     }
     sc_bio[rows_so] <- state$best_sc
@@ -783,7 +825,21 @@
     !is.na(df2$candidate_organism_name) &
     df2$candidate_organism_name != "notClassified"
 
-  score_level <- function(cand_col, samp_col, w_val) {
+  specs <- .weight_bio_backoff_spec(active_subranks)
+  homonym <- .weight_bio_is_homonym(
+    sample_values = lapply(specs, function(sp) df2[[sp$samp_col]]),
+    candidate_values = lapply(specs, function(sp) df2[[sp$cand_col]]),
+    specs = specs
+  )
+  within_genus <- vapply(specs, function(sp) sp$ord >= 8, logical(1L))
+  within_genus <- vapply(specs[within_genus], `[[`, character(1L), "cand_col")
+
+  score_level <- function(sp) {
+    cand_col <- df2[[sp$cand_col]]
+    samp_col <- df2[[sp$samp_col]]
+    if (sp$cand_col %in% within_genus) {
+      cand_col[homonym] <- NA_character_
+    }
     res <- rep(NA_real_, n_df2)
     res[valid_pair] <- 0
     mask <- which(
@@ -798,7 +854,7 @@
         str = samp_col[mask],
         pattern = cand_col[mask]
       )) *
-        w_val
+        sp$score
     }
     res
   }
@@ -856,12 +912,8 @@
     )
   )
 
-  core_scores <- lapply(core_specs, function(sp) {
-    score_level(df2[[sp$cand_col]], df2[[sp$samp_col]], sp$score)
-  })
-  sr_scores <- lapply(active_subranks, function(sp) {
-    score_level(df2[[sp$cand_col]], df2[[sp$samp_col]], sp$score)
-  })
+  core_scores <- lapply(core_specs, score_level)
+  sr_scores <- lapply(active_subranks, score_level)
   sc_bio <- do.call(pmax, c(core_scores, sr_scores, list(na.rm = TRUE)))
 
   # Biota is taxonomic evidence only relative to a known sample organism
