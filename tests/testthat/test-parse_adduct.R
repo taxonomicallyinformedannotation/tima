@@ -1060,6 +1060,17 @@ test_that("formic acid adducts written with FA and a proton loss add CH2O2", {
   expect_equal(calculate_mz_from_mass(100, "[2M+FA-H]-") - 100, formate)
 })
 
+test_that("acetic and trifluoroacetic acid are anions when they carry the charge", {
+  mz <- function(adduct) calculate_mz_from_mass(300, adduct)
+  expect_equal(mz("[M+HAc]-"), mz("[M+CH3COO]-"))
+  expect_equal(mz("[M+HAc]-"), mz("[M+HAc-H]-"))
+  expect_equal(mz("[M+TFA]-"), mz("[M+TFA-H]-"))
+  expect_equal(mz("[2M+TFA]-"), mz("[2M+TFA-H]-"))
+  expect_equal(mz("[M+TFA+Cl]-"), mz("[M+C2HF3O2+Cl]-"))
+  expect_equal(mz("[M+FA+Cl]-"), mz("[M+CH2O2+Cl]-"))
+  expect_equal(mz("[M+HAc+H]+"), mz("[M+C2H4O2+H]+"))
+})
+
 test_that("FA is formic acid next to any charge carrier, formate otherwise", {
   mz <- function(adduct) calculate_mz_from_mass(300, adduct)
   expect_equal(mz("[M+FA+H]+"), mz("[M+CH2O2+H]+"))

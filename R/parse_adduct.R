@@ -402,9 +402,9 @@ normalize_adduct_string <- function(adduct_string) {
     x = adduct_string
   )
 
-  # FA is formate when it carries the charge itself ("[M+FA]-") and formic acid
-  # next to another charge carrier ("[M+FA+H]+", "[M+FA-2H]2-").
-  adduct_string <- .expand_formic_acid(adduct_string)
+  # An acid is its anion when it carries the charge itself ("[M+FA]-") and the
+  # whole acid next to another charge carrier ("[M+FA+H]+", "[M+FA-2H]2-").
+  adduct_string <- .expand_acid_aliases(adduct_string)
 
   # Expand solvent / common-group aliases (+ACN, +IsoProp, +MeOH, +DMSO, ...).
   if (length(.SOLVENT_ALIAS_TABLES$patterns) > 0L) {
@@ -419,14 +419,31 @@ normalize_adduct_string <- function(adduct_string) {
   adduct_string
 }
 
-#' Write the FA alias as formic acid when another term carries the charge
+#' Write the aliases of acids as acid or anion, whichever the charge asks for
 #' @keywords internal
-.expand_formic_acid <- function(adduct_string) {
-  carrier <- "[+-]\\d*(H\\d*|Na\\d*|K\\d*|Li\\d*|NH4|H4N)(?=[+\\]-])"
-  if (!grepl(carrier, adduct_string, perl = TRUE)) {
+.expand_acid_aliases <- function(adduct_string) {
+  carrier <- paste0(
+    "[+-]\\d*(H\\d*|Na\\d*|K\\d*|Li\\d*|NH4|H4N|F|Cl|Br|I)",
+    "(?=[+\\]-])"
+  )
+  if (grepl(carrier, adduct_string, perl = TRUE)) {
+    return(
+      gsub("([+]\\d*)FA(?=[+\\]-])", "\\1CH2O2", adduct_string, perl = TRUE)
+    )
+  }
+  if (!endsWith(adduct_string, "]-")) {
     return(adduct_string)
   }
-  gsub("([+]\\d*)FA(?=[+\\]-])", "\\1CH2O2", adduct_string, perl = TRUE)
+  stri_replace_all_regex(
+    str = adduct_string,
+    pattern = c(
+      "\\+H?FA(?=[+\\]-])",
+      "\\+H[Aa]c(?=[+\\]-])",
+      "\\+TFA(?=[+\\]-])"
+    ),
+    replacement = c("+CHO2", "+C2H3O2", "+C2F3O2"),
+    vectorize_all = FALSE
+  )
 }
 
 #' Extract multimer count from regex match

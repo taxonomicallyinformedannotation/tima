@@ -91,7 +91,8 @@
     InChIKeys written with the `IK:` prefix are read back
   - `FA` is formic acid (`CH2O2`) next to any charge carrier (`[M+FA-H]-`,
     `[M+FA+H]+`, `[M+FA-2H]2-`) and formate (`CHO2`) only when it carries the
-    charge itself (`[M+FA]-`)
+    charge itself (`[M+FA]-`). Likewise, `[M+HAc]-` and `[M+TFA]-` hold the
+    anion of the acid, no longer the whole acid, a hydrogen too heavy
   - The 13C peak of an ion is no longer read as another ion one hydrogen heavier
     (`[M]-` next to `[M-H]-`, `[M+H]+` next to `[M]+`), nor used as evidence for
     adducts, clusters or losses, when the spacing of both peaks is closer to
