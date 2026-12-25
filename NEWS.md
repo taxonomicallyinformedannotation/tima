@@ -362,6 +362,13 @@
     nitrogen of `[M+H4N]+` was asked from the structure
   - The genus of a plant and of an animal with the same name (`Pieris`) no longer
     counts as shared in the biological score
+  - Command line flags for prepared libraries, prepared annotations and raw edges
+    (`--fil-lib-sop-pre`, `--fil-ann-pre-str`, `--fil-net-spe-edg-raw`) no longer
+    stop their function. Flags for lists, such as `--ms-add-pos`, `--ms-neu` or
+    `--fil-lib-spe-pos`, take several values separated by commas: these were read
+    as a single value
+  - The help of `summarize` says what it does: only the best candidate of each
+    feature is kept
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
