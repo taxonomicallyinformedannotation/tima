@@ -152,9 +152,9 @@
     kept without ranks instead of being dropped
   - Prepared libraries are rebuilt when an input file is newer, spectral ones
     whenever they are prepared again (changed field names or `min_fragments`
-    were ignored); a BiGG preparation in which
-    PubChem refused a batch is discarded, not saved incomplete; the closed
-    library keeps its references; HMDB-like imports ignore average masses
+    were ignored); a BiGG preparation in which PubChem refused a batch is
+    discarded, not saved incomplete; the closed library keeps its references;
+    HMDB-like imports ignore average masses
   - Benchmark: queries no longer take their answer from another query of the
     same neutral mass, all candidates tied at a score are kept, and the chemical
     regimes are documented as upper bounds
