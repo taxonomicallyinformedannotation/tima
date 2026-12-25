@@ -383,6 +383,9 @@
     the metadata, or a new SIRIUS, GNPS, mzmine or mzTab file, the previous
     results were returned as if they were new. Your own spectral, retention time
     and closed structure-organism pairs libraries are checked too
+  - `prepare_libraries_sop_merged()` called without files includes BiGG, like the
+    pipeline
+  - `change_params_small()` accepts a file that is already in the cache
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
