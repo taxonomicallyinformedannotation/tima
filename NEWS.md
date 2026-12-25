@@ -153,9 +153,9 @@
   - Genus names shared between kingdoms (`Aotus`) no longer place an organism,
     and ambiguous species names are reported; `taxon` values unknown to OTT are
     kept without ranks instead of being dropped
-  - Libraries prepared again are rebuilt. The spectral ones ignored changed field
-    names or `min_fragments`; HMDB and its family, ECMDB and PubChem Lite kept
-    the library of the previous file when another, older file was given
+  - Libraries prepared again are rebuilt. The spectral ones ignored changed
+    field names or `min_fragments`; HMDB and its family, ECMDB and PubChem Lite
+    kept the library of the previous file when another, older file was given
   - A BiGG preparation in which PubChem refused a batch is discarded, not saved
     incomplete; the closed library keeps its references; HMDB-like imports
     ignore average masses
