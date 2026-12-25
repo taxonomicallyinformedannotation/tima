@@ -576,13 +576,11 @@ test_that("install emits lifecycle deprecation warning and delegates to install_
       expect_identical(.py_install("p"), "py:p")
     }
   )
-  testthat::with_mocked_bindings(
-    tar_destroy = function(ask) paste0("destroyed:", ask),
-    .package = "targets",
-    {
-      expect_identical(.tar_destroy(), "destroyed:FALSE")
-    }
-  )
+  local_test_home()
+  store <- file.path(path.expand("~/.tima"), "_targets")
+  dir.create(store)
+  .tar_destroy()
+  expect_false(dir.exists(store))
   win_py <- testthat::with_mocked_bindings(
     .sys_which = function(cmd) "",
     .miniconda_path = function() "C:/miniconda",

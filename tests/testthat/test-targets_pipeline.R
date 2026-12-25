@@ -84,7 +84,6 @@ test_that("the configured column names reach the features step", {
 })
 
 test_that("a failed library download leaves a placeholder and is tried again", {
-  withr::local_dir(withr::local_tempdir())
   env <- local_pipeline("11_targets_libraries_helpers.R")
   default <- "data/source/libraries/sop/lotus.csv.gz"
   dir.create(dirname(default), recursive = TRUE)
@@ -143,4 +142,15 @@ test_that("the benchmark does not depend on the parameters of the user", {
       character(0L)
     )
   }
+})
+
+test_that("the pipeline runs again after a change of the package", {
+  withr::defer(targets::tar_option_reset())
+  setup <- parse(system.file("targets/00_targets_setup.R", package = "tima"))
+  options <- Filter(
+    function(x) is.call(x) && identical(x[[1L]], as.name("tar_option_set")),
+    as.list(setup)
+  )
+  eval(options[[1L]], asNamespace("targets"))
+  expect_identical(targets::tar_option_get("imports"), "tima")
 })

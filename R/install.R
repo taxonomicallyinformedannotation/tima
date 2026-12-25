@@ -147,7 +147,11 @@ validate_install_inputs <- function(
 }
 
 .tar_destroy <- function() {
-  targets::tar_destroy(ask = FALSE)
+  # run_tima() keeps its pipeline in the cache, not in the working directory
+  targets::tar_destroy(
+    ask = FALSE,
+    store = file.path(path.expand("~/.tima"), "_targets")
+  )
 }
 
 #' Check or Install Python

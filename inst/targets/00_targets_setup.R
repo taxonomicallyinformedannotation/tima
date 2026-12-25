@@ -6,6 +6,8 @@ tar_config_set(script = file.path(.inst_dir, "_targets.R"))
 
 tar_option_set(
   packages = "tima",
+  # Results of another version of the package are not up to date
+  imports = "tima",
   memory = "transient",
   garbage_collection = TRUE
 )
