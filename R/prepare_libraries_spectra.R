@@ -99,13 +99,6 @@ create_empty_sop_library <- function() {
   )
 }
 
-#' Whether a prepared library is the template written without input
-#' @noRd
-.is_empty_sop_library <- function(file) {
-  sop <- safe_fread(file = file, file_type = "prepared spectral library")
-  all(is.na(sop$structure_smiles))
-}
-
 #' @title Prepare libraries of spectra
 #'
 #' @description Prepares spectral libraries for matching by importing,
@@ -115,8 +108,8 @@ create_empty_sop_library <- function() {
 #' @details
 #' This function:
 #' \itemize{
-#'   \item Reuses existing output files, unless an input file is newer or they
-#'     are the empty template. Give another library another name.
+#'   \item Keeps existing output files if an input file is missing. Otherwise it
+#'     prepares the library again: give another library another name.
 #'   \item Imports spectral data from input files.
 #'   \item Extracts and harmonizes spectra for positive and negative modes.
 #'   \item Fixes precursor m/z and InChIKey connectivity layer issues.
@@ -131,7 +124,6 @@ create_empty_sop_library <- function() {
 #' @include harmonize_spectra.R
 #' @include import_spectra.R
 #' @include logs_utils.R
-#' @include safe_fread.R
 #' @include export_params.R
 #' @include export_output.R
 #'
@@ -230,15 +222,12 @@ prepare_libraries_spectra <-
       paste0(nam_lib, "_prepared.tsv.gz")
     )
     outputs <- c(output_pos, output_neg, output_sop)
-    has_input <- any(file.exists(input %||% character(0L)))
-    if (
-      .is_up_to_date(outputs, input) &&
-        !(has_input && .is_empty_sop_library(output_sop))
-    ) {
+    inputs_exist <- length(input) > 0L && all(file.exists(input))
+    if (!inputs_exist && all(file.exists(outputs))) {
       log_complete(
         ctx,
         status = "cached",
-        note = "Library already prepared, skipping"
+        note = "Input file(s) not found, keeping the library already prepared"
       )
       export_params(
         parameters = step_params %||%
@@ -251,10 +240,6 @@ prepare_libraries_spectra <-
         "sop" = output_sop
       )))
     }
-    if (is.null(input)) {
-      input <- "fileDoesNotExist"
-    }
-    inputs_exist <- all(file.exists(input))
     if (!inputs_exist) {
       log_warn(
         "Input file(s) not found; creating empty library template"

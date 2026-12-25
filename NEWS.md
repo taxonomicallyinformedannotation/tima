@@ -150,8 +150,9 @@
   - Genus names shared between kingdoms (`Aotus`) no longer place an organism,
     and ambiguous species names are reported; `taxon` values unknown to OTT are
     kept without ranks instead of being dropped
-  - Prepared libraries are rebuilt when an input file is newer, or when they are
-    the empty template of a run without input; a BiGG preparation in which
+  - Prepared libraries are rebuilt when an input file is newer, spectral ones
+    whenever they are prepared again (changed field names or `min_fragments`
+    were ignored); a BiGG preparation in which
     PubChem refused a batch is discarded, not saved incomplete; the closed
     library keeps its references; HMDB-like imports ignore average masses
   - Benchmark: queries no longer take their answer from another query of the

@@ -188,7 +188,7 @@ test_that("prepare_libraries_spectra creates empty templates when input is missi
   ))
 })
 
-test_that("prepare_libraries_spectra rebuilds outdated and empty libraries", {
+test_that("prepare_libraries_spectra rebuilds the library whenever its input is there", {
   withr::local_dir(new = temp_test_dir("prepare_libraries_stale"))
   outputs <- c("LIB_pos.rds", "LIB_neg.rds", "LIB_prepared.tsv.gz")
   file.create(outputs, "new.mgf")
@@ -218,9 +218,13 @@ test_that("prepare_libraries_spectra rebuilds outdated and empty libraries", {
       col_sp = "SPLASH",
       col_sy = "SYNONYMS"
     )
-    safe_fread(paths[["sop"]], file_type = "library")$structure_smiles
+    paths[["sop"]]
   }
-  expect_true(all(is.na(prepare(NULL))))
+  smiles <- function(path) {
+    safe_fread(path, file_type = "library")$structure_smiles
+  }
+  output <- prepare(NULL)
+  expect_true(all(is.na(smiles(output))))
   writeLines(
     c(
       "BEGIN IONS",
@@ -241,4 +245,10 @@ test_that("prepare_libraries_spectra rebuilds outdated and empty libraries", {
     harmonize_spectra = function(...) stop("rebuilding from the input")
   )
   expect_error(prepare("old.mgf"), "rebuilding from the input")
+
+  # The parameters may have changed since, so a newer library is no reason to
+  # stop; without input, there is nothing better
+  data.table::fwrite(data.frame(structure_smiles = "CCO"), output)
+  expect_error(prepare("old.mgf"), "rebuilding from the input")
+  expect_identical(smiles(prepare("missing.mgf")), "CCO")
 })

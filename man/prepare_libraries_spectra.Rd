@@ -73,8 +73,8 @@ Spectra RDS files (pos/neg) and a structure-organism pair (SOP) table.
 \details{
 This function:
 \itemize{
-\item Reuses existing output files, unless an input file is newer or they
-are the empty template. Give another library another name.
+\item Keeps existing output files if an input file is missing. Otherwise it
+prepares the library again: give another library another name.
 \item Imports spectral data from input files.
 \item Extracts and harmonizes spectra for positive and negative modes.
 \item Fixes precursor m/z and InChIKey connectivity layer issues.
