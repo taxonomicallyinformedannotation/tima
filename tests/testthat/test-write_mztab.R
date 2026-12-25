@@ -175,7 +175,7 @@ test_that("write_mztab writes SMF evidence references and ambiguity code", {
     candidate_structure_molecular_formula = c("C5H10O", "C6H12O"),
     candidate_adduct = c("[M+H]+", "[M+H]+"),
     candidate_library = c("spectral", "spectral"),
-    score_final = c("0.8", "0.7"),
+    score_weighted_chemo = c("0.8", "0.7"),
     rank_final = c("1", "2"),
     stringsAsFactors = FALSE
   )
@@ -293,7 +293,7 @@ test_that("write_mztab retains TIMA result columns as canonical or opt_global fi
     score_initial = "0.885086322494474",
     score_biological = "1.007276",
     score_chemical = "1",
-    score_final = "0.965337082473133",
+    score_weighted_chemo = "0.965337082473133",
     annotation_note = "ok",
     candidates_evaluated = "618",
     candidates_best = "618",
@@ -332,7 +332,7 @@ test_that("write_mztab retains TIMA result columns as canonical or opt_global fi
     candidate_library = "identification_method",
     candidate_spectrum_id = "spectra_ref",
     rank_final = "rank",
-    score_final = "id_confidence_measure[1]",
+    score_weighted_chemo = "id_confidence_measure[1]",
     score_biological = "id_confidence_measure[2]",
     score_chemical = "id_confidence_measure[3]",
     candidate_score_similarity = "id_confidence_measure[4]"
@@ -443,7 +443,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
     "score_initial",
     "score_biological",
     "score_chemical",
-    "score_final",
+    "score_weighted_chemo",
     "annotation_note",
     "candidates_evaluated",
     "candidates_best"
@@ -462,7 +462,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
   vals$rank_final <- "1"
   vals$score_biological <- "1.0"
   vals$score_chemical <- "1.0"
-  vals$score_final <- "0.9"
+  vals$score_weighted_chemo <- "0.9"
   vals$candidate_score_similarity <- "0.81"
 
   df <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
@@ -501,7 +501,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
     candidate_library = "identification_method",
     candidate_spectrum_id = "spectra_ref",
     rank_final = "rank",
-    score_final = "id_confidence_measure[1]",
+    score_weighted_chemo = "id_confidence_measure[1]",
     score_biological = "id_confidence_measure[2]",
     score_chemical = "id_confidence_measure[3]",
     candidate_score_similarity = "id_confidence_measure[4]"
@@ -681,7 +681,7 @@ test_that("write_mztab encodes aligned multi-candidate SML identifier fields", {
     candidate_structure_smiles_no_stereo = c("CC1", "CC2"),
     candidate_adduct = c("[M+H]+", "[M+Na]+"),
     candidate_library = c("spectral", "TIMA MS1"),
-    score_final = c("0.92", "0.41"),
+    score_weighted_chemo = c("0.92", "0.41"),
     rank_final = c("1", "2"),
     stringsAsFactors = FALSE
   )
@@ -809,7 +809,7 @@ test_that("write_mztab uses TIMA spectral similarity user param (not PSM-specifi
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_similarity = "0.91",
-    score_final = "0.88",
+    score_weighted_chemo = "0.88",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -852,7 +852,7 @@ test_that("write_mztab keeps the library spectrum out of spectra_ref", {
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_spectrum_id = "CCMSLIB00001234",
-    score_final = "0.75",
+    score_weighted_chemo = "0.75",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -995,7 +995,7 @@ test_that("write_mztab xrefs enrichment populates uri from Wikidata", {
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1044,7 +1044,7 @@ test_that("write_mztab xrefs adds additional database[n] blocks for ChEBI", {
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1085,7 +1085,7 @@ test_that("write_mztab prefers prefixed database_identifier from xrefs and prese
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1177,7 +1177,7 @@ test_that("write_mztab theoretical_neutral_mass is rounded to 6 decimal places w
     candidate_structure_exact_mass = "162.0793",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1260,7 +1260,7 @@ test_that("write_mztab exports extra filtered-result columns as opt_global field
     candidate_library = "spectral",
     candidate_score_sirius_tree = "66.4",
     candidate_structure_organism_occurrence_closest = "Biota",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1298,7 +1298,7 @@ test_that("write_mztab maps InChI and derives charge from adduct", {
     candidate_structure_inchi = "InChI=1S/C5H10O/c1-2-3-4-5-6/h2-5H2,1H3",
     candidate_adduct = "[M+2H]2+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1337,7 +1337,7 @@ test_that("write_mztab exports id_confidence_measure[4] only when spectral simil
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_similarity = "0.88",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1376,7 +1376,7 @@ test_that("write_mztab keeps feature_* optional columns in SMF, not SME", {
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_custom = "12.3",
-    score_final = "0.95",
+    score_weighted_chemo = "0.95",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1495,7 +1495,7 @@ test_that("mztab helpers deduplicate SML tuples, compute ambiguity codes, and pr
   res_df <- tidytable::tidytable(
     feature_id = c("F1", "F1"),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
-    score_final = c("0.6", "0.9"),
+    score_weighted_chemo = c("0.6", "0.9"),
     candidate_structure_exact_mass = c("180.063388", "194.079038")
   )
 
@@ -1581,7 +1581,7 @@ test_that("write_mztab preserves UTF-8 and latin1 text without truncation under 
     ),
     candidate_structure_molecular_formula = c("C6H12O5", "C13H20O"),
     candidate_adduct = c("[M-H]1-", "[M-H]1-"),
-    score_final = c(0.9, 0.8),
+    score_weighted_chemo = c(0.9, 0.8),
     rank_final = c(1L, 1L)
   )
   tidytable::fwrite(results_tbl, in_tsv, sep = "\t")

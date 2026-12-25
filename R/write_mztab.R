@@ -48,7 +48,7 @@
 #' because no PSI-MS accession or external OBO/OWL CV exists for these
 #' composite scores:
 #'
-#' * `[1]` – `score_final` (`TIMA combined annotation score`)
+#' * `[1]` – `score_weighted_chemo` (`TIMA combined annotation score`)
 #' * `[2]` – `score_biological` (`TIMA biological (taxonomic context) score`)
 #' * `[3]` – `score_chemical` (`TIMA chemical (structural consistency) score`)
 #' * `[4]` – `candidate_score_similarity` (`TIMA spectral similarity score`;
@@ -448,7 +448,7 @@ write_mztab <- function(
 
   # Each row in `results` is one feature × candidate pair.
   # Detect "summarized" form (pipe-separated multi-values) by checking
-  # whether score_final contains "|" characters – if so, we expand to one
+  # whether score_weighted_chemo contains "|" characters – if so, we expand to one
   # row per candidate so mzTab-M has one SME per evidence item.
   .mztab_expand_summarized(results)
 }

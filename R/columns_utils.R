@@ -122,8 +122,7 @@ columns_model <- function() {
     "score_biological",
     "score_weighted_bio",
     "score_chemical",
-    "score_weighted_chemo",
-    "score_final"
+    "score_weighted_chemo"
   )
 
   list(

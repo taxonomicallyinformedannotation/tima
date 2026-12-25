@@ -538,7 +538,7 @@ test_that("prepare_annotations_mztab splits spectral similarity from overall con
   # MS1 evidence carries no spectral match -> similarity must be NA.
   expect_true(is.na(ms1_row$candidate_score_similarity))
   # Spectral evidence: id_confidence_measure[4] (0.92) is used, not the
-  # combined score_final (0.958).
+  # combined score_weighted_chemo (0.958).
   expect_equal(spec_row$candidate_score_similarity, 0.92)
 })
 
@@ -1101,7 +1101,7 @@ test_that("feature identifiers survive write_mztab() then read_mztab()", {
     candidate_structure_exact_mass = c("180.063388", "180.063388", NA),
     candidate_adduct = c("[M+H]+", "[M-H]-", NA),
     candidate_library = c("MassBank", "TIMA MS1", NA),
-    score_final = c("0.8", "0.4", NA),
+    score_weighted_chemo = c("0.8", "0.4", NA),
     rank_final = c("1", "1", NA)
   )
   input <- temp_test_path("roundtrip_annotations.tsv")

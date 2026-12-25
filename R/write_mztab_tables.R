@@ -309,7 +309,7 @@
         "score_initial",
         "score_biological",
         "score_chemical",
-        "score_final",
+        "score_weighted_chemo",
         "annotation_note"
       ),
       colnames(ann)
@@ -456,7 +456,7 @@
     "candidate_structure_exact_mass",
     "candidate_library",
     "rank_final",
-    "score_final",
+    "score_weighted_chemo",
     "score_biological",
     "score_chemical",
     "candidate_score_similarity",
@@ -553,7 +553,9 @@
     spectra_ref = rep.int("ms_run[1]", n_ann_rows),
     identification_method = .mztab_library_to_identification_method(lib_col),
     ms_level = ms_level_val,
-    "id_confidence_measure[1]" = .mztab_format_decimal(col("score_final")),
+    "id_confidence_measure[1]" = .mztab_format_decimal(col(
+      "score_weighted_chemo"
+    )),
     "id_confidence_measure[2]" = .mztab_format_decimal(col("score_biological")),
     "id_confidence_measure[3]" = .mztab_format_decimal(col("score_chemical")),
     "id_confidence_measure[4]" = .mztab_format_decimal(

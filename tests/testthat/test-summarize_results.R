@@ -435,7 +435,7 @@ test_that("summarize_results and helpers cover empty tables, notes lookup branch
     candidate_adduct = factor(c(" [M+H]+ ", "[M+Na]+")),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
     rank_final = c(1L, 1L),
-    score_final = c(0.9, 0.8),
+    score_weighted_chemo = c(0.9, 0.8),
     annotation_note = c(NA_character_, "existing")
   )
   notes_u <- tidytable::tidytable(

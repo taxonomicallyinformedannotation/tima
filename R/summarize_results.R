@@ -143,10 +143,8 @@ summarize_results <- function(
     model$rank_columns,
     "score_initial" = "candidate_score_pseudo_initial",
     "score_biological",
-    "score_interim" = "score_weighted_bio",
     "score_chemical",
-    "score_weighted_chemo",
-    "score_final" = "score_weighted_chemo"
+    "score_weighted_chemo"
   )
 
   final_select_cols <- unique(c(
@@ -162,7 +160,6 @@ summarize_results <- function(
     model$rank_columns,
     model$score_columns,
     "score_weighted_chemo",
-    "score_final",
     "annotation_note"
   ))
 

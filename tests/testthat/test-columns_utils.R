@@ -42,7 +42,8 @@ test_that("columns_model tag column is present in candidates_structures_columns"
 test_that("columns_model score columns include all primary scores", {
   m <- columns_model()
   expect_true(all(
-    c("score_biological", "score_chemical", "score_final") %in% m$score_columns
+    c("score_biological", "score_chemical", "score_weighted_chemo") %in%
+      m$score_columns
   ))
 })
 

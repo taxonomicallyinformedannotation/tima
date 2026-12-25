@@ -71,7 +71,7 @@ test_that("write_mztab merge unions all SMF/SME refs for repeated compounds", {
           candidate_structure_exact_mass = "72.0211",
           candidate_adduct = "[M+H]+",
           candidate_library = "spectral",
-          score_final = "0.9",
+          score_weighted_chemo = "0.9",
           score_biological = "0.6",
           score_chemical = "0.5",
           rank_final = "1",
@@ -303,7 +303,7 @@ test_that("write_mztab expands summarized pipe-separated candidates into separat
     candidate_structure_exact_mass = "164.0837|178.0994",
     candidate_adduct = "[M+H]+|[M+Na]+",
     candidate_library = "spectral|TIMA MS1",
-    score_final = "0.92|0.41",
+    score_weighted_chemo = "0.92|0.41",
     score_biological = "0.8|0.2",
     score_chemical = "0.7|0.3",
     rank_final = "1|2",
@@ -318,10 +318,10 @@ test_that("write_mztab expands summarized pipe-separated candidates into separat
   expect_length(grep("^SME\\t", lines), 2L)
 })
 
-test_that("write_mztab expands summarized rows even when score_final is absent", {
+test_that("write_mztab expands summarized rows even when score_weighted_chemo is absent", {
   tmpdir <- withr::local_tempdir()
-  in_path <- file.path(tmpdir, "summarized_no_score_final.tsv")
-  out <- file.path(tmpdir, "summarized_no_score_final.mztab")
+  in_path <- file.path(tmpdir, "summarized_no_score_weighted_chemo.tsv")
+  out <- file.path(tmpdir, "summarized_no_score_weighted_chemo.mztab")
 
   df <- data.frame(
     feature_id = "F1",
@@ -378,7 +378,7 @@ test_that("write_mztab merge mode avoids false SMF dedup when only opt columns d
     candidate_structure_molecular_formula = "C5H10O",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -410,7 +410,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     candidate_structure_name = c("A|B", "C"),
     candidate_adduct = c("[M+H]+", "[M+Na]+"),
     rank_final = factor(c("1|2", "1")),
-    score_final = c("0.9|0.8", "0.7")
+    score_weighted_chemo = c("0.9|0.8", "0.7")
   )
   exp_df <- .mztab_expand_summarized(df)
   expect_equal(nrow(exp_df), 3L)
@@ -697,7 +697,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   sme_partial <- .mztab_build_sme(
     data.frame(
       feature_id = c("F1", "F2"),
-      score_final = c(0.8, NA_real_),
+      score_weighted_chemo = c(0.8, NA_real_),
       extra_col = c("", "val"),
       stringsAsFactors = FALSE
     ),
@@ -859,7 +859,7 @@ test_that("write_mztab enriches unannotated base_mztab in place preserving abund
     candidate_structure_exact_mass = "180.063388",
     candidate_adduct = "[M-H]-",
     candidate_library = "TIMA MS1",
-    score_final = "0.75",
+    score_weighted_chemo = "0.75",
     score_biological = "0.8",
     score_chemical = "0.5",
     rank_final = "1",
@@ -1063,7 +1063,7 @@ test_that("mztab merge helpers handle legacy SML columns, placeholder abundances
     candidate_structure_name = "isomer",
     candidate_structure_inchikey_connectivity_layer = "AAAAAAAAAAAAAA",
     candidate_library = "MassBank",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1"
   )
   values <- list(...)
@@ -1182,12 +1182,18 @@ test_that("merging keeps the evidence, measures and annotations of the base", {
 
 test_that("merging a new run replaces the scores of the previous one", {
   first <- .write_mztab_build_tables(
-    .merge_results(score_final = c("0.3", "0.2"), rank_final = c("1", "2")),
+    .merge_results(
+      score_weighted_chemo = c("0.3", "0.2"),
+      rank_final = c("1", "2")
+    ),
     NULL,
     NULL
   )
   merged <- .write_mztab_build_tables(
-    .merge_results(score_final = c("0.1", "0.05"), rank_final = c("2", "3")),
+    .merge_results(
+      score_weighted_chemo = c("0.1", "0.05"),
+      rank_final = c("2", "3")
+    ),
     NULL,
     .merge_base(first$sml, first$smf, first$sme)
   )
@@ -1203,7 +1209,7 @@ test_that("merging a new run replaces the scores of the previous one", {
     .merge_results(
       feature_id = "2",
       feature_mz = "471.0897",
-      score_final = "0.05"
+      score_weighted_chemo = "0.05"
     ),
     NULL,
     .merge_base(first$sml, first$smf, first$sme)

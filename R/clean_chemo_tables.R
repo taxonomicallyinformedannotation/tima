@@ -283,9 +283,7 @@ build_mini_taxonomy_table <- function(
 #' @keywords internal
 .best_result_rows <- function(results_filtered) {
   rank_num <- .parse_integer_vector(results_filtered$rank_final)
-  score_final_num <- if ("score_final" %in% names(results_filtered)) {
-    -.parse_numeric_vector(results_filtered$score_final)
-  } else if ("score_weighted_chemo" %in% names(results_filtered)) {
+  score_final_num <- if ("score_weighted_chemo" %in% names(results_filtered)) {
     -.parse_numeric_vector(results_filtered$score_weighted_chemo)
   } else {
     rep_len(0, nrow(results_filtered))

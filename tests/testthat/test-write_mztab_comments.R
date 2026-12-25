@@ -16,7 +16,7 @@ test_that(".mztab_build_export_comments returns empty for no non-classical cols"
     feature_id = "1",
     feature_mz = 100.0,
     rank_final = 1,
-    score_final = 0.9
+    score_weighted_chemo = 0.9
   )
   result <- build_export_comments(df)
   expect_equal(result, character(0))

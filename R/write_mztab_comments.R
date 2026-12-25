@@ -22,7 +22,7 @@
     "candidate_spectrum_id",
     "candidate_library",
     "rank_final",
-    "score_final",
+    "score_weighted_chemo",
     "score_biological",
     "score_chemical",
     "candidate_score_similarity"
