@@ -589,3 +589,37 @@ test_that("rank_initial counts all better candidates, as rank_final does", {
   expect_identical(ranked$rank_initial, c(1L, 1L, 3L))
   expect_identical(ranked$rank_initial, ranked$rank_final)
 })
+
+test_that("notConsistent is not reported as a class", {
+  pred <- tidytable::tidytable(
+    feature_id = c("1", "2"),
+    feature_pred_tax_cla_01kin_val = c("Organic compounds", "notConsistent"),
+    feature_pred_tax_cla_01kin_score = c(0.4, 0.1),
+    feature_pred_tax_cla_02sup_val = "notConsistent",
+    feature_pred_tax_cla_02sup_score = 0.3,
+    feature_pred_tax_cla_03cla_val = "notConsistent",
+    feature_pred_tax_cla_03cla_score = 0.3,
+    feature_pred_tax_cla_04dirpar_val = "notConsistent",
+    feature_pred_tax_cla_04dirpar_score = 0.3,
+    feature_pred_tax_npc_01pat_val = c("Terpenoids", "notConsistent"),
+    feature_pred_tax_npc_01pat_score = c(0.4, 0.1),
+    feature_pred_tax_npc_02sup_val = "notConsistent",
+    feature_pred_tax_npc_02sup_score = 0.3,
+    feature_pred_tax_npc_03cla_val = "notConsistent",
+    feature_pred_tax_npc_03cla_score = 0.3
+  )
+  weights <- list(
+    w_cla_kin = 1,
+    w_cla_sup = 2,
+    w_cla_cla = 3,
+    w_cla_par = 4,
+    w_npc_pat = 1,
+    w_npc_sup = 2,
+    w_npc_cla = 3
+  )
+  cla <- compute_classyfire_taxonomy(pred, weights)
+  npc <- compute_npclassifier_taxonomy(pred, weights)
+  expect_identical(cla$feature_id, "1")
+  expect_identical(cla$label_classyfire_predicted, "Organic compounds")
+  expect_identical(npc$label_npclassifier_predicted, "Terpenoids")
+})
