@@ -414,6 +414,8 @@
     alone is now `supported_weak`
   - In-source fragments keep their structure next to an ammonium adduct: the
     nitrogen of `[M+H4N]+` was asked from the structure
+  - ClassyFire classes of a library without their `CHEMONTID` are kept, as the
+    NPClassifier ones are. They were left out without a message
   - The genus of a plant and of an animal with the same name (`Pieris`) no
     longer counts as shared in the biological score, and the references of the
     closest organism no longer include those of the other one

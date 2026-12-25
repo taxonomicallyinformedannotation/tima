@@ -88,8 +88,7 @@ split_tables_sop <- function(table, cache) {
   table_structures_taxonomy_npc <- .split_sop_collapse_taxonomy(
     table_structural = table_structural,
     key_col = "structure_smiles",
-    tax_cols = npc_cols,
-    require_all_non_na = FALSE
+    tax_cols = npc_cols
   )
 
   cla_cols <- c(
@@ -102,8 +101,7 @@ split_tables_sop <- function(table, cache) {
   table_structures_taxonomy_cla <- .split_sop_collapse_taxonomy(
     table_structural = table_structural,
     key_col = "structure_inchikey",
-    tax_cols = cla_cols,
-    require_all_non_na = TRUE
+    tax_cols = cla_cols
   )
   rm(table_structural)
 
@@ -389,21 +387,14 @@ split_tables_sop <- function(table, cache) {
 .split_sop_collapse_taxonomy <- function(
   table_structural,
   key_col,
-  tax_cols,
-  require_all_non_na = FALSE
+  tax_cols
 ) {
   key_vals <- table_structural[[key_col]]
-  if (require_all_non_na) {
-    keep_rows <- which(
-      !is.na(key_vals) & !is.na(table_structural[[tax_cols[[1L]]]])
-    )
-  } else {
-    has_any_tax <- Reduce(
-      `|`,
-      lapply(tax_cols, function(col) !is.na(table_structural[[col]]))
-    )
-    keep_rows <- which(!is.na(key_vals) & has_any_tax)
-  }
+  has_any_tax <- Reduce(
+    `|`,
+    lapply(tax_cols, function(col) !is.na(table_structural[[col]]))
+  )
+  keep_rows <- which(!is.na(key_vals) & has_any_tax)
 
   tax_sub <- tidytable::as_tidytable(
     as.list(table_structural)[c(key_col, tax_cols)]

@@ -312,7 +312,14 @@ test_that("split_tables_sop collapses multi-source structure names and taxonomy"
     },
     {
       result <- split_tables_sop(table = sop_table, cache = NULL)
+      sop_table$structure_tax_cla_chemontid <- NA_character_
+      without_id <- split_tables_sop(table = sop_table, cache = NULL)
     }
+  )
+  classes <- grep("_0[1-4]", names(result$str_tax_cla), value = TRUE)
+  expect_equal(
+    as.list(without_id$str_tax_cla)[classes],
+    as.list(result$str_tax_cla)[classes]
   )
 
   expect_equal(nrow(result$str_stereo), 1)
