@@ -145,6 +145,45 @@ test_that("the benchmark does not depend on the parameters of the user", {
   }
 })
 
+test_that("benchmark queries keep the identifier of their library spectrum", {
+  env <- local_pipeline("30_targets_benchmark_helpers.R")
+  withr::local_dir(temp_test_dir("benchmark_ids"))
+  spectrum <- function(id, adduct, charge) {
+    c(
+      "BEGIN IONS",
+      paste0("spectrum_id=", id),
+      paste0("adduct=", adduct),
+      "inchikey=RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+      "inchi=InChI=1S/C8H10N4O2",
+      "smiles=CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+      "name=caffeine",
+      "precursor_mz=195.0877",
+      "PEPMASS=195.0877",
+      paste0("CHARGE=", charge),
+      paste(c(50.1, 60.2, 100.3, 120.1, 130.2, 140.3), c(1, 2, 5, 6, 7, 9)),
+      "END IONS",
+      ""
+    )
+  }
+  writeLines(
+    c(
+      spectrum("CCMSLIB00000000077", "[M+H]+", "1+"),
+      spectrum("CCMSLIB00000000099", "[M-H]-", "1-")
+    ),
+    "benchmark.mgf"
+  )
+  written <- env$.benchmark_prepare_spectra_files(
+    "benchmark.mgf",
+    "pos.mgf",
+    "neg.mgf",
+    libraries = character(0L)
+  )
+  meta <- tidytable::fread(written[["meta_pos"]])
+  expect_identical(meta$ccmslib, "CCMSLIB00000000077")
+  expect_identical(meta$feature_id, 1L)
+  expect_true("ccmslib=CCMSLIB00000000077" %in% readLines("pos.mgf"))
+})
+
 test_that("the pipeline runs again after a change of the package", {
   withr::defer(targets::tar_option_reset())
   setup <- parse(system.file("targets/00_targets_setup.R", package = "tima"))

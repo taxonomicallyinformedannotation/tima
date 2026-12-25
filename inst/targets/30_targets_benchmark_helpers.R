@@ -63,7 +63,10 @@
   extract_benchmark_spectra <- function(x, mode) {
     getFromNamespace("extract_spectra", "tima")(x) |>
       tidytable::mutate(acquisitionNum = tidytable::row_number()) |>
-      tidytable::mutate(spectrum_id = acquisitionNum) |>
+      tidytable::mutate(
+        ccmslib = spectrum_id,
+        spectrum_id = acquisitionNum
+      ) |>
       tidytable::mutate(
         precursorCharge = if (mode == "pos") 1L else -1L,
         MS_LEVEL = 2L
@@ -78,8 +81,8 @@
         inchi,
         inchikey,
         reference_adduct = adduct,
-        ccmslib = spectrum_id,
-        spectrum_id = acquisitionNum,
+        ccmslib,
+        spectrum_id,
         mz,
         intensity
       ) |>

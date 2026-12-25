@@ -222,7 +222,8 @@ prepare_libraries_spectra <-
       paste0(nam_lib, "_prepared.tsv.gz")
     )
     outputs <- c(output_pos, output_neg, output_sop)
-    inputs_exist <- length(input) > 0L && all(file.exists(input))
+    missing <- input[!file.exists(as.character(input))]
+    inputs_exist <- length(input) > 0L && length(missing) == 0L
     if (!inputs_exist && all(file.exists(outputs))) {
       log_complete(
         ctx,
@@ -241,7 +242,8 @@ prepare_libraries_spectra <-
     }
     if (!inputs_exist) {
       log_warn(
-        "Input file(s) not found; creating empty library template"
+        "Input file(s) not found; creating empty library template: %s",
+        paste(missing, collapse = ", ")
       )
       spectra_pos <- create_empty_spectral_library()
       spectra_neg <- create_empty_spectral_library()

@@ -56,7 +56,14 @@ NULL
   if (anyNA(paths) || !all(nzchar(paths))) {
     return(FALSE)
   }
-  all(file.exists(paths))
+  missing <- paths[!file.exists(paths)]
+  if (length(missing) > 0L && length(missing) < length(paths)) {
+    log_warn(
+      "Annotation file(s) not found, the others are not used either: %s",
+      paste(missing, collapse = ", ")
+    )
+  }
+  length(missing) == 0L
 }
 
 #' Read one or more tabular annotation files as character columns and bind rows

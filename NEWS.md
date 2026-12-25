@@ -449,6 +449,11 @@
     for `prepare_taxa()` to look up in Open Tree of Life
   - NPClassifier classes that GNPS joins with `|` count as several classes, not
     as one unknown class
+  - When one of several GNPS, mzmine or spectral library files is missing, none
+    is used, as before. The log now names the missing file, instead of only
+    saying that there are no annotations
+  - The benchmark queries carry the identifier of their library spectrum in
+    `ccmslib`, not a row number
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
