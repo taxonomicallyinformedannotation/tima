@@ -542,7 +542,7 @@ enforce_ms1_adduct_semantics <- function(
 
   if (all(is.na(out$candidate_adduct_match_mode))) {
     mm <- rep.int("incompatible", n_total)
-    mm[!has_strong & !is_ms1_row] <- "unconstrained"
+    mm[(!has_strong | unknown_adduct) & !is_ms1_row] <- "unconstrained"
     mm[is_ms1_row] <- "ms1_reference"
     mm[exact_adduct_match] <- "exact_adduct"
     mm[m_delta_rescued] <- "m_delta_rescued"
@@ -551,8 +551,10 @@ enforce_ms1_adduct_semantics <- function(
     missing_mode_idx <- which(is.na(out$candidate_adduct_match_mode))
     if (length(missing_mode_idx) > 0L) {
       mm <- rep.int("incompatible", length(missing_mode_idx))
-      mm[!has_strong[missing_mode_idx] & !is_ms1_row[missing_mode_idx]] <-
-        "unconstrained"
+      mm[
+        (!has_strong | unknown_adduct)[missing_mode_idx] &
+          !is_ms1_row[missing_mode_idx]
+      ] <- "unconstrained"
       mm[is_ms1_row[missing_mode_idx]] <- "ms1_reference"
       mm[exact_adduct_match[missing_mode_idx]] <- "exact_adduct"
       mm[m_delta_rescued[missing_mode_idx]] <- "m_delta_rescued"

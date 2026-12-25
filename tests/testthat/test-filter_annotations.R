@@ -1363,10 +1363,12 @@ test_that("an adduct that cannot be read does not contradict the MS1 one", {
     candidate_annotation_level = c("primary", NA, NA),
     candidate_evidence_tier = c("supported_strong", NA, NA)
   )
-  expect_identical(
-    enforce_ms1_adduct_semantics(annotations)$candidate_adduct,
-    c("[M+H]+", "unknown")
-  )
+  for (ms1_mode in c(NA, "ms1_reference")) {
+    annotations$candidate_adduct_match_mode <- c(ms1_mode, NA, NA)
+    kept <- enforce_ms1_adduct_semantics(annotations)
+    expect_identical(kept$candidate_adduct, c("[M+H]+", "unknown"))
+    expect_identical(kept$candidate_adduct_match_mode[[2L]], "unconstrained")
+  }
 })
 
 test_that("apply_rt_filter keeps every annotation when a structure has several standards", {

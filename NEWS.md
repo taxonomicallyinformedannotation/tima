@@ -97,6 +97,8 @@
     (`[M]-` next to `[M-H]-`, `[M+H]+` next to `[M]+`), nor used as evidence for
     adducts, clusters or losses, when the spacing of both peaks is closer to
     13C. The 10 ppm default covers both above m/z 447
+  - `candidate_adduct_match_mode` is `unconstrained`, not `incompatible`, for
+    kept candidates without readable adduct
   - `[M+Na2]2+`, `[M+K2]2+`, `[M+Cu2]2+` and `[M+H8N2]2+`, which are among the
     default adducts, are annotated next to another ion of the compound. They
     were always discarded and their peaks read as `[M+H]+` of half the mass
