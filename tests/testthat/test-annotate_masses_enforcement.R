@@ -107,6 +107,26 @@ test_that("enforce_loss_formula_compatibility demotes incompatible structural ma
   expect_equal(nrow(untouched), 1L)
 })
 
+test_that("a structure must hold the atoms of a loss whatever the adduct's source", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2"),
+    adduct = c("[M-H3N+H]+", "[M-H3N+H]+", "[M-H2O+H]+"),
+    source = c("preassigned", "preassigned", "evidence"),
+    candidate_structure_molecular_formula = c(
+      "C15H10O7",
+      "C11H12N2O2",
+      "C10H16"
+    ),
+    candidate_structure_error_mz = c(0.001, 0.001, 0.001),
+    candidate_structure_name = c("quercetin", "tryptophan", "limonene")
+  )
+
+  out <- enforce_loss_formula_compatibility(annotations)
+  expect_false("quercetin" %in% out$candidate_structure_name)
+  expect_true("tryptophan" %in% out$candidate_structure_name)
+  expect_true(is.na(out$candidate_structure_name[out$feature_id == "F2"]))
+})
+
 test_that("enforce_annotation_edge_adduct_agreement keeps supported and baseline annotations", {
   annotations <- tidytable::tidytable(
     feature_id = c("F1", "F1", "F2", "F3"),

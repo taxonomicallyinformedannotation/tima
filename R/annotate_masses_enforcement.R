@@ -334,7 +334,6 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  has_source <- "source" %in% colnames(annotations)
   has_loss_term <- "loss_term" %in% colnames(annotations)
 
   # Pre-evaluate loss requirements for all unique adducts and loss_terms (<100 unique strings)
@@ -354,20 +353,9 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  has_lt_row <- if (has_loss_term) {
-    !is.na(annotations$loss_term)
-  } else {
-    logical(nrow(annotations))
-  }
-  is_loss_src <- if (has_source) {
-    !is.na(annotations$source) & annotations$source == "loss"
-  } else {
-    logical(nrow(annotations))
-  }
   idx_check <- which(
     !is.na(annotations$candidate_structure_error_mz) &
-      !is.na(annotations$adduct) &
-      (is_loss_src | has_lt_row)
+      !is.na(annotations$adduct)
   )
   if (length(idx_check) == 0L) {
     return(annotations)
