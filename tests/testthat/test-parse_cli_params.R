@@ -184,3 +184,54 @@ test_that("pipeline step scripts refuse flags they would ignore", {
   )
   expect_true(length(guarded) > 0L && all(guarded))
 })
+
+test_that("flags set the parameter that the step reads", {
+  with_flags <- function(step, ...) {
+    doc <- readLines(
+      system.file("scripts", "docopt", paste0(step, ".txt"), package = "tima")
+    )
+    parse_cli_params(
+      arguments = docopt::docopt(paste(doc, collapse = "\n"), args = c(...)),
+      parameters = yaml::read_yaml(system.file(
+        "params",
+        "default",
+        paste0(step, ".yaml"),
+        package = "tima"
+      ))
+    )
+  }
+  for (source_name in c("gnps", "mzmine", "sirius", "spectra")) {
+    step <- paste0("prepare_annotations_", source_name)
+    files <- with_flags(step, "--fil-ann-pre-str=own.tsv")$files
+    expect_identical(
+      unlist(unname(files$annotations$prepared$structural)),
+      "own.tsv"
+    )
+    expect_named(
+      files$annotations$prepared$structural,
+      sub("spectra", "spectral", source_name)
+    )
+  }
+  for (lib in c("bigg", "closed", "ecmdb", "hmdb", "lotus")) {
+    step <- paste0("prepare_libraries_sop_", lib)
+    files <- with_flags(step, "--fil-lib-sop-pre=own.tsv")$files
+    expect_identical(files$libraries$sop$prepared[[lib]], "own.tsv")
+  }
+  for (step in c("create_edges_spectra", "prepare_features_edges")) {
+    edges <- with_flags(step, "--fil-net-spe-edg-raw=own.tsv")$files$networks
+    expect_identical(edges$spectral$edges$raw$spectral, "own.tsv")
+  }
+  merged <- with_flags("prepare_libraries_sop_merged", "--fil-lib-sop-pre=a,b")
+  expect_identical(merged$files$libraries$sop$prepared, c("a", "b"))
+
+  ms <- with_flags(
+    "annotate_masses",
+    "--ms-add-pos=[M+H]+,[M+Na]+",
+    "--ms-neu=H2O,C6H10O5"
+  )$ms
+  expect_identical(ms$adducts$pos, c("[M+H]+", "[M+Na]+"))
+  expect_identical(ms$neutral_losses, c("H2O", "C6H10O5"))
+  expect_false(
+    with_flags("prepare_taxa", "--names-extension=FALSE")$names$extension
+  )
+})

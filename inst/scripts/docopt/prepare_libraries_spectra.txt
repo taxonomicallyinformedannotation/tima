@@ -5,7 +5,7 @@ Usage:
   prepare_libraries_spectra.R [--fil-lib-spe-raw=<fil-lib-spe-raw>] [--names-lib=<names-lib>] [--ms-thr-ms2-min-fragments=<ms-thr-ms2-min-fragments>] [--names-mgf-ce=<names-mgf-ce>] [--names-mgf-ci=<names-mgf-ci>] [--names-mgf-in=<names-mgf-in>] [--names-mgf-io=<names-mgf-io>] [--names-mgf-ik=<names-mgf-ik>] [--names-mgf-il=<names-mgf-il>] [--names-mgf-na=<names-mgf-na>] [--names-mgf-po=<names-mgf-po>] [--names-mgf-sm=<names-mgf-sm>] [--names-mgf-sn=<names-mgf-sn>] [--names-mgf-si=<names-mgf-si>] [--names-mgf-sp=<names-mgf-sp>] [--names-mgf-sy=<names-mgf-sy>]
 
 Arguments:
-  fil-lib-spe-raw            List of experimental raw spectral libraries. STRING
+  fil-lib-spe-raw            List of experimental raw spectral libraries. Comma-separated STRING
 
   ms-thr-ms2-min-fragments   Minimum number of fragment peaks to keep a spectrum. INTEGER
 

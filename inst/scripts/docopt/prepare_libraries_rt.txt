@@ -5,12 +5,12 @@ Usage:
   prepare_libraries_rt.R [--fil-lib-tem-exp-csv=<fil-lib-tem-exp-csv>] [--fil-lib-tem-exp-mgf-neg=<fil-lib-tem-exp-mgf-neg>] [--fil-lib-tem-exp-mgf-pos=<fil-lib-tem-exp-mgf-pos>] [--fil-lib-tem-is-csv=<fil-lib-tem-is-csv>] [--fil-lib-tem-is-mgf-neg=<fil-lib-tem-is-mgf-neg>] [--fil-lib-tem-is-mgf-pos=<fil-lib-tem-is-mgf-pos>] [--fil-lib-tem-pre=<fil-lib-tem-pre>] [--names-compound-name=<names-compound-name>] [--names-inchikey=<names-inchikey>] [--names-mgf-ik=<names-mgf-ik>] [--names-mgf-rt=<names-mgf-rt>] [--names-mgf-sm=<names-mgf-sm>] [--names-rt-lib=<names-rt-lib>] [--names-smiles=<names-smiles>] [--units-rt=<units-rt>]
 
 Arguments:
-  fil-lib-tem-exp-csv        List of experimental temporal libraries (CSV). STRING
-  fil-lib-tem-exp-mgf-neg    List of negative experimental temporal libraries (MGF). STRING
-  fil-lib-tem-exp-mgf-pos    List of positive experimental temporal libraries (MGF). STRING
-  fil-lib-tem-is-csv         List of in silico temporal libraries (CSV). STRING
-  fil-lib-tem-is-mgf-neg     List of negative in silico temporal libraries. (MGF) STRING
-  fil-lib-tem-is-mgf-pos     List of positive in silico temporal libraries (MGF). STRING
+  fil-lib-tem-exp-csv        List of experimental temporal libraries (CSV). Comma-separated STRING
+  fil-lib-tem-exp-mgf-neg    List of negative experimental temporal libraries (MGF). Comma-separated STRING
+  fil-lib-tem-exp-mgf-pos    List of positive experimental temporal libraries (MGF). Comma-separated STRING
+  fil-lib-tem-is-csv         List of in silico temporal libraries (CSV). Comma-separated STRING
+  fil-lib-tem-is-mgf-neg     List of negative in silico temporal libraries (MGF). Comma-separated STRING
+  fil-lib-tem-is-mgf-pos     List of positive in silico temporal libraries (MGF). Comma-separated STRING
   fil-lib-tem-pre            List of prepared temporal libraries. STRING
 
   names-compound-name        Name of "compound name" variable in the input. STRING

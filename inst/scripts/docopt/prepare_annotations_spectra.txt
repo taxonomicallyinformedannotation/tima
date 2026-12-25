@@ -5,7 +5,7 @@ Usage:
   prepare_annotations_spectra.R [--fil-ann-raw-spe=<fil-ann-raw-spe>] [--fil-ann-raw-spe-spe=<fil-ann-raw-spe-spe>] [--fil-ann-pre-str=<fil-ann-pre-str>]
 
 Arguments:
-  fil-ann-raw-spe-spe        List of spectral matching results. STRING
+  fil-ann-raw-spe-spe        List of spectral matching results. Comma-separated STRING
   fil-ann-pre-str            List of prepared structural annotations. STRING
 
 Options:

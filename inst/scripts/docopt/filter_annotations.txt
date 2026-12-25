@@ -6,9 +6,9 @@ Usage:
 
 Arguments:
   fil-ann-fil                Filtered annotation file. STRING
-  fil-ann-pre-str            List of prepared structural annotations. STRING
+  fil-ann-pre-str            List of prepared structural annotations. Comma-separated STRING
   fil-fea-pre                Prepared features file. STRING
-  fil-lib-tem-pre            List of prepared temporal libraries. STRING
+  fil-lib-tem-pre            List of prepared temporal libraries. Comma-separated STRING
 
   ms-tol-rt-lib              Retention time tolerance for library in minutes. FLOAT
 

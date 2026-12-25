@@ -8,8 +8,8 @@ Arguments:
   ann-ms2-app                Perform approximative matching without precursor matching? BOOLEAN
 
   fil-ann-raw-spe-spe        List of spectral matching results. STRING
-  fil-lib-spe-neg            List of negative spectral libraries. STRING
-  fil-lib-spe-pos            List of positive spectral libraries. STRING
+  fil-lib-spe-neg            List of negative spectral libraries. Comma-separated STRING
+  fil-lib-spe-pos            List of positive spectral libraries. Comma-separated STRING
   fil-spe-raw                Raw spectral file. STRING
 
   ms-pol                     Polarity used. Must be "pos" or "neg". STRING
