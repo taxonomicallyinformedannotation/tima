@@ -144,7 +144,7 @@ columns in the SME section.  All use mzTab-M user parameters (\verb{[, , name, ]
 because no PSI-MS accession or external OBO/OWL CV exists for these
 composite scores:
 \itemize{
-\item \verb{[1]} – \code{score_final} (\verb{TIMA combined annotation score})
+\item \verb{[1]} – \code{score_weighted_chemo} (\verb{TIMA combined annotation score})
 \item \verb{[2]} – \code{score_biological} (\verb{TIMA biological (taxonomic context) score})
 \item \verb{[3]} – \code{score_chemical} (\verb{TIMA chemical (structural consistency) score})
 \item \verb{[4]} – \code{candidate_score_similarity} (\verb{TIMA spectral similarity score};
