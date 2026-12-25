@@ -425,10 +425,10 @@
   - An ion has one notation in all annotation sources: `[M+H]1+` (mzTab-M) and
     `[M+NH4]+` were other adducts than `[M+H]+` and `[M+H4N]+`, which changed
     ranks
-  - Structures with undefined atoms (R-groups, `*`) are left out of the libraries
-    with a warning. They were merged into one structure with a mass that no
-    compound has, and one of them in first position removed the last letter of
-    all InChIKeys without stereochemistry
+  - Structures with undefined atoms (R-groups, `*`) are left out of the
+    libraries with a warning. They were merged into one structure with a mass
+    that no compound has, and one of them in first position removed the last
+    letter of all InChIKeys without stereochemistry
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
