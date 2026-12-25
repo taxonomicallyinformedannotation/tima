@@ -81,9 +81,10 @@ the MS1 primary assignment (preferably \code{primary} + \code{supported_strong})
 Character scalar: the output file path (invisible). Side effect:
 writes the annotations table to \code{output}. In it,
 \code{candidate_structure_error_mz} is the precursor \code{m/z} of the query minus
-the one of the library spectrum, which can itself be a measured value. If the library spectrum has no adduct,
-\code{candidate_adduct} is the one of the feature, or missing when it
-contradicts the exact mass of the structure.
+the one of the library spectrum, which can itself be a measured value. If
+the library spectrum has no adduct, \code{candidate_adduct} is the one of the
+feature if it agrees with the exact mass given by the library (\code{EXACTMASS}
+in raw files), and missing otherwise.
 }
 \description{
 Annotates MS/MS query spectra against one or more spectral

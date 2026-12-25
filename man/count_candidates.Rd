@@ -16,6 +16,6 @@ Data frame with feature_id, candidates_evaluated, candidates_best
 }
 \description{
 Internal helper to count candidates before and after
-percentile filtering.
+percentile filtering. Rows without structure are not candidates.
 }
 \keyword{internal}
