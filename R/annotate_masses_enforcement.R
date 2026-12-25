@@ -257,6 +257,12 @@ loss_term_atom_requirements <- function(loss_term) {
 #' Backwards-compatible alias for older tests / callers
 #' @keywords internal
 adduct_loss_atom_requirements <- function(adduct) {
+  .adduct_atoms(adduct, sign = "-")
+}
+
+#' Atoms that an adduct removes (`-`) or adds (`+`)
+#' @noRd
+.adduct_atoms <- function(adduct, sign) {
   if (is.null(adduct) || is.na(adduct) || !nzchar(adduct)) {
     return(integer())
   }
@@ -279,8 +285,8 @@ adduct_loss_atom_requirements <- function(adduct) {
   if (length(toks) == 0L) {
     return(integer())
   }
-  neg_toks <- substring(toks[startsWith(toks, "-")], 2L)
-  all_reqs <- unlist(lapply(neg_toks, loss_term_atom_requirements))
+  sign_toks <- substring(toks[startsWith(toks, sign)], 2L)
+  all_reqs <- unlist(lapply(sign_toks, loss_term_atom_requirements))
   if (length(all_reqs) == 0L) {
     return(integer())
   }
@@ -291,6 +297,26 @@ adduct_loss_atom_requirements <- function(adduct) {
     sum,
     integer(1L)
   )
+}
+
+#' Atoms a structure needs for the loss that its ion shows
+#'
+#' An ion with a loss needs the atoms of that loss, which are in its adduct. The
+#' ion it comes from needs those that its adduct does not bring: `[M+H4N]+`
+#' losing `H5ON` needs `HO`.
+#' @noRd
+.ion_loss_requirements <- function(adduct, loss_term) {
+  own <- adduct_loss_atom_requirements(adduct)
+  lost <- loss_term_atom_requirements(loss_term)
+  if (length(lost) == 0L || any(names(own) != "H")) {
+    return(own)
+  }
+  carrier <- .adduct_atoms(adduct, sign = "+")
+  els <- names(lost)
+  needed <- lost +
+    ifelse(els %in% names(own), own[els], 0L) -
+    ifelse(els %in% names(carrier), carrier[els], 0L)
+  needed[needed > 0L]
 }
 
 #' Check whether formula contains all atoms required by adduct losses
@@ -334,25 +360,6 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  has_loss_term <- "loss_term" %in% colnames(annotations)
-
-  # Pre-evaluate loss requirements for all unique adducts and loss_terms (<100 unique strings)
-  u_add <- unique(annotations$adduct[!is.na(annotations$adduct)])
-  add_req_list <- lapply(u_add, adduct_loss_atom_requirements)
-  add_has_req <- lengths(add_req_list) > 0L
-
-  u_lt <- if (has_loss_term) {
-    unique(annotations$loss_term[!is.na(annotations$loss_term)])
-  } else {
-    character(0L)
-  }
-  lt_req_list <- lapply(u_lt, loss_term_atom_requirements)
-  lt_has_req <- lengths(lt_req_list) > 0L
-
-  if (!any(add_has_req) && !any(lt_has_req)) {
-    return(annotations)
-  }
-
   idx_check <- which(
     !is.na(annotations$candidate_structure_error_mz) &
       !is.na(annotations$adduct)
@@ -361,34 +368,28 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  use_loss_term <- if (has_loss_term) {
-    !is.na(annotations$loss_term[idx_check])
-  } else {
-    logical(length(idx_check))
-  }
-
-  # Map each row in idx_check to an integer requirement index in combined req_pool
-  # 1..length(u_lt) = loss_term requirements; length(u_lt) + 1..length(u_add) = adduct requirements
-  req_pool <- c(lt_req_list, add_req_list)
-  req_pool_nonempty <- c(lt_has_req, add_has_req)
-  n_lt <- length(u_lt)
-
-  req_id <- integer(length(idx_check))
-  if (any(use_loss_term)) {
-    w_lt <- which(use_loss_term)
-    req_id[w_lt] <- fastmatch::fmatch(
-      annotations$loss_term[idx_check[w_lt]],
-      u_lt
-    )
-  }
-  if (!all(use_loss_term)) {
-    w_ad <- which(!use_loss_term)
-    req_id[w_ad] <- n_lt +
-      fastmatch::fmatch(annotations$adduct[idx_check[w_ad]], u_add)
-  }
+  # Requirements of the unique ions (<1000 combinations)
+  ions <- list(
+    adduct = annotations$adduct[idx_check],
+    loss_term = if ("loss_term" %in% colnames(annotations)) {
+      annotations$loss_term[idx_check]
+    } else {
+      rep.int(NA_character_, length(idx_check))
+    }
+  )
+  ion_key <- paste(ions$adduct, ions$loss_term, sep = "\r")
+  u_ion <- which(!duplicated(ion_key))
+  req_pool <- mapply(
+    .ion_loss_requirements,
+    ions$adduct[u_ion],
+    ions$loss_term[u_ion],
+    SIMPLIFY = FALSE,
+    USE.NAMES = FALSE
+  )
+  req_id <- match(ion_key, ion_key[u_ion])
 
   # Filter idx_check to rows whose requirement is actually non-empty
-  active_mask <- req_pool_nonempty[req_id]
+  active_mask <- lengths(req_pool)[req_id] > 0L
   if (!any(active_mask)) {
     return(annotations)
   }
@@ -429,8 +430,8 @@ enforce_loss_formula_compatibility <- function(annotations) {
 
   log_info(
     paste0(
-      "Loss/formula filter demoted %d structural match row(s) where the actual ",
-      "loss-edge term was not contained in the candidate formula."
+      "Loss/formula filter demoted %d structural match row(s) where the lost ",
+      "atoms were not contained in the candidate formula."
     ),
     length(idx_drop)
   )

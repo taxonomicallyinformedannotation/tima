@@ -261,3 +261,26 @@ test_that("permanent cations match as their own ion and neutral structures do no
     c(2L, 0L, 0L, 1L, 0L, -1L, 0L)
   )
 })
+
+test_that("the atoms of an ammonium carrier are not asked from the structure", {
+  # [M+NH4]+ and [M-H2O+H]+ of sweroside differ by H2O and NH3
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F3", "F4"),
+    adduct = c("[M+H4N]+", "[M-H2O+H]+", "[M-H]-", "[M-H]-", "[M+H]+"),
+    loss_term = c("H5ON", "H5ON", "H2O", "H2O", "H3N"),
+    candidate_structure_molecular_formula = c(
+      "C16H22O9",
+      "C16H22O9",
+      "C10H16",
+      "C10H16O",
+      "C16H22O9"
+    ),
+    candidate_structure_error_mz = 0.001,
+    candidate_structure_name = c("a", "b", "c", "d", "e")
+  )
+  out <- enforce_loss_formula_compatibility(annotations)
+  expect_setequal(
+    stats::na.omit(out$candidate_structure_name),
+    c("a", "b", "d")
+  )
+})
