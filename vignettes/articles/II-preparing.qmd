@@ -114,7 +114,9 @@ It also relies on:
   enumerated by exact integer charge-balance (`sum(c_i * q_i) = z`). The ^13^C
   peak of an ion is not read as another ion one hydrogen heavier, unless the
   spacing of both peaks is closer to that of a hydrogen, and is only compared
-  with ions of the same number of ^13^C.
+  with ions of the same number of ^13^C. It is still searched in the libraries
+  like a monoisotopic ion, so its structures are wrong: remove isotope peaks
+  from the feature table beforehand.
 - **Co-variance support:** when sample intensities are available, feature pairs
   within the RT window are tested with one-sided Pearson correlation on
   `log10(intensity)` and Benjamini-Hochberg FDR control.
