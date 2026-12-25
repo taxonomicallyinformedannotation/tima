@@ -39,27 +39,35 @@
       "Please provide your taxon name with capital letter"
     }
   })
-  iv$add_rule("org_tax", function(taxon) {
-    if (is.null(taxon) || !nzchar(trimws(taxon))) {
-      return(NULL)
-    }
-    if (
-      anyNA(
-        lapply(
-          X = strsplit(x = taxon, split = "|", fixed = TRUE)[[1L]],
-          FUN = function(t_nm) {
+  iv$add_rule("org_tax", .check_taxon)
+  iv$enable()
+}
+
+.check_taxon <- function(taxon) {
+  if (is.null(taxon) || !nzchar(trimws(taxon))) {
+    return(NULL)
+  }
+  if (
+    anyNA(
+      lapply(
+        X = strsplit(x = taxon, split = "|", fixed = TRUE)[[1L]],
+        FUN = function(t_nm) {
+          tryCatch(
             rotl::tnrs_match_names(
               names = t_nm,
               do_approximate_matching = FALSE
-            )$ott_id
-          }
-        )
+            )$ott_id,
+            error = function(e) {
+              .log_warn("Taxon not checked: %s", conditionMessage(e))
+              ""
+            }
+          )
+        }
       )
-    ) {
-      "Taxon not found in Open Tree of Life"
-    }
-  })
-  iv$enable()
+    )
+  ) {
+    "Taxon not found in Open Tree of Life"
+  }
 }
 
 .register_save_handler <- function(input) {

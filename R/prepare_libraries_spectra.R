@@ -99,6 +99,22 @@ create_empty_sop_library <- function() {
   )
 }
 
+#' Whether a prepared library comes from files with the names of the input
+#'
+#' @description Libraries prepared before the names were stored, or that cannot
+#'   be read, count as such.
+#' @noRd
+.is_library_of_input <- function(prepared, input) {
+  from <- tryCatch(
+    readRDS(prepared)@metadata$input,
+    error = function(e) {
+      log_debug("Cannot read %s: %s", prepared, conditionMessage(e))
+      NULL
+    }
+  )
+  is.null(from) || setequal(from, basename(as.character(input)))
+}
+
 #' @title Prepare libraries of spectra
 #'
 #' @description Prepares spectral libraries for matching by importing,
@@ -108,8 +124,9 @@ create_empty_sop_library <- function() {
 #' @details
 #' This function:
 #' \itemize{
-#'   \item Keeps existing output files if an input file is missing. Otherwise it
-#'     prepares the library again: give another library another name.
+#'   \item Keeps existing output files if an input file is missing, unless they
+#'     were prepared from files with other names. Otherwise it prepares the
+#'     library again: give another library another name.
 #'   \item Imports spectral data from input files.
 #'   \item Extracts and harmonizes spectra for positive and negative modes.
 #'   \item Fixes precursor m/z and InChIKey connectivity layer issues.
@@ -224,7 +241,11 @@ prepare_libraries_spectra <-
     outputs <- c(output_pos, output_neg, output_sop)
     missing <- input[!file.exists(as.character(input))]
     inputs_exist <- length(input) > 0L && length(missing) == 0L
-    if (!inputs_exist && all(file.exists(outputs))) {
+    if (
+      !inputs_exist &&
+        all(file.exists(outputs)) &&
+        .is_library_of_input(output_pos, input)
+    ) {
       log_complete(
         ctx,
         status = "cached",
@@ -333,6 +354,7 @@ prepare_libraries_spectra <-
       n_pos_spectra = length(spectra_pos),
       n_neg_spectra = length(spectra_neg)
     )
+    spectra_pos@metadata$input <- basename(as.character(input))
     export_spectra_rds(file = output_pos, spectra = spectra_pos)
     export_spectra_rds(file = output_neg, spectra = spectra_neg)
     export_output(sop, file = output_sop)

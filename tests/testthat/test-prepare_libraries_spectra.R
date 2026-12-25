@@ -244,6 +244,16 @@ test_that("prepare_libraries_spectra rebuilds the library whenever its input is 
   # The parameters may have changed since, so a newer library is no reason to
   # stop; without input, there is nothing better
   data.table::fwrite(data.frame(structure_smiles = "CCO"), output)
+  prepared <- file.path(
+    get_default_paths()$data$interim$libraries$spectra$exp$path,
+    "LIB_pos.rds"
+  )
+  library <- readRDS(prepared)
+  library@metadata$input <- "old.mgf"
+  saveRDS(library, prepared)
   expect_error(prepare("old.mgf"), "rebuilding from the input")
-  expect_identical(smiles(prepare("missing.mgf")), "CCO")
+  unlink("old.mgf")
+  expect_identical(smiles(prepare("old.mgf")), "CCO")
+  # The library of another file is not the one asked for
+  expect_true(all(is.na(smiles(prepare("other.mgf")))))
 })

@@ -221,7 +221,8 @@ test_that("representative step functions read get_params() at most once when def
       state$n_calls <- state$n_calls + 1L
       sop_params
     },
-    validate_sop_merged_inputs = function(...) {
+    validate_sop_merged_inputs = function(files, ...) {
+      expect_type(files, "character")
       cli::cli_abort("stop_check", class = "capture_stop")
     },
     .package = "tima",

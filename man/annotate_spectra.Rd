@@ -30,7 +30,9 @@ annotate_spectra(
 \item{libraries}{\link{character} Vector or list of library spectral file paths.
 If there are several, those whose file name marks the other polarity
 (\code{neg} or \code{pos}) are left out
-(.mgf / Spectra-supported). Must contain at least one path.}
+(.mgf / Spectra-supported). Must contain at least one path. If not given,
+those of the parameters and your own one, when
+\code{\link[=prepare_libraries_spectra]{prepare_libraries_spectra()}} prepared it.}
 
 \item{polarity}{\link{character} MS polarity; one of \code{VALID_MS_MODES} ("pos",
 "neg").}

@@ -66,6 +66,9 @@ This function:
 \item Updates the prepare_params YAML configuration
 \item Handles NA values properly for YAML null representation
 }
+\code{\link[=run_tima]{run_tima()}} uses the new values directly. To run single steps, call
+\code{\link[=prepare_params]{prepare_params()}} first, which writes the parameters that they read.
+
 The paths of SIRIUS, mzmine and mzTab-M annotations and the taxon belong to
 one data set: those not given are cleared. Other parameters not given stay as
 they are.

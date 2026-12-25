@@ -1231,3 +1231,27 @@ test_that(".adduct_simplicity_rank handles empty input and orders adduct tiers",
     c(1L, 1L, 2L, 3L, 4L)
   )
 })
+
+test_that("annotate_spectra() searches the prepared library of the user by default", {
+  withr::local_dir(new = temp_test_dir("ann_spe_own"))
+  expect_identical(
+    .add_own_spectral_library(list(pos = "a_pos.rds", neg = "a_neg.rds")),
+    c("a_pos.rds", "a_neg.rds")
+  )
+  own <- file.path(
+    get_default_paths()$data$interim$libraries$spectra$exp$path,
+    paste0(
+      get_params("prepare_libraries_spectra")$names$libraries,
+      "_pos.rds"
+    )
+  )
+  dir.create(dirname(own), recursive = TRUE)
+  file.create(own)
+  local_mocked_bindings(
+    .validate_annotate_spectra_inputs = function(libraries, ...) {
+      stop(paste(basename(libraries), collapse = " "))
+    }
+  )
+  expect_error(annotate_spectra(), basename(own), fixed = TRUE)
+  expect_error(annotate_spectra(libraries = "b.rds"), "^b.rds$")
+})

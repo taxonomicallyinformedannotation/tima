@@ -61,7 +61,9 @@
 #' @param libraries [character] Vector or list of library spectral file paths.
 #'     If there are several, those whose file name marks the other polarity
 #'     (`neg` or `pos`) are left out
-#'   (.mgf / Spectra-supported). Must contain at least one path.
+#'   (.mgf / Spectra-supported). Must contain at least one path. If not given,
+#'   those of the parameters and your own one, when
+#'   [prepare_libraries_spectra()] prepared it.
 #' @param polarity [character] MS polarity; one of `VALID_MS_MODES` ("pos",
 #'     "neg").
 #' @param output [character] Output file path (the function writes a tabular
@@ -155,6 +157,7 @@ annotate_spectra <- function(
     cutoff <- qutoff
   }
 
+  missing_libs <- missing(libraries)
   missing_rel <- missing(relative_intensity)
   missing_adapt <- missing(adaptive_noise)
   missing_amp <- missing(artifact_min_prevalence)
@@ -190,6 +193,9 @@ annotate_spectra <- function(
       approx = c("annotations", "ms2approx")
     )
   )
+  if (missing_libs) {
+    libraries <- .add_own_spectral_library(libraries)
+  }
   if (missing_rel) {
     relative_intensity <- relative_intensity %||% DEFAULT_MS2_RELATIVE_INTENSITY
   }
@@ -699,4 +705,17 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
     call = NULL
   )
   invisible(NULL)
+}
+
+#' Spectral libraries of the parameters, next to the own one if prepared
+#' @noRd
+.add_own_spectral_library <- function(libraries) {
+  own <- file.path(
+    get_default_paths()$data$interim$libraries$spectra$exp$path,
+    paste0(
+      .get_configured_params("prepare_libraries_spectra")$names$libraries,
+      c("_neg.rds", "_pos.rds")
+    )
+  )
+  unique(c(unlist(libraries, use.names = FALSE), own[file.exists(own)]))
 }

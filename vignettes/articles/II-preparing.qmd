@@ -158,6 +158,10 @@ tima::annotate_spectra()
 tima::prepare_annotations_spectra()
 ```
 
+The pipeline also passes the MS^1^ annotations prepared above
+(`annotate_spectra(ms1_annotations = ...)`), which give the adducts of the
+features. Without them, those of the MGF file are used.
+
 Three similarity methods are available:
 
 - `entropy`: spectral entropy similarity
@@ -248,7 +252,9 @@ tima::get_example_files(example = "sirius")
 ```
 
 Provide the path of your SIRIUS workspace, for example with
-`tima::change_params_small(fil_sir_raw = ...)`.
+`tima::change_params_small(fil_sir_raw = ...)`. `run_tima()` uses it directly.
+The functions of single steps read `params/user`, or the example when a file is
+missing there, so call `tima::prepare_params()` first.
 
 ```{r}
 #| label: prepare-sirius

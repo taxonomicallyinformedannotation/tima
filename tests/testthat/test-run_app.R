@@ -460,3 +460,21 @@ test_that("the app starts from the parameters shipped with the package", {
     list(neg = list(), pos = "own.mgf")
   )
 })
+
+test_that("a taxon that cannot be checked does not stop the app", {
+  app <- new.env()
+  for (module in c("server_helpers.R", "server_run.R")) {
+    sys.source(
+      system.file("app_modules", module, package = "tima"),
+      envir = app
+    )
+  }
+  local_mocked_bindings(
+    tnrs_match_names = function(names, ...) {
+      if (names == "Unknown") data.frame(ott_id = NA) else stop("API is down")
+    },
+    .package = "rotl"
+  )
+  expect_null(app$.check_taxon("Arnica montana"))
+  expect_match(app$.check_taxon("Unknown"), "not found")
+})

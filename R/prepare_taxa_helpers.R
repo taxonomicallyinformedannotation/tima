@@ -959,7 +959,7 @@
       paste0(
         "[%s] Low SOP taxonomy coverage for %d/%d configured taxon(a) ",
         "(%d with 0 species pairs, %d below %d species pairs; e.g., %s): ",
-        "biological scores may cap at Family/Order/Class level (0.4 at Class)"
+        "biological scores may come from Family/Order/Class matches only"
       ),
       stage,
       nrow(low_df),

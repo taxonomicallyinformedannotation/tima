@@ -155,7 +155,23 @@
     kept without ranks instead of being dropped
   - Libraries prepared again are rebuilt. The spectral ones ignored changed
     field names or `min_fragments`; HMDB and its family, ECMDB and PubChem Lite
-    kept the library of the previous file when another, older file was given
+    kept the library of the previous file when another, older file was given.
+    When the configured spectral library is missing, one prepared from a file
+    with another name is no longer searched in its place: a job without own
+    library used the one of an earlier job
+  - The taxonomy of the samples and the compound cross-references are asked
+    again at the next run when their service was unavailable. The results stayed
+    without biological scores or identifiers until the inputs changed
+  - `prepare_params()` writes the parameters it is given, also from the command
+    line, to `params/prepare_params.yaml`. The next `run_tima()` used the former
+    polarity, pattern, and taxon
+  - The parameters saved with the results keep the inputs that were left empty.
+    Used again with `prepare_params()`, the example files took their place
+  - `annotate_spectra()` called without libraries searches your own prepared one
+    too, as the pipeline does, and `prepare_libraries_sop_merged()` works
+    without arguments
+  - The app no longer closes when a taxon is entered while Open Tree of Life is
+    unavailable
   - A BiGG preparation in which PubChem refused a batch is discarded, not saved
     incomplete; the closed library keeps its references; HMDB-like imports
     ignore average masses

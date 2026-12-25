@@ -182,6 +182,7 @@ prepare_libraries_sop_merged <- function(
       )
     )
   )
+  files <- unlist(files, use.names = FALSE)
   ctx <- log_operation(
     "prepare_libraries_sop_merged",
     n_libraries = length(files),
