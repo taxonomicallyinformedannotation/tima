@@ -14,6 +14,6 @@ Named character vector: names = sample IDs, values = species names.
 }
 \description{
 Scans for \code{sample[N]-species[M]} keys and returns a named character vector
-mapping \code{sample[N]} to the first parsed species name for that sample.
+mapping \code{sample[N]} to the species names of that sample, separated by \code{|}.
 }
 \keyword{internal}
