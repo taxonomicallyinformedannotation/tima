@@ -975,6 +975,23 @@ test_that(".evaluate_sirius_or_spectral defaults the directional floor to twice 
   expect_identical(evaluate(c(0.99, 1), 0.7), c(FALSE, TRUE))
 })
 
+test_that("the directional threshold holds without a SIRIUS threshold", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_score_similarity = 0.3,
+    candidate_score_similarity_forward = c(0.95, 0.5),
+    candidate_score_sirius_confidence = NA_real_,
+    candidate_count_similarity_peaks_matched = 6L,
+    score_biological = 1,
+    candidate_score_pseudo_initial = 0.3,
+    score_weighted_chemo = 0.9
+  )
+  for (sirius_min in list(0.4, NULL)) {
+    kept <- filter_high_evidence_only(df, confidence_sirius_min = sirius_min)
+    expect_identical(kept$feature_id, "F1")
+  }
+})
+
 test_that(".evaluate_sirius_or_spectral passes scores equal to the thresholds", {
   evaluate <- function(score, sirius) {
     .evaluate_sirius_or_spectral(

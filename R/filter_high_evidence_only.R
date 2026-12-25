@@ -24,7 +24,9 @@
 #'   `DEFAULT_HE_MAX_RT_ERROR_MIN`, `0.5`). Must be > 0.
 #' @param confidence_sirius_min Numeric minimum SIRIUS confidence score
 #'   threshold (default: `DEFAULT_HE_SCORE_SIRIUS_MIN`, `0.4`). Range: 0-1, or
-#'   `NULL` to disable.
+#'   `NULL` to disable. A candidate must reach the SIRIUS or a spectral
+#'   threshold: without the SIRIUS one, only the spectral ones count. The
+#'   confidence belongs to the best CSI:FingerID hit of a feature.
 #' @param similarity_spectral_min Numeric minimum spectral similarity threshold
 #'   (default: `DEFAULT_HE_SCORE_SPECTRAL_MIN`, `0.4`). Range: 0-1, or `NULL`
 #'   to disable.
@@ -465,49 +467,34 @@ filter_high_evidence_only <- function(
   has_spectral_cfg <- !is.null(similarity_spectral_min) &&
     (!is.null(score_ini) || !is.null(csim1))
 
-  if (has_sirius_cfg && has_spectral_cfg) {
-    dir_floor <- similarity_directional_min %||%
-      min(1, 2 * similarity_spectral_min)
-    spec_pass <- rep.int(FALSE, n)
-    if (!is.null(score_ini)) {
-      spec_pass <- spec_pass |
-        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
+  if (!has_spectral_cfg) {
+    if (!has_sirius_cfg) {
+      return(rep.int(TRUE, n))
     }
-    if (!is.null(csim1)) {
-      spec_pass <- spec_pass |
-        (!is.na(csim1) & csim1 >= similarity_spectral_min)
-    }
-    if (!is.null(fwd_v)) {
-      spec_pass <- spec_pass | (!is.na(fwd_v) & fwd_v >= dir_floor)
-    }
-    if (!is.null(rev_v)) {
-      spec_pass <- spec_pass | (!is.na(rev_v) & rev_v >= dir_floor)
-    }
-    return(
-      (!is.na(sir_v) & sir_v >= confidence_sirius_min) |
-        spec_pass |
-        is_ms1_only
-    )
-  }
-  if (has_sirius_cfg) {
     return(is.na(sir_v) | sir_v >= confidence_sirius_min)
   }
-  if (has_spectral_cfg) {
-    spec_pass <- rep.int(FALSE, n)
-    spec_na <- rep.int(TRUE, n)
-    if (!is.null(score_ini)) {
-      spec_pass <- spec_pass |
-        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
-      spec_na <- spec_na & is.na(score_ini)
+
+  dir_floor <- similarity_directional_min %||%
+    min(1, 2 * similarity_spectral_min)
+  spec_pass <- rep.int(FALSE, n)
+  spec_na <- rep.int(TRUE, n)
+  for (v in list(score_ini, csim1)) {
+    if (!is.null(v)) {
+      spec_pass <- spec_pass | (!is.na(v) & v >= similarity_spectral_min)
+      spec_na <- spec_na & is.na(v)
     }
-    if (!is.null(csim1)) {
-      spec_pass <- spec_pass |
-        (!is.na(csim1) & csim1 >= similarity_spectral_min)
-      spec_na <- spec_na & is.na(csim1)
-    }
-    return(spec_pass | spec_na)
   }
-  rep.int(TRUE, n)
+  for (v in list(fwd_v, rev_v)) {
+    if (!is.null(v)) {
+      spec_pass <- spec_pass | (!is.na(v) & v >= dir_floor)
+    }
+  }
+
+  if (has_sirius_cfg) {
+    (!is.na(sir_v) & sir_v >= confidence_sirius_min) | spec_pass | is_ms1_only
+  } else {
+    spec_pass | spec_na
+  }
 }
 
 #' @noRd
