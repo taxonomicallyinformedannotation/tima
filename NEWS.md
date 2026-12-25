@@ -73,8 +73,8 @@
   - A COSMIC confidence scores only the best CSI:FingerID hit of its feature in
     the structure database; candidates with a lower CSI score keep it relative
     to that hit (every candidate from the database used to take the confidence
-    as score), and de novo structures with a higher one keep it. Only that hit has a
-    `candidate_score_sirius_confidence` and counts as confident in the
+    as score), and de novo structures with a higher one keep it. Only that hit
+    has a `candidate_score_sirius_confidence` and counts as confident in the
     high-evidence filter and in the assignment across retention times
   - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for a
     spectral library match, 3 for exact mass and in-silico candidates, 4 without
