@@ -71,10 +71,10 @@
     up to 60 as minutes, and aborts in between, where a long run in minutes and
     a short run in seconds cannot be told apart: set `rt_unit` explicitly
   - A COSMIC confidence scores only the best CSI:FingerID hit of its feature in
-    the structure database; candidates with a lower CSI score keep it relative
-    to that hit (every candidate from the database used to take the confidence
-    as score), and de novo structures with a higher one keep it. Only that hit
-    has a `candidate_score_sirius_confidence` and counts as confident in the
+    the structure database; the CSI scores of the other candidates are scaled
+    around it in the same order (every candidate from the database used to take
+    the confidence as score). Only that hit has a
+    `candidate_score_sirius_confidence` and counts as confident in the
     high-evidence filter and in the assignment across retention times
   - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for a
     spectral library match, 3 for exact mass and in-silico candidates, 4 without

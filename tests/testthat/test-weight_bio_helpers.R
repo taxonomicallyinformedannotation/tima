@@ -900,8 +900,14 @@ test_that("a de novo structure does not take the COSMIC confidence of the databa
   score <- transform_score_sirius_csi(csi)
   expect_equal(
     out$candidate_score_pseudo_initial,
-    c(score[[1L]], 0.3, 0.3 * score[3:4] / score[[2L]], 0.3)
+    c(
+      0.3 + 0.7 * (score[[1L]] - score[[2L]]) / (1 - score[[2L]]),
+      0.3,
+      0.3 * score[3:4] / score[[2L]],
+      0.3 + 0.7 * (score[[5L]] - score[[2L]]) / (1 - score[[2L]])
+    )
   )
+  expect_identical(order(out$candidate_score_pseudo_initial), order(csi))
   expect_identical(
     out$candidate_score_sirius_confidence,
     c(NA, 0.3, NA, NA, NA)

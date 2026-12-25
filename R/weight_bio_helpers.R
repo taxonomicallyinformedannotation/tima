@@ -1224,10 +1224,11 @@
   if (!all(is.na(conf_num))) {
     # COSMIC confidence is the probability that the best CSI:FingerID hit of a
     # feature in the structure database is correct: it sets that hit's score,
-    # and candidates with a lower CSI score keep that score relative to it.
-    # De novo structures have no confidence: one with a higher CSI score keeps
-    # it, but not below the hit. SIRIUS repeats the confidence on all candidates
-    # from the database; it is only kept for the best, as evidence for that one.
+    # and the CSI scores of the other candidates are scaled around it, linearly
+    # to 0 below and to 1 above, which keeps their order. Only de novo structures
+    # can be above: they have no confidence. SIRIUS repeats the confidence on all
+    # candidates from the database; it is only kept for the best, as evidence for
+    # that one.
     feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
     best_hit <- function(x) {
       x[is.na(conf_num)] <- NA_real_
@@ -1240,8 +1241,10 @@
     conf_hit <- best_hit(conf_num)
     below <- which(sirius_tmp < best_csi)
     above <- which(sirius_tmp >= best_csi)
-    sirius_tmp[below] <- (conf_hit * sirius_tmp / best_csi)[below]
-    sirius_tmp[above] <- pmax(conf_hit, sirius_tmp)[above]
+    scaled_below <- conf_hit * sirius_tmp / best_csi
+    scaled_above <- 1 - (1 - conf_hit) * (1 - sirius_tmp) / (1 - best_csi)
+    sirius_tmp[below] <- scaled_below[below]
+    sirius_tmp[above] <- scaled_above[above]
     sirius_tmp <- tidytable::coalesce(conf_num, sirius_tmp)
     data.table::set(
       annot_table_wei_bio,
