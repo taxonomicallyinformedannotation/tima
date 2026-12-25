@@ -187,8 +187,8 @@
     are the ones searched, next to your own. The list was ignored
   - A structure-organism library that cannot be downloaded is replaced by an
     empty one for this run only, and downloaded again at the next. The HMDB
-    placeholder held 1-methylhistidine, reported as found in humans by HMDB and
-    13 related databases. Delete files smaller than 1 kB under
+    placeholder held `1-methylhistidine`, reported as found in humans by HMDB and
+    13 related databases. Delete files smaller than 1000 bytes under
     `data/source/libraries/sop` left by earlier runs
   - Taxonomy caches of the merged library are skipped when their path is empty
   - Structure classes are no longer borrowed from a stereoisomer whose entry
