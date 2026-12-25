@@ -96,6 +96,10 @@
 
 #' @noRd
 .prepare_params_apply_step_overrides <- function(yamls_params, cfg) {
+  yamls_params$prepare_params <- .prepare_params_update_advanced_yaml(
+    yamls_params$prepare_params,
+    cfg$small
+  )
   yamls_params$prepare_params_advanced <- .prepare_params_update_advanced_yaml(
     yamls_params$prepare_params_advanced,
     cfg$small

@@ -119,7 +119,8 @@ merge_lists_recursive <- function(default, user) {
       ) {
         res[[name]] <- merge_lists_recursive(default[[name]], value)
       } else {
-        res[[name]] <- value
+        # An explicit null stays: a missing key would bring the default back
+        res[name] <- list(value)
       }
       res
     },

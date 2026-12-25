@@ -539,3 +539,19 @@ test_that("prepare_params and parse_cli_params propagate high_evidence and MS2 s
   expect_equal(parsed_as$ms$thresholds$ms2$artifact_min_prevalence, 0.3)
   expect_true(parsed_as$ms$thresholds$ms2$mask_recurring_artifacts)
 })
+
+test_that("the parameters given to prepare_params() are those of the next run", {
+  withr::local_dir(new = temp_test_dir("prepare_params_small"))
+  stage_installed_params()
+  small <- get_params(step = "prepare_params")
+  small$files$pattern <- "my_job"
+  small$ms$polarity <- "neg"
+  small$organisms$taxon <- "Gentiana lutea"
+  small$files$annotations$raw$sirius <- NULL
+  invisible(prepare_params(params_small = small))
+  written <- yaml::read_yaml(get_default_paths()$params$prepare_params)
+  expect_identical(written$files$pattern, "my_job")
+  expect_identical(written$ms$polarity, "neg")
+  expect_identical(written$organisms$taxon, "Gentiana lutea")
+  expect_null(get_params("prepare_params")$files$annotations$raw$sirius)
+})
