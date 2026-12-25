@@ -363,22 +363,32 @@ test_that("taxonomy and cross-references are asked again after an outage", {
 
   writeLines("FALSE", "available")
   targets::tar_script(
-    targets::tar_target(tax_pre, {
-      if (readLines("available") == "FALSE") {
-        getFromNamespace(".check_ott_api_available", "tima")(
-          "file:///nowhere",
-          1L
-        )
-      }
-      1
-    }),
+    list(
+      targets::tar_target(lib_pre, 1),
+      targets::tar_target(tax_pre, {
+        if (readLines("available") == "FALSE") {
+          getFromNamespace(".check_ott_api_available", "tima")(
+            "file:///nowhere",
+            1L
+          )
+        }
+        1
+      })
+    ),
     ask = FALSE
   )
-  make <- function() {
+  make <- function(target = "tax_pre") {
     suppressWarnings(
-      targets::tar_make(callr_function = NULL, reporter = "silent")
+      targets::tar_make(
+        names = tidyselect::all_of(target),
+        callr_function = NULL,
+        reporter = "silent"
+      )
     )
   }
+  # A run that stopped before the taxonomy
+  make("lib_pre")
+  expect_identical(cue("taxa"), "thorough")
   make()
   expect_identical(cue("taxa"), "always")
   writeLines("TRUE", "available")

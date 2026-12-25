@@ -209,6 +209,8 @@
   - The taxonomy of the samples and the compound cross-references are asked
     again at the next run when their service was unavailable. The results stayed
     without biological scores or identifiers until the inputs changed
+  - `run_tima()` starts again after a run that stopped before the taxonomy, for
+    example because of a failed download, or that only made some targets
   - `prepare_params()` writes the parameters it is given, also from the command
     line, to `params/prepare_params.yaml`. The next `run_tima()` used the former
     polarity, pattern, and taxon

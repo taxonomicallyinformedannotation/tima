@@ -3,7 +3,10 @@
   unavailable <- targets::tar_exist_meta() &&
     any(grepl(
       "Open Tree of Life API is unavailable",
-      targets::tar_meta(names = "tax_pre", fields = "warnings")$warnings,
+      targets::tar_meta(
+        names = tidyselect::any_of("tax_pre"),
+        fields = "warnings"
+      )$warnings,
       fixed = TRUE
     ))
   targets::tar_cue(mode = if (unavailable) "always" else "thorough")
