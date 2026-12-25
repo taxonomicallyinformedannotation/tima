@@ -450,8 +450,8 @@
     `[M+H]+` and `[2M+H]+` of half its mass, are `supported_weak` when the
     libraries contain structures of both masses and the input states no adduct.
     Read as the latter, they removed the correct spectral matches of large
-    compounds, such as saponins. So are ions whose adduct no other ion supports
-    any more, as the other ones belong to another mass
+    compounds. So are ions whose adduct no other ion supports any more, as the
+    other ones belong to another mass
   - Whether two co-eluting ions support each other's adduct no longer depends on
     the ions that elute elsewhere, which separated 435 of the 3385 agreeing
     pairs of the example

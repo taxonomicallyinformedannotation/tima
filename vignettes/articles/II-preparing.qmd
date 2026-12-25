@@ -135,9 +135,9 @@ candidates with another adduct and another neutral mass are removed. Two ions
 that differ by a neutral molecule, such as `[M+H]+` and `[M+H4N]+` (NH~3~) or
 `[M-H]-` and `[M+Cl]-` (HCl), are only `supported_weak`: the lighter one can
 also be a fragment that lost it. So are ions that fit half or twice the mass
-equally well, unless the input states an adduct or all of them are singly charged
-monomers: `[M+H2]2+` and `[M+H]+` have the same `m/z` as `[M+H]+` and `[2M+H]+`
-of half the mass.
+equally well, unless the input states an adduct or all of them are singly
+charged monomers: `[M+H2]2+` and `[M+H]+` have the same `m/z` as `[M+H]+` and
+`[2M+H]+` of half the mass.
 
 #### How adduct names and in-source losses are cleaned up
 
