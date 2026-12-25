@@ -96,6 +96,29 @@ test_that(".mztab_sample_species_map supports sample-organism plain-text fields"
   expect_identical(unname(species_map[["sample[1]"]]), "Homo sapiens")
 })
 
+test_that("the metadata of a sample hold all its species", {
+  metadata <- .mztab_metadata_table(tidytable::tidytable(
+    key = c(
+      "sample[1]",
+      "sample[1]-species[1]",
+      "sample[1]-species[2]",
+      "sample[2]",
+      "sample[2]-species[1]"
+    ),
+    value = c(
+      "infected",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]",
+      "[NCBITaxon, NCBITaxon:12130, Human rhinovirus 11, ]",
+      "healthy",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]"
+    )
+  ))
+  expect_identical(
+    metadata$ATTRIBUTE_species,
+    c("Homo sapiens|Human rhinovirus 11", "Homo sapiens")
+  )
+})
+
 test_that("read_mztab_tables preserves literal NA strings", {
   f <- temp_test_path("literal_na_value.mztab")
   writeLines(

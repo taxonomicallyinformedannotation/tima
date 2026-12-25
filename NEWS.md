@@ -416,8 +416,12 @@
     rank: such a candidate at rank 1 left its feature without any annotation in
     all results tables
   - Samples with several organisms: a taxonomic rank missing for an organism
-    looked up in Open Tree of Life is no longer taken from another organism of
-    the sample, which changed `score_biological`
+    looked up in Open Tree of Life, or unknown there, is no longer taken from
+    another organism of the sample, which changed `score_biological`
+  - `read_mztab()` writes all species of a sample to the metadata, not only the
+    first one
+  - `prepare_taxa()` no longer stops when a sample has several metadata rows and
+    any row holds several organisms (`A|B`)
   - `read_mztab()` keeps the intensities, sample names and adducts of
     MetaboScape mzTab-M JSON files, which could not be processed further
   - Samples of several organisms: a candidate keeps its `score_biological` when

@@ -490,7 +490,7 @@ read_mztab <- function(
 #' Build a sample-ID to species-name map from mzTab MTD rows.
 #'
 #' Scans for `sample[N]-species[M]` keys and returns a named character vector
-#' mapping `sample[N]` to the first parsed species name for that sample.
+#' mapping `sample[N]` to the species names of that sample, separated by `|`.
 #'
 #' @param metadata_df Tidytable with `key` and `value` columns from MTD section.
 #' @return Named character vector: names = sample IDs, values = species names.
@@ -518,10 +518,11 @@ read_mztab <- function(
     return(stats::setNames(character(0), character(0)))
   }
 
-  first_for_sample <- !duplicated(species_rows$sample_id)
-  stats::setNames(
-    species_rows$species_name[first_for_sample],
-    species_rows$sample_id[first_for_sample]
+  species <- split(species_rows$species_name, species_rows$sample_id)
+  vapply(
+    species,
+    function(x) paste(unique(x), collapse = "|"),
+    character(1L)
   )
 }
 

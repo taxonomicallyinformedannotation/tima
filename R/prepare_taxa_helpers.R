@@ -287,6 +287,27 @@
   df
 }
 
+#' Collapse the organisms of each feature into one row
+#' @noRd
+.prepare_taxa_collapse_organisms <- function(organisms, collapse_cols) {
+  organisms |>
+    tidytable::mutate(tidytable::across(
+      .cols = tidyselect::everything(),
+      .fns = as.character
+    )) |>
+    .fill_missing_ranks(
+      organism = "sample_organism_name",
+      ranks = names(.SAMPLE_FROM_OTT_COLS),
+      value = "ND"
+    ) |>
+    tidytable::group_by(feature_id) |>
+    clean_collapse(cols = collapse_cols) |>
+    tidytable::mutate(tidytable::across(
+      .cols = tidyselect::where(fn = is.character),
+      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
+    ))
+}
+
 .prepare_taxa_single_taxon_table <- function(
   feature_table_0,
   biological_metadata,
@@ -303,16 +324,7 @@
       sample_organism_name = organism_name,
       tidyselect::all_of(.SAMPLE_FROM_OTT_COLS)
     ) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::everything(),
-      .fns = as.character
-    )) |>
-    tidytable::group_by(feature_id) |>
-    clean_collapse(cols = collapse_cols) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::where(fn = is.character),
-      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
-    ))
+    .prepare_taxa_collapse_organisms(collapse_cols)
 
   n_fid <- length(u_fid)
   out_list <- c(
@@ -437,13 +449,15 @@
       organismOriginal = tidyselect::all_of(x = colname),
       tidyselect::everything()
     )
-  meta_expanded <- if (
-    any(grepl("|", meta_selected$organismOriginal, fixed = TRUE))
-  ) {
-    meta_selected |> tidytable::separate_rows(organismOriginal, sep = "\\|")
-  } else {
-    meta_selected
-  }
+  organisms <- strsplit(
+    as.character(meta_selected$organismOriginal),
+    "|",
+    fixed = TRUE
+  )
+  meta_expanded <- meta_selected[
+    rep(seq_along(organisms), lengths(organisms)),
+  ]
+  meta_expanded$organismOriginal <- as.character(unlist(organisms))
 
   if (use_int_filter) {
     w_raw <- ifelse(
@@ -529,21 +543,7 @@
       sample_organism_name = organismOriginal,
       tidyselect::all_of(.SAMPLE_FROM_OTT_COLS)
     ) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::everything(),
-      .fns = as.character
-    )) |>
-    .fill_missing_ranks(
-      organism = "sample_organism_name",
-      ranks = names(.SAMPLE_FROM_OTT_COLS),
-      value = "ND"
-    ) |>
-    tidytable::group_by(feature_id) |>
-    clean_collapse(cols = collapse_cols) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::where(fn = is.character),
-      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
-    ))
+    .prepare_taxa_collapse_organisms(collapse_cols)
 }
 
 .prepare_taxa_collapse_unique <- function(

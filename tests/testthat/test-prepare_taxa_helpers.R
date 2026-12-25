@@ -329,6 +329,31 @@ test_that("a rank that one organism of a sample lacks is not taken from the othe
   )
 })
 
+test_that("an unknown organism has the same ranks from `taxon` as from metadata", {
+  organisms <- c("Gentiana lutea", "Homo sapiens", "Unknown plant")
+  from_taxon <- .prepare_taxa_single_taxon_table(
+    feature_table_0 = tidytable::tidytable(feature_id = "F1"),
+    biological_metadata = tidytable::bind_rows(
+      ptx_bio(),
+      tidytable::tidytable(organism_name = organisms[[3L]])
+    ),
+    collapse_cols = ptx_collapse_cols
+  )
+  from_metadata <- .prepare_taxa_join_and_collapse(
+    dt = tidytable::tidytable(feature_id = "F1", organismOriginal = organisms),
+    biological_metadata = ptx_bio(),
+    collapse_cols = ptx_collapse_cols
+  )
+  expect_identical(
+    from_taxon$sample_organism_02_kingdom,
+    "Archaeplastida $ Metazoa $ ND"
+  )
+  expect_identical(
+    as.list(from_taxon)[ptx_collapse_cols],
+    as.list(from_metadata)[ptx_collapse_cols]
+  )
+})
+
 test_that(".prepare_taxa_resolve_ott handles no organisms and bad OTT files", {
   local_quiet_logging()
   ptx_no_lookup()
@@ -458,6 +483,14 @@ test_that(".prepare_taxa_join_metadata joins duplicated filenames", {
   out <- .prepare_taxa_join_metadata(feats, meta, "filename", "organism", NULL)
   expect_identical(out$feature_id, c("F1", "F1"))
   expect_identical(out$organismOriginal, c("Gentiana lutea", "Homo sapiens"))
+
+  # Also when one of the rows holds several organisms
+  meta$organism[[1L]] <- "Gentiana lutea|Vitis vinifera"
+  out <- .prepare_taxa_join_metadata(feats, meta, "filename", "organism", NULL)
+  expect_identical(
+    out$organismOriginal,
+    c("Gentiana lutea", "Vitis vinifera", "Homo sapiens")
+  )
 })
 
 test_that(".prepare_taxa_join_metadata filters minor organisms by intensity", {
