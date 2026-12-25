@@ -338,7 +338,7 @@ test_that(".apply_weighting_and_mztab_overrides rewrites compressed outputs", {
     out <- .apply_weighting_and_mztab_overrides(list(), cfg)
     expect_identical(out$write_mztab$files$output$mztab, "out/processed.mztab")
   }
-  # A non-table extension is kept as is
+  # Another extension stays: the name must differ from that of the table
   adv$files$annotations$processed <- "out/processed.parquet"
   cfg <- .prepare_params_extract_inputs(create_fixture_params_small(), adv)
   expect_identical(
@@ -346,7 +346,7 @@ test_that(".apply_weighting_and_mztab_overrides rewrites compressed outputs", {
       list(),
       cfg
     )$write_mztab$files$output$mztab,
-    "out/processed.parquet"
+    "out/processed.parquet.mztab"
   )
 })
 

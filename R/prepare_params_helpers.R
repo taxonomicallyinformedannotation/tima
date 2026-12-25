@@ -421,11 +421,14 @@
   )
   yamls_params$write_mztab$files$annotations$processed <-
     wa$files$annotations$processed
-  yamls_params$write_mztab$files$output$mztab <- sub(
-    "\\.[ct]sv(\\.gz)?$",
-    ".mztab",
-    wa$files$annotations$processed[[1L]],
-    ignore.case = TRUE
+  yamls_params$write_mztab$files$output$mztab <- paste0(
+    sub(
+      "\\.[ct]sv(\\.gz)?$",
+      "",
+      wa$files$annotations$processed[[1L]],
+      ignore.case = TRUE
+    ),
+    ".mztab"
   )
 
   yamls_params
