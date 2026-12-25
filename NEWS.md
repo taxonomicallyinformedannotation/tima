@@ -122,6 +122,8 @@
     could get that of another spectrum of the library
   - A candidate that moves up to rank 1, as its feature lost the first one to
     another retention time, is no longer the first one of a third peak
+  - Adducts written with the mass number of the main isotope (`[M+35Cl]-`,
+    `[M+79Br]-`) hold one such atom. They were read as 35 and 79 atoms
   - `write_mztab()` with a `base_mztab` keeps the identifiers of the features
     without new annotation (they became row numbers), warns when both files use
     the same ones for different features, and replaces the predicted classes and

@@ -635,7 +635,8 @@ parse_modification_components <- function(modifications_clean) {
   # A leading number >= 10 that forms a known isotope with the following
   # element symbol (13C, 15N, 18O, 34S, ...) is a mass number, not a count:
   # "+13C2" is two 13C atoms, "+10H" is ten protons. Numbers < 10 are always
-  # counts, so "+2H" stays two hydrogen atoms rather than deuterium.
+  # counts, so "+2H" stays two hydrogen atoms rather than deuterium. The main
+  # isotope is the element itself ("+35Cl" is "+Cl").
   lead_symbol <- sub("^([A-Z][a-z]?).*$", "\\1", mod_elements, perl = TRUE)
   iso_mask <- mod_multiplicities >= 10L &
     paste0(mod_multiplicities, lead_symbol) %in%
@@ -644,7 +645,11 @@ parse_modification_components <- function(modifications_clean) {
     mod_multiplicities[iso_mask],
     mod_elements[iso_mask]
   )
-  mod_multiplicities[iso_mask] <- 1L
+  main_mass_number <- round(unname(ISOTOPE_MONOISOTOPIC_MASS[lead_symbol]))
+  main_mask <- mod_multiplicities >= 10L &
+    !is.na(main_mass_number) &
+    mod_multiplicities == main_mass_number
+  mod_multiplicities[iso_mask | main_mask] <- 1L
 
   list(
     valid = TRUE,

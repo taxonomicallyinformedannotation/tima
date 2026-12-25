@@ -931,6 +931,12 @@ test_that("parse_adduct distinguishes isotope mass numbers from counts", {
     m[["13C"]] + m[["H"]],
     tolerance = 1e-9
   )
+  for (main in list(c("35Cl", "Cl"), c("79Br", "Br"), c("23Na", "Na"))) {
+    expect_equal(
+      parse_adduct(paste0("[M+", main[[1L]], "]+")),
+      parse_adduct(paste0("[M+", main[[2L]], "]+"))
+    )
+  }
   ten_h <- parse_adduct("[M+10H]10+")
   expect_equal(ten_h[["los_add_clu"]], 10 * m[["H"]], tolerance = 1e-9)
   expect_identical(ten_h[["n_charges"]], 10)
