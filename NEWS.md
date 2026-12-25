@@ -326,7 +326,7 @@
     results of the version before; `install_tima()` was meant to discard them
     but looked for them in the working directory. Prepared libraries in
     `~/.tima/data/interim/libraries` are still kept: delete them to rebuild them
-  - Imported candidates that are permanently charged (berberine) keep the adduct
+  - Imported candidates that are permanently charged (choline) keep the adduct
     of the ion: SIRIUS and others describe them as `[M+H]+` of a neutral
     formula, which became `[M+H]+` of the charged one, a proton too heavy. They
     are now `[M]+`, and SIRIUS candidates keep their formula scores
