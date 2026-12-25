@@ -132,11 +132,12 @@
   )
   am$files$networks$spectral$edges$raw$ms1 <-
     adv$files$networks$spectral$edges$raw$ms1
-  am$ms$adducts$neg <- adv$ms$adducts$neg
-  am$ms$adducts$pos <- adv$ms$adducts$pos
+  # An emptied list means none: `NULL` would bring the defaults back
+  am$ms$adducts$neg <- as.character(adv$ms$adducts$neg)
+  am$ms$adducts$pos <- as.character(adv$ms$adducts$pos)
   am$ms$clusters <- cfg$ms_clu
   am$ms$solvents <- cfg$ms_sol
-  am$ms$neutral_losses <- adv$ms$neutral_losses
+  am$ms$neutral_losses <- as.character(adv$ms$neutral_losses)
   am$ms$polarity <- ms_pol
   am$ms$tolerances$mass$ppm$ms1 <- adv$ms$tolerances$mass$ppm$ms1
   am$ms$tolerances$mass$dalton$ms1 <- adv$ms$tolerances$mass$dalton$ms1
@@ -302,6 +303,7 @@
   ft$annotations$candidates$samples <- adv$annotations$candidates$samples
   ft$files$features$raw <- small$files$features$raw
   ft$files$features$prepared <- adv$files$features$prepared
+  ft$names$adduct <- adv$names$adduct
   ft$names$features <- adv$names$features
   ft$names$precursor <- adv$names$precursor
   ft$names$rt$features <- adv$names$rt$features
@@ -321,6 +323,7 @@
   rt$names$compound_name <- adv$names$compound_name
   rt$names$inchikey <- adv$names$inchikey
   rt$names$mgf$inchikey <- adv$names$mgf$inchikey
+  rt$names$mgf$name <- adv$names$mgf$name
   rt$names$mgf$retention_time <- adv$names$mgf$retention_time
   rt$names$mgf$smiles <- adv$names$mgf$smiles
   rt$names$rt$library <- adv$names$rt$library

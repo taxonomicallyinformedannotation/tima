@@ -160,6 +160,16 @@ test_that(".apply_ms_and_network_overrides sets polarity, adducts and tolerances
   # Clusters and solvents come from cfg, not from the step defaults
   expect_identical(am$ms$clusters, cfg$ms_clu)
   expect_identical(am$ms$solvents, cfg$ms_sol)
+  # An emptied list removes the entries instead of restoring the defaults
+  cfg$adv$ms$neutral_losses <- NULL
+  cfg$adv$ms$adducts$neg <- NULL
+  emptied <- .apply_ms_and_network_overrides(
+    create_fixture_yamls_params()$yamls_params,
+    cfg,
+    "neg"
+  )$annotate_masses
+  expect_identical(emptied$ms$neutral_losses, character(0L))
+  expect_identical(emptied$ms$adducts$neg, character(0L))
   expect_identical(am$ms$tolerances$mass$ppm$ms1, 5)
   expect_identical(am$names$source, "feature_source")
   expect_true(am$options$force)
@@ -193,6 +203,7 @@ test_that(".apply_annotation_prep_overrides sets annotation and feature paths", 
   small <- create_fixture_params_small()
   small$files$mztab$raw <- "run.mztab"
   cfg <- ppp_cfg(small)
+  cfg$adv$names$adduct <- "ion"
   out <- .apply_annotation_prep_overrides(list(), cfg, ppp_structures)
 
   for (step in c(
@@ -227,6 +238,10 @@ test_that(".apply_annotation_prep_overrides sets annotation and feature paths", 
   expect_identical(
     out$prepare_features_tables$annotations$candidates$samples,
     3L
+  )
+  expect_identical(
+    out$prepare_features_tables$names$adduct,
+    "ion"
   )
   expect_identical(out$prepare_features_edges$names$source, "feature_source")
   # No mzmine path anywhere: the key is absent
