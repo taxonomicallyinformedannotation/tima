@@ -1,3 +1,10 @@
+# msentropy ignores the dalton tolerance as soon as it gets a ppm one. On this
+# scale, m/z values `dalton + ppm * mz * 1e-6` apart are `dalton` apart.
+.rescale_mz_to_dalton_window <- function(mz, dalton, ppm) {
+  rel <- ppm * 1e-6
+  dalton / rel * log1p(rel * mz / dalton)
+}
+
 # Backend calls with the fixed arguments used by calculate_similarity();
 # the tests replace them to reach the error branches.
 .entropy_similarity_call <- function(
@@ -6,11 +13,19 @@
   dalton,
   ppm
 ) {
+  max_mz <- MAX_MASS_DALTONS
+  if (dalton > 0 && ppm > 0) {
+    rescale <- function(mz) .rescale_mz_to_dalton_window(mz, dalton, ppm)
+    query_spectrum[, 1L] <- rescale(query_spectrum[, 1L])
+    target_spectrum[, 1L] <- rescale(target_spectrum[, 1L])
+    max_mz <- rescale(max_mz)
+    ppm <- -1
+  }
   msentropy::calculate_entropy_similarity(
     peaks_a = query_spectrum,
     peaks_b = target_spectrum,
     min_mz = 0,
-    max_mz = MAX_MASS_DALTONS,
+    max_mz = max_mz,
     noise_threshold = 0,
     ms2_tolerance_in_da = dalton,
     ms2_tolerance_in_ppm = ppm,
@@ -61,7 +76,8 @@
 #'     intensity
 #' @param query_precursor [numeric] Precursor m/z value for query
 #' @param target_precursor [numeric] Precursor m/z value for target
-#' @param dalton [numeric] Dalton tolerance for peak matching
+#' @param dalton [numeric] Dalton tolerance for peak matching. Peaks match
+#'     within the sum of the dalton and the ppm tolerance.
 #' @param ppm [numeric] PPM tolerance for peak matching
 #' @param return_matched_peaks [logical] Return matched peaks count?
 #'     Default: FALSE

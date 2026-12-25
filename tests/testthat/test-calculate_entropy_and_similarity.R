@@ -350,7 +350,8 @@ test_that("entropy skips forward/reverse work when explicitly disabled", {
     compute_forward_reverse = FALSE
   )
 
-  expect_equal(state$called, 0L)
+  # Called for the count of matched peaks only
+  expect_equal(state$called, 1L)
   expect_true(all(is.na(out$candidate_score_similarity_forward)))
   expect_true(all(is.na(out$candidate_score_similarity_reverse)))
 })
@@ -376,46 +377,27 @@ test_that("entropy can be skipped while keeping forward/reverse scoring", {
   expect_true(!all(is.na(out$candidate_score_similarity_reverse)))
 })
 
-# ---- .count_matched_peaks: the ppm/Da matching window -------------------------
-
-test_that(".count_matched_peaks counts peaks inside the combined ppm/Da window", {
-  lib <- c(100, 200, 300)
-
-  expect_equal(.count_matched_peaks(c(100, 200), lib, 0.01, 10), 2L)
-  # 0.005 Da at m/z 100 is inside a 0.01 Da window.
-  expect_equal(.count_matched_peaks(c(100.005), lib, 0.01, 10), 1L)
-  # 0.02 Da is outside it.
-  expect_equal(.count_matched_peaks(c(100.02), lib, 0.01, 10), 0L)
-  # A query with no counterpart anywhere in the library.
-  expect_equal(.count_matched_peaks(c(150), lib, 0.01, 10), 0L)
-})
-
-test_that(".count_matched_peaks uses the wider of the ppm and Da tolerances", {
-  # At m/z 1000, 100 ppm is 0.1 Da, far wider than the 0 Da absolute window.
-  expect_equal(.count_matched_peaks(c(1000.05), 1000, 0, 100), 1L)
-  # 10 ppm at m/z 1000 is only 0.01 Da, which does not cover a 0.05 offset.
-  expect_equal(.count_matched_peaks(c(1000.05), 1000, 0, 10), 0L)
-  # The absolute window alone covers it.
-  expect_equal(.count_matched_peaks(c(1000.05), 1000, 0.1, 0), 1L)
-
-  # The ppm tolerance scales with mass: the same 0.05 Da offset is 500 ppm at
-  # m/z 100 but 50 ppm at m/z 1000.
-  expect_equal(.count_matched_peaks(c(100.05), 100, 0, 100), 0L)
-  expect_equal(.count_matched_peaks(c(100.05), 100, 0, 600), 1L)
-})
-
-test_that(".count_matched_peaks returns an integer count of 0 for empty input", {
-  lib <- c(100, 200)
-  expect_equal(.count_matched_peaks(numeric(0), lib, 0.01, 10), 0L)
-  expect_equal(.count_matched_peaks(c(100), numeric(0), 0.01, 10), 0L)
-  expect_type(.count_matched_peaks(c(100), lib, 0.01, 10), "integer")
-})
-
-test_that(".count_matched_peaks counts at most one match per query peak", {
-  # Both query peaks fall inside a wide window around the single library peak.
-  lib <- c(500)
-  expect_equal(.count_matched_peaks(c(500, 500), lib, 0.1, 0), 2L)
-  expect_equal(.count_matched_peaks(c(500, 500), lib, 0.1, 0), 2L)
+test_that("entropy hits report one-to-one matched peaks within dalton plus ppm", {
+  # Two query peaks lie around the only library peak within reach
+  out <- calculate_entropy_and_similarity(
+    lib_ids = 1L,
+    lib_precursors = 300,
+    lib_spectra = list(cbind(mz = c(100.006, 150), intensity = c(100, 1))),
+    query_ids = 1L,
+    query_precursors = 300,
+    query_spectra = list(
+      cbind(mz = c(99.99, 100.012, 200), intensity = c(10, 100, 10))
+    ),
+    method = "entropy",
+    dalton = 0.01,
+    ppm = 100,
+    threshold = 0,
+    approx = FALSE
+  )
+  expect_identical(
+    as.integer(out$candidate_count_similarity_peaks_matched),
+    1L
+  )
 })
 
 # ---- threshold is an inclusive lower bound -----------------------------------
@@ -672,28 +654,7 @@ test_that(".score_query_gnps_batch falls back to pairwise scoring when batch C c
   expect_equal(res$candidate_score_similarity[[1L]], 1.0, tolerance = 1e-12)
 })
 
-test_that(".count_matched_peaks includes exact lower and upper tolerance boundaries", {
-  lib_mz <- c(99.99, 100.01, 200.0)
-  expect_identical(
-    .count_matched_peaks(
-      query_mz = c(100.0, 200.0),
-      lib_mz_sorted = lib_mz,
-      dalton = 0.01,
-      ppm = 0
-    ),
-    2L
-  )
-  # Exact single-peak lower boundary: 100.0 - 0.01 = 99.99
-  expect_identical(
-    .count_matched_peaks(
-      query_mz = 100.0,
-      lib_mz_sorted = 99.99,
-      dalton = 0.01,
-      ppm = 0
-    ),
-    1L
-  )
-  # Multiple queries hitting same library spectra with entropy exercise cached sorted m/z env
+test_that("entropy scores several queries against the same library spectra", {
   out_pair <- calculate_entropy_and_similarity(
     lib_ids = c(10L, 20L),
     lib_precursors = c(61.0, 61.0),

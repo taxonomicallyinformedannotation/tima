@@ -1,22 +1,3 @@
-#' Count matched peaks between query and sorted library spectra
-#' @keywords internal
-.count_matched_peaks <- function(query_mz, lib_mz_sorted, dalton, ppm) {
-  if (length(query_mz) == 0 || length(lib_mz_sorted) == 0) {
-    return(0L)
-  }
-
-  # Calculate tolerances for all query peaks at once
-  tolerances <- pmax(dalton, ppm * query_mz * 1E-6)
-
-  # Use findInterval for fast binary search on the pre-sorted vector
-  lower_bounds <- query_mz - tolerances
-  upper_bounds <- query_mz + tolerances
-  low_idx <- findInterval(lower_bounds, lib_mz_sorted, left.open = TRUE)
-  high_idx <- findInterval(upper_bounds, lib_mz_sorted, left.open = FALSE)
-
-  sum(high_idx > low_idx)
-}
-
 #' @title Calculate entropy score
 #'
 #' @description This function calculates spectral entropy and similarity scores
@@ -145,12 +126,6 @@ calculate_entropy_and_similarity <- function(
   lib_precursors_sorted_vals <- lib_precursors_used[lib_prec_ord]
   lib_precursors_sorted_idx <- lib_prec_ord
 
-  lib_mz_sorted_list <- if (!use_gnps_batch) {
-    new.env(hash = TRUE, parent = emptyenv())
-  } else {
-    NULL
-  }
-
   windows <- .compute_precursor_windows(
     approx = approx,
     query_precursors_used = query_precursors_used,
@@ -224,7 +199,6 @@ calculate_entropy_and_similarity <- function(
         lib_indices_sub = lib_indices_sub,
         lib_precursors = lib_precursors,
         lib_spectra = lib_spectra,
-        lib_mz_sorted_list = lib_mz_sorted_list,
         method = method,
         dalton = dalton,
         ppm = ppm,
@@ -243,7 +217,7 @@ calculate_entropy_and_similarity <- function(
     compute_entropy = compute_entropy,
     space_label = space_label
   )
-  rm(results, lib_mz_sorted_list)
+  rm(results)
 
   log_complete(ctx, n_comparisons = nrow(result))
 
@@ -563,7 +537,6 @@ calculate_entropy_and_similarity <- function(
   lib_indices_sub,
   lib_precursors,
   lib_spectra,
-  lib_mz_sorted_list,
   method,
   dalton,
   ppm,
@@ -571,7 +544,6 @@ calculate_entropy_and_similarity <- function(
   compute_forward_reverse
 ) {
   q_sp <- .normalize_spectrum_for_c(current_spectrum)
-  q_mz <- q_sp[, 1L]
   pair_mat <- vapply(
     seq_along(lib_indices_sub),
     function(pos_idx) {
@@ -587,27 +559,20 @@ calculate_entropy_and_similarity <- function(
 
       lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
       target_ion_precursor <- lib_precursors[[lib_idx]]
-      sc_val <- as.numeric(calculate_similarity(
+      similarity <- as.numeric(calculate_similarity(
         method = method,
         query_spectrum = q_sp,
         target_spectrum = lib_sp,
         query_precursor = current_ion_precursor,
         target_precursor = target_ion_precursor,
         dalton = dalton,
-        ppm = ppm
+        ppm = ppm,
+        return_matched_peaks = TRUE
       ))
+      sc_val <- similarity[[1L]]
       if (is.na(sc_val) || sc_val < threshold) {
         return(c(sc_val, 0, NA_real_, NA_real_))
       }
-
-      lib_key <- as.character(lib_idx)
-      lib_mz_sorted <- lib_mz_sorted_list[[lib_key]]
-      if (is.null(lib_mz_sorted)) {
-        mz_col <- lib_sp[, 1L]
-        lib_mz_sorted <- if (is.unsorted(mz_col)) sort(mz_col) else mz_col
-        lib_mz_sorted_list[[lib_key]] <- lib_mz_sorted
-      }
-      mc_val <- .count_matched_peaks(q_mz, lib_mz_sorted, dalton, ppm)
 
       if (compute_forward_reverse) {
         fwd_rev <- gnps_chain_dp_wrapper(
@@ -621,12 +586,12 @@ calculate_entropy_and_similarity <- function(
         )
         return(c(
           sc_val,
-          as.numeric(mc_val),
+          similarity[[2L]],
           as.numeric(fwd_rev[[3L]]),
           as.numeric(fwd_rev[[4L]])
         ))
       }
-      c(sc_val, as.numeric(mc_val), NA_real_, NA_real_)
+      c(similarity[1:2], NA_real_, NA_real_)
     },
     numeric(4L)
   )
