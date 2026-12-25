@@ -246,7 +246,7 @@
     tolerance-bounded consensus mode for component neutral mass `M`, replaced
     grid-quantized mass/RT bins in `mass_evidence` with bounded-diameter 1D
     clustering, and evaluated co-variance edges with one-sided Pearson
-    correlation on `log1p(intensity)`
+    correlation on `log10(intensity)`
   - Required explicit modifier presence in
     `score_modifier_relation_from_hypotheses()` so cluster and neutral-loss
     interpretations are not scored identically after algebraic cancellation
