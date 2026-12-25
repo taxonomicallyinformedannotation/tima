@@ -52,11 +52,21 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
     target_path
   )
 
-  file.copy(
-    from = file_path,
-    to = target_path,
-    overwrite = TRUE
-  )
+  copied <- if (dir.exists(file_path)) {
+    file.copy(from = file_path, to = target_dir, recursive = TRUE)
+  } else {
+    file.copy(from = file_path, to = target_path, overwrite = TRUE)
+  }
+  if (!all(copied)) {
+    cli::cli_abort(
+      c(
+        paste0(file_description, " could not be copied"),
+        "x" = file_path
+      ),
+      class = c("tima_runtime_error", "tima_error"),
+      call = NULL
+    )
+  }
 
   target_path
 }
@@ -100,7 +110,8 @@ create_yaml_null_handler <- function() {
 #' @param fil_sir_raw Character. Path to SIRIUS annotations directory/zip
 #' @param fil_spe_raw Character. Path to spectra file (MGF format with MS1/MS2)
 #' @param fil_ann_mzm Character. Path to mzmine annotations file
-#' @param fil_mzt_raw Character. Path to an mzTab-M file to import/merge
+#' @param fil_mzt_raw Character. Path to an mzTab-M file whose identifications
+#'     are used as annotations. Features and spectra must be given too
 #' @param ms_pol Character. MS polarity: "pos" or "neg"
 #' @param org_tax Character. Scientific name for single-taxon experiments
 #' @param hig_evi Logical. Filter for high evidence candidates only

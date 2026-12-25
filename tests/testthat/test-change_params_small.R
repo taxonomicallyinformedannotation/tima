@@ -433,6 +433,31 @@ test_that("copy_file_to_target overwrites existing file", {
   expect_equal(content, "new content")
 })
 
+test_that("copy_file_to_target copies directories and reports failures", {
+  source_dir <- withr::local_tempdir()
+  target_dir <- withr::local_tempdir()
+  workspace <- file.path(source_dir, "sirius")
+  dir.create(file.path(workspace, "1_feature"), recursive = TRUE)
+  writeLines("summary", file.path(workspace, "1_feature", "structures.tsv"))
+
+  result <- copy_file_to_target(workspace, target_dir, "SIRIUS annotations")
+  expect_identical(result, file.path(target_dir, "sirius"))
+  expect_identical(
+    readLines(file.path(result, "1_feature", "structures.tsv")),
+    "summary"
+  )
+
+  expect_error(
+    suppressWarnings(copy_file_to_target(
+      file.path(workspace, "1_feature", "structures.tsv"),
+      file.path(target_dir, "missing"),
+      "Features"
+    )),
+    "could not be copied",
+    class = "tima_runtime_error"
+  )
+})
+
 test_that("create_yaml_null_handler creates proper function", {
   handler <- create_yaml_null_handler()
   expect_true(is.function(handler))

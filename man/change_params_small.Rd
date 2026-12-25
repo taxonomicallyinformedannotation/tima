@@ -34,7 +34,8 @@ taxon)}
 
 \item{fil_ann_mzm}{Character. Path to mzmine annotations file}
 
-\item{fil_mzt_raw}{Character. Path to an mzTab-M file to import/merge}
+\item{fil_mzt_raw}{Character. Path to an mzTab-M file whose identifications
+are used as annotations. Features and spectra must be given too}
 
 \item{ms_pol}{Character. MS polarity: "pos" or "neg"}
 
