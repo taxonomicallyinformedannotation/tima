@@ -5,6 +5,8 @@
 #'     recomputing all structure properties from SMILES via RDKit, and
 #'     complementing with structure metadata.
 #'
+#' @include adducts_utils.R
+#' @include annotate_masses_enforcement.R
 #' @include coerce_utils.R
 #' @include columns_utils.R
 #' @include complement_metadata_structures.R
@@ -163,6 +165,16 @@ select_annotations_columns <- function(
       value = as.list(df_complement)
     )
   }
+  if ("candidate_adduct" %in% names(df)) {
+    data.table::set(
+      df,
+      j = "candidate_adduct",
+      value = .label_ions_of_charged_structures(
+        adducts = df$candidate_adduct,
+        formulas = df$candidate_structure_molecular_formula
+      )
+    )
+  }
 
   df <- df |>
     tidytable::select(
@@ -170,6 +182,45 @@ select_annotations_columns <- function(
     )
 
   df
+}
+
+#' Name the ions of permanently charged structures after the structure
+#'
+#' @description Other tools give the adduct of the neutral formula they make of
+#'     a charged structure: berberine is C20H17NO4 as `[M+H]+` for SIRIUS.
+#'     The formula and mass kept here are those of the structure (C20H18NO4+),
+#'     whose ion is `[M]+`.
+#'
+#' @param adducts [character] Adducts, one per candidate.
+#' @param formulas [character] Molecular formulas of the structures.
+#'
+#' @return The adducts of the structures.
+#' @noRd
+.label_ions_of_charged_structures <- function(adducts, formulas) {
+  charges <- formula_charge(formulas)
+  charged <- which(charges != 0L & !is.na(adducts))
+  pairs <- paste(adducts, charges)[charged]
+  first <- charged[!duplicated(pairs)]
+  labels <- vapply(
+    first,
+    function(i) {
+      n_mer <- parse_adduct(adducts[[i]])[["n_mer"]]
+      if (n_mer == 0 || adduct_charge_from_structure(adducts[[i]]) != 0L) {
+        return(adducts[[i]])
+      }
+      protons <- -n_mer * charges[[i]]
+      ion <- sub(
+        "M",
+        paste0("M", if (protons > 0) "+" else "-", abs(protons), "H"),
+        adducts[[i]],
+        fixed = TRUE
+      )
+      canonicalize_adducts_vectorized(ion)
+    },
+    character(1L)
+  )
+  adducts[charged] <- labels[match(pairs, unique(pairs))]
+  adducts
 }
 
 .fast_trim_and_na <- function(v) {

@@ -253,6 +253,7 @@ prepare_annotations_sirius <-
   )
 
   log_debug("Selecting annotation columns and integrating metadata")
+  sirius_formulas <- table$candidate_structure_molecular_formula
   table <- select_annotations_columns(
     table,
     str_stereo = str_stereo,
@@ -265,8 +266,39 @@ prepare_annotations_sirius <-
   split_sirius_results(
     table,
     canopus = prepared$canopus,
-    formula = prepared$formulas
+    formula = .add_formulas_of_charged_structures(
+      formulas = prepared$formulas,
+      structures = table,
+      sirius_formulas = sirius_formulas
+    )
   )
+}
+
+#' Repeat the formula scores under the formula of charged structures
+#'
+#' @description SIRIUS scores the neutral formula it makes of a charged
+#'     structure, while the structure keeps its own (`C20H18NO4+`).
+#'
+#' @param formulas Formula table of SIRIUS.
+#' @param structures Structure table.
+#' @param sirius_formulas [character] Formulas SIRIUS gave to `structures`.
+#'
+#' @return `formulas`, with the rows added.
+#' @noRd
+.add_formulas_of_charged_structures <- function(
+  formulas,
+  structures,
+  sirius_formulas
+) {
+  own <- structures$candidate_structure_molecular_formula
+  charged <- which(formula_charge(own) != 0L & own != sirius_formulas)
+  scored <- match(
+    paste(structures$feature_id, sirius_formulas)[charged],
+    paste(formulas$feature_id, formulas$candidate_structure_molecular_formula)
+  )
+  added <- formulas[scored[!is.na(scored)], ]
+  added$candidate_structure_molecular_formula <- own[charged][!is.na(scored)]
+  tidytable::bind_rows(formulas, added)
 }
 
 .prepare_sirius_table_components <- function(
