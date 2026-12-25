@@ -670,7 +670,6 @@ NULL
   sub_ci_global <- fastmatch::fmatch(sub_cids, active_cids)
   sub_js <- sort(unique(ik_pos[c_idx]))
   k_sub <- length(sub_cids)
-  m_sub <- length(sub_js)
   sub_cid_pos <- fastmatch::fmatch(rt_cid[c_rows], sub_cids)
   sub_ik_pos <- fastmatch::fmatch(ik_pos[c_idx], sub_js)
 
