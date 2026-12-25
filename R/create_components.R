@@ -18,7 +18,11 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   "matched_peak_count"
 )
 
-.resolve_edge_weights <- function(edges) {
+.resolve_edge_weights <- function(
+  edges,
+  name_source = "feature_source",
+  name_target = "feature_target"
+) {
   edge_weights <- rep(NA_real_, nrow(edges))
 
   weight_col <- intersect(EDGE_WEIGHT_COLUMNS, names(edges))
@@ -35,34 +39,25 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
     matched_values[!is.finite(matched_values)] <- 1
     matched_values[matched_values < 1] <- 1
 
-    peak_columns <- c(
-      "feature_spectrum_peaks",
-      "source_feature_spectrum_peaks",
-      "target_feature_spectrum_peaks"
-    )
-    peak_col <- intersect(peak_columns, names(edges))
     denominator <- rep(6, nrow(edges))
+    peak_col <- intersect(
+      c("source_feature_spectrum_peaks", "feature_spectrum_peaks"),
+      names(edges)
+    )
 
-    if (
-      all(
-        c("source_feature_spectrum_peaks", "target_feature_spectrum_peaks") %in%
-          names(edges)
-      )
-    ) {
-      src_peaks <- .parse_numeric_vector(edges[[
-        "source_feature_spectrum_peaks"
-      ]])
-      tgt_peaks <- .parse_numeric_vector(edges[[
-        "target_feature_spectrum_peaks"
-      ]])
-      src_peaks[!is.finite(src_peaks) | src_peaks < 1] <- 6
-      tgt_peaks[!is.finite(tgt_peaks) | tgt_peaks < 1] <- 6
-      denominator <- pmin(src_peaks, tgt_peaks)
-    } else if (length(peak_col) > 0L) {
-      peak_values <- .parse_numeric_vector(edges[[peak_col[[1L]]]])
-      peak_values[!is.finite(peak_values)] <- 6
-      peak_values[peak_values < 1] <- 6
-      denominator <- peak_values
+    if (length(peak_col) > 0L) {
+      src_peaks <- .parse_numeric_vector(edges[[peak_col[[1L]]]])
+      src_peaks[!is.finite(src_peaks) | src_peaks < 1] <- NA_real_
+      # Edges are undirected: without its own column, the count of the target is
+      # the one on the rows it is the source of
+      tgt_peaks <- if ("target_feature_spectrum_peaks" %in% names(edges)) {
+        .parse_numeric_vector(edges$target_feature_spectrum_peaks)
+      } else {
+        src_peaks[match(edges[[name_target]], edges[[name_source]])]
+      }
+      tgt_peaks[!is.finite(tgt_peaks) | tgt_peaks < 1] <- NA_real_
+      denominator <- pmin(src_peaks, tgt_peaks, na.rm = TRUE)
+      denominator[is.na(denominator)] <- 6
     }
 
     matched_fraction <- matched_values / denominator
@@ -102,17 +97,21 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
   t_comm <- cm_int[fastmatch::fmatch(edges[[name_target]], cm_names)]
   attr(cm_names, ".match.hash") <- NULL
 
+  # Self rows only carry the attributes of a feature: they are no edges
   same_community <- !is.na(s_comm) &
     !is.na(t_comm) &
     s_comm > 0L &
-    s_comm == t_comm
+    s_comm == t_comm &
+    edges[[name_source]] != edges[[name_target]]
 
   intra_edges <- edges[same_community, , drop = FALSE]
   if (nrow(intra_edges) <= 2L) {
     return(intra_edges)
   }
 
-  edge_weights <- .resolve_edge_weights(intra_edges)
+  edge_weights <- .resolve_edge_weights(edges, name_source, name_target)[
+    same_community
+  ]
   if (!any(is.finite(edge_weights)) || all(edge_weights <= 1e-6)) {
     return(intra_edges[seq_len(min(2L, nrow(intra_edges))), , drop = FALSE])
   }
@@ -243,7 +242,7 @@ EDGE_MATCHED_PEAKS_COLUMNS <- c(
     all_features <- unique(c(unique(src_col), unique(tgt_col)))
     all_features <- all_features[!is.na(all_features)]
 
-    edge_weights <- .resolve_edge_weights(edges)
+    edge_weights <- .resolve_edge_weights(edges, name_source, name_target)
     edge_weights <- pmax(edge_weights, 1e-6)
 
     if (nrow(edges) > max_edges) {
@@ -553,6 +552,14 @@ create_components <- function(
     seq_along(input)
   ) |>
     tidytable::bind_rows()
+
+  # Looked up here because the self rows, which hold the count of some features,
+  # are dropped below
+  if ("feature_spectrum_peaks" %in% names(edges)) {
+    edges$target_feature_spectrum_peaks <- edges$feature_spectrum_peaks[
+      match(edges$feature_target, edges$feature_source)
+    ]
+  }
 
   # Keep the columns .resolve_edge_weights() reads, so that community
   # detection is weighted by spectral similarity (and matched peaks)

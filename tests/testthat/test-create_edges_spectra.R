@@ -330,6 +330,7 @@ test_that("create_edges_spectra uses precursor_mz metadata when present", {
 
   spectra <- Spectra::Spectra(
     data.frame(
+      FEATURE_ID = c("1", "2"),
       precursor_mz = c(100.1, 100.2),
       precursorCharge = c(1L, 1L),
       mz = I(list(c(10, 20), c(10, 20))),
@@ -487,10 +488,9 @@ test_that(".prune_and_retain_isolated_edges attaches 1-row entropy_df and handle
     target_col = "CLUSTERID2",
     entropy_df = ent_one
   )
-  expect_identical(nrow(res_one_iso), 2L)
-  expect_true(any(
-    res_one_iso$CLUSTERID1 == "F3" & res_one_iso$CLUSTERID2 == "F3"
-  ))
+  # F2 is only a target and F3 is isolated: both get a row of their own
+  expect_identical(res_one_iso$CLUSTERID1, c("F1", "F2", "F3"))
+  expect_identical(res_one_iso$CLUSTERID2, c("F2", "F2", "F3"))
 
   res_zero_iso <- .prune_and_retain_isolated_edges(
     edges = edges_in,
@@ -499,8 +499,65 @@ test_that(".prune_and_retain_isolated_edges attaches 1-row entropy_df and handle
     target_col = "CLUSTERID2",
     entropy_df = ent_one
   )
-  expect_identical(nrow(res_zero_iso), 1L)
-  expect_identical(res_zero_iso$CLUSTERID2[[1L]], "F2")
+  expect_identical(res_zero_iso$CLUSTERID1, c("F1", "F2"))
+  expect_identical(res_zero_iso$CLUSTERID2, c("F2", "F2"))
+})
+
+.write_family_mgf <- function(order = 1:6, ids = TRUE) {
+  # Six spectra sharing fragments, with 3 to 8 peaks each
+  blocks <- lapply(order, function(i) {
+    peaks <- c(100, 150, 200, 50 + 10 * seq_len(i - 1L) + i / 10)
+    format_mgf_block(
+      pepmass = 300 + i,
+      peaks = paste(sort(peaks), 10 + seq_along(peaks) * i),
+      extra_headers = if (ids) paste0("FEATURE_ID=F", i),
+      trailing_blank = TRUE
+    )
+  })
+  local_test_mgf(unlist(blocks), .local_envir = parent.frame())
+}
+
+test_that("create_edges_spectra gives every feature a row with its entropy and peaks", {
+  withr::local_dir(new = temp_test_dir("create_edges_spectra_own_rows"))
+  out <- create_edges_spectra(
+    input = .write_family_mgf(),
+    output = "edges.tsv",
+    name_source = "source",
+    name_target = "target",
+    method = "cosine",
+    threshold = 0,
+    matched_peaks = 1L,
+    cutoff = 0
+  )
+  df <- tidytable::fread(out)
+  expect_true(any(df$source != df$target))
+  own <- df[!duplicated(df$source), ]
+  expect_setequal(own$source, paste0("F", 1:6))
+  expect_equal(
+    own$feature_spectrum_peaks[order(own$source)],
+    3:8
+  )
+  expect_false(anyNA(own$feature_spectrum_entropy))
+})
+
+test_that("create_edges_spectra keeps the same edges whatever the order of the spectra", {
+  withr::local_dir(new = temp_test_dir("create_edges_spectra_order"))
+  kept <- function(order) {
+    out <- create_edges_spectra(
+      input = .write_family_mgf(order),
+      output = "edges.tsv",
+      name_source = "source",
+      name_target = "target",
+      method = "cosine",
+      threshold = 0,
+      matched_peaks = 1L,
+      cutoff = 0
+    )
+    df <- tidytable::fread(out)
+    df <- df[df$source != df$target, ]
+    sort(paste(pmin(df$source, df$target), pmax(df$source, df$target)))
+  }
+  expect_identical(kept(6:1), kept(1:6))
 })
 
 test_that("create_edges_spectra breaks spurious recurring electronic-spike edges when masking enabled", {

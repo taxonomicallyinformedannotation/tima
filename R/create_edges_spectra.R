@@ -564,11 +564,8 @@ create_edges_spectra <- function(
       edges <- empty_template
     }
 
-    retained_features <- unique(c(
-      unique(edges[[source_col]]),
-      unique(edges[[target_col]])
-    ))
-    isolated_features <- setdiff(pre_cut_features, retained_features)
+    # The attributes of a feature are read from the rows it is the source of
+    isolated_features <- setdiff(pre_cut_features, edges[[source_col]])
 
     if (length(isolated_features) > 0L) {
       ent_vals <- rep.int(NA_character_, length(isolated_features))
