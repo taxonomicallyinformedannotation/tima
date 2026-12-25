@@ -1,14 +1,4 @@
 targets_section_annotations <- function() {
-  ann_spe_libs <- c(
-    "is_nor",
-    "is_wik",
-    "exp_env",
-    "exp_int",
-    "exp_gnp",
-    "exp_mb",
-    "exp_mer",
-    "exp_mul"
-  )
   list(
     tar_target(
       name = ann_ms1_pre,
@@ -84,11 +74,8 @@ targets_section_annotations <- function() {
       },
       format = "file"
     ),
+    lapply(c("pos", "neg"), .ann_spe_libraries_target),
     lapply(c("pos", "neg"), function(pol) {
-      libs_expr <- as.call(c(
-        quote(c),
-        lapply(paste0("lib_spe_", ann_spe_libs, "_pre_", pol), as.symbol)
-      ))
       tar_target_raw(
         name = paste0("ann_spe_", pol),
         command = substitute(
@@ -116,7 +103,7 @@ targets_section_annotations <- function() {
             approx = par_ann_spe$annotations$ms2approx
           ),
           list(
-            libs = libs_expr,
+            libs = as.symbol(paste0("lib_spe_", pol)),
             pol = pol,
             suffix = paste0("_", pol, ".tsv.gz")
           )

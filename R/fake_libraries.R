@@ -90,13 +90,13 @@ fake_ecmdb <- function(export) {
   )
 }
 
-#' Create minimal valid fake HMDB SDF (or zipped SDF) placeholder
+#' Create empty fake HMDB SDF (or zipped SDF) placeholder
 #' @noRd
 fake_hmdb <- function(export) {
   .assert_single_char(export, "export path")
 
   log_warn(
-    "HMDB download failed. Creating minimal placeholder SDF file."
+    "HMDB download failed. Creating empty placeholder SDF file."
   )
 
   # Extract filename and convert .zip to .sdf
@@ -107,24 +107,19 @@ fake_hmdb <- function(export) {
       fixed = TRUE
     )
 
-  # Create minimal valid SDF structure with one compound (1-Methylhistidine)
+  # A record without value: an unavailable source must not contribute structures
   fake_sdf <- paste(
     c(
       "",
       "> <DATABASE_ID>",
-      "HMDB0000001",
       "",
       "> <SMILES>",
-      "[H]OC(=O)[C@@]([H])(N([H])[H])C([H])([H])C1=C([H])N(C([H])=N1)C([H])([H])[H]",
       "",
       "> <INCHI_KEY>",
-      "BRMWTNUJHUMWMS-LURJTMIESA-N",
       "",
       "> <FORMULA>",
-      "C7H11N3O2",
       "",
       "> <GENERIC_NAME>",
-      "1-Methylhistidine",
       "",
       "$$$$"
     ),

@@ -46,49 +46,137 @@
   })
 }
 
+# Spectral libraries to search in one polarity: the configured ones, once the
+# default ones are downloaded, and the one prepared from the user's spectra
+.ann_spe_libraries_target <- function(pol) {
+  downloads <- lapply(
+    paste0(
+      "lib_spe_",
+      c(
+        "is_nor",
+        "is_wik",
+        "exp_env",
+        "exp_gnp",
+        "exp_mb",
+        "exp_mer",
+        "exp_mul"
+      ),
+      "_pre_",
+      pol
+    ),
+    as.symbol
+  )
+  targets::tar_target_raw(
+    name = paste0("lib_spe_", pol),
+    command = substitute(
+      {
+        downloads
+        c(
+          as.character(unlist(par_ann_spe$files$libraries$spectral[[pol]])),
+          internal
+        )
+      },
+      list(
+        downloads = as.call(c(quote(c), downloads)),
+        internal = as.symbol(paste0("lib_spe_exp_int_pre_", pol)),
+        pol = pol
+      )
+    ),
+    format = "file"
+  )
+}
+
+.lib_sop_placeholder <- function(default) {
+  file.path(dirname(default), paste0("placeholder_", basename(default)))
+}
+
 # Raw file of a structure-organism pairs library: the configured file when it is
-# not the default one, else the default file once downloaded
-.lib_sop_raw <- function(configured, default, download) {
-  if (is.null(configured) || identical(configured, default)) {
-    force(download)
-    return(default)
+# not the default one, else the default file once downloaded. A failed download
+# gives an empty placeholder under another name, so that the next run tries again
+.lib_sop_raw <- function(configured, default, download, placeholder) {
+  if (!is.null(configured) && !identical(configured, default)) {
+    if (!file.exists(configured)) {
+      stop("Library file not found: ", configured, call. = FALSE)
+    }
+    return(configured)
   }
-  if (!file.exists(configured)) {
-    stop("Library file not found: ", configured, call. = FALSE)
+  unlink(.lib_sop_placeholder(default))
+  tryCatch(
+    {
+      force(download)
+      if (!file.exists(default) || file.size(default) == 0) {
+        stop("downloaded file is missing or empty")
+      }
+      default
+    },
+    error = function(e) {
+      getFromNamespace("log_warn", "tima")(
+        "Download of %s failed: %s",
+        basename(default),
+        conditionMessage(e)
+      )
+      if (file.exists(default) && file.size(default) > 0) {
+        default
+      } else {
+        unlink(default)
+        getFromNamespace(placeholder, "tima")(
+          export = .lib_sop_placeholder(default)
+        )
+      }
+    }
+  )
+}
+
+# Download targets run again as long as a placeholder stands for a library
+.lib_sop_cue <- function() {
+  placeholders <- list.files(
+    file.path("data", "source", "libraries", "sop"),
+    pattern = "^placeholder_",
+    recursive = TRUE
+  )
+  targets::tar_cue(
+    mode = if (length(placeholders) > 0L) "always" else "thorough"
+  )
+}
+
+# An additional taxonomy cache is skipped when its path is left empty
+.lib_sop_optional_cache <- function(url, export) {
+  if (is.null(export) || !nzchar(export)) {
+    return("")
   }
-  configured
+  get_file(url = url, export = export)
 }
 
 .lib_sop_cache_targets <- function() {
   cache_specs <- list(
     list(
       "lib_sop_mer_str_pro",
-      quote(paths$urls$examples$structures_processed),
-      quote(par_pre_lib_sop_mer$files$libraries$sop$merged$structures$processed)
+      quote(get_file(
+        url = paths$urls$examples$structures_processed,
+        export = par_pre_lib_sop_mer$files$libraries$sop$merged$structures$processed
+      ))
     ),
     list(
       "lib_sop_mer_npc_cache",
-      quote(paths$urls$examples$npclassifier_cache),
-      quote(par_pre_lib_sop_mer$files$libraries$sop$merged$structures$taxonomies[[
-        "n"
-      ]])
+      quote(.lib_sop_optional_cache(
+        url = paths$urls$examples$npclassifier_cache,
+        export = par_pre_lib_sop_mer$files$libraries$sop$merged$structures$taxonomies[[
+          "n"
+        ]]
+      ))
     ),
     list(
       "lib_sop_mer_cla_cache",
-      quote(paths$urls$examples$classyfire_cache),
-      quote(par_pre_lib_sop_mer$files$libraries$sop$merged$structures$taxonomies[[
-        "c"
-      ]])
+      quote(.lib_sop_optional_cache(
+        url = paths$urls$examples$classyfire_cache,
+        export = par_pre_lib_sop_mer$files$libraries$sop$merged$structures$taxonomies[[
+          "c"
+        ]]
+      ))
     )
   )
   lapply(cache_specs, function(s) {
-    targets::tar_target_raw(
-      name = s[[1L]],
-      command = substitute(
-        get_file(url = url_expr, export = exp_expr),
-        list(url_expr = s[[2L]], exp_expr = s[[3L]])
-      )
-    )
+    targets::tar_target_raw(name = s[[1L]], command = s[[2L]])
   })
 }
 

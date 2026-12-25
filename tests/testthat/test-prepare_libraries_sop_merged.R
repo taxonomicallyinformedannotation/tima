@@ -644,12 +644,11 @@ test_that("a configured raw library is used in place of the default one", {
     env$.lib_sop_raw("missing.csv", "default.csv", NULL),
     "missing.csv"
   )
-  downloaded <- withr::local_tempfile()
+  default <- withr::local_tempfile()
   expect_identical(
-    env$.lib_sop_raw("default.csv", "default.csv", file.create(downloaded)),
-    "default.csv"
+    env$.lib_sop_raw(default, default, writeLines("downloaded", default)),
+    default
   )
-  expect_true(file.exists(downloaded))
 
   # Every configurable raw path reaches the pipeline
   configured <- yaml::read_yaml(
