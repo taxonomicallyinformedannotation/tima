@@ -550,7 +550,7 @@ test_that("create_edges_spectra gives every feature a row with its entropy and p
   expect_false(anyNA(own$feature_spectrum_entropy))
 })
 
-test_that("create_edges_spectra keeps the same edges whatever the order of the spectra", {
+test_that("create_edges_spectra weighs an edge the same whichever spectrum comes first", {
   withr::local_dir(new = temp_test_dir("create_edges_spectra_order"))
   kept <- function(order) {
     out <- create_edges_spectra(

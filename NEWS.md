@@ -280,8 +280,8 @@
   - Split peaks no longer add rows without structure next to their annotation
   - Features written only as edge target keep their spectral entropy and number
     of peaks, and their chemical consistency vote
-  - Edge weights use the smaller of both peak counts, so edges and components no
-    longer depend on the order of the spectra
+  - Edge weights use the smaller of both peak counts, whichever spectrum comes
+    first
   - `create_edges_spectra()` stops when spectra carry no feature identifier (it
     numbered the spectra left after filtering)
   - Spectral libraries without any SMILES in a polarity give an empty library
@@ -330,6 +330,9 @@
     of the ion: SIRIUS and others describe them as `[M+H]+` of a neutral
     formula, which became `[M+H]+` of the charged one, a proton too heavy. They
     are now `[M]+`, and SIRIUS candidates keep their formula scores
+  - Losses and clusters are only proposed between singly charged ions. A doubly
+    charged ion that lost two waters was taken for the loss of one, and got the
+    dehydrated structure as supported by the network
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
