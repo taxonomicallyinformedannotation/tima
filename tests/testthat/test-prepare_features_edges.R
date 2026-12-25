@@ -695,3 +695,74 @@ test_that("edge tagging helpers handle missing columns and source-based covarian
   expect_identical(out_ms1$edge_type, "ms1_structural")
   expect_false(".edge_type_ms1" %in% names(out_ms1))
 })
+
+test_that("prepare_features_edges gives one edge per pair in any direction", {
+  ms1 <- withr::local_tempfile(fileext = ".tsv")
+  writeLines(
+    c(
+      "ID1\tID2\tlabel\tcorrelation",
+      "A\tB\tcovariance\t0.99",
+      "B\tA\tH2O loss\t",
+      "C\tD\tcovariance\t0.98"
+    ),
+    ms1
+  )
+  edges_with <- function(...) {
+    spectral <- withr::local_tempfile(fileext = ".tsv")
+    writeLines(
+      c(
+        paste(
+          c(
+            "ID1",
+            "ID2",
+            "feature_spectrum_entropy",
+            "feature_spectrum_peaks",
+            "candidate_score_similarity"
+          ),
+          collapse = "\t"
+        ),
+        ...
+      ),
+      spectral
+    )
+    output <- withr::local_tempfile(fileext = ".tsv")
+    prepare_features_edges(
+      input = list(ms1 = ms1, spectral = spectral),
+      output = output,
+      name_source = "ID1",
+      name_target = "ID2"
+    )
+    edges <- tidytable::fread(output, na.strings = c("", "NA"))
+    edges[order(edges$feature_source, edges$feature_target), ]
+  }
+  one_way <- edges_with(
+    "A\tB\t1.1\t11\t0.9",
+    "C\tD\t1.3\t13\t0.8",
+    "B\tB\t1.2\t12\t",
+    "D\tD\t1.4\t14\t"
+  )
+  other_way <- edges_with(
+    "B\tA\t1.2\t12\t0.9",
+    "D\tC\t1.4\t14\t0.8",
+    "A\tA\t1.1\t11\t",
+    "C\tC\t1.3\t13\t"
+  )
+
+  for (edges in list(one_way, other_way)) {
+    pairs <- edges[edges$feature_source != edges$feature_target, ]
+    expect_identical(pairs$feature_source, c("B", "C"))
+    expect_identical(pairs$feature_target, c("A", "D"))
+    expect_identical(pairs$label, c("H2O loss", "covariance"))
+    expect_identical(
+      pairs$edge_type,
+      c("ms1_structural;spectral", "intensity_covariance;spectral")
+    )
+    expect_equal(pairs$candidate_score_similarity, c(0.9, 0.8))
+    # The entropy is the one of the source
+    expect_equal(pairs$feature_spectrum_entropy, c(1.2, 1.3))
+    expect_equal(
+      edges$feature_spectrum_entropy[match(LETTERS[1:4], edges$feature_source)],
+      c(1.1, 1.2, 1.3, 1.4)
+    )
+  }
+})

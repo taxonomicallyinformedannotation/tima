@@ -90,7 +90,11 @@ prepare_features_edges <- function(
     edges_tables[["ms1"]],
     name_source = name_source,
     name_target = name_target
-  )
+  ) |>
+    .prepare_features_edges_unique_ms1(
+      name_source = name_source,
+      name_target = name_target
+    )
   edges_ms2 <- .prepare_features_edges_standardize_spectral(
     edges_tables[["spectral"]]
   ) |>
@@ -110,6 +114,14 @@ prepare_features_edges <- function(
     edges_ms2,
     entropy_columns,
     name_source
+  )
+
+  edges_ms2 <- .prepare_features_edges_align(
+    edges_ms2,
+    edges_ms1,
+    features_entropy,
+    name_source,
+    name_target
   )
 
   step2 <- .prepare_features_edges_merge_entropy(
@@ -426,6 +438,81 @@ prepare_features_edges <- function(
   } else {
     tidytable::tidytable()
   }
+}
+
+#' @title Keep one MS1 edge per pair of features, whichever comes first
+#' @description Losses are written from the heavier to the lighter feature, and
+#'     covariance edges in any direction. The labelled edge of a pair is kept
+#'     rather than its covariance edge.
+#' @param edge_table [data.frame] Tagged MS1 edges.
+#' @param name_source [character] Source feature column.
+#' @param name_target [character] Target feature column.
+#' @return The edge table without the other edges of each pair.
+#' @noRd
+.prepare_features_edges_unique_ms1 <- function(
+  edge_table,
+  name_source,
+  name_target
+) {
+  is_pair <- edge_table$.edge_type_ms1 != "self"
+  if (!any(is_pair)) {
+    return(edge_table)
+  }
+  sources <- as.character(edge_table[[name_source]])
+  targets <- as.character(edge_table[[name_target]])
+  pairs <- which(is_pair)
+  pairs <- pairs[order(
+    edge_table$.edge_type_ms1[pairs] == "intensity_covariance"
+  )]
+  repeated <- pairs[duplicated(data.frame(
+    pmin(sources[pairs], targets[pairs]),
+    pmax(sources[pairs], targets[pairs])
+  ))]
+  edge_table[!seq_len(nrow(edge_table)) %in% repeated, , drop = FALSE]
+}
+
+#' @title Write the spectral edges in the direction of the MS1 edges
+#' @description Edges are undirected: a pair found by both is one edge, whichever
+#'     feature each table lists first.
+#' @param edges_ms2 [data.frame] Spectral edges.
+#' @param edges_ms1 [data.frame] MS1 edges.
+#' @param features_entropy [data.frame] Entropy table.
+#' @param name_source [character] Source feature column.
+#' @param name_target [character] Target feature column.
+#' @return The spectral edges, with source, target and the entropy columns of
+#'     the source exchanged where the MS1 edges only have the opposite direction.
+#' @noRd
+.prepare_features_edges_align <- function(
+  edges_ms2,
+  edges_ms1,
+  features_entropy,
+  name_source,
+  name_target
+) {
+  pair_cols <- c(name_source, name_target)
+  opposite <- tidytable::as_tidytable(stats::setNames(
+    as.list(edges_ms2)[rev(pair_cols)],
+    pair_cols
+  ))
+  swap <- which(
+    is.na(.fast_match_rows(edges_ms2, edges_ms1, pair_cols)) &
+      !is.na(.fast_match_rows(opposite, edges_ms1, pair_cols))
+  )
+  if (length(swap) == 0L) {
+    return(edges_ms2)
+  }
+  edges_ms2 <- as.list(edges_ms2)
+  for (col in pair_cols) {
+    edges_ms2[[col]][swap] <- opposite[[col]][swap]
+  }
+  own_row <- match(
+    edges_ms2[[name_source]][swap],
+    features_entropy[[name_source]]
+  )
+  for (col in setdiff(names(features_entropy), name_source)) {
+    edges_ms2[[col]][swap] <- features_entropy[[col]][own_row]
+  }
+  tidytable::as_tidytable(edges_ms2)
 }
 
 #' @title Attach the entropy columns to the MS1 edges
