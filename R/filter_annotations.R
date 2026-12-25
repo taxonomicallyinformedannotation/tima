@@ -118,22 +118,22 @@ filter_annotations <- function(
   has_rt <- feat_data$has_rt
 
   log_debug("Loading %d annotation file(s)", length(annotations))
-  annotation_table <- filter_ms1_redundancy(
-    Map(
-      function(x, y) {
-        safe_fread(
-          file = x,
-          file_type = paste0("annotation file ", y),
-          na.strings = c("", "NA"),
-          colClasses = "character"
-        ) |>
-          .drop_empty_feature_ids() |>
-          .drop_annotations_without_structure()
-      },
-      annotations,
-      seq_along(annotations)
-    )
-  )
+  annotation_table <- Map(
+    function(x, y) {
+      safe_fread(
+        file = x,
+        file_type = paste0("annotation file ", y),
+        na.strings = c("", "NA"),
+        colClasses = "character"
+      ) |>
+        .drop_empty_feature_ids() |>
+        .drop_annotations_without_structure()
+    },
+    annotations,
+    seq_along(annotations)
+  ) |>
+    .unify_adduct_spelling() |>
+    filter_ms1_redundancy()
   log_info(
     "Total annotations after MS1 deduplication: %d",
     nrow(annotation_table)
@@ -218,6 +218,40 @@ filter_annotations <- function(
     annotation_table <- annotation_table[!unusable, ]
   }
   annotation_table
+}
+
+#' Give each ion one spelling across annotation sources
+#'
+#' @description `[M+H]1+` (mzTab-M) is `[M+H]+` and `[M+NH4]+` is `[M+H4N]+`.
+#'     Candidates are grouped by adduct, so two spellings would be two adducts.
+#'     The spelling of the exact mass annotation is preferred.
+#' @noRd
+.unify_adduct_spelling <- function(annotation_tables) {
+  spellings <- unique(unlist(
+    lapply(annotation_tables, `[[`, "candidate_adduct"),
+    use.names = FALSE
+  ))
+  spellings <- spellings[!is.na(spellings)]
+  if (length(spellings) == 0L) {
+    return(annotation_tables)
+  }
+  known <- unique(c(
+    annotation_tables[["ms1"]]$candidate_adduct,
+    harmonize_adduct_vector(spellings)
+  ))
+  ions <- build_adduct_state_key_map(c(known, spellings))
+  ion_of <- function(x) ions$state_key[match(x, ions$adduct)]
+  unified <- known[match(ion_of(spellings), ion_of(known))]
+  # Ions whose notation cannot be read keep it
+  read <- startsWith(ion_of(spellings), "z:")
+  unified[!read] <- spellings[!read]
+  lapply(annotation_tables, function(annotation_table) {
+    adduct <- annotation_table[["candidate_adduct"]]
+    if (!is.null(adduct)) {
+      annotation_table$candidate_adduct <- unified[match(adduct, spellings)]
+    }
+    annotation_table
+  })
 }
 
 .filter_annotations_load_features <- function(features) {

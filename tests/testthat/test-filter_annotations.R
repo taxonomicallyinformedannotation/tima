@@ -76,6 +76,47 @@ test_that("annotations without a usable structure do not hide the others", {
   expect_identical(kept$candidate_library, c("SIRIUS", "TIMA MS1"))
 })
 
+test_that("an ion has the same adduct notation in all annotation sources", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  withr::local_dir(directory)
+  write_annotations <- function(name, adducts, library) {
+    write.table(
+      data.frame(
+        feature_id = paste0("F", seq_along(adducts)),
+        candidate_library = library,
+        candidate_structure_inchikey_connectivity_layer = paste0(
+          library,
+          seq_along(adducts)
+        ),
+        candidate_adduct = adducts
+      ),
+      name,
+      sep = "\t",
+      row.names = FALSE
+    )
+    name
+  }
+  out <- filter_annotations(
+    annotations = c(
+      mztab = write_annotations(
+        "mztab.tsv",
+        c("[M+H]1+", "[M+2H]2+", "[M+NH4]+", "[M+?]+"),
+        "Other"
+      ),
+      ms1 = write_annotations("ms1.tsv", c("[M+H]+", "[M+H2]2+"), "TIMA MS1")
+    ),
+    features = .make_feat("features.tsv"),
+    rts = character(0),
+    output = "out.tsv"
+  )
+  kept <- tidytable::fread(out, na.strings = "")
+  expect_identical(
+    kept$candidate_adduct[kept$candidate_library %in% "Other"],
+    c("[M+H]+", "[M+H2]2+", "[M+H4N]+", "[M+?]+")
+  )
+})
+
 # Validation through mother function
 
 test_that("filter_annotations() errors on missing annotations file", {
