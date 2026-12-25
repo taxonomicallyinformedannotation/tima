@@ -116,7 +116,10 @@ share the same top candidate, but distinct chromatographic peaks cannot.
 
 When two peaks at different retention times initially rank the same structure
 1st---typically isomers sharing an exact mass or a similar MS^2^ spectrum---TIMA
-picks the best overall combination of `(peak, candidate)` pairs across the run:
+picks the best overall combination of `(peak, candidate)` pairs among the
+leading candidates of the competing peaks. A peak left without any other
+candidate loses the structure in the `filtered` and `mini` tables; the `full`
+table still lists it at rank 1:
 
 - **MS^2^ beats MS^1^-only:** Peak `F1` (2.00 min) matches Quercetin by MS^2^
   (`0.92`), while peak `F2` (8.50 min) only matches Quercetin by MS^1^ (`0.78`)

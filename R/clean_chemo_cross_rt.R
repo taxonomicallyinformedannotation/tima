@@ -285,25 +285,66 @@ NULL
     fastmatch::fmatch(r1_iks, conflict_iks, nomatch = 0L) > 0L
   ]))
   valid_rows <- which(valid_ik & !is.na(base_rt_cid) & col_rk <= 8L)
-  closure <- .expand_cross_rt_conflict_closure(
-    active_fids = active_fids,
-    valid_rows = valid_rows,
-    fids = fids,
-    iks = iks,
-    base_rt_cid = base_rt_cid,
-    col_rk = col_rk,
-    row_prio_rank = row_prio_rank,
-    row_weights = row_weights,
-    row_rt = row_rt,
-    has_row_rt = has_row_rt,
-    rt_tolerance = rt_tolerance,
-    r1_iks = r1_iks,
-    r1_fids = r1_fids,
-    r1_cids = r1_cids,
-    r1_rts = r1_rts,
-    row_tiers = row_tiers
-  )
+  max_iter <- 3L
+  repeat {
+    closure <- .expand_cross_rt_conflict_closure(
+      active_fids = active_fids,
+      valid_rows = valid_rows,
+      fids = fids,
+      iks = iks,
+      base_rt_cid = base_rt_cid,
+      col_rk = col_rk,
+      row_prio_rank = row_prio_rank,
+      row_weights = row_weights,
+      row_rt = row_rt,
+      has_row_rt = has_row_rt,
+      rt_tolerance = rt_tolerance,
+      r1_iks = r1_iks,
+      r1_fids = r1_fids,
+      r1_cids = r1_cids,
+      r1_rts = r1_rts,
+      row_tiers = row_tiers,
+      max_iter = max_iter
+    )
+    opt <- .solve_cross_rt_closure(
+      closure = closure,
+      base_rt_cid = base_rt_cid,
+      fids = fids,
+      iks = iks,
+      row_prio_rank = row_prio_rank,
+      row_weights = row_weights,
+      row_tiers = row_tiers
+    )
 
+    # A structure may have been assigned that a feature outside the closure
+    # ranks first: that feature competes for it too
+    m_opt <- fastmatch::fmatch(r1_iks, opt$act_iks[opt$opt_ik_id])
+    m_holder <- fastmatch::fmatch(opt$opt_holder_fid[m_opt], r1_fids)
+    apart <- if (has_row_rt) {
+      abs(r1_rts - r1_rts[m_holder]) > rt_tolerance + 1e-12
+    } else {
+      r1_cids != r1_cids[m_holder]
+    }
+    left_out <- setdiff(r1_fids[which(apart)], opt$active_fids)
+    if (length(left_out) == 0L) {
+      return(opt)
+    }
+    active_fids <- sort(c(opt$active_fids, left_out))
+    max_iter <- 1L
+  }
+}
+
+#' Assign InChIKeys to the RT clusters of a conflict closure
+#' @noRd
+.solve_cross_rt_closure <- function(
+  closure,
+  base_rt_cid,
+  fids,
+  iks,
+  row_prio_rank,
+  row_weights,
+  row_tiers
+) {
   active_fids <- closure$active_fids
   u_orig_cid <- closure$cid_base_map
   max_cid <- max(base_rt_cid, na.rm = TRUE)
@@ -407,7 +448,8 @@ NULL
   r1_fids,
   r1_cids,
   r1_rts,
-  row_tiers = NULL
+  row_tiers = NULL,
+  max_iter = 3L
 ) {
   v_fids <- fids[valid_rows]
   iter <- 0L
@@ -553,7 +595,7 @@ NULL
         (min_bcid[r1_m] != r1_cids | max_bcid[r1_m] != r1_cids)
     }
     merged_fids <- sort(unique(c(active_fids, r1_fids[cross_r1])))
-    if (length(merged_fids) == length(active_fids) || iter >= 3L) {
+    if (length(merged_fids) == length(active_fids) || iter >= max_iter) {
       break
     }
     active_fids <- merged_fids
@@ -670,8 +712,11 @@ NULL
 #'   Co-eluting ions within `rt_tolerance` (default `0.05` min, e.g. `[M+H]+`,
 #'   `[M+Na]+`, and in-source fragments) are grouped into the same RT cluster
 #'   and can share the same top candidate. Across distinct RT clusters, TIMA
-#'   finds the best global assignment of candidates to peaks (via the Hungarian
-#'   algorithm), prioritizing:
+#'   finds the best assignment of the leading candidates to the competing peaks
+#'   (via the Hungarian algorithm). A peak that ranks an assigned structure
+#'   first always competes for it. A feature without any other candidate keeps
+#'   its rank 1 here, and `drop_cross_rt_duplicate_final_candidates()` removes
+#'   it from the filtered tier. The assignment prioritizes:
 #'   1. Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 #'      over weak MS2 matches over MS1-only matches (lower tiers never displace
 #'      higher tiers),

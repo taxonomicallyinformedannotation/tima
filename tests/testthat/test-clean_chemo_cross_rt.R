@@ -946,3 +946,62 @@ test_that("drop_cross_rt_duplicate_final_candidates keeps the ranks of features 
   )
   expect_identical(out$rank_final[out$feature_id == "F2"], c(1L, 1L))
 })
+
+test_that("resolve_cross_rt_duplicate_candidates never assigns another feature's rank 1", {
+  ms2_candidates <- function(feature_id, iks, similarities) {
+    tidytable::tidytable(
+      feature_id = feature_id,
+      rt = as.numeric(sub("F", "", feature_id, fixed = TRUE)),
+      candidate_structure_inchikey_connectivity_layer = iks,
+      rank_final = seq_along(iks),
+      score_weighted_chemo = 0.36 + 0.4 * similarities,
+      candidate_score_similarity = similarities,
+      candidate_count_similarity_peaks_matched = 10
+    )
+  }
+  # F2 and F4 compete for IK_F. IK_B, the third choice of F4, is the rank 1 of
+  # F1, which takes no part in that conflict
+  df <- tidytable::bind_rows(
+    ms2_candidates("F1", "IK_B", 0.88),
+    ms2_candidates("F2", "IK_F", 0.87),
+    ms2_candidates("F3", "IK_D", 0.96),
+    ms2_candidates("F4", c("IK_F", "IK_D", "IK_B"), c(0.97, 0.83, 0.77))
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  r1 <- out[out$rank_final == 1L, ]
+  expect_identical(
+    r1$candidate_structure_inchikey_connectivity_layer[match(
+      c("F1", "F3", "F4"),
+      r1$feature_id
+    )],
+    c("IK_B", "IK_D", "IK_F")
+  )
+
+  # Without equal scores, which stay tied, no structure is left at two
+  # retention times after the filtered-tier gate
+  set.seed(1L)
+  n_dup <- vapply(
+    seq_len(300L),
+    function(i) {
+      similarities <- matrix(sample(750:990, 20L) / 1000, nrow = 4L)
+      d <- tidytable::bind_rows(lapply(seq_len(5L), function(f) {
+        k <- sample(4L, 1L)
+        ms2_candidates(
+          paste0("F", f),
+          paste0("IK_", sample(LETTERS[1:7], k)),
+          sort(similarities[seq_len(k), f], decreasing = TRUE)
+        )
+      }))
+      kept <- drop_cross_rt_duplicate_final_candidates(
+        resolve_cross_rt_duplicate_candidates(d)
+      )
+      anyDuplicated(
+        kept$candidate_structure_inchikey_connectivity_layer[
+          kept$rank_final == 1L
+        ]
+      )
+    },
+    integer(1L)
+  )
+  expect_identical(sum(n_dup > 0L), 0L)
+})
