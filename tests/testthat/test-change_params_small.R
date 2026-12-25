@@ -935,3 +935,16 @@ test_that("nested change_params_small calls each restore their own caller direct
   })
   expect_same_dir(getwd(), outer)
 })
+
+test_that("copy_file_to_target keeps what is already in place", {
+  target_dir <- withr::local_tempdir()
+  file <- file.path(target_dir, "features.csv")
+  writeLines("a", file)
+  folder <- file.path(target_dir, "sirius")
+  dir.create(folder)
+  for (path in c(file, folder)) {
+    expect_identical(copy_file_to_target(path, target_dir, "input"), path)
+  }
+  expect_identical(readLines(file), "a")
+  expect_identical(list.files(folder), character(0L))
+})

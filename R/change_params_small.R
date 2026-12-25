@@ -44,6 +44,14 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
   }
 
   target_path <- file.path(target_dir, basename(file_path))
+  if (
+    identical(
+      normalizePath(file_path),
+      normalizePath(target_path, mustWork = FALSE)
+    )
+  ) {
+    return(target_path)
+  }
 
   log_debug(
     "Copying %s from %s to %s",
