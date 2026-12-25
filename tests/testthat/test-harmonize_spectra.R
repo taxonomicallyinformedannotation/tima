@@ -331,6 +331,44 @@ test_that(".harmonize_header_columns maps, fills and orders the header fields", 
   expect_false("rtime" %in% names(out))
 })
 
+test_that("harmonize_spectra reads MSP files with the default column names", {
+  spec <- c("Name: Caffeine", "SMILES: CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
+  peaks <- c("Num Peaks: 3", "100.1 100", "138.1 500", "195.1 1000", "")
+  files <- list(
+    msdial = c(
+      toupper(spec[[1L]]),
+      spec[[2L]],
+      "PRECURSORMZ: 195.0877",
+      "PRECURSORTYPE: [M+H]+",
+      "IONMODE: Positive",
+      peaks
+    ),
+    nist = c(
+      spec,
+      "PrecursorMZ: 195.0877",
+      "Precursor_type: [M+H]+",
+      "Ion_mode: P",
+      peaks
+    )
+  )
+  for (lines in files) {
+    file <- withr::local_tempfile(fileext = ".msp")
+    writeLines(lines, file)
+    out <- call_harmonize_spectra(
+      spectra = extract_spectra(import_spectra(file, combine = FALSE)),
+      mode = "pos",
+      .null_cols = TRUE,
+      col_ad = "ADDUCT",
+      col_na = "NAME",
+      col_po = "IONMODE",
+      col_sm = "SMILES"
+    )
+    expect_identical(tolower(out$name), "caffeine")
+    expect_identical(out$adduct, "[M+H]+")
+    expect_equal(out$precursorMz, 195.0877)
+  }
+})
+
 test_that("harmonize_spectra keeps the negative spectra of an MSP library", {
   # readMsp() stores IONMODE as integer polarity: 1 positive, 0 negative
   msp_spectra <- tidytable::tidytable(

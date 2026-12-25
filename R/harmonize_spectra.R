@@ -56,7 +56,7 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
     )
   }
 
-  # MSP readers store the ion mode as `polarity`, whatever its field name
+  cols <- .resolve_spectra_columns(cols, names(spectra))
   keep_idx <- .harmonize_polarity_rows(
     spectra[[cols$polarity]] %||% spectra[["polarity"]],
     mode
@@ -146,17 +146,44 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
   cols
 }
 
+#' Resolve source columns that are absent under their configured name
+#'
+#' @description The reader of MSP files renames some fields (`SMILES` to
+#'     `smiles`, `IONMODE` to `polarity`) and keeps others (`Precursor_type`).
+#'     A configured column that is absent is replaced by the one with the
+#'     standard field name or, for MSP, by its field, whatever the case.
+#' @noRd
+.resolve_spectra_columns <- function(cols, spec_names) {
+  msp_fields <- list(
+    adduct = c("precursor_type", "precursortype"),
+    polarity = c("ion_mode", "ionmode")
+  )
+  for (field in names(cols)) {
+    if (is.null(cols[[field]]) || cols[[field]] %in% spec_names) {
+      next
+    }
+    present <- match(c(field, msp_fields[[field]]), tolower(spec_names))
+    present <- present[!is.na(present)]
+    if (length(present) > 0L) {
+      cols[[field]] <- spec_names[[present[[1L]]]]
+    }
+  }
+  cols
+}
+
 #' Indices of the spectra whose polarity matches the mode
 #'
 #' @description A polarity value matches when it contains `mode`
-#'     (case-insensitive) or parses to `1` (positive) or to `0` or `-1`
+#'     (case-insensitive), is `P` or `N` (NIST) or parses to `1` (positive) or to `0` or `-1`
 #'     (negative; `0` is the code MSP and mzML readers give).
 #'     Matching is done once per unique value.
 #' @noRd
 .harmonize_polarity_rows <- function(po_vec, mode) {
-  target_num_po <- if (grepl("pos", mode, ignore.case = TRUE)) 1 else c(0, -1)
+  is_pos <- grepl("pos", mode, ignore.case = TRUE)
+  target_num_po <- if (is_pos) 1 else c(0, -1)
   u_po <- unique(po_vec)
   u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
+    toupper(u_po) %in% (if (is_pos) "P" else "N") |
     (.parse_numeric_vector(u_po) %in% target_num_po)
   m_po <- fastmatch::fmatch(po_vec, u_po)
   which(u_keep[m_po])
