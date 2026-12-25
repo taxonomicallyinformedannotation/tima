@@ -341,8 +341,8 @@
     structure held by a co-eluting ion counts as available
   - `get_gnps_tables()` without a job identifier keeps your features, metadata
     and spectra. It replaced them with empty files
-  - `prepare_taxa()` warns when no sample of the features is in the metadata, and
-    `validate_inputs()` compares their names as `prepare_taxa()` does. All
+  - `prepare_taxa()` warns when no sample of the features is in the metadata,
+    and `validate_inputs()` compares their names as `prepare_taxa()` does. All
     organisms were `ND` after `[OK] All pre-flight checks passed!`. `quant_` is
     only removed from the start of a column name, not from within a sample name
   - Chemical classes with Greek letters (`Apocarotenoids (β-)`) support the
@@ -352,21 +352,21 @@
     set
   - The BiGG library is downloaded again when it failed before, and the
     configured paths of all prepared structure-organism pairs libraries are used
-  - The app checks every organism of a list (`Gentiana lutea|Arnica montana`), not
-    only a single one
-  - `annotate_masses()` keeps annotations of every feature, and its edges have the
-    adducts of its annotations. When several adducts could explain a feature, two
-    steps could choose differently and remove all of its annotations (496 of the
-    5328 features of the example)
+  - The app checks every organism of a list (`Gentiana lutea|Arnica montana`),
+    not only a single one
+  - `annotate_masses()` keeps annotations of every feature, and its edges have
+    the adducts of its annotations. When several adducts could explain a
+    feature, two steps could choose differently and remove all of its
+    annotations (496 of the 5328 features of the example)
   - In-source fragments keep their structure next to an ammonium adduct: the
     nitrogen of `[M+H4N]+` was asked from the structure
-  - The genus of a plant and of an animal with the same name (`Pieris`) no longer
-    counts as shared in the biological score
-  - Command line flags for prepared libraries, prepared annotations and raw edges
-    (`--fil-lib-sop-pre`, `--fil-ann-pre-str`, `--fil-net-spe-edg-raw`) no longer
-    stop their function. Flags for lists, such as `--ms-add-pos`, `--ms-neu` or
-    `--fil-lib-spe-pos`, take several values separated by commas: these were read
-    as a single value
+  - The genus of a plant and of an animal with the same name (`Pieris`) no
+    longer counts as shared in the biological score
+  - Command line flags for prepared libraries, prepared annotations and raw
+    edges (`--fil-lib-sop-pre`, `--fil-ann-pre-str`, `--fil-net-spe-edg-raw`) no
+    longer stop their function. Flags for lists, such as `--ms-add-pos`,
+    `--ms-neu` or `--fil-lib-spe-pos`, take several values separated by commas:
+    these were read as a single value
   - The help of `summarize` says what it does: only the best candidate of each
     feature is kept
   - `prepare_params()` leaves the path of your own GNPS results alone. It
