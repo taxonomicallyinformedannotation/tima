@@ -226,6 +226,30 @@ test_that("sanitize_spectra handles precursor peak removal", {
   expect_true(nrow(result_peaks) >= 3)
 })
 
+test_that("fragments above a multiply charged precursor are kept", {
+  spectra <- Spectra::Spectra(
+    data.frame(
+      msLevel = 2L,
+      precursorMz = c(400, 400, 400, NA),
+      precursorCharge = c(1L, 2L, -2L, 2L)
+    )
+  )
+  spectra@backend@peaksData <- rep(
+    list(cbind(mz = c(100, 200, 400, 650), intensity = c(100, 200, 600, 300))),
+    4L
+  )
+  result <- sanitize_spectra(spectra, dalton = 0.01, ppm = 10)
+  expect_identical(
+    lapply(as.list(Spectra::mz(result)), as.numeric),
+    list(
+      c(100, 200),
+      c(100, 200, 650),
+      c(100, 200, 650),
+      c(100, 200, 400, 650)
+    )
+  )
+})
+
 ## NaN and NULL Handling ----
 
 test_that("sanitize_spectra removes spectra with NaN values", {

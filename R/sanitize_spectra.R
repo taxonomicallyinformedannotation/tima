@@ -4,7 +4,8 @@
 #'   electronic artifacts, and empty spectra. Applies optional absolute
 #'   thresholding, adaptive m/z-aware noise-floor denoising, an ultra-low
 #'   relative base-peak floor, optional corpus-level recurring artifact
-#'   detection/masking, intensity scaling, and normalization.
+#'   detection/masking, intensity scaling, and normalization. Peaks above the
+#'   precursor m/z are removed too, unless the precursor is multiply charged.
 #'
 #' @include logs_utils.R
 #' @param spectra [Spectra] Spectra object from the Spectra package.
@@ -113,10 +114,11 @@ sanitize_spectra <- function(
     Spectra::dropNaSpectraVariables() |>
     Spectra::reduceSpectra(tolerance = dalton, ppm = ppm) |>
     Spectra::filterFourierTransformArtefacts() |>
-    Spectra::filterPrecursorPeaks(
+    Spectra::addProcessing(
+      .remove_precursor_peaks,
       tolerance = dalton,
       ppm = ppm,
-      mz = ">="
+      spectraVariables = c("precursorMz", "precursorCharge")
     ) |>
     Spectra::combinePeaks(tolerance = dalton, ppm = ppm) |>
     # Peaks must be strictly positive for the similarity kernels
@@ -702,6 +704,27 @@ sanitize_spectra <- function(
     s <- sort.int(x, partial = c(half, half + 1L))
     0.5 * (s[half] + s[half + 1L])
   }
+}
+
+# Fragments of multiply charged ions can carry fewer charges, and so have a
+# higher m/z than their precursor. Otherwise, nothing can be above it.
+.remove_precursor_peaks <- function(
+  x,
+  precursorMz,
+  precursorCharge,
+  tolerance,
+  ppm,
+  ...
+) {
+  if (is.na(precursorMz)) {
+    return(x)
+  }
+  margin <- tolerance + ppm * precursorMz * 1e-6
+  keep <- x[, "mz"] < precursorMz - margin
+  if (!is.na(precursorCharge) && abs(precursorCharge) > 1L) {
+    keep <- keep | x[, "mz"] > precursorMz + margin
+  }
+  x[keep, , drop = FALSE]
 }
 
 .strip_nan_peak_rows <- function(peak_matrix) {

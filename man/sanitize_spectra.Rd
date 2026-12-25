@@ -73,7 +73,8 @@ Sanitizes MS spectra by removing noise, precursor peaks,
 electronic artifacts, and empty spectra. Applies optional absolute
 thresholding, adaptive m/z-aware noise-floor denoising, an ultra-low
 relative base-peak floor, optional corpus-level recurring artifact
-detection/masking, intensity scaling, and normalization.
+detection/masking, intensity scaling, and normalization. Peaks above the
+precursor m/z are removed too, unless the precursor is multiply charged.
 }
 \examples{
 \dontrun{
