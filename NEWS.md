@@ -261,6 +261,39 @@
     sampling of ties
   - An output name without `.tsv` no longer makes the `full` table overwrite the
     `filtered` and `mini` ones
+  - `candidate_structure_error_mz` is the measured minus the theoretical `m/z`
+    of the ion in `annotate_masses()` and `annotate_spectra()` (it was
+    theoretical minus measured, and a neutral mass difference for multimers and
+    multicharged ions)
+  - `method = "entropy"` matches peaks within `dalton` plus `ppm`, as the other
+    methods (`dalton` was ignored), and its matched peaks are counted one to one
+  - Without any adduct edge in the data, each feature keeps its best adduct
+    instead of all baseline ions with an arbitrary primary one
+  - The formula of a structure must hold the atoms of a loss for every loss
+    adduct, also when the adduct comes from upstream or from co-eluting evidence
+  - Features whose upstream adduct cannot be read (`[M+?]+`, `unknown`) are
+    annotated from the baseline ions instead of not at all
+  - `[M+H]1+` and `[M+H]+1` are read as `[M+H]+`, and repeated losses get one
+    name (`[M+H-H2O-H2O]+` and `[M-2H2O+H]+` are `[M-H4O2+H]+`)
+  - Split peaks no longer add rows without structure next to their annotation
+  - Features written only as edge target keep their spectral entropy and number
+    of peaks, and their chemical consistency vote
+  - Edge weights use the smaller of both peak counts, so edges and components no
+    longer depend on the order of the spectra
+  - `create_edges_spectra()` stops when spectra carry no feature identifier
+    (it numbered the spectra left after filtering)
+  - Spectral libraries without any SMILES in a polarity give an empty library
+    (they gave copies of their first spectrum)
+  - With `approx = TRUE`, a match in neutral-mass space requires equal neutral
+    masses
+  - Raw spectral libraries (`.mgf`, `.msp`) given to `annotate_spectra()` are
+    sanitized like the queries
+  - `candidate_spectrum_entropy` is the entropy of the library spectrum when the
+    similarity is zero (it was `0`)
+  - The labels of the neutral losses `C20H34O` (`eicosatrienoyl`), `C22H34O`
+    (`DPA acyl`) and `C22H36O` (`docosatetraenoyl`) name the right acyl groups
+  - Fragments above the precursor `m/z` are kept in the spectra of multiply
+    charged precursors. They were removed as noise
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
