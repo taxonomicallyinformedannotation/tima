@@ -13,8 +13,7 @@ build_evidence_supported_hypotheses(
   ms_mode,
   min_neutral_mass = 1,
   max_neutral_mass = 5000,
-  exact_masses = NULL,
-  max_hypotheses_per_feature = 64L
+  exact_masses = NULL
 )
 }
 \arguments{
@@ -37,9 +36,6 @@ the pre-filter uses max(dalton, ppm * mass * 1e-6) per mass.}
 provided, only hypotheses whose implied neutral mass is within the combined
 tolerance of at least one library mass are retained. This is the primary
 memory-control lever.}
-
-\item{max_hypotheses_per_feature}{integer cap per feature (excluding the
-baseline adduct, which is always retained). Set to \code{Inf} to disable.}
 }
 \value{
 tidytable with one row per supported (feature, adduct) hypothesis.

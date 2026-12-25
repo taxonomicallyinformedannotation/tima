@@ -22,13 +22,10 @@ meh_scan <- function(
   exact_masses_sorted = numeric(0L),
   tolerance_dalton = NULL,
   min_neutral_mass = 1,
-  baseline_adduct = "[M+H]+",
-  cap_in = Inf,
-  cap_eff = Inf,
-  tier_v = meh_adducts$tier_v
+  baseline_adduct = "[M+H]+"
 ) {
   local_quiet_logging(.local_envir = parent.frame())
-  .evidence_scan_adducts_and_cap(
+  .evidence_scan_adducts(
     feature_mzs = feature_mzs,
     adduct_v = meh_adducts$adduct_v,
     n_mer_v = meh_adducts$n_mer_v,
@@ -36,17 +33,13 @@ meh_scan <- function(
     am_v = meh_adducts$am_v,
     am_pm_v = meh_adducts$am_pm_v,
     niso_v = meh_adducts$niso_v,
-    tier_v = tier_v,
     exact_masses_sorted = exact_masses_sorted,
     tol_ppm_num = 10,
     tolerance_dalton = tolerance_dalton,
     min_neutral_mass = min_neutral_mass,
     max_neutral_mass = 5000,
     use_library_prefilter = length(exact_masses_sorted) > 0L,
-    baseline_adduct = baseline_adduct,
-    cap_in = cap_in,
-    cap_eff = cap_eff,
-    max_hypotheses_per_feature = cap_in
+    baseline_adduct = baseline_adduct
   )
 }
 
@@ -123,78 +116,9 @@ meh_finalize <- function(
   )
 }
 
-## .evidence_compute_effective_cap ----
+## .evidence_scan_adducts ----
 
-test_that(".evidence_compute_effective_cap passes Inf through", {
-  expect_identical(
-    .evidence_compute_effective_cap(10L, Inf),
-    list(cap_eff = Inf, cap_in = Inf)
-  )
-  expect_identical(
-    .evidence_compute_effective_cap(1e7, Inf),
-    list(cap_eff = Inf, cap_in = Inf)
-  )
-})
-
-test_that(".evidence_compute_effective_cap applies the adaptive cap", {
-  local_quiet_logging()
-  # 1.5e6 / 100 = 15000 > 64, so the requested cap holds
-  expect_identical(
-    .evidence_compute_effective_cap(100L, 64L),
-    list(cap_eff = 64L, cap_in = 64L)
-  )
-  # 1.5 million rows over 100000 features gives 15
-  expect_identical(
-    .evidence_compute_effective_cap(1e5, 64L),
-    list(cap_eff = 15L, cap_in = 64L)
-  )
-  # 1.5e6 / 1e6 = 1.5, floored to 1, raised to the minimum of 8
-  expect_identical(
-    .evidence_compute_effective_cap(1e6, 64L),
-    list(cap_eff = 8L, cap_in = 64L)
-  )
-  # Boundary: exactly 1.5e6 / 64 features keeps 64
-  expect_identical(
-    .evidence_compute_effective_cap(23437L, 64L)$cap_eff,
-    64L
-  )
-  expect_identical(
-    .evidence_compute_effective_cap(23438L, 64L)$cap_eff,
-    63L
-  )
-})
-
-test_that(".evidence_compute_effective_cap treats zero features as one", {
-  expect_identical(
-    .evidence_compute_effective_cap(0L, 64L),
-    .evidence_compute_effective_cap(1L, 64L)
-  )
-  # A huge request is bounded by 1.5e6 / 1
-  expect_identical(
-    .evidence_compute_effective_cap(0L, 2e9)$cap_eff,
-    1500000L
-  )
-})
-
-test_that(".evidence_compute_effective_cap replaces invalid caps with 64", {
-  # Current behaviour: NA, 0, negative and non-integer caps silently fall back
-  # to 64 instead of raising an error.
-  for (bad in list(NA, NA_integer_, 0L, -5L, 2.5, "abc")) {
-    expect_identical(
-      .evidence_compute_effective_cap(10L, bad),
-      list(cap_eff = 64L, cap_in = 64L)
-    )
-  }
-  # Numeric strings are parsed
-  expect_identical(
-    .evidence_compute_effective_cap(10L, "12")$cap_in,
-    12L
-  )
-})
-
-## .evidence_scan_adducts_and_cap ----
-
-test_that(".evidence_scan_adducts_and_cap keeps hypotheses inside the mass bounds", {
+test_that(".evidence_scan_adducts keeps hypotheses inside the mass bounds", {
   out <- meh_scan()
   expected <- meh_hyps()
   expect_false(out$empty)
@@ -204,7 +128,7 @@ test_that(".evidence_scan_adducts_and_cap keeps hypotheses inside the mass bound
   expect_equal(out$m_vec, expected$m_vec)
 })
 
-test_that(".evidence_scan_adducts_and_cap re-adds the baseline outside the bounds", {
+test_that(".evidence_scan_adducts re-adds the baseline outside the bounds", {
   # M = 200 for F1 is below min_neutral_mass = 210, but the baseline adduct is
   # added back for every feature that lacks it
   out <- meh_scan(min_neutral_mass = 210)
@@ -213,7 +137,7 @@ test_that(".evidence_scan_adducts_and_cap re-adds the baseline outside the bound
   expect_equal(out$m_vec, c(223.0 - 1.007276, 200))
 })
 
-test_that(".evidence_scan_adducts_and_cap returns empty without any hit", {
+test_that(".evidence_scan_adducts returns empty without any hit", {
   expect_identical(
     meh_scan(feature_mzs = c(NA_real_, NA_real_)),
     list(empty = TRUE)
@@ -226,7 +150,7 @@ test_that(".evidence_scan_adducts_and_cap returns empty without any hit", {
   )
 })
 
-test_that(".evidence_scan_adducts_and_cap applies the library prefilter", {
+test_that(".evidence_scan_adducts applies the library prefilter", {
   ppm_only <- meh_scan(exact_masses_sorted = 200)
   # Only F1 [M+H]+ is within 10 ppm of 200; F2 [M+H]+ is the baseline re-add
   expect_identical(ppm_only$f_idx_vec, c(1L, 2L))
@@ -236,30 +160,6 @@ test_that(".evidence_scan_adducts_and_cap applies the library prefilter", {
   with_da <- meh_scan(exact_masses_sorted = 200, tolerance_dalton = 0.02)
   expect_identical(with_da$f_idx_vec, c(1L, 2L, 2L))
   expect_identical(with_da$a_idx_vec, c(1L, 2L, 1L))
-})
-
-test_that(".evidence_scan_adducts_and_cap caps per feature by tier", {
-  # [M+Na]+ is the better tier; without a baseline adduct only it survives a
-  # cap of 1
-  out <- meh_scan(
-    baseline_adduct = "none",
-    cap_in = 64L,
-    cap_eff = 1L,
-    tier_v = c(2L, 1L)
-  )
-  expect_identical(out$f_idx_vec, c(1L, 2L))
-  expect_identical(out$a_idx_vec, c(2L, 2L))
-
-  # The baseline adduct is always kept on top of the cap
-  with_baseline <- meh_scan(cap_in = 64L, cap_eff = 1L, tier_v = c(2L, 1L))
-  expect_setequal(
-    paste(with_baseline$f_idx_vec, with_baseline$a_idx_vec),
-    c("1 1", "1 2", "2 1", "2 2")
-  )
-
-  # Ties within a tier keep the lower adduct index
-  tied <- meh_scan(baseline_adduct = "none", cap_in = 64L, cap_eff = 1L)
-  expect_identical(tied$a_idx_vec, c(1L, 1L))
 })
 
 ## .evidence_cluster_mass_fallback ----

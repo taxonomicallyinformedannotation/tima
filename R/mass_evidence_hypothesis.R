@@ -16,8 +16,6 @@
 #'   provided, only hypotheses whose implied neutral mass is within the combined
 #'   tolerance of at least one library mass are retained. This is the primary
 #'   memory-control lever.
-#' @param max_hypotheses_per_feature integer cap per feature (excluding the
-#'   baseline adduct, which is always retained). Set to `Inf` to disable.
 #'
 #' @return tidytable with one row per supported (feature, adduct) hypothesis.
 #'
@@ -31,8 +29,7 @@ build_evidence_supported_hypotheses <- function(
   ms_mode,
   min_neutral_mass = 1,
   max_neutral_mass = 5000,
-  exact_masses = NULL,
-  max_hypotheses_per_feature = 64L
+  exact_masses = NULL
 ) {
   baseline_adduct <- switch(
     ms_mode,
@@ -93,21 +90,15 @@ build_evidence_supported_hypotheses <- function(
   use_library_prefilter <- length(exact_masses_sorted) > 0L
   tol_ppm_num <- as.numeric(tolerance_ppm)
 
-  # Adaptive cap for scale: keep runtime/memory roughly linear with features.
   n_feat <- length(feature_ids)
-  caps <- .evidence_compute_effective_cap(n_feat, max_hypotheses_per_feature)
-  cap_eff <- caps$cap_eff
-  cap_in <- caps$cap_in
-
   log_info(
-    "Evidence engine: %d features x %d adducts (prefilter=%s, cap=%s)",
+    "Evidence engine: %d features x %d adducts (prefilter=%s)",
     n_feat,
     K,
-    ifelse(use_library_prefilter, "on", "off"),
-    ifelse(is.finite(cap_eff), as.character(cap_eff), "Inf")
+    ifelse(use_library_prefilter, "on", "off")
   )
 
-  scanned <- .evidence_scan_adducts_and_cap(
+  scanned <- .evidence_scan_adducts(
     feature_mzs = feature_mzs,
     adduct_v = adduct_v,
     n_mer_v = n_mer_v,
@@ -115,17 +106,13 @@ build_evidence_supported_hypotheses <- function(
     am_v = am_v,
     am_pm_v = am_pm_v,
     niso_v = niso_v,
-    tier_v = tier_v,
     exact_masses_sorted = exact_masses_sorted,
     tol_ppm_num = tol_ppm_num,
     tolerance_dalton = tolerance_dalton,
     min_neutral_mass = min_neutral_mass,
     max_neutral_mass = max_neutral_mass,
     use_library_prefilter = use_library_prefilter,
-    baseline_adduct = baseline_adduct,
-    cap_in = cap_in,
-    cap_eff = cap_eff,
-    max_hypotheses_per_feature = max_hypotheses_per_feature
+    baseline_adduct = baseline_adduct
   )
   if (isTRUE(scanned$empty)) {
     return(.materialize_baseline_only(
@@ -193,35 +180,7 @@ build_evidence_supported_hypotheses <- function(
   )
 }
 
-.evidence_compute_effective_cap <- function(
-  n_feat,
-  max_hypotheses_per_feature
-) {
-  if (is.infinite(max_hypotheses_per_feature)) {
-    return(list(cap_eff = Inf, cap_in = Inf))
-  }
-  cap_in <- .parse_integer_vector(max_hypotheses_per_feature)
-  if (is.na(cap_in) || cap_in < 1L) {
-    cap_in <- 64L
-  }
-  cap_adaptive <- as.integer(max(8L, floor(1.5e6 / max(1L, n_feat))))
-  cap_eff <- min(cap_in, cap_adaptive)
-  if (is.finite(cap_in) && is.finite(cap_eff) && cap_eff < cap_in) {
-    log_warn(
-      paste0(
-        "Evidence engine reduced max_hypotheses_per_feature from %d to %d ",
-        "for scale control (~1.5M candidate-row target). If you suspect rare ",
-        "ion species are being truncated, rerun on smaller batches or disable ",
-        "the cap explicitly."
-      ),
-      as.integer(cap_in),
-      as.integer(cap_eff)
-    )
-  }
-  list(cap_eff = cap_eff, cap_in = cap_in)
-}
-
-.evidence_scan_adducts_and_cap <- function(
+.evidence_scan_adducts <- function(
   feature_mzs,
   adduct_v,
   n_mer_v,
@@ -229,17 +188,13 @@ build_evidence_supported_hypotheses <- function(
   am_v,
   am_pm_v,
   niso_v,
-  tier_v,
   exact_masses_sorted,
   tol_ppm_num,
   tolerance_dalton,
   min_neutral_mass,
   max_neutral_mass,
   use_library_prefilter,
-  baseline_adduct,
-  cap_in,
-  cap_eff,
-  max_hypotheses_per_feature
+  baseline_adduct
 ) {
   K <- length(adduct_v)
   n_feat <- length(feature_mzs)
@@ -287,27 +242,6 @@ build_evidence_supported_hypotheses <- function(
   baseline_idx <- which(adduct_v == baseline_adduct)
   if (length(baseline_idx) == 0L) {
     baseline_idx <- NA_integer_
-  }
-
-  if (is.finite(cap_eff) && cap_eff > 0L && cap_eff < cap_in) {
-    t_cap <- Sys.time()
-    ord_cap <- order(f_idx_vec, tier_v[a_idx_vec], a_idx_vec, method = "radix")
-    f_ord <- f_idx_vec[ord_cap]
-    a_ord <- a_idx_vec[ord_cap]
-    n_h <- length(f_ord)
-    new_f <- c(TRUE, f_ord[-1L] != f_ord[-n_h])
-    rank_v <- seq_len(n_h) - cummax(ifelse(new_f, seq_len(n_h), 0L)) + 1L
-    keep_cap <- ord_cap[rank_v <= cap_eff | a_ord %in% baseline_idx]
-    f_idx_vec <- f_idx_vec[keep_cap]
-    a_idx_vec <- a_idx_vec[keep_cap]
-    m_vec <- m_vec[keep_cap]
-    log_debug(
-      "Per-feature cap requested=%s effective=%d: %d rows in %.2fs",
-      as.character(max_hypotheses_per_feature),
-      as.integer(cap_eff),
-      length(f_idx_vec),
-      as.numeric(Sys.time() - t_cap, units = "secs")
-    )
   }
 
   if (!is.na(baseline_idx)) {

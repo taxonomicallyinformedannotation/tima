@@ -73,8 +73,7 @@ discover_evidence_adduct_signal <- function(
     tolerance_dalton = tolerance_dalton,
     tolerance_rt = tolerance_rt,
     ms_mode = ms_mode,
-    exact_masses = exact_masses,
-    max_hypotheses_per_feature = Inf
+    exact_masses = exact_masses
   )
 
   supported <- hyps |>

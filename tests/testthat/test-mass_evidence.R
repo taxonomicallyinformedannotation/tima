@@ -274,7 +274,7 @@ test_that("exotic Cu/loss hypotheses are pruned without stronger core-supported 
   expect_false(any(grepl("Cu", hyps$adduct, fixed = TRUE)))
 })
 
-test_that("evidence engine honors requested hypothesis cap above 64 on small inputs", {
+test_that("evidence engine keeps every hypothesis of a feature", {
   feats <- tidytable::tidytable(
     feature_id = c("F1", "F2"),
     rt = c(1, 1),
@@ -300,8 +300,7 @@ test_that("evidence engine honors requested hypothesis cap above 64 on small inp
     tolerance_ppm = 10,
     tolerance_rt = 0.05,
     ms_mode = "pos",
-    exact_masses = 100,
-    max_hypotheses_per_feature = 70L
+    exact_masses = 100
   )
 
   expect_equal(length(unique(hyps$adduct)), 70L)
@@ -330,35 +329,6 @@ test_that("evidence engine does not share support across samples", {
   baseline_s2 <- hyps[hyps$feature_id == "S2_NA" & hyps$adduct == "[M+H]+", ]
   expect_equal(nrow(baseline_s2), 1L)
   expect_equal(baseline_s2$evidence_score, 0L)
-})
-
-test_that("evidence engine applies adaptive per-feature cap when cap_eff < cap_in without error", {
-  # With n_feat = 20 and max_hypotheses_per_feature = 100000L:
-  # cap_adaptive = floor(1.5e6 / 20) = 75000 < 100000, triggering the
-  # cap_eff < cap_in code path while preserving baseline [M+H]+.
-  feats <- tidytable::tidytable(
-    feature_id = sprintf("F%02d", seq_len(20L)),
-    rt = rep(1.0, 20L),
-    mz = rep(181.0707, 20L),
-    sample = rep("S", 20L)
-  )
-  u <- .mini_universe()
-
-  hyps <- build_evidence_supported_hypotheses(
-    df_fea_min = feats,
-    universe = u,
-    tolerance_ppm = 10,
-    tolerance_rt = 0.05,
-    ms_mode = "pos",
-    exact_masses = 180.0634,
-    max_hypotheses_per_feature = 100000L
-  )
-
-  expect_gt(nrow(hyps), 0L)
-  expect_true(all(feats$feature_id %in% hyps$feature_id))
-  expect_true(all(
-    feats$feature_id %in% hyps$feature_id[hyps$adduct == "[M+H]+"]
-  ))
 })
 
 test_that("build_evidence_edges selects top representative per feature and filters incompatible M", {
@@ -493,7 +463,7 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
     0L
   )
 
-  # 2. Invalid max_hypotheses_per_feature (< 1 or NA), out-of-range masses (ok_work all FALSE),
+  # 2. Out-of-range masses (ok_work all FALSE),
   # missing baseline_adduct in universe, NA sample, and single kept hypothesis (n_h == 1L) with/without prefilter
   u_no_base <- u[u$adduct != "[M+H]+", ]
   feats_one <- tidytable::tidytable(
@@ -508,7 +478,6 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
     tolerance_ppm = 10,
     tolerance_rt = 0.05,
     ms_mode = "pos",
-    max_hypotheses_per_feature = 0L,
     min_neutral_mass = 170,
     max_neutral_mass = 190
   )
@@ -525,8 +494,7 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
     tolerance_ppm = 10,
     tolerance_rt = 0.05,
     ms_mode = "pos",
-    exact_masses = 180.0634,
-    max_hypotheses_per_feature = -1L
+    exact_masses = 180.0634
   )
   expect_identical(nrow(res_one_pre), 1L)
 
@@ -557,8 +525,7 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
       tolerance_ppm = 10,
       tolerance_rt = 0.05,
       ms_mode = "pos",
-      min_neutral_mass = 500,
-      max_hypotheses_per_feature = Inf
+      min_neutral_mass = 500
     )),
     1L
   )
@@ -646,102 +613,6 @@ test_that(".split_transitive_rt_runs splits chained RT clusters exceeding tolera
   rt_vec <- c(1.00, 1.03, 1.06, 1.09)
   split_res <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt = 0.05)
   expect_identical(split_res, c(TRUE, FALSE, TRUE, FALSE))
-})
-
-test_that("build_evidence_supported_hypotheses enforces adaptive per-feature cap cleanly across features", {
-  uni <- build_adduct_universe(
-    list(pos = c("[M+H]+", "[M+Na]+", "[M+K]+")),
-    character(),
-    character(),
-    "pos"
-  )
-  u_meta <- annotate_adduct_universe_metadata(uni, polarity = "pos")
-  u_meta <- unique(u_meta[, c(
-    "adduct",
-    "adduct_mass",
-    "adduct_mass_per_monomer"
-  )])
-  off <- stats::setNames(
-    as.numeric(u_meta$adduct_mass) + as.numeric(u_meta$adduct_mass_per_monomer),
-    as.character(u_meta$adduct)
-  )
-
-  mz_f1 <- 150.0 + off[["[M+Na]+"]]
-  mz_f2 <- 250.0 + off[["[M+Na]+"]]
-  m_f2_k <- mz_f2 - off[["[M+K]+"]]
-  feats <- data.frame(
-    feature_id = c("F1", "F2", "F3", "F4", "F5"),
-    rt = c(1.0, 5.0, 1.0, 5.0, 5.0),
-    mz = c(
-      mz_f1,
-      mz_f2,
-      150.0 + off[["[M+H]+"]],
-      250.0 + off[["[M+H]+"]],
-      m_f2_k + off[["[M+H]+"]]
-    ),
-    sample = "s"
-  )
-
-  res <- with_mocked_bindings(
-    .evidence_compute_effective_cap = function(
-      n_feat,
-      max_hypotheses_per_feature
-    ) {
-      list(cap_eff = 1L, cap_in = 10L)
-    },
-    build_evidence_supported_hypotheses(
-      df_fea_min = feats,
-      universe = uni,
-      tolerance_ppm = 10,
-      tolerance_rt = 0.05,
-      ms_mode = "pos",
-      exact_masses = c(150.0, 250.0, m_f2_k),
-      max_hypotheses_per_feature = 10L
-    )
-  )
-
-  f1_ads <- sort(as.character(res$adduct[res$feature_id == "F1"]))
-  f2_ads <- sort(as.character(res$adduct[res$feature_id == "F2"]))
-  expect_identical(f1_ads, c("[M+H]+", "[M+Na]+"))
-
-  u_full <- unique(annotate_adduct_universe_metadata(uni, polarity = "pos")[,
-    c("adduct", "adduct_tier")
-  ])
-  non_h <- u_full[u_full$adduct %in% c("[M+Na]+", "[M+K]+"), ]
-  expected_f2_top <- as.character(
-    non_h$adduct[order(non_h$adduct_tier, match(non_h$adduct, u_full$adduct))][[
-      1L
-    ]]
-  )
-  expect_identical(f2_ads, sort(c("[M+H]+", expected_f2_top)))
-
-  # cap_eff == cap_in or cap_eff == 0L must NOT truncate F2's second adduct
-  for (cap_case in list(
-    list(cap_eff = 1L, cap_in = 1L),
-    list(cap_eff = 0L, cap_in = 10L)
-  )) {
-    res_uncapped <- with_mocked_bindings(
-      .evidence_compute_effective_cap = function(
-        n_feat,
-        max_hypotheses_per_feature
-      ) {
-        cap_case
-      },
-      build_evidence_supported_hypotheses(
-        df_fea_min = feats,
-        universe = uni,
-        tolerance_ppm = 10,
-        tolerance_rt = 0.05,
-        ms_mode = "pos",
-        exact_masses = c(150.0, 250.0, m_f2_k),
-        max_hypotheses_per_feature = 1L
-      )
-    )
-    expect_identical(
-      sort(as.character(res_uncapped$adduct[res_uncapped$feature_id == "F2"])),
-      c("[M+H]+", "[M+K]+", "[M+Na]+")
-    )
-  }
 })
 
 test_that("hypotheses whose implied masses disagree are not evidence for each other", {
