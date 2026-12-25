@@ -100,6 +100,15 @@ prepare_features_tables <- function(
     name_adduct = name_adduct
   )
   name_features <- resolved_names$name_features
+  if (resolved_names$name_rt != name_rt) {
+    # The mzTab aliases carry their unit
+    rt_unit <- switch(
+      resolved_names$name_rt,
+      retention_time_in_seconds = "seconds",
+      retention_time_in_minutes = "minutes",
+      rt_unit
+    )
+  }
   name_rt <- resolved_names$name_rt
   name_mz <- resolved_names$name_mz
   name_adduct <- resolved_names$name_adduct
@@ -132,7 +141,10 @@ prepare_features_tables <- function(
 
   log_info("Prepared %d feature-sample pairs", nrow(features_prepared))
 
-  log_complete(ctx, n_features = nrow(features_prepared))
+  log_complete(
+    ctx,
+    n_features = tidytable::n_distinct(features_prepared$feature_id)
+  )
 
   export_params(
     parameters = step_params %||% get_params(step = "prepare_features_tables"),

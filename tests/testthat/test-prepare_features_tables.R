@@ -845,3 +845,60 @@ test_that(".filter_top_intensity_wide and _long agree on a simple table", {
   expect_identical(names(res_empty), c("feature_id", "sample", "rt"))
   expect_identical(nrow(res_empty), 0L)
 })
+
+test_that("retention times under a mzTab alias are read in its unit", {
+  dir <- withr::local_tempdir()
+  local_mocked_bindings(export_params = function(...) NULL)
+  prepared_rt <- function(alias, rts) {
+    input <- file.path(dir, "features.csv")
+    writeLines(
+      c(
+        paste("feature_id", alias, "mz,a Peak area", sep = ","),
+        paste(1:2, rts, "100,10", sep = ",")
+      ),
+      input
+    )
+    output <- file.path(dir, "out.tsv")
+    prepare_features_tables(
+      features = input,
+      output = output,
+      candidates = 1L,
+      name_adduct = "adduct",
+      name_features = "feature_id",
+      name_rt = "rt",
+      name_mz = "mz"
+    )
+    tidytable::fread(output)$rt
+  }
+  # The detected unit would be minutes below 60 and unknown at 90
+  expect_equal(prepared_rt("retention_time_in_seconds", c(12, 30)), c(0.2, 0.5))
+  expect_equal(prepared_rt("retention_time_in_minutes", c(12, 90)), c(12, 90))
+})
+
+test_that("the number of features is logged, not that of the pairs", {
+  dir <- withr::local_tempdir()
+  input <- file.path(dir, "features.csv")
+  writeLines(
+    c(
+      "feature_id,rt,mz,adduct,a Peak area,b Peak area",
+      "1,1,100,,10,20",
+      "2,2,200,,30,40"
+    ),
+    input
+  )
+  logged <- new.env()
+  local_mocked_bindings(
+    log_complete = function(ctx, ...) list2env(list(...), logged),
+    export_params = function(...) NULL
+  )
+  prepare_features_tables(
+    features = input,
+    output = file.path(dir, "out.tsv"),
+    candidates = 2L,
+    name_adduct = "adduct",
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz"
+  )
+  expect_identical(logged$n_features, 2L)
+})
