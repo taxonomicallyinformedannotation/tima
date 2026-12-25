@@ -235,3 +235,17 @@ test_that("flags set the parameter that the step reads", {
     with_flags("prepare_taxa", "--names-extension=FALSE")$names$extension
   )
 })
+
+test_that("every flag of the parser is one of a script", {
+  docs <- list.files(
+    system.file("scripts", "docopt", package = "tima"),
+    full.names = TRUE
+  )
+  text <- unlist(lapply(docs, readLines))
+  flags <- unlist(regmatches(
+    text,
+    gregexpr("--[a-z0-9-]+(?==)", text, perl = TRUE)
+  ))
+  flags <- unique(gsub("-", "_", sub("^--", "", flags)))
+  expect_setequal(names(.CLI_PARAM_SPECS), flags)
+})
