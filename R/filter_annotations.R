@@ -3,9 +3,10 @@
 #' @description This function filters initial annotations by removing MS1-only
 #'     annotations that also have quality spectral matches (gated on similarity
 #'     and matched peaks), and joins retention time library data when available.
-#'     RT deltas are computed but no hard cutoff is applied here;
-#'     \code{candidate_structure_error_rt} is evaluated downstream during
-#'     high-evidence filtering, tie-breaking, and cross-RT disambiguation.
+#'     A finite `tolerance_rt` removes the annotations deviating more from the
+#'     library; otherwise \code{candidate_structure_error_rt} is only evaluated
+#'     downstream during high-evidence filtering, tie-breaking, and cross-RT
+#'     disambiguation.
 #'
 #' @include get_params.R
 #' @include safe_fread.R
@@ -311,7 +312,7 @@ filter_annotations <- function(
 
   n_dedup_rt <- n_before_rt - nrow(out)
   if (n_dedup_rt > 0L) {
-    log_info("Removed %d duplicate RT library matches during join", n_dedup_rt)
+    log_info("Removed %d identical annotations", n_dedup_rt)
   }
   if (!is.null(rts)) {
     error_rt <- abs(out$candidate_structure_error_rt)

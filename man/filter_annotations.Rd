@@ -38,9 +38,10 @@ Character string path to the filtered annotations file
 This function filters initial annotations by removing MS1-only
 annotations that also have quality spectral matches (gated on similarity
 and matched peaks), and joins retention time library data when available.
-RT deltas are computed but no hard cutoff is applied here;
-\code{candidate_structure_error_rt} is evaluated downstream during
-high-evidence filtering, tie-breaking, and cross-RT disambiguation.
+A finite \code{tolerance_rt} removes the annotations deviating more from the
+library; otherwise \code{candidate_structure_error_rt} is only evaluated
+downstream during high-evidence filtering, tie-breaking, and cross-RT
+disambiguation.
 }
 \examples{
 \dontrun{
