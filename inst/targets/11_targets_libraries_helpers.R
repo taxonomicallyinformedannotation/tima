@@ -2,13 +2,13 @@
 
 .lib_spe_download_targets <- function() {
   spe_download_specs <- list(
-    list("is", "nor", "nor"),
-    list("is", "wik", "isdb"),
-    list("exp", "env", "enveda"),
-    list("exp", "gnp", "gnps"),
-    list("exp", "mb", "massbank"),
-    list("exp", "mer", "merlin"),
-    list("exp", "mul", "multims2")
+    list("is", "nor", "nor", "isdbnormansusdat"),
+    list("is", "wik", "isdb", "wikidata"),
+    list("exp", "env", "enveda", "enveda"),
+    list("exp", "gnp", "gnps", "gnps"),
+    list("exp", "mb", "massbank", "massbank"),
+    list("exp", "mer", "merlin", "merlin"),
+    list("exp", "mul", "multims2", "multims2")
   )
   lapply(spe_download_specs, function(s) {
     grp <- s[[1L]]
@@ -35,9 +35,9 @@
           command = substitute(
             get_file(
               url = paths$urls$sop[[key]],
-              export = paths$data$interim$libraries$sop[[key]]
+              export = par_pre_lib_sop_mer$files$libraries$sop$prepared[[lib]]
             ),
-            list(key = key)
+            list(key = key, lib = s[[4L]])
           ),
           format = "file"
         )
@@ -208,7 +208,11 @@
   )
 }
 
-.lib_prepare_hmdb_family_sources <- function(paths, raw_hmdb_family_files) {
+.lib_prepare_hmdb_family_sources <- function(
+  paths,
+  raw_hmdb_family_files,
+  prepared
+) {
   hmdb_family_tags <- c(
     csfmetabolome = "csf",
     fecalmetabolome = "fecal",
@@ -315,7 +319,7 @@
       }
       getFromNamespace("prepare_libraries_sop_hmdb_like", "tima")(
         input = input_file,
-        output = paths$data$interim$libraries$sop[[lib_name]],
+        output = prepared[[lib_name]],
         source_name = toupper(lib_name),
         organism_name = hmdb_family_organisms[[lib_name]],
         organism_taxonomy = hmdb_family_taxonomy[[lib_name]],

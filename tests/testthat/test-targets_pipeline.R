@@ -182,3 +182,63 @@ test_that("every script that runs a part of the pipeline selects targets", {
     }
   }
 })
+
+test_that("prepared libraries are written where they are configured", {
+  env <- local_pipeline(c(
+    "11_targets_libraries.R",
+    "11_targets_libraries_helpers.R"
+  ))
+  withr::local_dir(temp_test_dir("prepared_paths"))
+  urls <- get_default_paths()
+  configured <- list(
+    enveda = "e.tsv",
+    gnps = "g.tsv",
+    massbank = "mb.tsv",
+    merlin = "me.tsv",
+    multims2 = "mu.tsv",
+    isdbnormansusdat = "n.tsv",
+    wikidata = "w.tsv"
+  )
+  params <- list(
+    files = list(
+      libraries = list(
+        sop = list(
+          prepared = configured
+        )
+      )
+    )
+  )
+  commands <- target_commands(env$.lib_spe_download_targets())
+  exports <- vapply(
+    commands[endsWith(names(commands), "_sop")],
+    eval,
+    character(1L),
+    envir = list(
+      paths = urls,
+      par_pre_lib_sop_mer = params,
+      get_file = function(url, export) export
+    )
+  )
+  expect_setequal(exports, unlist(configured))
+
+  families <- names(urls$urls$hmdb_family)
+  configured <- stats::setNames(paste0(families, "_own.tsv.gz"), families)
+  raw <- stats::setNames(rep("missing.zip", length(families)), families)
+  written <- suppressWarnings(env$.lib_prepare_hmdb_family_sources(
+    paths = urls,
+    raw_hmdb_family_files = raw,
+    prepared = as.list(configured)
+  ))
+  expect_setequal(written, configured)
+
+  # A failed download of BiGG leaves a file that the next run has to replace
+  targets_of <- env$targets_section_libraries()
+  flat <- function(x) {
+    if (inherits(x, "tar_target")) list(x) else unlist(lapply(x, flat), FALSE)
+  }
+  big <- Filter(
+    function(x) x$settings$name == "lib_sop_big_pre",
+    flat(targets_of)
+  )
+  expect_identical(big[[1L]]$cue$mode, "always")
+})

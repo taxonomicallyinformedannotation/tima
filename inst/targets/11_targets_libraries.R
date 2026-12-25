@@ -176,7 +176,9 @@ targets_section_libraries <- function() {
               output = par_pre_lib_sop_big$files$libraries$sop$prepared$bigg
             )
           },
-          format = "file"
+          format = "file",
+          # Downloads again unless the library is already there
+          cue = targets::tar_cue(mode = "always")
         ),
         tar_target(
           name = lib_sop_clo_pre,
@@ -228,7 +230,8 @@ targets_section_libraries <- function() {
           name = lib_sop_hmd_fam_pre,
           command = .lib_prepare_hmdb_family_sources(
             paths = paths,
-            raw_hmdb_family_files = lib_sop_hmd_fam_raw
+            raw_hmdb_family_files = lib_sop_hmd_fam_raw,
+            prepared = par_pre_lib_sop_mer$files$libraries$sop$prepared
           ),
           format = "file"
         ),
