@@ -360,7 +360,7 @@ test_that("benchmark_hold_out_pairs removes the sampled species of each true str
         "Gentiana lutea subsp. lutea",
         "Gentiana acaulis",
         "Unranked taxon",
-        "Gentiana lutea",
+        "Another unranked taxon",
         "Gentiana lutea"
       )
     ),
@@ -371,12 +371,16 @@ test_that("benchmark_hold_out_pairs removes the sampled species of each true str
       organism_name = c(
         "Gentiana lutea",
         "Gentiana lutea subsp. lutea",
-        "Gentiana acaulis"
+        "Gentiana acaulis",
+        "Unranked taxon",
+        "Another unranked taxon"
       ),
       organism_taxonomy_09species = c(
         "Gentiana lutea",
         "Gentiana lutea",
-        "Gentiana acaulis"
+        "Gentiana acaulis",
+        "notClassified",
+        "notClassified"
       )
     ),
     "tax.tsv"
@@ -389,7 +393,7 @@ test_that("benchmark_hold_out_pairs removes the sampled species of each true str
   kept <- tidytable::fread(output)
   expect_identical(
     paste(substr(kept$structure_inchikey, 1L, 1L), kept$organism_name),
-    c("A Gentiana acaulis", "B Gentiana lutea", "C Gentiana lutea")
+    c("A Gentiana acaulis", "B Another unranked taxon", "C Gentiana lutea")
   )
 })
 
