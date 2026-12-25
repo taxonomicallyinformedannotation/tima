@@ -378,3 +378,34 @@ test_that("expand_combined_scores_for_filtering keeps the predicted classes of t
     )
   }
 })
+
+test_that("a cation and a neutral of the same skeleton keep their own scores", {
+  bio <- data.frame(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "NAZZLWVJASSOOC",
+    candidate_structure_inchikey_no_stereo = c(
+      "NAZZLWVJASSOOC-O",
+      "NAZZLWVJASSOOC-N"
+    ),
+    score_biological = c(0.6, 0.2),
+    candidate_score_pseudo_initial = NA_real_,
+    score_weighted_bio = c(0.6, 0.2)
+  )
+  chemo <- bio
+  chemo$score_chemical <- c(0.3, 0.5)
+  chemo$score_weighted_chemo <- c(0.3, 0.5)
+  combined <- combine_weighted_scores(
+    extract_bio_scores(bio),
+    extract_chemo_scores(chemo),
+    weight_biological = 0.5,
+    weight_chemical = 0.5,
+    weight_spectral = 0
+  )
+  out <- expand_combined_scores_for_filtering(combined, bio, chemo)
+  expect_identical(
+    out$candidate_structure_inchikey_no_stereo,
+    bio$candidate_structure_inchikey_no_stereo
+  )
+  expect_identical(out$score_chemical, c(0.3, 0.5))
+  expect_equal(out$score_weighted_chemo, c(0.45, 0.35))
+})

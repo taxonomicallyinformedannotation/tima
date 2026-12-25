@@ -16,6 +16,21 @@
   anyDuplicated(pk) == 0L
 }
 
+#' Columns that identify a candidate: a cation and a neutral structure can share
+#' their connectivity layer
+#' @noRd
+.candidate_key <- function(...) {
+  Reduce(
+    intersect,
+    lapply(list(...), names),
+    c(
+      "feature_id",
+      "candidate_structure_inchikey_connectivity_layer",
+      "candidate_structure_inchikey_no_stereo"
+    )
+  )
+}
+
 #' @title Extract narrow biological score table
 #'
 #' @description Extracts only the narrow scoring columns from the full
@@ -52,8 +67,7 @@ extract_bio_scores <- function(weight_bio_result) {
   }
 
   need_cols <- c(
-    "feature_id",
-    "candidate_structure_inchikey_connectivity_layer",
+    .candidate_key(weight_bio_result),
     "score_biological",
     "candidate_score_pseudo_initial",
     "score_weighted_bio"
@@ -143,16 +157,10 @@ combine_weighted_scores <- function(
     return(result)
   }
 
-  # Key join: ONLY on feature_id + inchikey, nothing else
-  # This prevents cartesian products
+  # Joining on the candidates only prevents cartesian products
+  key <- .candidate_key(score_bio_table, score_chemo_table)
   result <- score_bio_table |>
-    tidytable::inner_join(
-      y = score_chemo_table,
-      by = c(
-        "feature_id",
-        "candidate_structure_inchikey_connectivity_layer"
-      )
-    ) |>
+    tidytable::inner_join(y = score_chemo_table, by = key) |>
     tidytable::mutate(
       # Combine ALL THREE evidence sources:
       # - score_biological: organism/taxonomy evidence (from bio)
@@ -171,8 +179,7 @@ combine_weighted_scores <- function(
       )
     ) |>
     tidytable::select(
-      feature_id,
-      candidate_structure_inchikey_connectivity_layer,
+      tidyselect::all_of(key),
       score_initial = candidate_score_pseudo_initial,
       score_biological,
       score_chemical,
@@ -348,11 +355,9 @@ expand_combined_scores_for_filtering <- function(
   }
 
   # Get the candidate keys we need from combined_scores
+  key <- .candidate_key(wide_bio_table, wide_chemo_table, combined_scores)
   candidates_needed <- combined_scores |>
-    tidytable::select(
-      feature_id,
-      candidate_structure_inchikey_connectivity_layer
-    )
+    tidytable::select(tidyselect::all_of(key))
 
   # OPTIMIZATION: Combine chemo column addition and score_final into a
   # single left_join instead of two separate joins. Each left_join on a
@@ -362,9 +367,7 @@ expand_combined_scores_for_filtering <- function(
   # extract it here and merge it into the chemo lookup table.
   chemo_lookup <- tidytable::select(
     wide_chemo_table,
-    feature_id,
-    candidate_structure_inchikey_connectivity_layer,
-    tidyselect::all_of(chemo_cols_to_add)
+    tidyselect::all_of(c(key, chemo_cols_to_add))
   )
   # Merge score_final from combined_scores into the single lookup table
   if ("score_final" %in% names(combined_scores)) {
@@ -372,34 +375,24 @@ expand_combined_scores_for_filtering <- function(
       tidytable::left_join(
         y = tidytable::select(
           combined_scores,
-          feature_id,
-          candidate_structure_inchikey_connectivity_layer,
+          tidyselect::all_of(key),
           score_final
         ),
-        by = c("feature_id", "candidate_structure_inchikey_connectivity_layer")
+        by = key
       )
   }
 
   # Semi-join to filter to only relevant rows, then single left_join
   result <- wide_bio_table |>
-    tidytable::semi_join(
-      candidates_needed,
-      by = c("feature_id", "candidate_structure_inchikey_connectivity_layer")
-    ) |>
+    tidytable::semi_join(candidates_needed, by = key) |>
     select_clean_chemo_working_columns() |>
     tidytable::select(
       -tidyselect::any_of(Filter(is_predicted_class, chemo_cols_to_add))
     ) |>
     tidytable::left_join(
       y = chemo_lookup |>
-        tidytable::semi_join(
-          candidates_needed,
-          by = c(
-            "feature_id",
-            "candidate_structure_inchikey_connectivity_layer"
-          )
-        ),
-      by = c("feature_id", "candidate_structure_inchikey_connectivity_layer")
+        tidytable::semi_join(candidates_needed, by = key),
+      by = key
     )
 
   # Replace score_weighted_chemo with score_final for ranking
