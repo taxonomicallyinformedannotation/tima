@@ -85,6 +85,7 @@ test_that("the configured column names reach the features step", {
 
 test_that("a failed library download leaves a placeholder and is tried again", {
   env <- local_pipeline("11_targets_libraries_helpers.R")
+  withr::local_dir(temp_test_dir("failed_download"))
   default <- "data/source/libraries/sop/lotus.csv.gz"
   dir.create(dirname(default), recursive = TRUE)
   expect_identical(env$.lib_sop_cue()$mode, "thorough")
@@ -153,4 +154,30 @@ test_that("the pipeline runs again after a change of the package", {
   )
   eval(options[[1L]], asNamespace("targets"))
   expect_identical(targets::tar_option_get("imports"), "tima")
+})
+
+test_that("every script that runs a part of the pipeline selects targets", {
+  sources <- list.files(
+    system.file("targets", package = "tima"),
+    pattern = "^(0[12]|[1-3]).*[.]R$"
+  )
+  env <- local_pipeline(sources)
+  sections <- grep("^targets_section_", ls(env), value = TRUE)
+  available <- unlist(lapply(sections, function(section) {
+    names(target_commands(env[[section]]()))
+  }))
+  scripts <- list.files(
+    system.file("scripts", package = "tima"),
+    pattern = "[.]R$",
+    full.names = TRUE
+  )
+  for (script in scripts) {
+    selected <- regmatches(
+      line <- grep("tar_make(", readLines(script), fixed = TRUE, value = TRUE),
+      regexpr('(?<=matches[(]")[^"]+', line, perl = TRUE)
+    )
+    for (pattern in selected) {
+      expect_true(any(grepl(pattern, available)), info = basename(script))
+    }
+  }
 })

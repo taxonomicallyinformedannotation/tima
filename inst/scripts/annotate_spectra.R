@@ -13,7 +13,7 @@ getFromNamespace(".refuse_cli_flags", "tima")()
 .log_trace("Authors: AR")
 .log_trace("Contributors: ...")
 
-targets::tar_make(names = tidyselect::matches("^ann_spe_(pos|neg)$"))
+targets::tar_make(names = tidyselect::matches("^ann_spe$"))
 
 end <- Sys.time()
 
