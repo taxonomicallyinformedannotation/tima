@@ -186,8 +186,26 @@ safe_fread <- function(
         close(out_con)
       }
     )
-    return(tidytable::fread(file = tmp_file, ..., encoding = encoding))
+    file <- tmp_file
   }
 
-  tidytable::fread(file = file, ..., encoding = encoding)
+  tidytable::fread(file = file, ..., encoding = encoding) |>
+    .undouble_quotes()
+}
+
+# data.table::fread() keeps the quotes that data.table::fwrite() doubles inside
+# a quoted field (RFC 4180), so each file would double them again.
+.undouble_quotes <- function(df) {
+  for (col in which(vapply(df, is.character, logical(1L)))) {
+    doubled <- grep('""', df[[col]], fixed = TRUE)
+    if (length(doubled) > 0L) {
+      data.table::set(
+        df,
+        i = doubled,
+        j = col,
+        value = gsub('""', '"', df[[col]][doubled], fixed = TRUE)
+      )
+    }
+  }
+  df
 }

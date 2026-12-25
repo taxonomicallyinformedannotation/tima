@@ -147,3 +147,16 @@ test_that("text of files matches its parts", {
     )
   }
 })
+
+test_that("quotes in names survive files", {
+  df <- tidytable::tidytable(
+    name = c('kaempferol 3-O-(6"-O-feruloyl)-glucoside', "caffeine", '"', '""'),
+    n = 1:4
+  )
+  for (file in c("names.tsv", "names.tsv.gz")) {
+    path <- temp_test_path(file)
+    export_output(df, path)
+    export_output(safe_fread(path), path)
+    expect_identical(safe_fread(path)$name, df$name)
+  }
+})
