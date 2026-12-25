@@ -434,6 +434,12 @@
     the adducts of its annotations. When several adducts could explain a
     feature, two steps could choose differently and remove all of its
     annotations (496 of the 5328 features of the example)
+  - `annotate_masses()` no longer reads the `[M+H]+` and `[M+Na]+` ions of a
+    compound as `[2M+H]+` and `[2M+Na]+` when the libraries contain a structure
+    of half its mass, nor its `[M-H]-` and `[2M-H]-` ions as those of a compound
+    of twice its mass. The wrong adduct was `supported_strong`, so correct
+    spectral matches were removed. The mass that explains the most co-eluting
+    ions is now kept, then the one with the simplest adducts
   - Whether two co-eluting ions support each other's adduct no longer depends on
     the ions that elute elsewhere, which separated 435 of the 3385 agreeing
     pairs of the example

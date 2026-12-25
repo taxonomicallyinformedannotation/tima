@@ -385,3 +385,61 @@ test_that("global consistency preserves original edge structure", {
     expect_true(nrow(matches) > 0)
   }
 })
+
+test_that("the mass that explains most ions with the simplest adducts wins", {
+  assign_adducts <- function(ions, edges) {
+    ends <- do.call(rbind, strsplit(edges, " ", fixed = TRUE))
+    kept <- enforce_global_m_consistency(
+      consistent_edges = tidytable::tidytable(
+        feature_id = ends[, 1L],
+        adduct = ends[, 2L],
+        feature_id_dest = ends[, 3L],
+        adduct_dest = ends[, 4L]
+      ),
+      features_table = tidytable::tidytable(
+        feature_id = names(ions),
+        mz = unname(ions)
+      ),
+      tolerance_ppm = 10,
+      tolerance_dalton = 0.0025
+    )
+    ions <- unique(c(
+      paste(kept$feature_id, kept$adduct),
+      paste(kept$feature_id_dest, kept$adduct_dest)
+    ))
+    sort(ions)
+  }
+
+  # Hispidulin (M = 300.0634): the error of a dimer mass is only half as large
+  expect_identical(
+    assign_adducts(
+      c(F1 = 301.070665, F2 = 323.052609),
+      c("F1 [M+H]+ F2 [M+Na]+", "F1 [2M+H]+ F2 [2M+Na]+")
+    ),
+    c("F1 [M+H]+", "F2 [M+Na]+")
+  )
+  # Isoquercitrin (M = 464.0955): the formate adduct does not fit a mass of 2M
+  expect_identical(
+    assign_adducts(
+      c(F1 = 463.088432, F2 = 509.093526, F3 = 927.184046),
+      c(
+        "F2 [M-H+CH2O2]- F3 [2M-H]-",
+        "F1 [M-H]- F2 [M-H+CH2O2]-",
+        "F1 [M-H2]2- F3 [M-H]-"
+      )
+    ),
+    c("F1 [M-H]-", "F2 [M-H+CH2O2]-", "F3 [2M-H]-")
+  )
+  # A dication: its other ions do not fit half of the mass
+  expect_identical(
+    assign_adducts(
+      c(F1 = 465.102752, F2 = 233.055014, F3 = 503.058634),
+      c(
+        "F1 [2M+H]+ F2 [M+H]+",
+        "F1 [M+H]+ F2 [M+H2]2+",
+        "F1 [M+H]+ F3 [M+K]+"
+      )
+    ),
+    c("F1 [M+H]+", "F2 [M+H2]2+", "F3 [M+K]+")
+  )
+})

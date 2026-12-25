@@ -250,11 +250,12 @@ solve_consistent_adduct_assignments <- function(
 #' which may split connected components into smaller consistent subcomponents.
 #'
 #' Algorithm:
-#' 1. For each feature in each component, collect all implied M values from incident edges
-#' 2. Check if all M values for that feature agree within tolerance
-#' 3. If not, identify edges whose M conflicts with the consensus M
-#' 4. Remove conflicting edges and rebuild components
-#' 5. Repeat until global consistency is achieved
+#' 1. For each feature, group its edges by the M they imply (within tolerance)
+#' 2. Join co-eluting ions that agree on M to groups
+#' 3. For each feature, keep the M of the group with the most ions, then with the
+#'    simplest (shortest) adducts, then with the smallest mass error. The pair
+#'    `[M+H]+`/`[M+Na]+` also fits `[2M+H]+`/`[2M+Na]+` of half the mass
+#' 4. Remove the other edges and repeat until global consistency is achieved
 #'
 #' @keywords internal
 enforce_global_m_consistency <- function(
@@ -293,7 +294,14 @@ enforce_global_m_consistency <- function(
     adduct_lookup = adduct_lookup
   )
 
-  edge_with_m$edge_id <- seq_len(nrow(edge_with_m))
+  dalton_tol <- tolerance_dalton %||% 0.0025
+  ppm_scale <- if (
+    is.null(tolerance_ppm) || is.na(tolerance_ppm) || tolerance_ppm <= 0
+  ) {
+    0
+  } else {
+    tolerance_ppm * 1e-6
+  }
 
   # Iteratively filter until global consistency achieved
   prev_n_edges <- nrow(edge_with_m) + 1L
@@ -308,89 +316,45 @@ enforce_global_m_consistency <- function(
     iteration <- iteration + 1L
     prev_n_edges <- nrow(edge_with_m)
 
+    # One reading of a feature: its edges that agree on M
+    n_edges <- nrow(edge_with_m)
     feature_ids <- c(edge_with_m$feature_id, edge_with_m$feature_id_dest)
-    nb_ids <- c(edge_with_m$feature_id_dest, edge_with_m$feature_id)
+    adducts <- c(edge_with_m$adduct, edge_with_m$adduct_dest)
     m_values <- c(edge_with_m$m_src, edge_with_m$m_dest)
+    f_id <- fastmatch::fmatch(feature_ids, unique(feature_ids))
+    ord <- order(f_id, m_values)
+    f_s <- f_id[ord]
+    m_s <- m_values[ord]
+    n_s <- length(ord)
+    tol_s <- pmax(dalton_tol, ppm_scale * abs(m_s))
+    reading <- integer(n_s)
+    reading[ord] <- cumsum(
+      c(TRUE, f_s[-1L] != f_s[-n_s] | (m_s[-1L] - m_s[-n_s]) > tol_s[-1L])
+    )
+
+    # Edges join the readings of co-eluting ions to groups of the same M
+    src <- reading[seq_len(n_edges)]
+    dest <- reading[n_edges + seq_len(n_edges)]
+    group <- igraph::components(
+      igraph::make_undirected_graph(rbind(src, dest), n = max(reading))
+    )$membership
+    first <- which(!duplicated(reading))
+    first <- first[order(reading[first])]
+    reading_f <- f_id[first]
+    n_ions <- tabulate(group[!duplicated(data.frame(group, reading_f))])
+    notation <- rowsum.default(nchar(adducts[first]), group)[, 1L]
     edge_err <- abs(edge_with_m$m_src - edge_with_m$m_dest)
-    edge_errs <- c(edge_err, edge_err)
-    edge_ids <- c(edge_with_m$edge_id, edge_with_m$edge_id)
+    group_err <- rowsum.default(edge_err, group[src])[, 1L] /
+      tabulate(group[src])
 
-    valid <- !is.na(feature_ids) & !is.na(m_values)
-    feature_ids <- feature_ids[valid]
-    nb_ids <- nb_ids[valid]
-    m_values <- m_values[valid]
-    edge_errs <- edge_errs[valid]
-    edge_ids <- edge_ids[valid]
-
-    dalton_tol <- tolerance_dalton %||% 0.0025
-    ppm_scale <- if (
-      is.null(tolerance_ppm) || is.na(tolerance_ppm) || tolerance_ppm <= 0
-    ) {
-      0
-    } else {
-      tolerance_ppm * 1e-6
-    }
-
-    med_res <- .fast_group_median(m_values, feature_ids)
-    feature_medians <- med_res$per_obs
-    abs_diff <- abs(m_values - feature_medians)
-    ppm_tol <- ppm_scale * pmax(abs(feature_medians), 1e-12)
-    obs_consistent <- abs_diff <= ppm_tol | abs_diff <= dalton_tol
-
-    if (!all(obs_consistent)) {
-      u_f <- med_res$groups
-      f_id <- fastmatch::fmatch(feature_ids, u_f)
-      nb_id <- fastmatch::fmatch(nb_ids, u_f)
-      n_deg <- tabulate(f_id, nbins = length(u_f))
-      conf_f <- unique(f_id[!obs_consistent])
-      in_conf <- which(f_id %in% conf_f)
-      ord_c <- order(f_id[in_conf], m_values[in_conf])
-      idx_s <- in_conf[ord_c]
-      f_s <- f_id[idx_s]
-      m_s <- m_values[idx_s]
-      n_s <- length(idx_s)
-      tol_s <- pmax(dalton_tol, ppm_scale * pmax(abs(m_s), 1e-12))
-      new_f <- c(TRUE, f_s[-1L] != f_s[-n_s])
-      new_cl <- new_f | c(FALSE, (m_s[-1L] - m_s[-n_s]) > tol_s[-1L])
-      cl_s <- cumsum(new_cl)
-      nb_deg <- ifelse(is.na(nb_id[idx_s]), 1L, n_deg[nb_id[idx_s]])
-      acc_w <- 1 /
-        (1 + tidytable::coalesce(edge_errs[idx_s], 0) / pmax(tol_s, 1e-12))
-      w_s <- 1 + 0.1 * pmin(nb_deg, 10L) + 0.01 * acc_w
-      cl_w <- as.numeric(rowsum.default(w_s, cl_s, reorder = FALSE))
-      cl_f <- f_s[new_cl]
-      ord_cl <- order(cl_f, -cl_w, seq_along(cl_w))
-      best_cl_ids <- ord_cl[!duplicated(cl_f[ord_cl])]
-      is_best_cl <- logical(length(cl_w))
-      is_best_cl[best_cl_ids] <- TRUE
-      keep_s <- is_best_cl[cl_s]
-      m_best <- m_s[keep_s]
-      f_best <- f_s[keep_s]
-      n_b <- length(m_best)
-      starts_b <- which(c(TRUE, f_best[-1L] != f_best[-n_b]))
-      ends_b <- c(starts_b[-1L] - 1L, n_b)
-      cnts_b <- ends_b - starts_b + 1L
-      med_b <- 0.5 *
-        (m_best[starts_b + (cnts_b - 1L) %/% 2L] +
-          m_best[starts_b + cnts_b %/% 2L])
-      f_med_lut <- rep(NA_real_, length(u_f))
-      f_med_lut[f_best[starts_b]] <- med_b
-      feature_medians[in_conf] <- f_med_lut[f_id[in_conf]]
-      abs_diff <- abs(m_values - feature_medians)
-      ppm_tol <- ppm_scale * pmax(abs(feature_medians), 1e-12)
-      obs_consistent <- abs_diff <= ppm_tol | abs_diff <= dalton_tol
-    }
-
-    edges_to_remove <- unique(edge_ids[!obs_consistent])
-    if (length(edges_to_remove) == 0L) {
-      break
-    }
-
-    edge_with_m <- edge_with_m[
-      is.na(fastmatch::fmatch(edge_with_m$edge_id, edges_to_remove)),
-      ,
-      drop = FALSE
-    ]
+    ord_r <- order(
+      reading_f,
+      -n_ions[group],
+      notation[group],
+      group_err[group]
+    )
+    best <- ord_r[!duplicated(reading_f[ord_r])]
+    edge_with_m <- edge_with_m[src %in% best & dest %in% best, , drop = FALSE]
   }
 
   # Return cleaned edges (drop calculation columns, keep original structure)

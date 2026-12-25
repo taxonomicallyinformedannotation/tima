@@ -99,7 +99,10 @@ tima::annotate_masses()
 
 - **Primary (strict graph):** each `feature_id` gets one primary ion species.
   Edges are kept only when both nodes are strongly supported, and consistent
-  with the same neutral mass `M`.
+  with the same neutral mass `M`. If the ions of a feature fit several masses,
+  the one that explains the most co-eluting ions is kept, then the one with the
+  simplest ion species: `[M+H]+` and `[M+Na]+` also fit `[2M+H]+` and `[2M+Na]+`
+  of half the mass, but a monomer explains them more simply.
 - **Secondary (coverage):** additional non-conflicting ion-species hypotheses
   are kept as secondary.
 
