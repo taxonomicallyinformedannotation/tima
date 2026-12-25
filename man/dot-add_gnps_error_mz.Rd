@@ -13,8 +13,10 @@
 \code{df} with \code{candidate_structure_error_mz}.
 }
 \description{
-\code{MZErrorPPM * 1e-6 * Precursor_MZ}, in Da. GNPS \code{MassDiff} is
-not used: it is the unsigned query - library precursor difference and
-includes adduct differences. \code{NA} when either column is absent.
+\code{MZErrorPPM * 1e-6 * Precursor_MZ}, in Da, measured minus
+theoretical: with \code{SpecMZ} (query) and \code{LibMZ} (library), the sign is that
+of their difference. GNPS \code{MassDiff} is not used: it is the unsigned
+query - library precursor difference and includes adduct differences. \code{NA}
+when \code{MZErrorPPM} or \code{Precursor_MZ} is absent.
 }
 \keyword{internal}

@@ -7,6 +7,9 @@
 .prepare_mzmine_raw_table(raw_df)
 }
 \description{
-Map raw MZmine columns onto TIMA annotation schema
+The compound annotation export of mzmine mixes annotation
+methods (column \code{method}), and only the score of
+\code{spectral_library_annotation} is a spectral similarity. Rows of other
+methods (compound database, lipids) are dropped.
 }
 \keyword{internal}

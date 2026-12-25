@@ -45,6 +45,9 @@ Annotation source priority:
 via \code{evidence_input_id} and \code{SML$SMF_ID_REFS} (or legacy
 \code{SML$SME_ID_REFS}) when an SML section is present.
 \item SML (small molecule summary) rows — used when no SME section exists.
+A row with several candidates (values separated by \code{|} that correspond
+across columns) gives one annotation per candidate, without the best
+score of the row, which does not tell to which candidate it belongs.
 \item SMF (feature) rows — fallback for feature-only files.
 }
 When no \code{input} is provided (or the file does not exist) an empty annotation

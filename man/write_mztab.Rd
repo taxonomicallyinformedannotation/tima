@@ -28,8 +28,9 @@ write_mztab(
 \item{input}{\code{character} Path to TIMA results file produced by
 \code{weight_annotations()}.}
 
-\item{output}{\code{character} Destination path for the mzTab-M file
-(\code{.mztab} extension recommended).}
+\item{output}{\code{character} File name of the mzTab-M file (\code{.mztab} extension
+recommended).  The file is written next to \code{input}: a directory in
+\code{output} is ignored.}
 
 \item{ms_run_location}{\code{character} URI/path to the originating raw data
 file (used in \verb{MTD ms_run[1]-location}).  Defaults to \code{"null"}.}
@@ -57,7 +58,8 @@ the \code{instrument[1]} block is omitted.}
 is used.}
 
 \item{publication}{\code{character | NULL} Bibliographic reference for the study
-(PubMed URL or DOI).  When provided, emitted as \verb{MTD publication[1]}.}
+(DOI, PubMed identifier, or the URL of either).  When provided, emitted as
+\verb{MTD publication[1]}.}
 
 \item{title}{\code{character} Free-text study title written to \verb{MTD title}.}
 
@@ -103,10 +105,9 @@ associated SMF and SME rows. Features of the same compound are not merged.
 }
 }
 \details{
-The function intentionally writes in \strong{Summary} mode because TIMA
-is an annotation/prioritization tool and does not guarantee complete
-quantification matrices.  Fields that have no TIMA equivalent (e.g.
-full InChI, spectra_ref) are written as \code{null}.
+The profile follows from the sections written: \code{M+S+F+E} for annotated
+features.  TIMA does not quantify, so the abundances it adds are \code{null}, and
+so are the fields without TIMA equivalent.
 
 TIMA columns are mapped to canonical mzTab fields where a direct
 equivalent exists; only truly unmapped columns fall back to
@@ -173,7 +174,8 @@ PSI-MS CV Param when provided.
 untargeted metabolomics (per PSI-MS ontology).
 \item \code{sample[1]} defaults to \code{"TIMA_sample_1"}; description can be overridden
 via the \code{sample_name} parameter.
-\item \code{publication} emits a formatted citation when \code{publication} is supplied.
+\item \code{publication[1]} is written when \code{publication} is supplied, with the
+qualifier of the mzTab-M specification (\verb{doi:}, \verb{pubmed:} or \verb{uri:}).
 \item The software entry includes the TIMA repository URL as a
 \code{software[1]-setting} for machine-readable provenance.
 }
