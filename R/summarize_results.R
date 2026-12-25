@@ -78,8 +78,6 @@ summarize_results <- function(
     msg <- "Empty results table provided"
     warning(msg, call. = FALSE)
     log_warn(msg)
-
-    return(df[0, , drop = FALSE])
   }
 
   log_info("Summarizing annotation results")
@@ -172,6 +170,9 @@ summarize_results <- function(
     organism_lookup = organism_lookup,
     model = model
   )
+  if (nrow(df_joined) == 0L) {
+    return(df_joined)
+  }
   df_joined <- .summarize_attach_notes(df_joined, annotation_notes_lookup)
   rm(df, organism_lookup)
 

@@ -129,6 +129,9 @@ test_that("summarize_results warns and returns empty df with tag column on empty
   )
   expect_equal(nrow(out), 0L)
   expect_true("candidate_structure_tag" %in% names(out))
+  # The names are those of the other tables
+  expect_identical(setdiff(names(call_sr(d)), names(out)), character(0L))
+  expect_false(any(c("rt", "mz") %in% names(out)))
 })
 
 # ---- basic output ------------------------------------------------------------
