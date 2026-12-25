@@ -1234,6 +1234,30 @@ build_annotate_masses_annotations <- function(
   )
 }
 
+#' Adduct edges whose two ions are among the annotations
+#' @noRd
+.edges_between_annotated_states <- function(adduct_edges, annotations) {
+  if (nrow(adduct_edges) == 0L || nrow(annotations) == 0L) {
+    return(adduct_edges)
+  }
+  states <- build_adduct_state_key_map(unique(c(
+    annotations$adduct,
+    adduct_edges$adduct,
+    adduct_edges$adduct_dest
+  )))
+  ion_key <- function(feature_id, adduct) {
+    key <- states$state_key[match(adduct, states$adduct)]
+    paste(feature_id, tidytable::coalesce(key, adduct), sep = "\r")
+  }
+  annotated <- ion_key(annotations$feature_id, annotations$adduct)
+  adduct_edges[
+    ion_key(adduct_edges$feature_id, adduct_edges$adduct) %in%
+      annotated &
+      ion_key(adduct_edges$feature_id_dest, adduct_edges$adduct_dest) %in%
+        annotated,
+  ]
+}
+
 #' Enforce globally non-conflicting annotation states where graph evidence exists
 #'
 #' Strategy:
@@ -1260,7 +1284,13 @@ enforce_non_conflicting_annotation_states <- function(
     return(annotations)
   }
 
-  consistent_edges <- enforce_graph_adduct_consistency(adduct_edges)
+  # Only between the states left in the annotations: the graph would otherwise
+  # settle on a state that the feature does not have, and remove all of its rows
+  consistent_edges <- .edges_between_annotated_states(
+    adduct_edges = adduct_edges,
+    annotations = annotations
+  ) |>
+    enforce_graph_adduct_consistency()
 
   assigned_states <- tidytable::bind_rows(
     consistent_edges |>

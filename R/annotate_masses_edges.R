@@ -366,7 +366,11 @@ retain_supported_single_m_edges <- function(
       annotations = annotations
     ))
   }
-  adduct_kept <- enforce_graph_adduct_consistency(adduct_edges) |>
+  adduct_kept <- .edges_between_annotated_states(
+    adduct_edges = adduct_edges,
+    annotations = annotations
+  ) |>
+    enforce_graph_adduct_consistency() |>
     tidytable::distinct(feature_id, adduct, feature_id_dest, adduct_dest)
 
   assigned_nodes <- tidytable::bind_rows(
