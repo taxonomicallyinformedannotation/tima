@@ -351,14 +351,14 @@ test_that(".mztab_sme_identifiers prefixes InChIKeys or resolves via xrefs", {
   )
   expect_identical(no_xrefs$uri, c("u1", "null", "null"))
 
-  # Non-empty index without a hit: identifiers become "null", URIs keep
-  # their own value and "null" URIs take the (null) xref URI.
+  # Non-empty index without a hit: identifiers are written as without index,
+  # URIs keep their own value and "null" URIs take the (null) xref URI.
   unmatched <- identifiers(
     inchikey_col = c("AAAA", "BBBB"),
     uri_col = c("null", "u2"),
     xrefs_index = list(ZZZZ = data.frame())
   )
-  expect_identical(unmatched$database_identifier, c("null", "null"))
+  expect_identical(unmatched$database_identifier, c("IK:AAAA", "IK:BBBB"))
   expect_identical(unmatched$uri, c("null", "u2"))
 })
 

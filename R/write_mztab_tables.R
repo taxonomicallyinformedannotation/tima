@@ -397,8 +397,8 @@
 #' Database identifier and URI per SME row
 #'
 #' @description Resolves InChIKeys through `xrefs_index` when one is given
-#'   (filling "null" URIs from it); otherwise prefixes the InChIKeys with
-#'   "IK:". Returns `list(database_identifier, uri)`.
+#'   (filling "null" URIs from it) and prefixes those without a
+#'   cross-reference with "IK:". Returns `list(database_identifier, uri)`.
 #' @noRd
 .mztab_sme_identifiers <- function(inchikey_col, uri_col, xrefs_index) {
   if (!is.null(xrefs_index) && length(xrefs_index) > 0L) {

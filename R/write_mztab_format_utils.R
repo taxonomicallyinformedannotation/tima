@@ -415,6 +415,8 @@
 }
 
 #' Resolve xref-derived URI and database identifier values for a vector of InChIKeys.
+#' @description InChIKeys without a cross-reference keep their `fallback`
+#'   identifier.
 #' @keywords internal
 .mztab_resolve_xref_fields <- function(
   inchikeys,
@@ -477,6 +479,8 @@
   key_match <- fastmatch::fmatch(keys[valid_idx], unique_keys)
   uri_out[valid_idx] <- uri_lookup[key_match]
   db_out[valid_idx] <- db_lookup[key_match]
+  unmatched <- valid_idx & db_out == "null" & !is.na(fallback)
+  db_out[unmatched] <- fallback[unmatched]
   list(uri = uri_out, database_identifier = db_out)
 }
 

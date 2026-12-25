@@ -651,7 +651,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
         )
       )
     ),
-    list(uri = "null", database_identifier = "null")
+    list(uri = "null", database_identifier = "LFQSCWFLJHTTHZ")
   )
   expect_identical(
     .mztab_pick_best_database_identifier(

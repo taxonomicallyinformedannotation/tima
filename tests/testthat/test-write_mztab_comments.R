@@ -458,5 +458,5 @@ test_that("ambiguity, edges JSON escaping, and xref field resolution handle mult
     res$uri,
     c("https://www.wikidata.org/wiki/Q42", "null", "null")
   )
-  expect_identical(res$database_identifier, c("CHEBI:999", "null", "null"))
+  expect_identical(res$database_identifier, c("CHEBI:999", "FB2", "null"))
 })
