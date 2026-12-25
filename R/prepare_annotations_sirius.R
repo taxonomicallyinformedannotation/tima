@@ -399,6 +399,7 @@ prepare_annotations_sirius <-
       quote = "",
       na.strings = c("", "NA"),
       colClasses = "character",
+      encoding = "UTF-8",
       data.table = TRUE,
       showProgress = FALSE
     )
@@ -428,6 +429,7 @@ prepare_annotations_sirius <-
     quote = "",
     na.strings = c("", "NA"),
     colClasses = "character",
+    encoding = "UTF-8",
     data.table = TRUE,
     showProgress = FALSE
   )

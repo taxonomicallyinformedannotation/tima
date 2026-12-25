@@ -133,7 +133,9 @@ safe_fread <- function(
 # Decompresses .gz/.bgz/.bz2 with Base R connections so data.table::fread does
 # not require the R.utils package at runtime (and avoids full-file decompression
 # when nrows = 0L is used to inspect headers).
-.safe_fread_read <- function(file, ...) {
+# Text is marked as UTF-8: fastmatch::fmatch() does not match the same text with
+# and without the mark, which parts of it get from strsplit() or gsub().
+.safe_fread_read <- function(file, ..., encoding = "UTF-8") {
   if (
     is.character(file) &&
       length(file) == 1L &&
@@ -154,7 +156,14 @@ safe_fread <- function(
       dots$nrows <- NULL
       return(do.call(
         tidytable::fread,
-        c(list(text = paste0(header_line, "\n"), nrows = 0L), dots)
+        c(
+          list(
+            text = paste0(header_line, "\n"),
+            nrows = 0L,
+            encoding = encoding
+          ),
+          dots
+        )
       ))
     }
 
@@ -177,8 +186,8 @@ safe_fread <- function(
         close(out_con)
       }
     )
-    return(tidytable::fread(file = tmp_file, ...))
+    return(tidytable::fread(file = tmp_file, ..., encoding = encoding))
   }
 
-  tidytable::fread(file = file, ...)
+  tidytable::fread(file = file, ..., encoding = encoding)
 }

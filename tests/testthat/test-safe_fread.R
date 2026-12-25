@@ -127,3 +127,23 @@ test_that("safe_fread reads .gz files and nrows=0 headers without R.utils", {
   close(con_e)
   expect_equal(nrow(safe_fread(file = tf_empty, nrows = 0L)), 0L)
 })
+
+test_that("text of files matches its parts", {
+  skip_if_not(l10n_info()[["UTF-8"]])
+  class_name <- "Apocarotenoids (\u03b2-)"
+  for (file in c("classes.tsv", "classes.tsv.gz")) {
+    path <- temp_test_path(file)
+    con <- if (endsWith(file, "gz")) gzfile(path, "wb") else file(path, "wb")
+    writeLines(
+      c("class\tother", paste0(class_name, "\t1"), "Flavones\t2"),
+      con,
+      useBytes = TRUE
+    )
+    close(con)
+    classes <- safe_fread(path)$class
+    expect_identical(
+      fastmatch::fmatch(sub("^ +", "", paste0(" ", class_name)), classes),
+      1L
+    )
+  }
+})
