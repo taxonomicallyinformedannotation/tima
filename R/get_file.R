@@ -16,7 +16,8 @@
 #'
 #' @param url [character] URL of the file to download
 #' @param export [character] File path where the file should be saved
-#' @param limit [integer] Timeout limit in seconds (default: 3600 = 1 hour)
+#' @param limit [integer] Timeout of one attempt in seconds (default: 3600 =
+#'     1 hour)
 #'
 #' @return Path to the downloaded file (invisibly)
 #'
@@ -47,13 +48,11 @@ get_file <- function(url, export, limit = 3600L) {
   ensure_directory_exists(dirname(export))
   part <- paste0(export, ".part")
   on.exit(cleanup_failed_download(part), add = TRUE)
-  op <- options(timeout = limit)
-  on.exit(options(op), add = TRUE)
   log_debug("Downloading from: %s", url)
 
   ctx <- log_operation("download_file", url = url, destination = export)
 
-  resp <- download_with_error_handling(url, part)
+  resp <- download_with_error_handling(url, part, limit)
   validate_http_response(resp, url, part)
   validate_downloaded_file(part, url)
   move_file(part, export)
@@ -67,13 +66,14 @@ get_file <- function(url, export, limit = 3600L) {
 
 #' Download file with error handling and retry
 #' @keywords internal
-download_with_error_handling <- function(url, export) {
+download_with_error_handling <- function(url, export, limit) {
   tryCatch(
     with_retry(
       expr = httr2::request(base_url = url) |>
         httr2::req_headers(
           `User-Agent` = "TIMA R package"
         ) |>
+        httr2::req_timeout(seconds = limit) |>
         httr2::req_progress() |>
         # Other statuses do not change on a retry: validate_http_response()
         httr2::req_error(is_error = \(resp) {

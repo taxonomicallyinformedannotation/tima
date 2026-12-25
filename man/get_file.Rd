@@ -11,7 +11,8 @@ get_file(url, export, limit = 3600L)
 
 \item{export}{\link{character} File path where the file should be saved}
 
-\item{limit}{\link{integer} Timeout limit in seconds (default: 3600 = 1 hour)}
+\item{limit}{\link{integer} Timeout of one attempt in seconds (default: 3600 =
+1 hour)}
 }
 \value{
 Path to the downloaded file (invisibly)

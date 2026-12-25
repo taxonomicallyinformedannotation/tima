@@ -397,19 +397,19 @@ test_that("get_file works with real package example files", {
   expect_true(file.exists(file.path("data", "source", "features.csv")))
 })
 
-test_that("get_file offline orchestration validates HTTP status, file content, and options restoration", {
+test_that("get_file offline orchestration validates HTTP status and file content and applies the timeout", {
   tmp_dir <- withr::local_tempdir()
   export_file <- file.path(tmp_dir, "nested", "downloaded.tsv")
 
   local_mocked_bindings(
     req_perform = function(req, path = NULL, ...) {
+      expect_equal(req$options$timeout_ms, 120 * 1000)
       writeLines(c("col1\tcol2", "1\t2"), path)
       structure(list(status_code = 200L), class = "httr2_response")
     },
     .package = "httr2"
   )
 
-  old_timeout <- getOption("timeout")
   res <- withVisible(get_file(
     url = "https://example.org/data.tsv",
     export = export_file,
@@ -418,7 +418,6 @@ test_that("get_file offline orchestration validates HTTP status, file content, a
   expect_false(res$visible)
   expect_identical(res$value, export_file)
   expect_true(file.exists(export_file))
-  expect_identical(getOption("timeout"), old_timeout)
 })
 
 test_that("validate_http_response covers 401 and generic HTTP status codes", {

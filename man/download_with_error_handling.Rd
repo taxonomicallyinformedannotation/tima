@@ -4,7 +4,7 @@
 \alias{download_with_error_handling}
 \title{Download file with error handling and retry}
 \usage{
-download_with_error_handling(url, export)
+download_with_error_handling(url, export, limit)
 }
 \description{
 Download file with error handling and retry
