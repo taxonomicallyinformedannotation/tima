@@ -1,4 +1,7 @@
 ---
+#' `prepare_params.yaml` takes precedence for the pattern, the raw input files, the
+#' polarity, the taxon, `high_evidence` and `summarize`.
+
 #' Annotations related parameters.
 annotations:
   #' Number of candidates to keep per feature.

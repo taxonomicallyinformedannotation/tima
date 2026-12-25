@@ -242,8 +242,8 @@ the corresponding icon. To get the example workspaces:
 tima::get_example_files(example = "sirius")
 ```
 
-The SIRIUS workspace should ideally be named `yourPattern_sirius` and be placed
-in `data/interim/annotations`; otherwise, provide its path.
+Provide the path of your SIRIUS workspace, for example with
+`tima::change_params_small(fil_sir_raw = ...)`.
 
 ```{r}
 #| label: prepare-sirius

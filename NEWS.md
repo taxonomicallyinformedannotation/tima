@@ -183,6 +183,24 @@
     pipeline, which stops if the file is missing. Only `closed` was
   - mzTab-M export: the database of the identifiers is declared as InChIKey, not
     as LOTUS, since candidates come from any library
+  - The spectral libraries listed under `files$libraries$spectral$pos` and `neg`
+    are the ones searched, next to your own. The list was ignored
+  - A structure-organism library that cannot be downloaded is replaced by an
+    empty one for this run only, and downloaded again at the next. The HMDB
+    placeholder held 1-methylhistidine, reported as found in humans by HMDB and
+    13 related databases. Delete files smaller than 1 kB under
+    `data/source/libraries/sop` left by earlier runs
+  - Taxonomy caches of the merged library are skipped when their path is empty
+  - Structure classes are no longer borrowed from a stereoisomer whose entry
+    holds no class
+  - Retention time entries without SMILES are still ignored, but reported; the
+    retention times of a spectral library uploaded in the app are used
+  - `names$adduct` and `names$mgf$name` reach the steps that need them, and an
+    emptied list of adducts or neutral losses no longer restores the defaults
+  - `change_params_small()` copies SIRIUS directories, and stops when a file
+    cannot be copied
+  - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
+    `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
     abundances and is named by `SMF_ID`, or by the identifier it had before
     export; it was named by `SML_ID`, and all features of a summary row but the
