@@ -715,9 +715,10 @@ NULL
 #'   finds the best assignment of the leading candidates to the competing peaks
 #'   (via the Hungarian algorithm). A peak that ranks an assigned structure
 #'   first always competes for it. In the other peaks, an assigned structure is
-#'   ranked after the remaining candidates, whatever its score. A feature without any other candidate keeps
-#'   its rank 1 here, and `drop_cross_rt_duplicate_final_candidates()` removes
-#'   it from the filtered tier. The assignment prioritizes:
+#'   ranked after the remaining candidates, whatever its score. A feature
+#'   without any other candidate keeps its rank 1 here, and
+#'   `drop_cross_rt_duplicate_final_candidates()` removes it from the filtered
+#'   tier. The assignment prioritizes:
 #'   1. Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 #'      over weak MS2 matches over MS1-only matches (lower tiers never displace
 #'      higher tiers),
@@ -959,8 +960,8 @@ resolve_cross_rt_duplicate_candidates <- function(
 #'
 #' @description Moves the feature's optimally assigned candidates to tier 0,
 #'   candidates taken by another RT cluster to tier 2, and the rest to tier 1,
-#'   then ranks them again (1, 1, 3 after ties). Returns `NULL` when nothing changes, and a
-#'   promotion note when the rank-1 InChIKeys changed.
+#'   then ranks them again (1, 1, 3 after ties). Returns `NULL` when nothing
+#'   changes, and a promotion note when the rank-1 InChIKeys changed.
 #'
 #' @param loc Positions (into `act$in_act_fid`) of the feature's rows.
 #' @param inp Output of `.resolve_cross_rt_inputs()`.

@@ -230,6 +230,37 @@
     feature table was uploaded along
   - `prepare_features_tables()` stops when no feature has an intensity. It wrote
     an empty table, and the run ended without annotations
+  - Cluster consensus moves only the candidate it promotes to rank 1. The other
+    candidates of the feature keep their order and ties, features without
+    promotion keep their ranks, and `annotation_note` reports a promotion only
+    when the rank changed (ranks used to contradict the scores, and low-evidence
+    candidates carrying such a note entered the `filtered` table). Candidates
+    that tie are sampled as such again, so the `full` table can be shorter
+  - `rank_final` leaves a gap after ties (1, 1, 3) after cross-RT disambiguation
+    too, and features without duplicate keep the ranks of the `full` table in
+    the `filtered` one
+  - Cross-RT disambiguation no longer gives a peak a structure that another peak
+    ranks first without comparing both. A structure assigned to another peak is
+    always ranked after the remaining candidates. A peak without any other
+    candidate loses the structure in the `filtered` and `mini` tables, while the
+    `full` table still lists it at rank 1
+  - The class labels of the `mini` table describe the structure it reports, not
+    a better scored candidate that is left out
+  - Several retention time standards for one structure no longer remove
+    annotations: every annotation stays, with the error to the closest standard
+    (each feature kept a single spectrum per structure and library, not
+    necessarily the best one)
+  - The `feature_pred_tax_*` columns show the CANOPUS classes used by the
+    chemical score instead of the network consensus
+  - `ms1only` keeps the MS1 annotations of structures that also have a spectral
+    match. `filter_annotations()` marks them in the new column
+    `candidate_superseded` instead of removing them, so filter again before
+    using it
+  - `summarize = TRUE` picks the same candidate among ties whatever the row order
+  - `candidates_evaluated` and `candidates_best` count the candidates before the
+    sampling of ties
+  - An output name without `.tsv` no longer makes the `full` table overwrite the
+    `filtered` and `mini` ones
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and

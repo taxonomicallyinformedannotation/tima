@@ -28,9 +28,10 @@ and can share the same top candidate. Across distinct RT clusters, TIMA
 finds the best assignment of the leading candidates to the competing peaks
 (via the Hungarian algorithm). A peak that ranks an assigned structure
 first always competes for it. In the other peaks, an assigned structure is
-ranked after the remaining candidates, whatever its score. A feature without any other candidate keeps
-its rank 1 here, and \code{drop_cross_rt_duplicate_final_candidates()} removes
-it from the filtered tier. The assignment prioritizes:
+ranked after the remaining candidates, whatever its score. A feature
+without any other candidate keeps its rank 1 here, and
+\code{drop_cross_rt_duplicate_final_candidates()} removes it from the filtered
+tier. The assignment prioritizes:
 \enumerate{
 \item Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 over weak MS2 matches over MS1-only matches (lower tiers never displace
