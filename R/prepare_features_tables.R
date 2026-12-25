@@ -139,6 +139,17 @@ prepare_features_tables <- function(
     name_adduct = name_adduct
   )
 
+  if (nrow(features_prepared) == 0L && nrow(features_raw) > 0L) {
+    cli::cli_abort(
+      c(
+        "no feature has an intensity above zero",
+        "x" = "file: {.path {features}}",
+        "i" = "features without intensity in any sample cannot be annotated"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
   log_info("Prepared %d feature-sample pairs", nrow(features_prepared))
 
   log_complete(

@@ -199,6 +199,37 @@
     emptied list of adducts or neutral losses no longer restores the defaults
   - `change_params_small()` copies SIRIUS directories, and stops when a file
     cannot be copied
+  - SIRIUS structure candidates take the feature of the folder that holds them:
+    with a renamed archive or a directory, all features got the candidates of
+    one. SIRIUS 6 formulas of every rank keep their scores and m/z errors (only
+    the first one did), and `max_analog_abs_mz_error` also applies when SIRIUS
+    returns no structure
+  - `validate_inputs()` expects the SIRIUS files that TIMA reads: complete
+    SIRIUS 5 exports were refused, and files that TIMA ignores accepted
+  - Only the spectral library matches of a mzmine annotation export are
+    imported: the scores of compound database and lipid annotations were read as
+    spectral similarities
+  - The GNPS m/z error has the sign of `SpecMZ - LibMZ`, measured minus
+    theoretical like the other sources
+  - `prepare_features_tables()` no longer takes numeric mzTab annotations
+    (`reliability`, `best_id_confidence_value`, `opt_*`) for samples, and reads
+    `retention_time_in_seconds` in seconds, whatever the gradient
+  - `prepare_annotations_mztab()` imports each candidate of an ambiguous summary
+    row, without the adduct or score when the row does not tell to which
+    feature or candidate they belong
+  - `write_mztab()` writes the InChIKey of candidates without cross-reference
+    (`null` before, with `reliability` 4), keeps the summary aligned when a name
+    contains `|` (written ` / ` there), counts the candidates in the ambiguity
+    comment, and qualifies `publication[1]` (`doi:`, `pubmed:`, `uri:`).
+    `uri[1]`, the address of the source data, is no longer that of TIMA
+  - Merging into an existing mzTab updates the summary row of the same features
+    when a compound has several, and writes the columns of all the assays, study
+    variables and confidence measures that the file declares
+  - The app reads the features, spectra and metadata of each uploaded mzTab: it
+    reused those of an earlier upload with the same name, and stopped when a
+    feature table was uploaded along
+  - `prepare_features_tables()` stops when no feature has an intensity. It wrote
+    an empty table, and the run ended without annotations
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
