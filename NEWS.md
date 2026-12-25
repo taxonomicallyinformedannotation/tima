@@ -315,10 +315,12 @@
   - Structures in several chemical classes (`A $ B`, a tenth of LOTUS) match a
     prediction of any of them and support each of them in the network. They
     matched none, and lost their chemical score
-  - mzTab-M export: `id_confidence_measure[1]` and the best confidence value hold
-    the combined score (`score_weighted_chemo`). They were `null` in every row
-  - The pipeline searches the spectral libraries of the configured polarity only.
-    It searched both, so spectra without a charge got matches of the other one
+  - mzTab-M export: `id_confidence_measure[1]` and the best confidence value
+    hold the combined score (`score_weighted_chemo`). They were `null` in every
+    row
+  - The pipeline searches the spectral libraries of the configured polarity
+    only. It searched both, so spectra without a charge got matches of the other
+    one
   - `filter_annotations()` works with MS1 annotations only
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies`, `options$force` of `annotate_masses()` and the merged
