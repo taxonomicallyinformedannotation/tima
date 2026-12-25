@@ -1110,7 +1110,7 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
     info_msgs
   )))
   expect_true(any(grepl(
-    "Low SOP taxonomy coverage.*1 with 0 species pairs.*0\\.4 at Class",
+    "Low SOP taxonomy coverage.*1 with 0 species pairs.*Class matches only",
     warn_msgs
   )))
 
