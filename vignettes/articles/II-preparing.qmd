@@ -182,9 +182,11 @@ Three similarity methods are available:
   its closest direct and its closest precursor-shifted counterpart; when both
   compete for a peak, the assignment with the highest score is kept
 
-#### GNPS
+#### GNPS, mzmine, and mzTab
 
-Annotations from a GNPS job can optionally be added:
+Annotations from a GNPS job, mzmine, or an mzTab file can be added. Run these
+steps without such annotations, too: they then write the empty files that
+`filter_annotations()` expects.
 
 ```{r}
 #| label: prepare-gnps-1
@@ -192,6 +194,8 @@ Annotations from a GNPS job can optionally be added:
 #| include: true
 
 tima::prepare_annotations_gnps()
+tima::prepare_annotations_mzmine()
+tima::prepare_annotations_mztab()
 ```
 
 ### Fingerprint-based
@@ -379,14 +383,16 @@ tima::prepare_taxa()
 ## Filter annotations (based on retention time)
 
 This step allows you to filter out the annotation of all the tools used, based
-on your own internal (experimental or predicted) retention times library. It is
-optional. Without one, the annotations of all tools are grouped.
+on your own internal (experimental or predicted) retention times library. The
+library is optional. Without one, `prepare_libraries_rt()` writes an empty file
+and the annotations of all tools are grouped.
 
 ```{r}
 #| label: filter-annotations
 #| eval: false
 #| include: true
 
+tima::prepare_libraries_rt()
 tima::filter_annotations()
 ```
 
