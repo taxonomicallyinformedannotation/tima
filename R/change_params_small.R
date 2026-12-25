@@ -43,16 +43,20 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
     )
   }
 
-  target_path <- file.path(target_dir, basename(file_path))
-  if (
-    identical(
-      normalizePath(file_path),
-      normalizePath(target_path, mustWork = FALSE)
-    )
-  ) {
-    return(target_path)
+  # Used in place when already there, at any depth
+  source_path <- normalizePath(file_path, winslash = "/")
+  target_root <- paste0(
+    normalizePath(target_dir, winslash = "/", mustWork = FALSE),
+    "/"
+  )
+  if (startsWith(source_path, target_root)) {
+    return(file.path(
+      target_dir,
+      substring(source_path, nchar(target_root) + 1L)
+    ))
   }
 
+  target_path <- file.path(target_dir, basename(file_path))
   log_debug(
     "Copying %s from %s to %s",
     file_description,

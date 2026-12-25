@@ -184,7 +184,8 @@
     removes the candidates beyond it. It was ignored; the default (`.inf`) still
     removes none. Parameters saved by the app held `0.1`: set `.inf` to keep all
   - Raw library paths set under `files$libraries$sop$raw` are used by the
-    pipeline, which stops if the file is missing. Only `closed` was
+    pipeline, which stops if the file is missing. Only `closed` was, and it
+    still gives a warning and an empty library: its default path is an example
   - mzTab-M export: the database of the identifiers is declared as InChIKey, not
     as LOTUS, since candidates come from any library
   - The spectral libraries listed under `files$libraries$spectral$pos` and `neg`
@@ -443,7 +444,14 @@
   - The mzTab-M export of the pipeline and the app states the scan polarity
   - `change_params_small()` replaces a SIRIUS directory of the same name. The
     files of the earlier one stayed, and its annotations were imported as those
-    of the new data
+    of the new data. Files already in the cache are used where they are
+  - Spectral libraries: a field without configured name is read under its
+    standard name, as it was with the settings saved by the app. With the
+    default `null`, the adducts of your own MGF and MSP libraries were lost, and
+    with them the matches that need them. The log now says so when no spectrum
+    of a library states its polarity
+  - Shiny app: SIRIUS, mzmine and metadata files that you did not give are saved
+    as `null`. `prepare_params()` run afterwards used those of the example
   - `read_mztab()` finds the species of mzTab-M files without sample and assay
     names. It wrote all metadata, contacts and file paths included, as organisms
     for `prepare_taxa()` to look up in Open Tree of Life

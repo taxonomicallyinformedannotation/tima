@@ -239,8 +239,12 @@ These steps need no parameter change.
 You can also add your own library to LOTUS. It must be formatted to be
 compatible; `prepare_libraries_sop_closed()` does so for closed, *in house*
 libraries. Before running it, set `files$libraries$sop$raw$closed` in
-`params/prepare_params_advanced.yaml`. If you need help formatting your library
-or would like to share it, feel free to contact us.
+`params/prepare_params_advanced.yaml` and run `prepare_params()`, which passes
+the change on to each step. If you need help formatting your library or would
+like to share it, feel free to contact us.
+
+Opening the app and `install_tima()` restore the parameter files shipped with
+the package. Set your own libraries again afterwards, before running TIMA.
 
 ##### Merging
 

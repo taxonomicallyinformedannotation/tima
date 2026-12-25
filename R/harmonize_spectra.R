@@ -15,7 +15,8 @@
 #' @param metad Metadata identifying the library source
 #' @param mode MS ionization mode (must contain 'pos' or 'neg')
 #' @param cols Column spec built by `.spectra_column_spec()`: a named list
-#'     mapping each standard field to its source column name (or `NULL`)
+#'     mapping each standard field to its source column name (or `NULL`, for
+#'     the column with the name of the field, if any)
 #'
 #' @return Data frame with harmonized column names and standardized fields
 #'
@@ -57,10 +58,14 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
   }
 
   cols <- .resolve_spectra_columns(cols, names(spectra))
-  keep_idx <- .harmonize_polarity_rows(
-    spectra[[cols$polarity]] %||% spectra[["polarity"]],
-    mode
-  )
+  polarities <- if (!is.null(cols$polarity)) spectra[[cols$polarity]]
+  if (nrow(spectra) > 0L && all(is.na(polarities))) {
+    log_warn(
+      "No spectrum of the library states its polarity (field '%s'); none is used",
+      cols$polarity %||% "polarity"
+    )
+  }
+  keep_idx <- .harmonize_polarity_rows(polarities, mode)
   out_cols <- .harmonize_header_columns(
     spectra = spectra,
     cols = cols,
@@ -150,8 +155,8 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 #'
 #' @description The reader of MSP files renames some fields (`SMILES` to
 #'     `smiles`, `IONMODE` to `polarity`) and keeps others (`Precursor_type`).
-#'     A configured column that is absent is replaced by the one with the
-#'     standard field name or, for MSP, by its field, whatever the case.
+#'     A column that is absent or not configured is replaced by the one with
+#'     the standard field name or, for MSP, by its field, whatever the case.
 #' @noRd
 .resolve_spectra_columns <- function(cols, spec_names) {
   msp_fields <- list(
@@ -159,7 +164,7 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
     polarity = c("ion_mode", "ionmode")
   )
   for (field in names(cols)) {
-    if (is.null(cols[[field]]) || cols[[field]] %in% spec_names) {
+    if (isTRUE(cols[[field]] %in% spec_names)) {
       next
     }
     present <- match(c(field, msp_fields[[field]]), tolower(spec_names))

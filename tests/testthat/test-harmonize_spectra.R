@@ -331,6 +331,22 @@ test_that(".harmonize_header_columns maps, fills and orders the header fields", 
   expect_false("rtime" %in% names(out))
 })
 
+test_that("a library without polarity is reported as such", {
+  local_mocked_bindings(
+    log_warn = function(msg, ...) warning(sprintf(msg, ...), call. = FALSE)
+  )
+  expect_warning(
+    harmonize_spectra(
+      spectra = data.frame(name = "A", precursorMz = 100, smiles = "C"),
+      metad = "LIB",
+      mode = "pos",
+      cols = .spectra_column_spec(col_po = "IONMODE")
+    ),
+    "polarity (field 'IONMODE')",
+    fixed = TRUE
+  )
+})
+
 test_that("harmonize_spectra reads MSP files with the default column names", {
   spec <- c("Name: Caffeine", "SMILES: CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
   peaks <- c("Num Peaks: 3", "100.1 100", "138.1 500", "195.1 1000", "")
@@ -358,7 +374,6 @@ test_that("harmonize_spectra reads MSP files with the default column names", {
       spectra = extract_spectra(import_spectra(file, combine = FALSE)),
       mode = "pos",
       .null_cols = TRUE,
-      col_ad = "ADDUCT",
       col_na = "NAME",
       col_po = "IONMODE",
       col_sm = "SMILES"

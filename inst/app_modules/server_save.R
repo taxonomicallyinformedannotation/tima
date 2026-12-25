@@ -83,16 +83,19 @@
 
 .save_write_small_yaml <- function(yamls_params, default_paths, staged) {
   .log_trace("... Small")
+  # Inputs not given are written as null: a missing key means the shipped example
   yaml_small <- yamls_params[["prepare_params"]]
   yaml_small$files$pattern <- staged$fil_pat
   yaml_small$files$features$raw <- staged$fil_fea_raw
-  yaml_small$files$metadata$raw <- staged$fil_met_raw
-  yaml_small$files$annotations$raw$spectral$mzmine <- staged$fil_mzm_raw
-  yaml_small$files$mztab$raw <- staged$fil_mzt_raw
-  yaml_small$files$annotations$raw$sirius <- staged$fil_sir_raw
+  yaml_small$files$metadata["raw"] <- list(staged$fil_met_raw)
+  yaml_small$files$annotations$raw$spectral["mzmine"] <- list(
+    staged$fil_mzm_raw
+  )
+  yaml_small$files$mztab["raw"] <- list(staged$fil_mzt_raw)
+  yaml_small$files$annotations$raw["sirius"] <- list(staged$fil_sir_raw)
   yaml_small$files$spectral$raw <- staged$fil_spe_raw
   yaml_small$ms$polarity <- staged$ms_pol
-  yaml_small$organisms$taxon <- staged$org_tax
+  yaml_small$organisms["taxon"] <- list(staged$org_tax)
   yaml_small$options$high_evidence <- staged$hig_evi
   yaml_small$options$summarize <- staged$summarize
   .create_dir("params")
@@ -134,12 +137,12 @@
     ya$files$annotations$raw$spectral$gnps,
     replace = .replace_gnps_table_id
   )
-  ya$files$annotations$raw$spectral$mzmine <- staged$fil_mzm_raw
+  ya$files$annotations$raw$spectral["mzmine"] <- list(staged$fil_mzm_raw)
   ya$files$annotations$raw$spectral$spectral <- replace_path(
     ya$files$annotations$raw$spectral$spectral
   )
-  ya$files$mztab$raw <- staged$fil_mzt_raw
-  ya$files$annotations$raw$sirius <- staged$fil_sir_raw
+  ya$files$mztab["raw"] <- list(staged$fil_mzt_raw)
+  ya$files$annotations$raw["sirius"] <- list(staged$fil_sir_raw)
   ya$files$annotations$prepared$canopus <- replace_path(
     ya$files$annotations$prepared$canopus
   )
@@ -180,11 +183,11 @@
   ya$files$networks$spectral$components$prepared <- replace_path(
     ya$files$networks$spectral$components$prepared
   )
-  ya$files$metadata$raw <- staged$fil_met_raw
+  ya$files$metadata["raw"] <- list(staged$fil_met_raw)
   ya$files$metadata$prepared <- replace_path(ya$files$metadata$prepared)
   ya$files$spectral$raw <- staged$fil_spe_raw
 
-  ya$gnps$id <- staged$gnps_job_id
+  ya$gnps["id"] <- list(staged$gnps_job_id)
   ya$gnps$workflow <- input$gnps_workflow
   ya$ms$adducts$neg <- unique(as.character(input$ms_add_neg))
   ya$ms$adducts$pos <- unique(as.character(input$ms_add_pos))
@@ -243,7 +246,7 @@
   ya$organisms$filter$mode <- input$org_fil_mod
   ya$organisms$filter$level <- input$org_fil_lev
   ya$organisms$filter$value <- input$org_fil_val
-  ya$organisms$taxon <- staged$org_tax
+  ya$organisms["taxon"] <- list(staged$org_tax)
   ya$similarities$methods$annotations <- input$sim_met_ann
   ya$similarities$methods$edges <- input$sim_met_edg
   ya$similarities$thresholds$annotations <- input$sim_thr_ann

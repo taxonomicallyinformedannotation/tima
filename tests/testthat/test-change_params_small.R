@@ -447,6 +447,16 @@ test_that("copy_file_to_target copies directories and reports failures", {
     "summary"
   )
 
+  # A directory that is already there stays, next to others of its archive
+  extracted <- file.path(target_dir, "job", "job")
+  dir.create(extracted, recursive = TRUE)
+  writeLines("mine", file.path(extracted, "structures.tsv"))
+  expect_identical(
+    copy_file_to_target(extracted, target_dir, "SIRIUS annotations"),
+    extracted
+  )
+  expect_identical(readLines(file.path(extracted, "structures.tsv")), "mine")
+
   # Another directory of the same name replaces the first one
   other <- file.path(source_dir, "other", "sirius")
   dir.create(file.path(other, "2_feature"), recursive = TRUE)

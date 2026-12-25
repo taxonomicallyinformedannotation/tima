@@ -25,6 +25,7 @@ names:
     - internal
 
   #' Name of fields present in the MGF.
+  #' With null, the field of the standard name (adduct, ...) is used, if any.
   mgf:
     #' Name of "adduct" in MGF. STRING
     adduct: null

@@ -326,6 +326,36 @@ test_that("the app reads each uploaded mzTab, also next to other files", {
   expect_true(file.exists(staged$fil_met_raw))
 })
 
+test_that("inputs not given in the app are not those of the example", {
+  app <- new.env()
+  sys.source(
+    system.file("app_modules", "server_save.R", package = "tima"),
+    envir = app
+  )
+  app$.log_trace <- function(...) NULL
+  app$.create_dir <- create_dir
+  withr::local_dir(withr::local_tempdir())
+  shipped <- system.file("params", "prepare_params.yaml", package = "tima")
+  app$.save_write_small_yaml(
+    yamls_params = list(prepare_params = yaml::read_yaml(shipped)),
+    default_paths = get_default_paths(),
+    staged = list(
+      fil_pat = "mine",
+      fil_fea_raw = "mine.csv",
+      fil_spe_raw = "mine.mgf",
+      org_tax = "Homo sapiens",
+      ms_pol = "pos",
+      hig_evi = FALSE,
+      summarize = FALSE
+    )
+  )
+  files <- get_params(step = "prepare_params")$files
+  expect_identical(files$features$raw, "mine.csv")
+  expect_null(files$annotations$raw$sirius)
+  expect_null(files$annotations$raw$spectral$mzmine)
+  expect_null(files$metadata$raw)
+})
+
 test_that("the app starts from the parameters shipped with the package", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("shinyjs")
