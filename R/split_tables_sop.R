@@ -148,6 +148,12 @@ split_tables_sop <- function(table, cache) {
       table_structural_standardized$structure_inchikey
     )
     has_ik <- !is.na(table_structural_standardized$structure_inchikey)
+    if (!all(has_ik)) {
+      log_warn(
+        "Left out %d structure(s) without InChIKey, such as those with R-groups",
+        sum(!has_ik)
+      )
+    }
     for (col in intersect(
       c("structure_smiles", "structure_smiles_no_stereo"),
       names(table_structural_standardized)
@@ -457,13 +463,25 @@ split_tables_sop <- function(table, cache) {
   tidytable::bind_rows(tax_single, tidytable::as_tidytable(multi_list))
 }
 
+#' Organisms and their taxonomy
+#' @description Some names have a second identifier without any rank. It is
+#'   only kept when the name has no other.
 #' @noRd
 .split_sop_build_organisms <- function(table_organisms) {
   log_with_count(
     "Unique organisms",
     n = length(unique(table_organisms$organism_name))
   )
-  keep_ott <- which(!is.na(table_organisms$organism_taxonomy_ottid))
+  ranks <- as.list(table_organisms)[intersect(
+    .OTT_RANK_COL_MAP,
+    names(table_organisms)
+  )]
+  ranked <- Reduce(`|`, lapply(ranks, Negate(is.na)), FALSE)
+  organism <- table_organisms$organism_name
+  keep_ott <- which(
+    !is.na(table_organisms$organism_taxonomy_ottid) &
+      (ranked | !organism %in% organism[ranked])
+  )
   tidytable::as_tidytable(
     lapply(
       as.list(table_organisms[keep_ott, ]),

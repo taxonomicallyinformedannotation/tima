@@ -323,6 +323,64 @@ test_that("split_tables_sop collapses multi-source structure names and taxonomy"
   expect_true(grepl("\\$", result$str_tax_cla$structure_tax_cla_01kin[[1]]))
 })
 
+test_that("split_tables_sop leaves out structures with R-groups", {
+  local_quiet_logging()
+  cache <- withr::local_tempfile(fileext = ".tsv")
+  smiles <- c("*C(=O)OC", "*SCC", "CCO", "OC(=O)c1ccccc1")
+  # RDKit gives structures with undefined atoms an empty InChIKey
+  tidytable::fwrite(
+    tidytable::tidytable(
+      structure_smiles_initial = smiles,
+      structure_smiles = smiles,
+      structure_inchikey = c(
+        "",
+        "",
+        "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+        "WPYMKLBDIGXBTP-UHFFFAOYSA-N"
+      ),
+      structure_molecular_formula = c("C2H3*O2", "C2H5*S", "C2H6O", "C7H6O2"),
+      structure_exact_mass = c(59.0133, 61.0112, 46.0419, 122.0368),
+      structure_smiles_no_stereo = smiles,
+      structure_xlogp = c(0.2, 1.1, 0, 1.4)
+    ),
+    cache,
+    sep = "\t"
+  )
+  result <- split_tables_sop(
+    table = tidytable::tidytable(
+      structure_smiles = smiles,
+      structure_smiles_no_stereo = smiles,
+      structure_name = c("Ester", "Thioether", "Ethanol", "Benzoic acid"),
+      organism_name = "Org A",
+      organism_taxonomy_ottid = "100",
+      reference_doi = NA_character_
+    ),
+    cache = cache
+  )
+  expect_identical(
+    sort(result$key$structure_smiles_no_stereo),
+    c("CCO", "OC(=O)c1ccccc1")
+  )
+  expect_identical(
+    sort(result$str_met$structure_inchikey_no_stereo),
+    c("LFQSCWFLJHTTHZ-N", "WPYMKLBDIGXBTP-N")
+  )
+})
+
+test_that("split_tables_sop drops identifiers without ranks when others have them", {
+  local_quiet_logging()
+  organisms <- .split_sop_build_organisms(tidytable::tidytable(
+    organism_name = c("Phomopsis", "Phomopsis", "Unranked"),
+    organism_taxonomy_ottid = c("627961", "712313", "1"),
+    organism_taxonomy_08genus = c(NA, "Phomopsis", NA)
+  ))
+  expect_identical(organisms$organism_taxonomy_ottid, c("712313", "1"))
+  expect_identical(
+    organisms$organism_taxonomy_08genus,
+    c("Phomopsis", "notClassified")
+  )
+})
+
 test_that("split_tables_sop handles missing optional structure columns", {
   sop_table <- tidytable::tidytable(
     structure_smiles = "CCO",

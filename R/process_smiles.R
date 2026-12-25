@@ -285,9 +285,14 @@ process_smiles <- function(
 #' @description Adds `structure_inchikey_connectivity_layer` (first 14
 #'     characters) and `structure_inchikey_no_stereo` (connectivity layer,
 #'     dash, protonation character; NA when the InChIKey is NA), and refers
-#'     `structure_exact_mass` to the uncharged composition.
+#'     `structure_exact_mass` to the uncharged composition. Structures with
+#'     undefined atoms (`*`) have an empty InChIKey, read as missing.
 #' @noRd
 .process_smiles_add_inchikey_layers <- function(tbl) {
+  tbl$structure_inchikey <- tidytable::na_if(
+    as.character(tbl$structure_inchikey),
+    ""
+  )
   ik <- tbl$structure_inchikey
   cl <- stri_sub(str = ik, from = 1L, to = 14L)
   tbl$structure_inchikey_connectivity_layer <- cl
