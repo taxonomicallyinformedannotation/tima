@@ -69,12 +69,12 @@ time.
   the sample filenames are searched among the column names of the features
   table; validation fails if none is found.
 - **SIRIUS workspace (`sirius`):** accepts either a directory or a `.zip`
-  archive and looks for the summary files: formula identifications
-  (`formula_identifications.tsv` or `formula_identifications_all.tsv`), CANOPUS
-  (`canopus_summary.tsv` or `canopus_formula_summary_all.tsv`), and structure
-  identifications (`compound_identifications.tsv` or
-  `structure_identifications_all.tsv`). They are written with `--full-summary`
-  in the CLI or with the summary export in the GUI.
+  archive and looks for the summary files that TIMA reads. SIRIUS 5:
+  `formula_identifications_all.tsv`, `canopus_compound_summary.tsv`, and
+  `compound_identifications_all.tsv`. SIRIUS 6: `formula_identifications*.tsv`,
+  `canopus_formula_summary*.tsv`, and `structure_identifications*.tsv`. They are
+  written with `--full-summary` in the CLI or with the summary export in the
+  GUI.
 
 ## Next steps
 

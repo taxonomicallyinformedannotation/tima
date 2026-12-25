@@ -481,19 +481,19 @@ test_that("sanitize_sirius detects SIRIUS v5 format", {
 
   write.table(
     data.frame(id = 1:3),
-    file.path(sirius_dir, "formula_identifications.tsv"),
+    file.path(sirius_dir, "formula_identifications_all.tsv"),
     sep = "\t",
     row.names = FALSE
   )
   write.table(
     data.frame(id = 1:3),
-    file.path(sirius_dir, "canopus_summary.tsv"),
+    file.path(sirius_dir, "canopus_compound_summary.tsv"),
     sep = "\t",
     row.names = FALSE
   )
   write.table(
     data.frame(id = 1:3),
-    file.path(sirius_dir, "compound_identifications.tsv"),
+    file.path(sirius_dir, "compound_identifications_all.tsv"),
     sep = "\t",
     row.names = FALSE
   )

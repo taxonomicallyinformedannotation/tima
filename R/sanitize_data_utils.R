@@ -721,9 +721,6 @@ sanitize_metadata <- function(
 #' @keywords internal
 sanitize_sirius <- function(sirius_dir) {
   issues <- character(0)
-  has_formula <- FALSE
-  has_canopus <- FALSE
-  has_structure <- FALSE
   n_features <- 0L
   is_zip <- FALSE
 
@@ -740,16 +737,6 @@ sanitize_sirius <- function(sirius_dir) {
     ))
   }
 
-  sirius_filenames <- c(
-    formula_v5 = "formula_identifications.tsv",
-    canopus_v5 = "canopus_summary.tsv",
-    structure_v5 = "compound_identifications.tsv",
-    formula_v6 = "formula_identifications_all.tsv",
-    canopus_v6 = "canopus_formula_summary_all.tsv",
-    structure_v6 = "structure_identifications_all.tsv"
-  )
-
-  zip_files <- NULL
   if (file.exists(sirius_dir) && !dir.exists(sirius_dir)) {
     # It's a file, check if it's a ZIP
     if (!grepl("\\.zip$", sirius_dir, ignore.case = TRUE)) {
@@ -772,7 +759,7 @@ sanitize_sirius <- function(sirius_dir) {
 
     unzip_error <- tryCatch(
       {
-        zip_files <- utils::unzip(sirius_dir, list = TRUE)$Name
+        .get_sirius_zip_names(sirius_dir)
         NULL
       },
       error = function(e) {
@@ -791,27 +778,38 @@ sanitize_sirius <- function(sirius_dir) {
         issues = c(issues, "Could not access SIRIUS directory")
       ))
     }
-    present_mask <- sirius_filenames %in% basename(zip_files)
-  } else {
-    present_mask <- file.exists(file.path(sirius_dir, sirius_filenames))
   }
-  names(present_mask) <- names(sirius_filenames)
 
-  # Check for required summary files (try both SIRIUS v5 and v6 names)
-  has_formula <- present_mask[["formula_v5"]] || present_mask[["formula_v6"]]
-  has_canopus <- present_mask[["canopus_v5"]] || present_mask[["canopus_v6"]]
-  has_structure <- present_mask[["structure_v5"]] ||
-    present_mask[["structure_v6"]]
-
-  sirius_version <- if (
-    present_mask[["formula_v6"]] || present_mask[["canopus_v6"]]
-  ) {
+  # The summaries that prepare_annotations_sirius() reads. The structure file
+  # tells the version: a v5 workspace also holds files named as in v6.
+  sirius_files <- .get_sirius_zip_names(sirius_dir)
+  sirius_files <- sirius_files[!startsWith(sirius_files, "_")]
+  present <- vapply(
+    c("5" = "5", "6" = "6"),
+    function(version) {
+      vapply(
+        get_sirius_filenames(version)[c("formulas", "canopus", "structures")],
+        function(pattern) any(grepl(pattern, sirius_files, perl = TRUE)),
+        logical(1L)
+      )
+    },
+    logical(3L)
+  )
+  sirius_version <- if (present[["structures", "6"]]) {
     "6"
-  } else if (present_mask[["formula_v5"]] || present_mask[["canopus_v5"]]) {
+  } else if (present[["structures", "5"]]) {
     "5"
   } else {
     "unknown"
   }
+  found <- if (sirius_version == "unknown") {
+    rowSums(present) > 0L
+  } else {
+    present[, sirius_version]
+  }
+  has_formula <- found[["formulas"]]
+  has_canopus <- found[["canopus"]]
+  has_structure <- found[["structures"]]
 
   if (!has_formula) {
     issues <- c(
@@ -831,43 +829,13 @@ sanitize_sirius <- function(sirius_dir) {
 
   # Count UNIQUE ANNOTATIONS from structure identifications file
   if (has_structure) {
-    target_bname <- if (present_mask[["structure_v6"]]) {
-      sirius_filenames[["structure_v6"]]
-    } else {
-      sirius_filenames[["structure_v5"]]
-    }
     structure_error <- tryCatch(
       {
-        structure_file <- if (is_zip) {
-          target_in_zip <- zip_files[match(target_bname, basename(zip_files))]
-          temp_dir <- tempfile(pattern = "sirius_check_")
-          dir.create(temp_dir, recursive = TRUE)
-          on.exit(unlink(temp_dir, recursive = TRUE), add = TRUE)
-          utils::unzip(
-            sirius_dir,
-            files = target_in_zip,
-            exdir = temp_dir
-          )
-        } else {
-          file.path(sirius_dir, target_bname)
-        }
-
-        if (length(structure_file) == 1L && file.exists(structure_file)) {
-          # Read first column of structure identifications to count rows
-          structure_data <- safe_fread(
-            file = structure_file,
-            file_type = "SIRIUS structure identifications",
-            na.strings = c("", "NA"),
-            colClasses = "character",
-            select = 1L
-          )
-          n_features <- nrow(structure_data)
-          log_debug(
-            "Counted %d unique annotations from %s",
-            n_features,
-            target_bname
-          )
-        }
+        n_features <- nrow(read_from_sirius_zip(
+          sirius_dir,
+          file = get_sirius_filenames(sirius_version)$structures
+        ))
+        log_debug("Counted %d unique annotations", n_features)
         NULL
       },
       error = function(e) {

@@ -331,12 +331,15 @@ test_that("sanitize_sirius validates a complete SIRIUS v5 directory", {
   # Write minimal v5 files
   writeLines(
     "id\tformula\n1\tC6H12O6",
-    file.path(d, "formula_identifications.tsv")
+    file.path(d, "formula_identifications_all.tsv")
   )
-  writeLines("id\tclass\n1\tFlavonoids", file.path(d, "canopus_summary.tsv"))
+  writeLines(
+    "id\tclass\n1\tFlavonoids",
+    file.path(d, "canopus_compound_summary.tsv")
+  )
   writeLines(
     "id\tInChIKey\n1\tABCDE",
-    file.path(d, "compound_identifications.tsv")
+    file.path(d, "compound_identifications_all.tsv")
   )
 
   result <- sanitize_sirius(d)
@@ -367,6 +370,59 @@ test_that("sanitize_sirius detects SIRIUS v6 naming convention", {
   result <- sanitize_sirius(d)
   expect_true(result$valid)
   expect_equal(result$sirius_version, "6")
+})
+
+test_that("sanitize_sirius expects the files the importer reads", {
+  write_files <- function(d, files) {
+    dir.create(d, recursive = TRUE)
+    for (f in files) {
+      writeLines("id\n1", file.path(d, f))
+    }
+  }
+  root <- withr::local_tempdir()
+
+  # A complete v5 workspace also holds files named as in v6
+  v5 <- file.path(root, "v5", "workspace")
+  write_files(
+    v5,
+    c(
+      "formula_identifications_all.tsv",
+      "canopus_compound_summary.tsv",
+      "compound_identifications_all.tsv",
+      "canopus_formula_summary_all.tsv"
+    )
+  )
+  # Files are searched below the given directory, as by the importer
+  for (d in c(v5, dirname(v5))) {
+    result <- sanitize_sirius(d)
+    expect_true(result$valid)
+    expect_identical(result$sirius_version, "5")
+  }
+
+  v6 <- file.path(root, "v6")
+  write_files(
+    v6,
+    c(
+      "formula_identifications_top-15.tsv",
+      "canopus_formula_summary_top-15.tsv",
+      "structure_identifications_top-15.tsv"
+    )
+  )
+  result <- sanitize_sirius(v6)
+  expect_true(result$valid)
+  expect_identical(result$sirius_version, "6")
+
+  # Summaries that the importer does not read
+  other <- file.path(root, "other")
+  write_files(
+    other,
+    c(
+      "formula_identifications.tsv",
+      "canopus_summary.tsv",
+      "compound_identifications.tsv"
+    )
+  )
+  expect_false(sanitize_sirius(other)$valid)
 })
 
 test_that("sanitize_sirius reports ZIP extraction failures", {
@@ -421,11 +477,8 @@ test_that("sanitize_sirius invalidates result when structure count read fails", 
   )
 
   testthat::with_mocked_bindings(
-    safe_fread = function(file, ...) {
-      if (identical(file, structure_file)) {
-        stop("forced structure read failure")
-      }
-      tidytable::tidytable(id = "1")
+    read_from_sirius_zip = function(...) {
+      stop("forced structure read failure")
     },
     {
       result <- sanitize_sirius(d)
@@ -526,14 +579,14 @@ test_that("sanitize_sirius invalidates result when structure count read fails", 
 
   # ZIP SIRIUS v5 and unknown version edge cases
   td_zip <- withr::local_tempdir()
-  f_v5 <- file.path(td_zip, "formula_identifications.tsv")
-  s_v5 <- file.path(td_zip, "compound_identifications.tsv")
+  f_v5 <- file.path(td_zip, "formula_identifications_all.tsv")
+  s_v5 <- file.path(td_zip, "compound_identifications_all.tsv")
   writeLines("id\n1", f_v5)
   writeLines("id\n1", s_v5)
   zip_v5 <- file.path(td_zip, "sirius_v5.zip")
   utils::zip(zip_v5, files = c(f_v5, s_v5), flags = "-q")
   testthat::with_mocked_bindings(
-    safe_fread = function(...) stop("zip struct error"),
+    read_from_sirius_zip = function(...) stop("zip struct error"),
     {
       res_zv5 <- sanitize_sirius(zip_v5)
       expect_false(res_zv5$valid)
