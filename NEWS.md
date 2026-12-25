@@ -468,8 +468,10 @@
   - In-source fragments keep their structure next to an ammonium adduct: the
     nitrogen of `[M+H4N]+` was asked from the structure
   - A cation and a neutral structure with the same skeleton, both candidates for
-    a feature, keep their own scores. One could be ranked with the chemical score
-    of the other
+    a feature, keep their own scores. One could be ranked with the chemical
+    score of the other
+  - The number of library spectra left out because they have neither a compound
+    identifier nor a name is logged
   - Names keep their quotes (`6"-O-`). Each file on the way to the results
     doubled them, up to 64 quotes instead of one
   - ClassyFire classes of a library without their `CHEMONTID` are kept, as the

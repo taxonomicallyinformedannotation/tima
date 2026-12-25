@@ -37,6 +37,11 @@ export_spectra_rds <- function(file, spectra) {
 
   valid_spectra <- spectra[!is.na(spectra$compound_id)]
 
+  n_dropped <- length(spectra) - length(valid_spectra)
+  if (n_dropped > 0L) {
+    log_warn("Dropping %d spectra without compound ID or name", n_dropped)
+  }
+
   # Still write the (empty) object: callers such as `format = "file"` targets
   # expect the output file to exist
   if (length(valid_spectra) == 0L) {
