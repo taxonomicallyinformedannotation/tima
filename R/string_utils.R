@@ -134,8 +134,8 @@ stri_sub <- function(str, from, to = from) {
   str <- as.character(str)
   n <- nchar(str, type = "chars", allowNA = TRUE, keepNA = TRUE)
 
-  start <- ifelse(from < 0L, n + from + 1L, from)
-  end <- ifelse(to < 0L, n + to + 1L, to)
+  start <- if (from < 0L) n + from + 1L else from
+  end <- if (to < 0L) n + to + 1L else to
 
   substring(str, first = start, last = end)
 }
