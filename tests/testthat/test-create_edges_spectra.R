@@ -108,20 +108,6 @@ test_that("create_edges_spectra validates output parameter", {
   )
 })
 
-test_that("create_edges_spectra validates list input file entries", {
-  expect_error(
-    create_edges_spectra(input = list(1, 2)),
-    "all input elements must be character strings",
-    class = "tima_validation_error"
-  )
-
-  expect_error(
-    create_edges_spectra(input = list("missing_a.mgf", "missing_b.mgf")),
-    "input file\\(s\\) not found",
-    class = "tima_validation_error"
-  )
-})
-
 test_that("create_edges_spectra checks input file exists", {
   expect_error(
     create_edges_spectra(input = "nonexistent.mgf"),
@@ -437,7 +423,6 @@ test_that("create_edges_spectra applies the edge score and matched-peak threshol
   }
   expect_gt(n_edges(threshold = 0, matched_peaks = 1L), 0L)
   expect_identical(n_edges(threshold = 0, matched_peaks = 10L), 0L)
-  expect_null(.validate_create_edges_input_files(list(mgf_file)))
 })
 
 test_that(".prune_and_retain_isolated_edges attaches 1-row entropy_df and handles NULL entropy_df", {

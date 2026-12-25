@@ -69,7 +69,7 @@ optimized by Leiden community detection; 1 is standard modularity,
 higher values give more, smaller communities. Default: 1.}
 
 \item{n_iterations}{\link{integer} Number of iterations for the Leiden algorithm.
-Ignored for Louvain. Default: 2.}
+Default: 2.}
 
 \item{seed}{\link{integer} Random seed for the community detection. \code{NULL}
 uses the session RNG state, so results vary between runs. Default: 42.}
@@ -87,9 +87,8 @@ Character string path to the created spectral edges file.
 This function creates molecular network edges based on MS2
 fragmentation spectra similarity. Compares all spectra against each
 other using spectral similarity metrics to identify related features.
-It annotates the resulting edges with community labels derived from
-the similarity network and retains only intra-community edges, so the
-edge file itself carries the community structure.
+It detects communities in the similarity network and retains only the
+edges within a community.
 }
 \examples{
 \dontrun{

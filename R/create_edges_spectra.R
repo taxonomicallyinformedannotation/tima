@@ -3,9 +3,8 @@
 #' @description This function creates molecular network edges based on MS2
 #'     fragmentation spectra similarity. Compares all spectra against each
 #'     other using spectral similarity metrics to identify related features.
-#'     It annotates the resulting edges with community labels derived from
-#'     the similarity network and retains only intra-community edges, so the
-#'     edge file itself carries the community structure.
+#'     It detects communities in the similarity network and retains only the
+#'     edges within a community.
 #'
 #' @include create_edges.R
 #' @include get_params.R
@@ -42,7 +41,7 @@
 #'    optimized by Leiden community detection; 1 is standard modularity,
 #'    higher values give more, smaller communities. Default: 1.
 #' @param n_iterations [integer] Number of iterations for the Leiden algorithm.
-#'    Ignored for Louvain. Default: 2.
+#'    Default: 2.
 #' @param seed [integer] Random seed for the community detection. `NULL`
 #'    uses the session RNG state, so results vary between runs. Default: 42.
 #' @param symmetric [logical] If `TRUE`, computes symmetric GNPS/cosine
@@ -328,37 +327,15 @@ create_edges_spectra <- function(
 
 #' @noRd
 .validate_create_edges_input_files <- function(input) {
-  if (is.list(input)) {
-    input_vec <- unlist(input)
-    if (!is.character(input_vec)) {
-      cli::cli_abort(
-        "all input elements must be character strings",
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    missing_files <- input_vec[!file.exists(input_vec)]
-    if (length(missing_files) > 0L) {
-      cli::cli_abort(
-        c(
-          "input file(s) not found",
-          "x" = paste(missing_files, collapse = ", ")
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    return(invisible(NULL))
-  }
   if (!is.character(input) || length(input) != 1L) {
     cli::cli_abort(
-      "input must be a single character string or a list of character strings",
+      "input must be a single character string",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
   }
   if (!file.exists(input)) {
-    cli::cli_abort(
+    .abort_text(
       c("input file not found", "x" = input),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -444,7 +421,7 @@ create_edges_spectra <- function(
   if (length(spectra) == 0L) {
     n_ms1_skipped <- attr(spectra, "tima_ms1_skipped")
     if (isTRUE(n_ms1_skipped > 0L)) {
-      cli::cli_warn(
+      .warn_text(
         paste0(
           "Skipped ",
           n_ms1_skipped,
@@ -455,7 +432,7 @@ create_edges_spectra <- function(
         call = NULL
       )
     } else {
-      cli::cli_warn(
+      .warn_text(
         c(
           "No MS2 spectra were found in the input file(s); ",
           "MS1-only data cannot be annotated by spectral matching.",
