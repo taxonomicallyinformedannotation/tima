@@ -411,9 +411,9 @@
     of that spectrum as theoretical m/z, and blank column headers of a file you
     merge into are renamed when there are several
   - Library, GNPS, mzmine, mzTab-M and SIRIUS annotations without a usable
-    structure (a name alone, a SMILES that cannot be read) no longer take a rank:
-    such a candidate at rank 1 left its feature without any annotation in all
-    results tables
+    structure (a name alone, a SMILES that cannot be read) no longer take a
+    rank: such a candidate at rank 1 left its feature without any annotation in
+    all results tables
   - Samples with several organisms: a taxonomic rank missing for an organism
     looked up in Open Tree of Life is no longer taken from another organism of
     the sample, which changed `score_biological`
