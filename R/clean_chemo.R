@@ -286,6 +286,10 @@ clean_chemo <- function(
   # Tier 1: MINI - Extract from df_percentile BEFORE high-evidence filter
   # This ensures we get predicted taxonomy for features without inchikey
 
+  df_reported <- results_filtered[.best_result_rows(results_filtered), ]
+  df_reported <- df_reported[
+    !is.na(df_reported$candidate_structure_inchikey_connectivity_layer),
+  ]
   df_classes_mini <- build_mini_taxonomy_table(
     df_percentile = df_percentile,
     score_chemical_cla_kingdom = score_chemical_cla_kingdom,
@@ -294,7 +298,8 @@ clean_chemo <- function(
     score_chemical_cla_parent = score_chemical_cla_parent,
     score_chemical_npc_pathway = score_chemical_npc_pathway,
     score_chemical_npc_superclass = score_chemical_npc_superclass,
-    score_chemical_npc_class = score_chemical_npc_class
+    score_chemical_npc_class = score_chemical_npc_class,
+    df_reported = df_reported
   )
 
   # Combine mini results and adjust candidates_best based on inchikey presence
@@ -305,7 +310,7 @@ clean_chemo <- function(
     xrefs_table = xrefs_table
   )
 
-  rm(df_classes_mini, df_filtered, df_percentile)
+  rm(df_classes_mini, df_reported, df_filtered, df_percentile)
 
   # Tier 3: FULL - Optionally apply high-evidence filter
   df_full <- if (high_evidence) {

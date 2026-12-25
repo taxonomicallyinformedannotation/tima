@@ -11,6 +11,10 @@ NULL
 #' @param score_chemical_npc_pathway NPClassifier pathway weight
 #' @param score_chemical_npc_superclass NPClassifier superclass weight
 #' @param score_chemical_npc_class NPClassifier class weight
+#' @param df_reported Optional table of the structures reported in the mini
+#'     tier, one row per feature. The structure labels of these features are
+#'     those of the reported structure, not of a better scored candidate that
+#'     is not reported.
 #'
 #' @return Mini-tier taxonomy table keyed by feature_id
 #' @keywords internal
@@ -22,7 +26,8 @@ build_mini_taxonomy_table <- function(
   score_chemical_cla_parent,
   score_chemical_npc_pathway,
   score_chemical_npc_superclass,
-  score_chemical_npc_class
+  score_chemical_npc_class,
+  df_reported = NULL
 ) {
   if (!"score_weighted_chemo" %in% names(df_percentile)) {
     df_percentile$score_weighted_chemo <- NA_real_
@@ -82,12 +87,12 @@ build_mini_taxonomy_table <- function(
     u_trim[idx]
   }
 
-  coalesce_tax_labels <- function(cols) {
+  coalesce_tax_labels <- function(df, cols) {
     Reduce(
       function(out, col) {
         rem <- which(is.na(out))
         if (length(rem) > 0L) {
-          vals <- normalize_tax_label_dedup(df_percentile[[col]][rem])
+          vals <- normalize_tax_label_dedup(df[[col]][rem])
           ok <- !is.na(vals)
           if (any(ok)) {
             out[rem[ok]] <- vals[ok]
@@ -96,7 +101,7 @@ build_mini_taxonomy_table <- function(
         out
       },
       cols,
-      init = rep(NA_character_, nrow(df_percentile))
+      init = rep(NA_character_, nrow(df))
     )
   }
 
@@ -105,7 +110,6 @@ build_mini_taxonomy_table <- function(
   n_u <- length(u_fids)
   fid_id <- match(fids, u_fids)
 
-  sc_chemo <- .parse_numeric_vector(df_percentile$score_weighted_chemo)
   has_ik_row <- !is.na(
     df_percentile$candidate_structure_inchikey_connectivity_layer
   )
@@ -113,17 +117,49 @@ build_mini_taxonomy_table <- function(
   has_ik_u <- logical(n_u)
   has_ik_u[fids_with_ik[!is.na(fids_with_ik)]] <- TRUE
 
-  label_cla_str <- coalesce_tax_labels(c(
-    "candidate_structure_tax_cla_04dirpar",
-    "candidate_structure_tax_cla_03cla",
-    "candidate_structure_tax_cla_02sup",
-    "candidate_structure_tax_cla_01kin"
-  ))
-  label_npc_str <- coalesce_tax_labels(c(
-    "candidate_structure_tax_npc_03cla",
-    "candidate_structure_tax_npc_02sup",
-    "candidate_structure_tax_npc_01pat"
-  ))
+  structure_labels <- function(df) {
+    if (!"score_weighted_chemo" %in% names(df)) {
+      df$score_weighted_chemo <- NA_real_
+    }
+    df_cols <- names(df)
+    list(
+      fid_id = match(df$feature_id, u_fids),
+      cla = coalesce_tax_labels(
+        df,
+        intersect(
+          c(
+            "candidate_structure_tax_cla_04dirpar",
+            "candidate_structure_tax_cla_03cla",
+            "candidate_structure_tax_cla_02sup",
+            "candidate_structure_tax_cla_01kin"
+          ),
+          df_cols
+        )
+      ),
+      npc = coalesce_tax_labels(
+        df,
+        intersect(
+          c(
+            "candidate_structure_tax_npc_03cla",
+            "candidate_structure_tax_npc_02sup",
+            "candidate_structure_tax_npc_01pat"
+          ),
+          df_cols
+        )
+      ),
+      score = .parse_numeric_vector(df$score_weighted_chemo)
+    )
+  }
+  str_labels <- structure_labels(df_percentile)
+  if (!is.null(df_reported) && nrow(df_reported) > 0L) {
+    reported <- structure_labels(df_reported)
+    others <- !str_labels$fid_id %in% reported$fid_id
+    str_labels <- Map(function(x, y) c(x[others], y), str_labels, reported)
+  }
+  str_fid_id <- str_labels$fid_id
+  label_cla_str <- str_labels$cla
+  label_npc_str <- str_labels$npc
+  sc_chemo <- str_labels$score
 
   # Best structure label per feature (highest score_weighted_chemo wins)
   label_cla_str_u <- rep(NA_character_, n_u)
@@ -133,8 +169,8 @@ build_mini_taxonomy_table <- function(
     ord_cla <- idx_cla[
       order(-sc_chemo[idx_cla], na.last = TRUE, method = "radix")
     ]
-    keep_cla <- ord_cla[!duplicated(fid_id[ord_cla])]
-    u_idx_cla <- fid_id[keep_cla]
+    keep_cla <- ord_cla[!duplicated(str_fid_id[ord_cla])]
+    u_idx_cla <- str_fid_id[keep_cla]
     label_cla_str_u[u_idx_cla] <- label_cla_str[keep_cla]
     score_cla_str_u[u_idx_cla] <- sc_chemo[keep_cla]
   }
@@ -146,12 +182,12 @@ build_mini_taxonomy_table <- function(
     ord_npc <- idx_npc[
       order(-sc_chemo[idx_npc], na.last = TRUE, method = "radix")
     ]
-    keep_npc <- ord_npc[!duplicated(fid_id[ord_npc])]
-    u_idx_npc <- fid_id[keep_npc]
+    keep_npc <- ord_npc[!duplicated(str_fid_id[ord_npc])]
+    u_idx_npc <- str_fid_id[keep_npc]
     label_npc_str_u[u_idx_npc] <- label_npc_str[keep_npc]
     score_npc_str_u[u_idx_npc] <- sc_chemo[keep_npc]
   }
-  rm(label_cla_str, label_npc_str, sc_chemo)
+  rm(str_labels, label_cla_str, label_npc_str, sc_chemo)
 
   # Best predicted label per feature (highest prediction score wins)
   pred_cols <- grep(
@@ -239,6 +275,57 @@ build_mini_taxonomy_table <- function(
   )
 }
 
+#' Row of the best result of each feature
+#'
+#' @param results_filtered Filtered-tier summarized results
+#'
+#' @return Integer row indices, one per feature
+#' @keywords internal
+.best_result_rows <- function(results_filtered) {
+  rank_num <- .parse_integer_vector(results_filtered$rank_final)
+  score_final_num <- if ("score_final" %in% names(results_filtered)) {
+    -.parse_numeric_vector(results_filtered$score_final)
+  } else if ("score_weighted_chemo" %in% names(results_filtered)) {
+    -.parse_numeric_vector(results_filtered$score_weighted_chemo)
+  } else {
+    rep_len(0, nrow(results_filtered))
+  }
+  initial_num <- if ("score_initial" %in% names(results_filtered)) {
+    -.parse_numeric_vector(results_filtered$score_initial)
+  } else if ("candidate_score_pseudo_initial" %in% names(results_filtered)) {
+    -.parse_numeric_vector(results_filtered$candidate_score_pseudo_initial)
+  } else {
+    rep_len(0, nrow(results_filtered))
+  }
+
+  rt_err_num <- if (
+    "candidate_structure_error_rt" %in% names(results_filtered)
+  ) {
+    abs(.parse_numeric_vector(results_filtered$candidate_structure_error_rt))
+  } else {
+    rep_len(0, nrow(results_filtered))
+  }
+  mz_err_num <- if (
+    "candidate_structure_error_mz" %in% names(results_filtered)
+  ) {
+    abs(.parse_numeric_vector(results_filtered$candidate_structure_error_mz))
+  } else {
+    rep_len(0, nrow(results_filtered))
+  }
+
+  ord <- order(
+    rank_num,
+    score_final_num,
+    initial_num,
+    rt_err_num,
+    mz_err_num,
+    na.last = TRUE,
+    method = "radix"
+  )
+  fids_ord <- results_filtered$feature_id[ord]
+  ord[!duplicated(fids_ord)]
+}
+
 #' Build mini-tier result table
 #'
 #' @param features_table Feature metadata table
@@ -265,50 +352,7 @@ build_mini_results_table <- function(
   if (
     nrow(results_filtered) > 0L && "feature_id" %in% names(results_filtered)
   ) {
-    rank_num <- .parse_integer_vector(results_filtered$rank_final)
-    score_final_num <- if ("score_final" %in% names(results_filtered)) {
-      -.parse_numeric_vector(results_filtered$score_final)
-    } else if ("score_weighted_chemo" %in% names(results_filtered)) {
-      -.parse_numeric_vector(results_filtered$score_weighted_chemo)
-    } else {
-      rep_len(0, nrow(results_filtered))
-    }
-    initial_num <- if ("score_initial" %in% names(results_filtered)) {
-      -.parse_numeric_vector(results_filtered$score_initial)
-    } else if ("candidate_score_pseudo_initial" %in% names(results_filtered)) {
-      -.parse_numeric_vector(results_filtered$candidate_score_pseudo_initial)
-    } else {
-      rep_len(0, nrow(results_filtered))
-    }
-
-    rt_err_num <- if (
-      "candidate_structure_error_rt" %in% names(results_filtered)
-    ) {
-      abs(.parse_numeric_vector(results_filtered$candidate_structure_error_rt))
-    } else {
-      rep_len(0, nrow(results_filtered))
-    }
-    mz_err_num <- if (
-      "candidate_structure_error_mz" %in% names(results_filtered)
-    ) {
-      abs(.parse_numeric_vector(results_filtered$candidate_structure_error_mz))
-    } else {
-      rep_len(0, nrow(results_filtered))
-    }
-
-    ord <- order(
-      rank_num,
-      score_final_num,
-      initial_num,
-      rt_err_num,
-      mz_err_num,
-      na.last = TRUE,
-      method = "radix"
-    )
-    fids_ord <- results_filtered$feature_id[ord]
-    u_fids_br <- unique(fids_ord)
-    fid_id_ord <- match(fids_ord, u_fids_br)
-    keep_br <- ord[!duplicated(fid_id_ord)]
+    keep_br <- .best_result_rows(results_filtered)
     br_fids <- results_filtered$feature_id[keep_br]
     m_br_u <- match(fids, br_fids)
     row_br <- keep_br[m_br_u]

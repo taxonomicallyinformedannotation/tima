@@ -94,6 +94,56 @@ test_that("clean_chemo works without candidate taxonomy columns", {
   expect_s3_class(out$mini, "data.frame")
 })
 
+test_that("clean_chemo gives the class of the reported structure in the mini tier", {
+  iks <- c("AAAAAAAAAAAAAA", "BBBBBBBBBBBBBB", "AAAAAAAAAAAAAA")
+  similarities <- c(0.95, 0.93, 0.99)
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2"),
+    rt = c(5, 5, 9),
+    candidate_adduct = "[M+H]+",
+    candidate_library = "library",
+    candidate_structure_name = c("A", "B", "A"),
+    candidate_structure_inchikey_connectivity_layer = iks,
+    candidate_structure_smiles_no_stereo = c("CO", "CCO", "CO"),
+    candidate_structure_tax_cla_03cla = c("Flavones", "Indoles", "Flavones"),
+    candidate_score_similarity = similarities,
+    candidate_count_similarity_peaks_matched = 10,
+    candidate_score_pseudo_initial = similarities,
+    score_biological = 0.5,
+    score_chemical = 0,
+    score_weighted_chemo = similarities
+  )
+  # F2 has the better match for A, so F1 is reported as B
+  out <- clean_chemo(
+    annot_table_wei_chemo = annotations,
+    components_table = tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      component_id = c("1", "2")
+    ),
+    features_table = tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      rt = c(5, 9),
+      mz = c(300, 300)
+    ),
+    structure_organism_pairs_table = tidytable::tidytable(
+      structure_inchikey_connectivity_layer = unique(iks),
+      reference_doi = NA_character_,
+      organism_name = NA_character_
+    ),
+    candidates_final = 1L,
+    best_percentile = 0.9,
+    minimal_ms1_bio = 0,
+    minimal_ms1_chemo = 0,
+    minimal_ms1_condition = "OR",
+    compounds_names = TRUE,
+    high_evidence = FALSE,
+    remove_ties = FALSE,
+    summarize = FALSE
+  )
+  expect_identical(out$mini$label_compound, c("B", "A"))
+  expect_identical(out$mini$label_classyfire, c("Indoles", "Flavones"))
+})
+
 # Filtering Tests ----
 test_that("filter_ms1_annotations filters with OR condition", {
   ann <- tidytable::tidytable(
@@ -1232,6 +1282,47 @@ test_that("build_mini_taxonomy_table predicted label beats low-scoring structure
   expect_equal(out$label_npclassifier[[1L]], "GoodPathway")
   expect_false(is.na(out$score_classyfire[[1L]]))
   expect_false(is.na(out$score_npclassifier[[1L]]))
+})
+
+test_that("build_mini_taxonomy_table labels the reported structure", {
+  df_percentile <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2", "F3"),
+    score_weighted_chemo = c(0.74, 0.73, 0.76, 0.5),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_A",
+      "IK_A"
+    ),
+    candidate_structure_tax_cla_03cla = c(
+      "Flavones",
+      "Indoles",
+      "Flavones",
+      "Flavones"
+    ),
+    candidate_structure_tax_npc_03cla = c("NpcA", "NpcB", "NpcA", "NpcA"),
+    feature_pred_tax_cla_03cla_val = c(NA, NA, NA, "Predicted"),
+    feature_pred_tax_cla_03cla_score = c(NA, NA, NA, 0.9)
+  )
+  # Results read back as text; IK_C has no class of its own
+  df_reported <- tidytable::tidytable(
+    feature_id = c("F1", "F3"),
+    score_weighted_chemo = c("0.73", "0.4"),
+    candidate_structure_inchikey_connectivity_layer = c("IK_B", "IK_C"),
+    candidate_structure_tax_cla_03cla = c("Indoles", NA),
+    candidate_structure_tax_npc_03cla = c("NpcB", NA)
+  )
+  out <- call_build_mini_taxonomy(
+    df_percentile,
+    score_chemical_cla_class = 1,
+    df_reported = df_reported
+  )
+  expect_identical(out$feature_id, c("F1", "F2", "F3"))
+  expect_identical(
+    out$label_classyfire,
+    c("Indoles", "Flavones", "Predicted")
+  )
+  expect_identical(out$label_npclassifier, c("NpcB", "NpcA", NA))
 })
 
 test_that("build_mini_taxonomy_table coerces factor taxonomy columns", {
