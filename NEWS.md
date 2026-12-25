@@ -117,6 +117,8 @@
   - Only ions listed in `adducts` or `clusters` are tested on every feature (Na,
     K, NH4, dimer and formic acid adducts were always tested); results with the
     default lists do not change
+  - Features without structure keep their `component_id` in the results and in
+    the mzTab-M export
   - `write_mztab()` keeps feature identifiers in `opt_global_feature_id` and
     `read_mztab()` restores them, together with features without annotation
   - Isotope-labelled SMILES no longer take the InChIKey of the natural compound

@@ -367,6 +367,23 @@ test_that("summarize_results removes ties by (feature_id, rank_final) and sorts 
     res$candidate_structure_inchikey_connectivity_layer,
     c("IK_ONE", "IK_TWO_A", "IK_TEN")
   )
+
+  # Features without structure keep their component
+  df$candidate_structure_inchikey_connectivity_layer[df$feature_id == "10"] <-
+    NA_character_
+  without_structure <- summarize_results(
+    df = df,
+    features_table = features_table,
+    components_table = components_table,
+    structure_organism_pairs_table = sop,
+    annot_table_wei_chemo = df,
+    remove_ties = TRUE,
+    summarize = FALSE
+  )
+  expect_identical(
+    without_structure$component_id[without_structure$feature_id == "10"],
+    "C10"
+  )
 })
 
 test_that(".build_feature_consensus_table handles all-NA scores and note tie-breaking", {

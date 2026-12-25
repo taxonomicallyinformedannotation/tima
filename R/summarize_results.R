@@ -553,13 +553,21 @@ summarize_results <- function(
       model = model
     )
   no_str_idx <- which(!has_structure)
-  feat_cols_no_str <- intersect(model$features_columns, names(df_processed))
+  feat_cols_no_str <- intersect(
+    c(model$features_columns, model$components_columns),
+    names(df_processed)
+  )
   no_str_sub <- tidytable::as_tidytable(
     lapply(as.list(df_processed)[feat_cols_no_str], `[`, no_str_idx)
   )
   results_without_structure <- no_str_sub |>
     tidytable::distinct() |>
-    tidytable::left_join(y = feature_consensus_table) |>
+    tidytable::left_join(
+      y = tidytable::select(
+        feature_consensus_table,
+        -tidyselect::any_of(model$components_columns)
+      )
+    ) |>
     tidytable::select(
       tidyselect::any_of(
         x = c(
