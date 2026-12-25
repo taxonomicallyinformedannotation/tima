@@ -21,7 +21,7 @@ Arguments:
   names-rt-lib               Name of "retention time" variable (lib) in the input. STRING
   names-smiles               Name of "SMILES" variable in the input. STRING
 
-  units-rt                   Unit of the "retention time" variable in the input. Must be "seconds" or "minutes". STRING
+  units-rt                   Unit of the "retention time" variable in the libraries. Must be "seconds" or "minutes". STRING
 
 Options:
   -h --help                  Shows this screen.

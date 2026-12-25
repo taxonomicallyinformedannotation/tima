@@ -178,7 +178,7 @@
   "C6H13NO5 (hexose-H2N)",
   "C7H12O6 (quinoyl)",
   "C6H15NO6 (hexose-H2N-H2O)",
-  "C6H14O7 (hexose-H2O)",
+  "C6H14O7 (hexose+H2O)",
   "C8H12O6 (acetylhexose-H2O)",
   "C9H12O8 (malonylhexose)",
   "C13H14O6 (benzoylhexose)",

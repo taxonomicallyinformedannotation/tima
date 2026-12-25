@@ -87,6 +87,18 @@ test_that("prepare_libraries_sop_hmdb creates empty output when input is missing
   expect_true("structure_inchikey" %in% names(df))
 })
 
+test_that("another library replaces the one prepared before, whatever its date", {
+  td <- withr::local_tempdir()
+  first <- withr::local_tempdir()
+  out <- file.path(td, "hmdb.tsv")
+  prepare_libraries_sop_hmdb(write_hmdb_zip(first, compounds = 1500L), out)
+  expect_gt(file.size(out), 100000)
+  own <- write_hmdb_zip(td, compounds = 2L)
+  Sys.setFileTime(own, Sys.time() - 3600)
+  prepare_libraries_sop_hmdb(own, out)
+  expect_identical(nrow(tidytable::fread(out)), 2L)
+})
+
 # ---- parsing -----------------------------------------------------------------
 
 test_that("prepare_libraries_sop_hmdb parses a single-compound SDF zip", {

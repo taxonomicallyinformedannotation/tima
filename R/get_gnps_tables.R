@@ -187,9 +187,9 @@ download_gnps_file <- function(url, file_path, file_type) {
 #'     Products
 #' Social Molecular Networking) result tables from a completed job. It fetches
 #' features, metadata, spectra, and annotation files from GNPS servers. When a
-#' job ID is not provided or GNPS resources are missing, small fake files are
-#'     written so downstream steps do not fail during testing. Files that exist
-#'     are kept.
+#' job ID is not provided, small fake files are written so downstream steps do
+#'     not fail during testing. A file that cannot be downloaded is reported in
+#'     the log and not written. Files that exist are kept.
 #'
 #' @include get_default_paths.R
 #' @include get_file.R
@@ -213,7 +213,8 @@ download_gnps_file <- function(url, file_path, file_type) {
 #' @param path_interim_a Character string path to store interim annotations
 #' @param path_interim_f Character string path to store interim features
 #'
-#' @return A named character vector with paths to the written/available files.
+#' @return A named character vector with the paths of the files, which do not
+#'     exist where the download failed.
 #'
 #' @family data-retrieval
 #'

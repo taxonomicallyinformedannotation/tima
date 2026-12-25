@@ -191,12 +191,7 @@ test_that("prepare_libraries_spectra creates empty templates when input is missi
 test_that("prepare_libraries_spectra rebuilds the library whenever its input is there", {
   withr::local_dir(new = temp_test_dir("prepare_libraries_stale"))
   outputs <- c("LIB_pos.rds", "LIB_neg.rds", "LIB_prepared.tsv.gz")
-  file.create(outputs, "new.mgf")
-  Sys.setFileTime(outputs, Sys.time() - 60)
-  expect_true(.is_up_to_date(outputs, "missing.mgf"))
-  expect_true(.is_up_to_date(outputs, NULL))
-  expect_false(.is_up_to_date(outputs, "new.mgf"))
-  expect_false(.is_up_to_date("missing.rds", "new.mgf"))
+  file.create(outputs)
 
   prepare <- function(input) {
     paths <- prepare_libraries_spectra(

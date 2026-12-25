@@ -41,7 +41,9 @@
         output_features = mztab_plan$write$features %||%
           tempfile(fileext = ".tsv"),
         output_spectra = mztab_plan$write$spectra,
-        output_metadata = mztab_plan$write$metadata
+        output_metadata = mztab_plan$write$metadata,
+        # Names the unit, so that `rt_unit` does not apply to it
+        name_rt = "retention_time_in_minutes"
       )
       fil_fea_raw <- fil_fea_raw %||% mztab_outputs$features
       fil_spe_raw <- fil_spe_raw %||% mztab_outputs$spectra

@@ -153,11 +153,12 @@
   - Genus names shared between kingdoms (`Aotus`) no longer place an organism,
     and ambiguous species names are reported; `taxon` values unknown to OTT are
     kept without ranks instead of being dropped
-  - Prepared libraries are rebuilt when an input file is newer, spectral ones
-    whenever they are prepared again (changed field names or `min_fragments`
-    were ignored); a BiGG preparation in which PubChem refused a batch is
-    discarded, not saved incomplete; the closed library keeps its references;
-    HMDB-like imports ignore average masses
+  - Libraries prepared again are rebuilt. The spectral ones ignored changed field
+    names or `min_fragments`; HMDB and its family, ECMDB and PubChem Lite kept
+    the library of the previous file when another, older file was given
+  - A BiGG preparation in which PubChem refused a batch is discarded, not saved
+    incomplete; the closed library keeps its references; HMDB-like imports
+    ignore average masses
   - Benchmark: queries no longer take their answer from another query of the
     same neutral mass, all candidates tied at a score are kept, and the chemical
     regimes are documented as upper bounds
@@ -450,6 +451,10 @@
     default `null`, the adducts of your own MGF and MSP libraries were lost, and
     with them the matches that need them. The log now says so when no spectrum
     of a library states its polarity
+  - Shiny app: the retention times of an mzTab-M file are read in minutes, as
+    they are derived, whatever unit is chosen for the features. With `seconds`
+    they were divided by 60 twice, and long gradients stopped with `auto`
+  - The neutral loss `C6H14O7` is labelled `hexose+H2O`, not `hexose-H2O`
   - Shiny app: SIRIUS, mzmine and metadata files that you did not give are saved
     as `null`. `prepare_params()` run afterwards used those of the example
   - `read_mztab()` finds the species of mzTab-M files without sample and assay

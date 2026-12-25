@@ -298,8 +298,17 @@ test_that("the app reads each uploaded mzTab, also next to other files", {
       "study.mztab",
       c(
         "MTD\tmzTab-version\t2.0.0-M",
-        "SFH\tSMF_ID\texp_mass_to_charge",
-        paste0("SMF\t1\t", mz)
+        paste(
+          c(
+            "SFH",
+            "SMF_ID",
+            "exp_mass_to_charge",
+            "retention_time_in_seconds",
+            "abundance_assay[1]"
+          ),
+          collapse = "\t"
+        ),
+        paste("SMF", 1, mz, 120, 1000, sep = "\t")
       )
     )
   }
@@ -313,6 +322,20 @@ test_that("the app reads each uploaded mzTab, also next to other files", {
     staged <- app$.save_stage_uploads(list(fil_mzt_raw = mztab(mz)), paths)
     expect_equal(tidytable::fread(staged$fil_fea_raw)$mz, mz)
   }
+
+  # In minutes, also when seconds are chosen for the unit of the features
+  prepared <- tempfile(fileext = ".tsv")
+  prepare_features_tables(
+    features = staged$fil_fea_raw,
+    output = prepared,
+    candidates = 1L,
+    name_adduct = "best ion",
+    name_features = "row ID",
+    name_rt = "row retention time",
+    name_mz = "row m/z",
+    rt_unit = "seconds"
+  )
+  expect_equal(tidytable::fread(prepared)$rt, 2)
 
   # An uploaded table is not overwritten, whatever its name
   staged <- app$.save_stage_uploads(

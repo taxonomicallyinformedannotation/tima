@@ -46,7 +46,7 @@ prepare_libraries_sop_ecmdb <- function(
 
   log_info("Preparing ECMDB structure-organism pairs")
 
-  if (!.is_up_to_date(output, input) || file.size(output) < 100000) {
+  if (file.exists(input) || !file.exists(output)) {
     if (!file.exists(input)) {
       log_warn("ECMDB file not found: %s", input)
       log_info("Creating empty ECMDB library")
@@ -105,6 +105,11 @@ prepare_libraries_sop_ecmdb <- function(
       step = "prepare_libraries_sop_ecmdb"
     )
     export_output(x = ecmdb_prepared, file = output)
+  } else {
+    log_warn(
+      "ECMDB file not found, keeping the library already prepared: %s",
+      input
+    )
   }
 
   output

@@ -62,7 +62,7 @@ prepare_libraries_sop_hmdb_like <- function(
     tag = ifelse(is.na(tag), "NA", tag)
   )
 
-  if (!.is_up_to_date(output, input) || file.size(output) < 100000) {
+  if (file.exists(input) || !file.exists(output)) {
     if (!file.exists(input)) {
       log_warn("%s file not found: %s", source_name, input)
       hmdb_like_prepared <- fake_sop_columns()
@@ -127,7 +127,11 @@ prepare_libraries_sop_hmdb_like <- function(
     rm(hmdb_like_prepared)
     log_complete(ctx, n_pairs = n_pairs)
   } else {
-    log_debug("%s library already exists and is valid", source_name)
+    log_warn(
+      "%s file not found, keeping the library already prepared: %s",
+      source_name,
+      input
+    )
     log_complete(ctx, cached = TRUE)
   }
   output

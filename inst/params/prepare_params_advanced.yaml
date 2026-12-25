@@ -621,7 +621,7 @@ ms:
     - "C6H13NO5 (hexose-H2N)" # ~179.079
     - "C7H12O6 (quinoyl)" # ~192.063
     - "C6H15NO6 (hexose-H2N-H2O)" # ~197.090
-    - "C6H14O7 (hexose-H2O)" # ~198.074
+    - "C6H14O7 (hexose+H2O)" # ~198.074
     - "C8H12O6 (acetylhexose-H2O)" # ~204.063
     - "C9H12O8 (malonylhexose)" # ~248.053
     - "C13H14O6 (benzoylhexose)" # ~266.079
@@ -865,9 +865,10 @@ tools:
     #' keeping SIRIUS spectral analog hits. NUMERIC
     max_analog_abs_mz_error: 0.01
 
-#' Units of the different variables in the input files.
+#' Units of the different variables in the retention time libraries.
 units:
-  #' Unit of the "retention time" variable in the input files. STRING
+  #' Unit of the "retention time" variable in the retention time libraries.
+  #' That of your features is `options.rt_unit`. STRING
   rt: seconds
 
 #' Weights to apply to each part of the final score.
