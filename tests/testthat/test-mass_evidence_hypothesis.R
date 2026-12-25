@@ -280,7 +280,7 @@ test_that(".evidence_finalize_hypotheses keeps supported and baseline rows", {
     c("supported", "supported", "enforced")
   )
   expect_identical(out$mass_cluster, c(2L, 2L, 3L))
-  expect_identical(out$evidence_cluster, c("S1|2|1", "S1|2|1", "S1|3|1"))
+  expect_identical(out$evidence_cluster, c("1|2|1", "1|2|1", "1|3|1"))
   expect_identical(out$mz, c(201.007276, 223.0, 223.0))
   expect_false("matched_exact_mass_idx" %in% names(out))
 })
@@ -336,7 +336,7 @@ test_that(".evidence_finalize_hypotheses labels library clusters", {
   expect_identical(out$adduct, c("[M+H]+", "[M+Na]+", "[M+H]+"))
   expect_identical(out$matched_exact_mass_idx, c(1L, 1L, NA))
   # Unmatched rows have no evidence cluster label
-  expect_identical(out$evidence_cluster, c("S1|1|1", "S1|1|1", NA))
+  expect_identical(out$evidence_cluster, c("1|1|1", "1|1|1", NA))
   expect_false("mass_cluster" %in% names(out))
 })
 

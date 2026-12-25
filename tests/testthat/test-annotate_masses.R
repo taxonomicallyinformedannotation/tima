@@ -1619,7 +1619,8 @@ test_that(".annotate_masses_build_ions pairs features and aligns adducts", {
       neutral_losses_list = "H2O",
       ms_mode = "pos",
       tolerance_ppm = 10,
-      tolerance_dalton = 0.0025
+      tolerance_dalton = 0.0025,
+      tolerance_rt = 0.02
     )
   }
 

@@ -95,8 +95,9 @@
     anion of the acid, no longer the whole acid, a hydrogen too heavy
   - The 13C peak of an ion is no longer read as another ion one hydrogen heavier
     (`[M]-` next to `[M-H]-`, `[M+H]+` next to `[M]+`), nor used as evidence for
-    adducts, clusters or losses, when the spacing of both peaks is closer to
-    13C. The 10 ppm default covers both above m/z 447
+    adducts, clusters or losses of monoisotopic ions, when the spacing of both
+    peaks is closer to 13C, also if they are most intense in different samples.
+    The 10 ppm default covers both above m/z 447
   - An ion of a dimer needs the atoms of its losses in two molecules, not in one
     (`[2M-2H2O+H]+` was refused to structures with one oxygen), and a library
     spectrum of another adduct is no longer matched to an ion whose losses its

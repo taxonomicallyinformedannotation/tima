@@ -365,11 +365,24 @@ annotate_masses <- function(
   neutral_losses_list,
   ms_mode,
   tolerance_ppm,
-  tolerance_dalton
+  tolerance_dalton,
+  tolerance_rt
 ) {
+  # An isotopologue is only paired with ions of the same number of 13C
+  n_isotopes <- .count_isotopes(
+    mzs = as.numeric(features_table$mz),
+    rts = as.numeric(features_table$rt),
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
+  )
+  comparable <- tidytable::mutate(
+    features_table,
+    sample = ifelse(is.na(sample), NA, paste(sample, n_isotopes))
+  )
   pairs <- build_feature_pairs_within_rt(
-    df_rt_tol = features_table,
-    df_fea_min = features_table,
+    df_rt_tol = comparable,
+    df_fea_min = comparable,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   )
@@ -461,7 +474,8 @@ annotate_masses <- function(
     neutral_losses_list = neutral_losses_list,
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
   )
   ion_tables <- ions$ion_tables
 

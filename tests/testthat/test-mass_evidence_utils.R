@@ -153,6 +153,24 @@ test_that("implied_neutral_mass applies the per-monomer adduct loss", {
   )
 })
 
+test_that(".count_isotopes counts the 13C of co-eluting isotopologues", {
+  shift <- ISOTOPE_MASS_SHIFT_DALTONS
+  hydrogen <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
+  count <- function(mzs, rts = rep(1, length(mzs))) {
+    .count_isotopes(
+      mzs = mzs,
+      rts = rts,
+      tolerance_ppm = 10,
+      tolerance_dalton = NULL,
+      tolerance_rt = 0.02
+    )
+  }
+  expect_identical(count(600 + shift * c(2, 0, 1)), c(2L, 0L, 1L))
+  expect_identical(count(600 + c(0, hydrogen, NA)), integer(3L))
+  expect_identical(count(600 + c(0, shift), rts = c(1, 1.1)), integer(2L))
+  expect_identical(count(numeric()), integer())
+})
+
 test_that("ISOTOPE_MASS_SHIFT_DALTONS is the 13C - 12C mass difference", {
   # AME2020 (Wang et al. 2021, doi:10.1088/1674-1137/abddaf): 13C = 13.00335483507 u
   expect_equal(ISOTOPE_MASS_SHIFT_DALTONS, 1.00335483507, tolerance = 1e-12)

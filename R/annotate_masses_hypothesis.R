@@ -39,48 +39,6 @@ match_pairs_to_adduct_diffs <- function(pairs, adduct_diffs) {
     tidytable::filter(!is.na(adduct))
 }
 
-#' Drop the edges of a 13C isotopologue that its monoisotopic ion explains
-#'
-#' @description Within the mass tolerance, the 13C peak of `[M-H]-` can also be
-#'   `[M]-` of the same `[M+Cl]-`, or the loss of `CHO2` from its formate
-#'   cluster. A peak is an isotopologue when its spacing to the lighter one is
-#'   closer to 13C than to one hydrogen.
-#'
-#' @param edges List of edge tables with `feature_id` and `feature_id_dest`
-#' @param pairs Feature pairs with `delta`, `delta_min` and `delta_max`
-#'
-#' @return `edges`, without those to an ion that also has an edge to the
-#'   monoisotopic one
-#' @keywords internal
-drop_isotopologue_edges <- function(edges, pairs) {
-  hydrogen <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
-  isotopologues <- pairs[
-    pairs$delta_min <= ISOTOPE_MASS_SHIFT_DALTONS &
-      pairs$delta_max >= ISOTOPE_MASS_SHIFT_DALTONS &
-      abs(pairs$delta - ISOTOPE_MASS_SHIFT_DALTONS) <
-        abs(pairs$delta - hydrogen),
-  ]
-  sources <- unlist(lapply(edges, `[[`, "feature_id"))
-  targets <- unlist(lapply(edges, `[[`, "feature_id_dest"))
-  explained <- merge(
-    data.frame(
-      light = isotopologues$feature_id,
-      heavy = isotopologues$feature_id_dest
-    ),
-    data.frame(light = c(sources, targets), partner = c(targets, sources)),
-    by = "light"
-  )
-  explained <- paste(explained$heavy, explained$partner, sep = "\r")
-  lapply(edges, function(table) {
-    source <- table$feature_id
-    target <- table$feature_id_dest
-    table[
-      !paste(source, target, sep = "\r") %in% explained &
-        !paste(target, source, sep = "\r") %in% explained,
-    ]
-  })
-}
-
 #' Match feature pairs against a single-mass diffs table (clusters or losses).
 #'
 #' Implementation note: `join_couples_with_neutral_losses()` is used as a

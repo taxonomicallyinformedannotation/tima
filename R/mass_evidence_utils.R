@@ -88,6 +88,52 @@ implied_neutral_mass <- function(
   in_bounds & (exact_masses_sorted[next_idx] <= hi)
 }
 
+#' Number of 13C in the isotopologue that each peak is
+#'
+#' @description A peak is the isotopologue of a co-eluting lighter one when
+#'   their spacing agrees with 13C and is closer to it than to one hydrogen:
+#'   within the mass tolerance, the 13C peak of `[M-H]-` could also be `[M]-`.
+#'   Both can be most intense in different samples, so samples are ignored.
+#'
+#' @return Integer vector, `0` for monoisotopic peaks
+#' @noRd
+.count_isotopes <- function(
+  mzs,
+  rts,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt
+) {
+  n_isotopes <- integer(length(mzs))
+  by_mz <- order(mzs, na.last = NA)
+  sorted_mzs <- mzs[by_mz]
+  tolerance <- pmax(tolerance_dalton %||% 0, tolerance_ppm * 1e-6 * sorted_mzs)
+  halfway <- (ISOTOPE_MASS_SHIFT_DALTONS + ATOMIC_MONOISOTOPIC_MASS[["H"]]) / 2
+  below <- findInterval(sorted_mzs - halfway, sorted_mzs)
+  n_light <- pmax(
+    0L,
+    findInterval(
+      sorted_mzs - ISOTOPE_MASS_SHIFT_DALTONS + tolerance,
+      sorted_mzs
+    ) -
+      below
+  )
+  heavy <- by_mz[rep.int(seq_along(n_light), n_light)]
+  light <- by_mz[sequence(n_light, from = below + 1L)]
+  coeluting <- which(abs(rts[heavy] - rts[light]) <= tolerance_rt)
+  heavy <- heavy[coeluting]
+  light <- light[coeluting]
+  repeat {
+    counted <- n_isotopes
+    n_heavy <- n_isotopes[light] + 1L
+    ascending <- order(n_heavy)
+    n_isotopes[heavy[ascending]] <- n_heavy[ascending]
+    if (identical(n_isotopes, counted)) {
+      return(n_isotopes)
+    }
+  }
+}
+
 #' Greedy ppm-tolerance clustering of a sorted numeric vector. NA values
 #' each get their own singleton cluster.
 #'

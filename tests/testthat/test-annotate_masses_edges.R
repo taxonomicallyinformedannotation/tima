@@ -962,7 +962,7 @@ test_that("ions that differ by a neutral molecule are strong evidence only with 
 
 test_that("13C peaks are no evidence and ions with two carriers are annotated", {
   local_quiet_logging()
-  adducts <- function(mzs, mode) {
+  adducts <- function(mzs, mode, sample = "S1") {
     env <- prepare_annotation_fixture_env(
       feature_fixture = "features_small.csv",
       library_fixture = "library_realistic.csv",
@@ -972,7 +972,12 @@ test_that("13C peaks are no evidence and ions with two carriers are annotated", 
     library <- utils::read.csv(env$library)
     library$structure_exact_mass[[1L]] <- 610.15338
     utils::write.csv(library, env$library, row.names = FALSE)
-    features <- data.frame(feature_id = seq_along(mzs), mz = mzs, rt = 1)
+    features <- data.frame(
+      feature_id = seq_along(mzs),
+      mz = mzs,
+      rt = 1,
+      sample = sample
+    )
     utils::write.csv(features, env$features, row.names = FALSE)
     out <- annotate_masses(
       features = env$features,
@@ -1027,6 +1032,14 @@ test_that("13C peaks are no evidence and ions with two carriers are annotated", 
   )
   expect_identical(scattered$adducts, c("[M-H]-", "[M+Cl]-", "[M-H]-"))
   expect_identical(scattered$tiers[[3L]], "baseline")
+  # Also when the monoisotopic ion of the 13C peak is in another sample
+  sodium <- adducts(
+    c(mz("[M+H]+"), mz("[M+Na]+"), mz("[M+Na]+") + isotope),
+    "pos",
+    sample = c("S1", "S2", "S1")
+  )
+  expect_identical(sodium$adducts[[1L]], "[M+H]+")
+  expect_length(sodium$linked, 0L)
   # The same three ions with the spacing of hydrogen
   radical <- c("[M-H]-", "[M+Cl]-", "[M]-")
   expect_identical(
