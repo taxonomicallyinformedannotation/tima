@@ -502,3 +502,53 @@ test_that(".prepare_annotations_mztab_candidates maps source columns", {
   expect_identical(nrow(empty), 0L)
   expect_identical(ncol(empty), 22L)
 })
+
+test_that("the candidates of an ambiguous summary row are split", {
+  tabs <- list(
+    sme = tidytable::tidytable(),
+    sml = tidytable::tidytable(
+      SML_ID = c("1", "2", "3"),
+      SMF_ID_REFS = c("1|2", "3", "3"),
+      database_identifier = c(
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N|",
+        "CHEBI:1",
+        "CHEBI:2|CHEBI:3"
+      ),
+      chemical_formula = c("C8H10N4O2|C7H8N4O2", "C34H66NO8P", NA),
+      smiles = c(NA, NA, "C|CC|CCC"),
+      chemical_name = c("caffeine|theobromine", "PC 34:1|PC 16:0_18:1", NA),
+      adduct_ions = c("[M+H]1+", "[M+H]1+|[M+Na]1+", NA),
+      best_id_confidence_measure = "[, , spectral similarity, ]",
+      best_id_confidence_value = "0.9"
+    ),
+    smf = tidytable::tidytable(SMF_ID = c("1", "2", "3"))
+  )
+  tabs$sml <- .prepare_annotations_mztab_split_summary(tabs$sml)
+  map <- .prepare_annotations_mztab_feature_ids(tabs, tabs$sml)
+  ann <- .prepare_annotations_mztab_candidates(
+    src = tabs$sml[map$row, ],
+    mapped = map$feature_id,
+    metadata = tidytable::tidytable()
+  )
+  expect_identical(ann$feature_id, c("1", "2", "1", "2", "3", "3"))
+  expect_identical(
+    ann$candidate_structure_molecular_formula,
+    rep(c("C8H10N4O2", "C7H8N4O2", "C34H66NO8P", NA), c(2L, 2L, 1L, 1L))
+  )
+  expect_identical(
+    ann$candidate_structure_inchikey_connectivity_layer,
+    rep(c("RYYVLZVUVIJVGH", NA), c(2L, 4L))
+  )
+  # Values that do not correspond to one another are left as they are
+  expect_identical(
+    ann$candidate_structure_name[c(1L, 3L, 5L)],
+    c("caffeine", "theobromine", "PC 34:1|PC 16:0_18:1")
+  )
+  # Several adducts do not tell that of a feature, nor the best score that of
+  # a candidate
+  expect_identical(ann$candidate_adduct, rep(c("[M+H]1+", NA), c(4L, 2L)))
+  expect_identical(
+    ann$candidate_score_similarity,
+    rep(c(NA, 0.9), c(4L, 2L))
+  )
+})

@@ -9,6 +9,9 @@
 #'     via `evidence_input_id` and `SML$SMF_ID_REFS` (or legacy
 #'     `SML$SME_ID_REFS`) when an SML section is present.
 #'   \item SML (small molecule summary) rows — used when no SME section exists.
+#'     A row with several candidates (values separated by `|` that correspond
+#'     across columns) gives one annotation per candidate, without the best
+#'     score of the row, which does not tell to which candidate it belongs.
 #'   \item SMF (feature) rows — fallback for feature-only files.
 #' }
 #' When no `input` is provided (or the file does not exist) an empty annotation
@@ -131,6 +134,7 @@ prepare_annotations_mztab <- function(
 
   tabs <- read_mztab_tables(input)
   validate_mztab_tables(tabs, strict = strict)
+  tabs$sml <- .prepare_annotations_mztab_split_summary(tabs$sml)
 
   src <- .prepare_annotations_mztab_source(tabs)
   mapped <- .prepare_annotations_mztab_feature_ids(tabs = tabs, src = src)
@@ -172,6 +176,70 @@ prepare_annotations_mztab <- function(
   } else {
     tabs$smf
   }
+}
+
+#' Split the summary rows with several candidates into one row per candidate
+#'
+#' @description The identifying columns of a row are split when all those with
+#'     data hold the same number of `|`-separated values, as the mzTab-M
+#'     specification requires. The best confidence of the row is then unknown
+#'     for each candidate. Several `adduct_ions` do not tell the adduct of a
+#'     feature and are removed.
+#'
+#' @param sml SML table.
+#'
+#' @return SML table, in the same order.
+#' @noRd
+.prepare_annotations_mztab_split_summary <- function(sml) {
+  if ("adduct_ions" %in% names(sml)) {
+    several <- grepl("|", sml$adduct_ions, fixed = TRUE)
+    sml$adduct_ions[several] <- NA_character_
+  }
+  cols <- intersect(
+    c(
+      "database_identifier",
+      "chemical_formula",
+      "smiles",
+      "inchi",
+      "chemical_name",
+      "uri",
+      "theoretical_neutral_mass"
+    ),
+    names(sml)
+  )
+  parts <- lapply(stats::setNames(nm = cols), function(col) {
+    # strsplit() drops an empty last value
+    out <- strsplit(paste0(sml[[col]], "|"), "|", fixed = TRUE)
+    out[is.na(sml[[col]])] <- list(NA_character_)
+    out
+  })
+  n_candidates <- vapply(
+    seq_len(nrow(sml)),
+    function(i) {
+      values <- lapply(parts, `[[`, i)
+      n <- unique(lengths(values[!vapply(values, anyNA, logical(1L))]))
+      if (length(n) == 1L) n else 1L
+    },
+    integer(1L)
+  )
+  if (all(n_candidates == 1L)) {
+    return(sml)
+  }
+
+  split <- n_candidates > 1L
+  rows <- rep.int(seq_len(nrow(sml)), n_candidates)
+  out <- sml[rows, ]
+  for (col in cols) {
+    values <- as.list(sml[[col]])
+    values[split] <- Map(rep_len, parts[[col]][split], n_candidates[split])
+    out[[col]] <- unlist(values)
+  }
+  best <- intersect(
+    c("best_id_confidence_value", "best_id_evidence_value"),
+    names(sml)
+  )
+  out[split[rows], best] <- NA
+  out
 }
 
 #' Resolve the features of each mzTab source row
