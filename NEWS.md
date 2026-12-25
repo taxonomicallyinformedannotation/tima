@@ -409,7 +409,8 @@
   - In-source fragments keep their structure next to an ammonium adduct: the
     nitrogen of `[M+H4N]+` was asked from the structure
   - The genus of a plant and of an animal with the same name (`Pieris`) no
-    longer counts as shared in the biological score
+    longer counts as shared in the biological score, and the references of the
+    closest organism no longer include those of the other one
   - Command line flags for prepared libraries, prepared annotations and raw
     edges (`--fil-lib-sop-pre`, `--fil-ann-pre-str`, `--fil-net-spe-edg-raw`) no
     longer stop their function. Flags for lists, such as `--ms-add-pos`,

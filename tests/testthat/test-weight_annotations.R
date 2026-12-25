@@ -294,6 +294,65 @@ test_that("weight_annotations() runs successfully with minimal inputs", {
   expect_true(length(result) >= 1)
 })
 
+test_that("weight_annotations() gives no references of a homonymous genus", {
+  fixtures <- setup_weight_annotations_env()
+  library <- utils::read.csv(fixtures$library)
+  library <- library[c(1L, 1L, seq_len(nrow(library))[-1L]), ]
+  ranks <- grep("^organism_taxonomy_[0-9]", names(library))
+  shrub <- c(
+    "Eukaryota",
+    "Archaeplastida",
+    "Streptophyta",
+    "Magnoliopsida",
+    "Ericales",
+    "Ericaceae",
+    NA,
+    "Pieris",
+    "Pieris floribunda",
+    NA
+  )
+  butterfly <- c(
+    "Eukaryota",
+    "Metazoa",
+    "Arthropoda",
+    "Insecta",
+    "Lepidoptera",
+    "Pieridae",
+    NA,
+    "Pieris",
+    "Pieris rapae",
+    NA
+  )
+  library[1L, ranks] <- as.list(shrub)
+  library[2L, ranks] <- as.list(butterfly)
+  library$reference_doi[1:2] <- c("10.1000/shrub", "10.1000/butterfly")
+  utils::write.csv(library, fixtures$library, row.names = FALSE)
+
+  annotations <- utils::read.csv(fixtures$annotations)
+  annotations$candidate_structure_organism_occurrence_reference <- NULL
+  utils::write.csv(annotations, fixtures$annotations, row.names = FALSE)
+
+  taxa <- utils::read.csv(fixtures$taxa)
+  sampled <- replace(shrub, 9L, "Pieris japonica")
+  taxa[taxa$feature_id == "F1", -1L] <- as.list(c("Pieris japonica", sampled))
+  utils::write.csv(taxa, fixtures$taxa, row.names = FALSE)
+
+  result <- call_weight_annotations(fixtures, include_scores = TRUE)
+  full <- utils::read.delim(result[["full"]])
+  full <- full[
+    full$feature_id == "F1" &
+      full$candidate_structure_inchikey_connectivity_layer %in% "AAAAAAAAAAAAA",
+  ]
+  expect_identical(
+    full$candidate_structure_organism_occurrence_closest,
+    "Pieris"
+  )
+  expect_identical(
+    full$candidate_structure_organism_occurrence_reference,
+    "10.1000/shrub"
+  )
+})
+
 test_that("weight_annotations() writes the result files it returns", {
   fixtures <- setup_weight_annotations_env()
   result <- call_weight_annotations(fixtures, include_scores = TRUE)

@@ -436,6 +436,58 @@
   known & !shared
 }
 
+#' Blank the genus and lower ranks of organisms that no sample shares
+#'
+#' @description The pairs that cover a rank and the references of the closest
+#'     organism are looked up by name, so the names must not include those of
+#'     `.weight_bio_is_homonym()`.
+#' @noRd
+.weight_bio_blank_homonyms <- function(
+  structure_organism_pairs_table,
+  annotation_table_taxed
+) {
+  specs <- Filter(
+    function(sp) {
+      sp$sop_col %in%
+        names(structure_organism_pairs_table) &&
+        sp$samp_col %in% names(annotation_table_taxed)
+    },
+    .BIO_TAXONOMY_RANK_SPECS
+  )
+  genus <- "organism_taxonomy_08genus"
+  sop_cols <- vapply(specs, `[[`, character(1L), "sop_col")
+  samp_cols <- vapply(specs, `[[`, character(1L), "samp_col")
+  if (!genus %in% sop_cols) {
+    return(structure_organism_pairs_table)
+  }
+  samples <- unique(as.data.frame(as.list(annotation_table_taxed)[samp_cols]))
+  same_genus <- which(
+    structure_organism_pairs_table[[genus]] %in%
+      unlist(strsplit(samples$sample_organism_08_genus, " $ ", fixed = TRUE))
+  )
+  if (length(same_genus) == 0L) {
+    return(structure_organism_pairs_table)
+  }
+  lineages <- lapply(
+    as.list(structure_organism_pairs_table)[sop_cols],
+    `[`,
+    same_genus
+  )
+  homonym <- rep.int(TRUE, length(same_genus))
+  for (i in seq_len(nrow(samples))) {
+    homonym <- homonym &
+      .weight_bio_is_homonym(as.list(samples[i, ]), lineages, specs)
+  }
+  below_family <- vapply(specs, `[[`, numeric(1L), "ord") >= 8
+  tidytable::mutate(
+    structure_organism_pairs_table,
+    tidytable::across(
+      tidyselect::all_of(sop_cols[below_family]),
+      function(x) replace(x, same_genus[homonym], NA)
+    )
+  )
+}
+
 .weight_bio_backoff_spec <- function(active_subranks) {
   active_sub_cols <- vapply(
     active_subranks,

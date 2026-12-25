@@ -208,6 +208,11 @@ weight_annotations <- function(params = NULL, ...) {
     nrow(structure_organism_pairs_table)
   )
 
+  structure_organism_pairs_table <- .weight_bio_blank_homonyms(
+    structure_organism_pairs_table = structure_organism_pairs_table,
+    annotation_table_taxed = annotation_table_taxed
+  )
+
   wa_state <- new.env(parent = emptyenv())
   wa_state$annot_table_wei_bio <- do.call(
     weight_bio,
