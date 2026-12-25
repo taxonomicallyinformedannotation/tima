@@ -110,7 +110,7 @@ It also relies on:
   enumerated by exact integer charge-balance (`sum(c_i * q_i) = z`).
 - **Co-variance support:** when sample intensities are available, feature pairs
   within the RT window are tested with one-sided Pearson correlation on
-  `log1p(intensity)` and Benjamini-Hochberg FDR control.
+  `log10(intensity)` and Benjamini-Hochberg FDR control.
 
 For unresolved nodes in a supported component, TIMA also tests direct forms from
 the component mass `M` (for example `[M +/- loss + carrier]`) and keeps valid
@@ -119,8 +119,7 @@ ones as weak support.
 Main output fields to inspect:
 
 - `candidate_adduct`
-- `candidate_adduct_origin` (`supported`, `supported_weak`, `baseline`,
-  `enforced`, `preassigned`)
+- `candidate_adduct_origin` (`supported`, `supported_weak`, `baseline`)
 - `candidate_annotation_level` (`primary`, `secondary`)
 - `candidate_evidence_tier` (`supported_strong`, `supported_weak`, `baseline`)
 

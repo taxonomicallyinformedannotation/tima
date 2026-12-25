@@ -38,7 +38,7 @@ NULL
 #' multimer" variants such as `[2(M-H2O)+H]+`), and signed charge into account.
 #'
 #' Formula:
-#'   M = (|z| * (mz - iso_shift) - adduct_mass) / n_mer - adduct_mass_per_monomer
+#'   M = (|z| * mz - iso_shift - adduct_mass) / n_mer - adduct_mass_per_monomer
 #'
 #' For the historical outside-only universe rows `adduct_mass_per_monomer == 0`
 #' which reduces to the legacy formula.
