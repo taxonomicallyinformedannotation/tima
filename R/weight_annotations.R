@@ -250,7 +250,7 @@ weight_annotations <- function(params = NULL, ...) {
     features_table
   )
 
-  log_complete(ctx, n_annotations = nrow(results_list$taxa))
+  log_complete(ctx, n_annotations = nrow(results_list$full))
   log_debug("Exporting results to disk")
 
   output_paths <- export_results(
