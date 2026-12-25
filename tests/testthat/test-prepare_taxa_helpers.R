@@ -300,6 +300,35 @@ test_that(".prepare_taxa_resolve_ott looks up organisms missing from the file", 
   expect_true(all(.OTT_SUBRANK_COLS %in% names(out)))
 })
 
+test_that("a rank that one organism of a sample lacks is not taken from the others", {
+  local_quiet_logging()
+  local_mocked_bindings(
+    get_organism_taxonomy_ott = function(df, ...) {
+      found <- make_test_ott_taxonomy(
+        organism_name = "Equisetum telmateia",
+        ottid = "9999"
+      )
+      found$organism_taxonomy_08genus <- NA_character_
+      found
+    }
+  )
+  meta <- tidytable::tidytable(
+    org = "Gentiana lutea|Equisetum telmateia|Unknown plant"
+  )
+  collapsed <- .prepare_taxa_resolve_ott(meta, "org", ptx_ott_file()) |>
+    .prepare_taxa_join_and_collapse(
+      dt = tidytable::tidytable(
+        feature_id = "F1",
+        organismOriginal = strsplit(meta$org, "|", fixed = TRUE)[[1L]]
+      ),
+      collapse_cols = ptx_collapse_cols
+    )
+  expect_identical(
+    collapsed$sample_organism_08_genus,
+    "Gentiana $ notClassified $ ND"
+  )
+})
+
 test_that(".prepare_taxa_resolve_ott handles no organisms and bad OTT files", {
   local_quiet_logging()
   ptx_no_lookup()

@@ -259,11 +259,32 @@
       tidytable::filter(!is.na(organism_taxonomy_ottid)) |>
       tidytable::rename(organism_name = organism)
   }
-  bio_meta <- .ensure_ott_subrank_cols(biological_metadata)
+  bio_meta <- .ensure_ott_subrank_cols(biological_metadata) |>
+    .fill_missing_ranks(
+      organism = "organism_taxonomy_ottid",
+      ranks = unname(.OTT_RANK_COL_MAP),
+      value = "notClassified"
+    )
   if (isTRUE(return_ott_lookup)) {
     return(list(biological_metadata = bio_meta, ott_lookup = ott_lookup))
   }
   bio_meta
+}
+
+#' Fill the missing ranks of organisms, unless a rank is missing for all
+#'
+#' @description Collapsing drops missing values, after which the rank of one
+#'     organism of a sample would read as shared by all of them.
+#' @noRd
+.fill_missing_ranks <- function(df, organism, ranks, value) {
+  known <- !is.na(df[[organism]])
+  for (rank in ranks) {
+    gaps <- is.na(df[[rank]])
+    if (any(gaps) && !all(gaps)) {
+      df[[rank]][gaps & known] <- value
+    }
+  }
+  df
 }
 
 .prepare_taxa_single_taxon_table <- function(
@@ -512,6 +533,11 @@
       .cols = tidyselect::everything(),
       .fns = as.character
     )) |>
+    .fill_missing_ranks(
+      organism = "sample_organism_name",
+      ranks = names(.SAMPLE_FROM_OTT_COLS),
+      value = "ND"
+    ) |>
     tidytable::group_by(feature_id) |>
     clean_collapse(cols = collapse_cols) |>
     tidytable::mutate(tidytable::across(
