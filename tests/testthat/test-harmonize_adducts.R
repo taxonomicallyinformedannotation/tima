@@ -542,3 +542,23 @@ test_that("harmonize_adducts drops trailing comments instead of fusing them", {
   expect_identical(out$a, c("[M-H]-", "[M+H]+", "[M+K]+"))
   expect_false(any(vapply(out$a, \(x) is_parse_failed(parse_adduct(x)), TRUE)))
 })
+
+test_that("harmonize_adducts gives one name to the spellings of an ion", {
+  harmonized <- function(adducts) {
+    harmonize_adducts(
+      data.frame(adduct = adducts),
+      adducts_translations = adducts_translations
+    )$adduct
+  }
+  expect_identical(harmonized(c("[M+H]1+", "[M+H]+1")), rep("[M+H]+", 2L))
+  expect_identical(harmonized(c("[M-H]1-", "[M-H]-1")), rep("[M-H]-", 2L))
+  expect_identical(harmonized("[M+11H]11+"), "[M+11H]11+")
+  expect_identical(
+    harmonized(c("[M-2H2O+H]+", "[M+H-H2O-H2O]+", "[M-H4O2+H]+")),
+    rep("[M-H4O2+H]+", 3L)
+  )
+  expect_identical(
+    harmonized(c("[M-2NH3+H]+", "[M-NH3-NH3+H]+")),
+    rep("[M-H6N2+H]+", 2L)
+  )
+})
