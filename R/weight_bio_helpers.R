@@ -191,20 +191,11 @@
     }
   }
 
-  m_s <- fastmatch::fmatch(
-    df2_keys$sample_organism_name,
-    sample_tax_distinct$sample_organism_name
-  )
-  m_c <- fastmatch::fmatch(
-    df2_keys$candidate_organism_name,
-    cand_tax_distinct$candidate_organism_name
-  )
-  keep_jc <- which(!is.na(m_s) & !is.na(m_c))
-  df2_list <- c(
-    lapply(as.list(sample_tax_distinct), `[`, m_s[keep_jc]),
-    lapply(as.list(cand_tax_distinct), `[`, m_c[keep_jc])
-  )
-  list(df1 = df1, df2 = tidytable::as_tidytable(df2_list))
+  # A name shared by several organisms has one lineage for each
+  df2 <- df2_keys |>
+    tidytable::inner_join(sample_tax_distinct, by = "sample_organism_name") |>
+    tidytable::inner_join(cand_tax_distinct, by = "candidate_organism_name")
+  list(df1 = df1, df2 = df2)
 }
 
 .weight_bio_prepare_taxonomy <- function(

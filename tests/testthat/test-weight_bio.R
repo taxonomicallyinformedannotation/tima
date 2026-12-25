@@ -326,6 +326,16 @@ test_that("weight_bio single_so_fast picks highest score when organism name has 
     out$candidate_structure_organism_occurrence_closest,
     "Gentiana lutea"
   )
+
+  # The score does not depend on the other organisms of the study
+  other <- create_test_annotation(
+    "F2",
+    "IK_MULTI_OTT",
+    sample_organism = "Homo sapiens",
+    species = "Homo sapiens"
+  )
+  with_other <- call_wb(tidytable::bind_rows(ann, other), sop)
+  expect_equal(with_other$score_biological[[1L]], 0.9)
 })
 
 test_that("corroborate_spectral_scores and weight_bio cover subranks, zodiac modulation, and empty organism matches", {
