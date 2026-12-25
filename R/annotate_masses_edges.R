@@ -175,6 +175,83 @@ derive_primary_secondary_annotations <- function(
   out
 }
 
+#' Weaken adducts that rest on the mass of a neutral molecule alone
+#'
+#' @description The pairs `[M+H4N]+`/`[M+H]+` and `[M+H]+`/`[M-H3N+H]+` have the
+#'   same `m/z` difference, as have `[M+Cl]-`/`[M-H]-` and `[M-H]-`/`[M-HCl-H]-`.
+#'   Such a pair cannot tell the two readings apart, so ions without any other
+#'   pair become `supported_weak`, unless the input states their adduct.
+#'
+#' @param annotations Annotations with `annotation_level` and `evidence_tier`
+#' @param adduct_edges Edges with the adducts of both ions
+#'
+#' @return `annotations` with an updated `evidence_tier`
+#' @keywords internal
+demote_neutral_difference_evidence <- function(annotations, adduct_edges) {
+  edges <- adduct_edges |>
+    tidytable::filter(!is.na(adduct) & !is.na(adduct_dest))
+  if (nrow(annotations) == 0L || nrow(edges) == 0L) {
+    return(annotations)
+  }
+  pairs <- tidytable::distinct(edges, adduct, adduct_dest)
+  pairs$neutral <- mapply(
+    .differ_by_neutral_molecule,
+    pairs$adduct,
+    pairs$adduct_dest
+  )
+  edges <- tidytable::left_join(
+    edges,
+    pairs,
+    by = c("adduct", "adduct_dest")
+  )
+  states <- build_adduct_state_key_map(c(
+    annotations$adduct,
+    pairs$adduct,
+    pairs$adduct_dest
+  ))
+  key <- function(feature_id, adduct) {
+    paste(feature_id, states$state_key[match(adduct, states$adduct)])
+  }
+  ions <- c(
+    key(edges$feature_id, edges$adduct),
+    key(edges$feature_id_dest, edges$adduct_dest)
+  )
+  neutral <- rep(edges$neutral, 2L)
+  weak <- setdiff(ions[neutral], ions[!neutral])
+
+  tier <- annotations$evidence_tier
+  tier[
+    tier == "supported_strong" &
+      !annotations$is_preassigned &
+      key(annotations$feature_id, annotations$adduct) %in% weak
+  ] <- "supported_weak"
+  tidytable::mutate(annotations, evidence_tier = tier)
+}
+
+#' Whether two ions of the same charge and multimer differ by a whole neutral
+#' molecule: one has all atoms of the other and more, which are non-metals with
+#' an even sum of valences
+#' @noRd
+.differ_by_neutral_molecule <- function(adduct, adduct_dest) {
+  ions <- lapply(c(adduct, adduct_dest), parse_adduct)
+  if (!identical(ions[[1L]][c(1L, 4L, 5L)], ions[[2L]][c(1L, 4L, 5L)])) {
+    return(FALSE)
+  }
+  atoms <- c(
+    .adduct_atoms(adduct, "+"),
+    -.adduct_atoms(adduct, "-"),
+    -.adduct_atoms(adduct_dest, "+"),
+    .adduct_atoms(adduct_dest, "-")
+  )
+  net <- tapply(atoms, names(atoms), sum)
+  net <- net[net != 0L]
+  odd_valence <- c("H", "N", "P", "F", "Cl", "Br", "I")
+  length(net) > 0L &&
+    length(unique(sign(net))) == 1L &&
+    all(names(net) %in% c("C", "O", "S", odd_valence)) &&
+    sum(net[names(net) %in% odd_valence]) %% 2L == 0L
+}
+
 #' Recover weak (component-M coherent) hypotheses for unresolved nodes
 #' @keywords internal
 append_component_weak_hypotheses <- function(

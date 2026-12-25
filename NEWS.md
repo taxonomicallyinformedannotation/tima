@@ -366,6 +366,11 @@
     the adducts of its annotations. When several adducts could explain a
     feature, two steps could choose differently and remove all of its
     annotations (496 of the 5328 features of the example)
+  - Spectral matches of a compound that loses ammonia (tryptophan) or HCl in the
+    source are kept. The pair was read as `[M+H]+` and `[M+H4N]+` (or `[M-H]-`
+    and `[M+Cl]-`) of a lighter compound, which has the same mass difference,
+    and matches with another adduct were removed. The evidence of such a pair
+    alone is now `supported_weak`
   - In-source fragments keep their structure next to an ammonium adduct: the
     nitrogen of `[M+H4N]+` was asked from the structure
   - The genus of a plant and of an animal with the same name (`Pieris`) no

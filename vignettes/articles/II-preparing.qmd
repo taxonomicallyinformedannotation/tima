@@ -123,6 +123,12 @@ Main output fields to inspect:
 - `candidate_annotation_level` (`primary`, `secondary`)
 - `candidate_evidence_tier` (`supported_strong`, `supported_weak`, `baseline`)
 
+If the MS^1^ adduct of a feature is `supported_strong`, spectral and SIRIUS
+candidates with another adduct and another neutral mass are removed. Two ions
+that differ by a neutral molecule, such as `[M+H]+` and `[M+H4N]+` (NH~3~) or
+`[M-H]-` and `[M+Cl]-` (HCl), are only `supported_weak`: the lighter one can
+also be a fragment that lost it.
+
 #### How adduct names and in-source losses are cleaned up
 
 Before matching masses, `harmonize_adducts()` standardizes adduct notation and

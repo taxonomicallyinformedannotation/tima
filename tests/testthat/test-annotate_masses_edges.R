@@ -907,3 +907,57 @@ test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos a
   expect_identical(res_neg$n_loss_dropped, 1L)
   expect_identical(res_neg$n_cluster_dropped, 0L)
 })
+
+test_that("ions that differ by a neutral molecule are strong evidence only with another pair", {
+  local_quiet_logging()
+  tiers <- function(ions, mode, mgf_adducts = NULL) {
+    env <- prepare_annotation_fixture_env(
+      feature_fixture = "features_small.csv",
+      library_fixture = "library_realistic.csv",
+      dir_root = withr::local_tempdir()
+    )
+    withr::local_dir(env$dirs$root)
+    features <- data.frame(
+      feature_id = names(ions),
+      mz = vapply(ions, calculate_mz_from_mass, 0, neutral_mass = 300.15),
+      rt = 1
+    )
+    features$adduct <- mgf_adducts
+    utils::write.csv(features, env$features, row.names = FALSE)
+    out <- annotate_masses(
+      features = env$features,
+      library = env$library,
+      str_stereo = env$str_stereo,
+      str_met = env$str_met,
+      str_tax_cla = env$str_tax_cla,
+      str_tax_npc = env$str_tax_npc,
+      ms_mode = mode,
+      output_annotations = env$output_annotations,
+      output_edges = env$output_edges
+    )
+    res <- tidytable::fread(out[["annotations"]])
+    res <- res[res$candidate_annotation_level == "primary", ]
+    res <- unique(res[, c(
+      "feature_id",
+      "candidate_adduct",
+      "candidate_evidence_tier"
+    )])
+    expect_identical(sort(res$candidate_adduct), sort(unname(ions)))
+    unname(res$candidate_evidence_tier[match(names(ions), res$feature_id)])
+  }
+  ammonium <- c(a = "[M+H]+", b = "[M+H4N]+")
+  expect_identical(tiers(ammonium, "pos"), rep("supported_weak", 2L))
+  expect_identical(
+    tiers(c(a = "[M-H]-", b = "[M+Cl]-"), "neg"),
+    rep("supported_weak", 2L)
+  )
+  # Sodium is not lost as a neutral molecule
+  expect_identical(
+    tiers(c(ammonium, c = "[M+Na]+"), "pos"),
+    rep("supported_strong", 3L)
+  )
+  expect_identical(
+    tiers(ammonium, "pos", mgf_adducts = unname(ammonium)),
+    rep("supported_strong", 2L)
+  )
+})

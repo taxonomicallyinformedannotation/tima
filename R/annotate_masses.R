@@ -591,10 +591,14 @@ annotate_masses <- function(
     tolerance_dalton = tolerance_dalton
   )
 
-  .log_annotate_masses_summary(supported_graph$annotations, coverage_audit)
+  annotations <- demote_neutral_difference_evidence(
+    annotations = supported_graph$annotations,
+    adduct_edges = supported_graph$adduct_edges
+  )
+  .log_annotate_masses_summary(annotations, coverage_audit)
 
   list(
-    annotations = supported_graph$annotations,
+    annotations = annotations,
     adduct_edges_combined = supported_graph$adduct_edges,
     cluster_edges = supported_graph$cluster_edges,
     loss_edges = supported_graph$loss_edges,
