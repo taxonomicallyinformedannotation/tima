@@ -149,7 +149,6 @@ weight_annotations <- function(params = NULL, ...) {
     high_evidence = options$high_evidence,
     remove_ties = options$remove_ties,
     summarize = options$summarize,
-    force = options$force,
     candidates_neighbors = candidates$neighbors,
     candidates_final = candidates$final
   )

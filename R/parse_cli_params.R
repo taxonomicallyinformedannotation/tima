@@ -163,7 +163,6 @@
   wei_che23 = "weights.chemical.npc.class:numeric",
   wei_che_23 = "weights.chemical.npc.class:numeric",
   compounds_names = "options.compounds_names:logical",
-  force = "options.force:logical",
   high_evidence = "options.high_evidence:logical",
   remove_ties = "options.remove_ties:logical",
   rt_unit = "options.rt_unit:character",

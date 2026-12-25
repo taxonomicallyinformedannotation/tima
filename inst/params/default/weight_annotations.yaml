@@ -237,9 +237,6 @@ options:
   #' Report compounds names. Can be very large. BOOLEAN
   compounds_names: false
 
-  #' Do not use it. BOOLEAN
-  force: false
-
   #' Also apply the high-evidence filter to the full results table. BOOLEAN
   #' The filtered (and mini) tables are always restricted to high-evidence
   #' candidates; this option only controls the full table.

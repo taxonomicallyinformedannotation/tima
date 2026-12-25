@@ -627,16 +627,6 @@
         "If checked, the output will be a Cytoscape-ready table,",
         "with multiple candidates per line, separated by pipes (|).",
         "If unchecked, will output multiple lines per features (one per candidate)."
-      )),
-    shiny::checkboxInput(
-      inputId = "force",
-      label = "Do not use it!",
-      value = FALSE
-    ) |>
-      .with_help(c(
-        "Really, do not use it.",
-        "Corresponds to a `--force` parameter, allowing for crazy things that can crash.",
-        "Really, do not use it."
       ))
   )
 }

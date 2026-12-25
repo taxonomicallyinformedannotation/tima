@@ -109,8 +109,7 @@ call_weight_annotations <- function(f, ..., include_scores = FALSE) {
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = TRUE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     )
   }
 
@@ -679,7 +678,6 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       high_evidence = FALSE,
       remove_ties = FALSE,
       summarize = FALSE,
-      force = FALSE,
       candidates_neighbors = 1L,
       candidates_final = 1L
     ),
@@ -706,7 +704,6 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       high_evidence = FALSE,
       remove_ties = FALSE,
       summarize = FALSE,
-      force = FALSE,
       candidates_neighbors = 1L,
       candidates_final = 1L
     ),
@@ -895,8 +892,7 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = FALSE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     )
   )
   expect_error(
@@ -923,8 +919,7 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = FALSE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     ),
     "Required file\\(s\\) not found",
     class = "tima_validation_error"
@@ -953,8 +948,7 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = FALSE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     ),
     "All weights must be non-negative",
     class = "tima_validation_error"
@@ -983,8 +977,7 @@ test_that("validate_weight_annotations_inputs, load_annotation_tables, load_stru
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = FALSE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     ),
     "Weights must sum to 1",
     class = "tima_validation_error"
@@ -1305,7 +1298,6 @@ test_that("weight_annotations forwards spectral_fusion and use_zodiac to weight_
       high_evidence = FALSE,
       remove_ties = FALSE,
       summarize = FALSE,
-      force = FALSE,
       spectral_fusion = "corroborated",
       use_zodiac = TRUE
     )
@@ -1517,8 +1509,7 @@ test_that("weight_annotations() legacy ... emits one deprecation warning and mat
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = TRUE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     ),
     defaults = fixtures$base_params
   )
@@ -1552,8 +1543,7 @@ test_that("weight_annotations() legacy ... emits one deprecation warning and mat
       compounds_names = FALSE,
       high_evidence = FALSE,
       remove_ties = TRUE,
-      summarize = FALSE,
-      force = FALSE
+      summarize = FALSE
     )
   })
 

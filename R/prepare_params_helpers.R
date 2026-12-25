@@ -407,7 +407,6 @@
   wa$files$metadata$prepared <- adv$files$metadata$prepared
   wa$weights <- adv$weights
   wa$options$compounds_names <- adv$options$compounds_names
-  wa$options$force <- adv$options$force
   wa$options$high_evidence <- small$options$high_evidence
   wa$options$remove_ties <- adv$options$remove_ties
   wa$options$spectral_fusion <- cfg$opt_spe_fus

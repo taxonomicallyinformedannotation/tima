@@ -35,7 +35,6 @@
 #'     high-evidence candidates (the filtered and mini tables always are).
 #' @param remove_ties Logical, remove tied candidates.
 #' @param summarize Logical, summarize to one row per feature.
-#' @param force Logical, force execution (override warnings).
 #' @param candidates_neighbors Integer >= 1, neighbors to keep.
 #' @param candidates_final Integer >= 1, final candidates to keep.
 #'
@@ -63,7 +62,6 @@ validate_weight_annotations_inputs <- function(
   high_evidence,
   remove_ties,
   summarize,
-  force,
   candidates_neighbors,
   candidates_final
 ) {
@@ -134,7 +132,6 @@ validate_weight_annotations_inputs <- function(
     high_evidence = high_evidence,
     remove_ties = remove_ties,
     summarize = summarize,
-    force = force,
     candidates_neighbors = candidates_neighbors,
     candidates_final = candidates_final
   )

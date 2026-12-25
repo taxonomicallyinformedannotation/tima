@@ -24,7 +24,6 @@ call_validate_weight_inputs <- function(inputs = make_weight_inputs(), ...) {
     high_evidence = FALSE,
     remove_ties = FALSE,
     summarize = TRUE,
-    force = FALSE,
     candidates_neighbors = 5L,
     candidates_final = 1L
   )

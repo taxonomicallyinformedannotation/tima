@@ -58,7 +58,7 @@
 #'   thresholds, or `NULL`).
 #' @param options Optional named list of behavior flags and fusion settings.
 #'   Allowed keys: `ms1_only`, `compounds_names`, `high_evidence`,
-#'   `remove_ties`, `summarize`, `force`, `use_zodiac`, `cluster_consensus`
+#'   `remove_ties`, `summarize`, `use_zodiac`, `cluster_consensus`
 #'   (logical flags; `cluster_consensus = FALSE` ranks every feature on its own,
 #'   for spectra that do not come from one chromatographic run),
 #'   `spectral_fusion` (`"mean"`, `"corroborated"`, or `"noisy_or"`),
@@ -360,7 +360,6 @@ print.tima_weight_params <- function(x, ...) {
   "high_evidence",
   "remove_ties",
   "summarize",
-  "force",
   "cluster_consensus",
   "spectral_fusion",
   "use_zodiac",
@@ -421,7 +420,6 @@ print.tima_weight_params <- function(x, ...) {
   high_evidence = c("options", "high_evidence"),
   remove_ties = c("options", "remove_ties"),
   summarize = c("options", "summarize"),
-  force = c("options", "force"),
   spectral_fusion = c("options", "spectral_fusion"),
   use_zodiac = c("options", "use_zodiac"),
   sop_coverage_pseudocount = c("options", "sop_coverage_pseudocount"),
@@ -474,7 +472,6 @@ print.tima_weight_params <- function(x, ...) {
       high_evidence = NULL,
       remove_ties = NULL,
       summarize = NULL,
-      force = NULL,
       cluster_consensus = TRUE,
       spectral_fusion = "mean",
       use_zodiac = FALSE,
@@ -621,7 +618,6 @@ print.tima_weight_params <- function(x, ...) {
       high_evidence = .pluck_path(yaml_params, c("options", "high_evidence")),
       remove_ties = .pluck_path(yaml_params, c("options", "remove_ties")),
       summarize = .pluck_path(yaml_params, c("options", "summarize")),
-      force = .pluck_path(yaml_params, c("options", "force")),
       cluster_consensus = TRUE,
       spectral_fusion = .pluck_path(
         yaml_params,
@@ -741,7 +737,6 @@ print.tima_weight_params <- function(x, ...) {
   high_evidence,
   remove_ties,
   summarize,
-  force,
   candidates_neighbors,
   candidates_final
 ) {
@@ -778,7 +773,6 @@ print.tima_weight_params <- function(x, ...) {
     list(name = "high_evidence", value = high_evidence, rule = "flag"),
     list(name = "remove_ties", value = remove_ties, rule = "flag"),
     list(name = "summarize", value = summarize, rule = "flag"),
-    list(name = "force", value = force, rule = "flag"),
     list(
       name = "candidates_neighbors",
       value = candidates_neighbors,
@@ -904,7 +898,6 @@ print.tima_weight_params <- function(x, ...) {
     high_evidence = params$options$high_evidence,
     remove_ties = params$options$remove_ties,
     summarize = params$options$summarize,
-    force = params$options$force,
     candidates_neighbors = params$candidates$neighbors,
     candidates_final = params$candidates$final
   )

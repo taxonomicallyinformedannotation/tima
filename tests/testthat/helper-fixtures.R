@@ -564,7 +564,7 @@ create_fixture_params_advanced <- function(id = "TESTID") {
       target = "feature_target",
       features = "feature_id"
     ),
-    options = list(compounds_names = FALSE, force = TRUE, remove_ties = FALSE)
+    options = list(compounds_names = FALSE, remove_ties = FALSE)
   )
 }
 
