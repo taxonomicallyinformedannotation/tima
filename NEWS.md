@@ -337,6 +337,21 @@
     have a weak MS2 match of something else below it, or when a co-eluting ion
     holds the structure assigned to the peak. It stayed first on both peaks. A
     structure held by a co-eluting ion counts as available
+  - `get_gnps_tables()` without a job identifier keeps your features, metadata
+    and spectra. It replaced them with empty files
+  - `prepare_taxa()` warns when no sample of the features is in the metadata, and
+    `validate_inputs()` compares their names as `prepare_taxa()` does. All
+    organisms were `ND` after `[OK] All pre-flight checks passed!`. `quant_` is
+    only removed from the start of a column name, not from within a sample name
+  - Chemical classes with Greek letters (`Apocarotenoids (β-)`) support the
+    candidates of neighboring features also for structures in several classes.
+    Those votes were lost, which changed scores and first ranks
+  - The class labels are never `notConsistent` when a `consistency` threshold is
+    set
+  - The BiGG library is downloaded again when it failed before, and the
+    configured paths of all prepared structure-organism pairs libraries are used
+  - The app checks every organism of a list (`Gentiana lutea|Arnica montana`), not
+    only a single one
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
