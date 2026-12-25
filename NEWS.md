@@ -303,7 +303,8 @@
     candidates of the feature keep their order and ties, features without
     promotion keep their ranks, and `annotation_note` reports a promotion only
     when the rank changed (ranks used to contradict the scores, and low-evidence
-    candidates carrying such a note entered the `filtered` table). Candidates
+    candidates carrying such a note entered the `filtered` table). A candidate
+    that cross-RT disambiguation moves down again loses the note. Candidates
     that tie are sampled as such again, so the `full` table can be shorter
   - `rank_final` leaves a gap after ties (1, 1, 3) after cross-RT disambiguation
     too, and features without duplicate keep the ranks of the `full` table in

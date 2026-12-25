@@ -1240,7 +1240,8 @@ resolve_cross_rt_duplicate_candidates <- function(
 #' @description Copies `df_ranked`, adds the
 #'   `cluster_consensus_promoted_from_anchor` and `annotation_note` columns
 #'   when missing, resets the promotion flag of every re-ranked feature, flags
-#'   and annotates the promoted rows, and sets `rank_final` to `col_rk`.
+#'   and annotates the promoted rows, removes the promotion note of rows that are
+#'   no longer first, and sets `rank_final` to `col_rk`.
 #'
 #' @param df_ranked Ranked candidate table.
 #' @param n Number of rows of `df_ranked`.
@@ -1289,6 +1290,7 @@ resolve_cross_rt_duplicate_candidates <- function(
   )
   col_prom[all_reset_rows] <- FALSE
   col_prom[all_prom_rows] <- TRUE
+  col_note[startsWith(col_note, "Promoted to rank 1") & col_rk != 1L] <- NA
   col_note[all_prom_rows] <- prom_notes
 
   data.table::set(df_out, j = "rank_final", value = col_rk)

@@ -1029,6 +1029,18 @@ test_that("a candidate that moves up is not the first one of another peak", {
     ],
     c("IK_G", "IK_A", "IK_I", "IK_C")
   )
+  # IK_A was first for F1 in between, and IK_C of F4 came from the consensus
+  df$annotation_note <- NA_character_
+  df$annotation_note[[6L]] <- "Promoted to rank 1: cluster entity consensus"
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  promoted <- startsWith(out$annotation_note, "Promoted to rank 1")
+  expect_identical(
+    paste(
+      out$feature_id,
+      out$candidate_structure_inchikey_connectivity_layer
+    )[which(promoted)],
+    c("F1 IK_G", "F4 IK_I")
+  )
 })
 
 test_that("resolve_cross_rt_duplicate_candidates ranks taken structures last without any promotion", {
