@@ -401,6 +401,14 @@
     candidates by their forward or reverse similarity
   - `create_edges_spectra()` takes one file, as it always did: a list passed its
     checks and then failed
+  - A spectral library whose file name holds neither `pos` nor `neg` is searched;
+    it was left out without a message as soon as there were several libraries
+  - MSP libraries (MS-DIAL and NIST fields) are prepared with the default column
+    names; their SMILES were not found and the prepared library was empty
+  - The `limit` of `get_file()` is the timeout of the download
+  - mzTab-M: evidence of a library spectrum without adduct has the precursor m/z
+    of that spectrum as theoretical m/z, and blank column headers of a file you
+    merge into are renamed when there are several
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
