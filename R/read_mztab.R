@@ -119,7 +119,7 @@ read_mztab <- function(
     rm(raw_lines)
     if (!is.null(embedded)) {
       rm(features)
-      create_dir(output_spectra)
+      ensure_directory_exists(dirname(output_spectra))
       mgf_con <- file(output_spectra, open = "wb")
       tryCatch(
         .mztab_write_lines(embedded, mgf_con),

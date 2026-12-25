@@ -353,7 +353,7 @@
     payload$tima_edges <- edges_rows
   }
 
-  create_dir(file)
+  ensure_directory_exists(dirname(file))
   jsonlite::write_json(
     x = payload,
     path = file,

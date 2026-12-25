@@ -116,6 +116,39 @@ test_that("export_output throws classed runtime error on write failure", {
   )
 })
 
+test_that("export_output leaves no partial file and keeps the previous one", {
+  file <- file.path(withr::local_tempdir(), "library.tsv.gz")
+  export_output(x = tidytable::tidytable(a = 1:2), file = file)
+  before <- readLines(file)
+  local_mocked_bindings(
+    fwrite = function(x, file, ...) {
+      writeLines("partial", file)
+      stop("disk full")
+    },
+    .package = "tidytable"
+  )
+  expect_error(
+    export_output(x = tidytable::tidytable(a = 1:3), file = file),
+    "disk full"
+  )
+  expect_identical(readLines(file), before)
+  expect_identical(list.files(dirname(file)), "library.tsv.gz")
+})
+
+test_that("export_output writes a file name without extension", {
+  file <- file.path(withr::local_tempdir(), "results", "my_results")
+  export_output(x = tidytable::tidytable(a = 1), file = file)
+  expect_identical(readLines(file), c("a", "1"))
+})
+
+test_that("export_output reports a file that cannot be replaced", {
+  directory <- withr::local_tempdir()
+  expect_error(
+    export_output(x = tidytable::tidytable(a = 1), file = directory),
+    "could not write file"
+  )
+})
+
 ## Edge Cases ----
 
 test_that("export_output handles special characters in data", {

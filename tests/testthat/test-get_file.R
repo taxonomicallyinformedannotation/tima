@@ -156,34 +156,6 @@ test_that("validate_http_response detects 403 errors", {
   )
 })
 
-test_that("validate_http_response detects 500 errors", {
-  mock_resp <- structure(
-    list(status_code = 500L),
-    class = "httr2_response"
-  )
-
-  expect_error(
-    validate_http_response(mock_resp, "http://example.com/error", "output.txt"),
-    "Server error"
-  )
-})
-
-test_that("validate_http_response detects redirect codes", {
-  mock_resp_301 <- structure(
-    list(status_code = 301L),
-    class = "httr2_response"
-  )
-
-  expect_error(
-    validate_http_response(
-      mock_resp_301,
-      "http://example.com/moved",
-      "output.txt"
-    ),
-    "Resource moved"
-  )
-})
-
 test_that("validate_http_response passes on success status", {
   mock_resp <- structure(
     list(status_code = 200L),
@@ -353,25 +325,59 @@ test_that("get_file fails gracefully with invalid URL", {
   expect_false(file.exists(test_file))
 })
 
-test_that("get_file handles 404 errors", {
-  # skip("Network test - too slow with retry logic")
-
-  tmp <- temp_test_dir("get_file_404")
-  withr::local_dir(new = tmp)
-  paths <- get_default_paths()
-  test_file <- file.path("data", "source", "test.txt")
-  if (file.exists(test_file)) {
-    unlink(test_file, force = TRUE)
+test_that("get_file explains a permanent HTTP error without retrying it", {
+  n_requests <- 0L
+  count <- function(status) {
+    function(req) {
+      n_requests <<- n_requests + 1L
+      httr2::response(status_code = status)
+    }
   }
+  export <- file.path(withr::local_tempdir(), "missing.txt")
+  local_mocked_bindings(Sys.sleep = function(...) NULL, .package = "base")
 
+  httr2::local_mocked_responses(count(404L))
   expect_error(
-    get_file(
-      url = "https://github.com/nonexistent/repo/raw/main/missing.txt",
-      export = test_file,
-      limit = 10
-    ),
+    get_file(url = "https://example.org/missing.txt", export = export),
+    "Resource not found"
+  )
+  expect_identical(n_requests, 1L)
+
+  n_requests <- 0L
+  httr2::local_mocked_responses(count(503L))
+  expect_error(
+    get_file(url = "https://example.org/missing.txt", export = export),
     "failed after retries"
   )
+  expect_identical(n_requests, 3L)
+  expect_false(file.exists(export))
+})
+
+test_that("get_file keeps nothing of an interrupted download", {
+  export <- file.path(withr::local_tempdir(), "library.tsv")
+  body <- "a\tb\n1\t2\n"
+  interrupt <- TRUE
+  local_mocked_bindings(
+    req_perform = function(req, path = NULL, ...) {
+      if (interrupt) {
+        cat(substr(body, 1L, 5L), file = path)
+        signalCondition(structure(list(), class = c("interrupt", "condition")))
+      }
+      cat(body, file = path)
+      structure(list(status_code = 200L), class = "httr2_response")
+    },
+    .package = "httr2"
+  )
+  tryCatch(
+    get_file(url = "https://example.org/library.tsv", export = export),
+    interrupt = function(i) NULL
+  )
+  expect_identical(list.files(dirname(export)), character())
+
+  interrupt <- FALSE
+  get_file(url = "https://example.org/library.tsv", export = export)
+  expect_identical(readLines(export), c("a\tb", "1\t2"))
+  expect_identical(list.files(dirname(export)), "library.tsv")
 })
 
 ## Integration with get_example_files ----
@@ -414,11 +420,9 @@ test_that("get_file offline orchestration validates HTTP status, file content, a
   expect_identical(getOption("timeout"), old_timeout)
 })
 
-test_that("validate_http_response covers 401, 503, 302, and generic HTTP status codes", {
+test_that("validate_http_response covers 401 and generic HTTP status codes", {
   for (case in list(
     list(code = 401L, pat = "Unauthorized"),
-    list(code = 503L, pat = "Service unavailable"),
-    list(code = 302L, pat = "Resource moved temporarily"),
     list(code = 418L, pat = "HTTP error 418")
   )) {
     mock_resp <- structure(

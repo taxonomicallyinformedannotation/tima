@@ -20,6 +20,7 @@ Path to the downloaded file (invisibly)
 Downloads a file from a URL with structured error handling,
 retry logic, and validation. Automatically creates necessary directories
 and validates downloaded content. Skips download if file already exists.
+The file gets its name only once it is complete.
 }
 \examples{
 \dontrun{

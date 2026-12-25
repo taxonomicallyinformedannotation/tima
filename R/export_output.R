@@ -2,7 +2,8 @@
 #'
 #' @description Exports a data frame to a tab-delimited file with automatic
 #'     directory creation and optional gzip compression. Provides progress
-#'     logging for large datasets.
+#'     logging for large datasets. The file gets its name only once it is
+#'     complete: several steps reuse the outputs they find.
 #'
 #' @include create_dir.R
 #' @include logs_utils.R
@@ -29,7 +30,9 @@ export_output <- function(x, file) {
   validate_character(file, param_name = "file", allow_empty = FALSE)
   validate_dataframe(x, param_name = "x")
 
-  create_dir(export = file)
+  ensure_directory_exists(dirname(file))
+  part <- paste0(file, ".part")
+  on.exit(unlink(part, force = TRUE), add = TRUE)
 
   nrows <- nrow(x)
   ncols <- ncol(x)
@@ -53,19 +56,20 @@ export_output <- function(x, file) {
     {
       tidytable::fwrite(
         x = x,
-        file = file,
+        file = part,
         sep = "\t",
         na = "",
         compress = compress_method,
         showProgress = FALSE
       )
+      move_file(part, file)
 
       file_size <- file.info(file)$size
       log_complete(ctx, size_bytes = file_size)
     },
     error = function(e) {
       log_error("Export failed: %s", conditionMessage(e))
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to export data",
           "x" = file,

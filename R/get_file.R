@@ -3,6 +3,7 @@
 #' @description Downloads a file from a URL with structured error handling,
 #'     retry logic, and validation. Automatically creates necessary directories
 #'     and validates downloaded content. Skips download if file already exists.
+#'     The file gets its name only once it is complete.
 #'
 #' @include constants.R
 #' @include create_dir.R
@@ -43,17 +44,19 @@ get_file <- function(url, export, limit = 3600L) {
     return(invisible(export))
   }
 
-  create_dir(export = export)
+  ensure_directory_exists(dirname(export))
+  part <- paste0(export, ".part")
+  on.exit(cleanup_failed_download(part), add = TRUE)
   op <- options(timeout = limit)
   on.exit(options(op), add = TRUE)
   log_debug("Downloading from: %s", url)
 
   ctx <- log_operation("download_file", url = url, destination = export)
 
-  resp <- download_with_error_handling(url, export)
-  validate_http_response(resp, url, export)
-
-  validate_downloaded_file(export, url)
+  resp <- download_with_error_handling(url, part)
+  validate_http_response(resp, url, part)
+  validate_downloaded_file(part, url)
+  move_file(part, export)
 
   file_size <- file.info(export)$size
   log_complete(ctx, size_bytes = file_size)
@@ -72,6 +75,10 @@ download_with_error_handling <- function(url, export) {
           `User-Agent` = "TIMA R package"
         ) |>
         httr2::req_progress() |>
+        # Other statuses do not change on a retry: validate_http_response()
+        httr2::req_error(is_error = \(resp) {
+          httr2::resp_status(resp) %in% c(408L, 429L, 500L, 502L, 503L, 504L)
+        }) |>
         httr2::req_perform(path = export),
       max_attempts = 3L,
       backoff = 2,
@@ -79,7 +86,7 @@ download_with_error_handling <- function(url, export) {
     ),
     error = function(e) {
       cleanup_failed_download(export)
-      cli::cli_abort(
+      .abort_text(
         c(
           "file download failed",
           "x" = conditionMessage(e)
@@ -105,10 +112,6 @@ validate_http_response <- function(resp, url, export) {
       "404" = "Resource not found - URL may be incorrect or resource removed",
       "403" = "Access forbidden - authentication or permissions required",
       "401" = "Unauthorized - credentials may be required",
-      "500" = "Server error - try again later",
-      "503" = "Service unavailable - server temporarily down",
-      "301" = "Resource moved permanently - update URL",
-      "302" = "Resource moved temporarily",
       paste0("HTTP error ", status)
     )
 
@@ -119,10 +122,6 @@ validate_http_response <- function(resp, url, export) {
       location = url,
       suggestion = if (status == 404) {
         "Double-check the URL spelling and path"
-      } else if (status %in% c(500, 503)) {
-        "Server is experiencing issues - try again in a few minutes"
-      } else {
-        NULL
       },
       fix = paste0(
         "1. Verify the URL is correct\n",

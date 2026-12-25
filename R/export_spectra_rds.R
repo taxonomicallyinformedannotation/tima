@@ -45,7 +45,7 @@ export_spectra_rds <- function(file, spectra) {
 
   log_debug("Exporting %d spectra to: %s", length(valid_spectra), file)
 
-  create_dir(export = file)
+  ensure_directory_exists(dirname(file))
 
   saveRDS(valid_spectra, file = file)
 
