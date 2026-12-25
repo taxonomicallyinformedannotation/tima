@@ -1222,20 +1222,32 @@
     annot_table_wei_bio$candidate_score_sirius_confidence
   )
   if (!all(is.na(conf_num))) {
-    # COSMIC confidence is the probability that the best CSI:FingerID hit of
-    # a feature is correct: it sets that hit's score, and the feature's other
-    # candidates keep their CSI score relative to it.
+    # COSMIC confidence is the probability that the best CSI:FingerID hit of a
+    # feature in the structure database is correct: it sets that hit's score,
+    # and candidates with a lower CSI score keep that score relative to it.
+    # De novo structures have no confidence: one with a higher CSI score keeps
+    # it, but not below the hit. SIRIUS repeats the confidence on all candidates
+    # from the database; it is only kept for the best, as evidence for that one.
     feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
-    feature_max <- function(x) {
+    best_hit <- function(x) {
+      x[is.na(conf_num)] <- NA_real_
       stats::ave(x, feature, FUN = function(v) {
         if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
       })
     }
-    conf_feature <- feature_max(conf_num)
-    rel <- sirius_tmp / feature_max(sirius_tmp)
-    rel[!is.finite(rel)] <- 1
-    scored <- !is.na(conf_feature) & !(is.na(sirius_tmp) & is.na(conf_num))
-    sirius_tmp[scored] <- conf_feature[scored] * rel[scored]
+    best_csi <- best_hit(sirius_tmp)
+    conf_num[which(sirius_tmp < best_csi)] <- NA_real_
+    conf_hit <- best_hit(conf_num)
+    below <- which(sirius_tmp < best_csi)
+    above <- which(sirius_tmp >= best_csi)
+    sirius_tmp[below] <- (conf_hit * sirius_tmp / best_csi)[below]
+    sirius_tmp[above] <- pmax(conf_hit, sirius_tmp)[above]
+    sirius_tmp <- tidytable::coalesce(conf_num, sirius_tmp)
+    data.table::set(
+      annot_table_wei_bio,
+      j = "candidate_score_sirius_confidence",
+      value = conf_num
+    )
   }
   if (
     isTRUE(use_zodiac) &&

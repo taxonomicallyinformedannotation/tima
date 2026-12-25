@@ -69,8 +69,12 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      logistic transform `1 / (1 + exp(-(score + K) / scale))` with `K = 100` and
      `scale = 20`.
    - When SIRIUS reports a COSMIC confidence for a feature, its best
-     CSI:FingerID hit takes that confidence as score and the other candidates
-     keep their transformed score relative to that hit.
+     CSI:FingerID hit in the structure database takes that confidence as score
+     and candidates with a lower CSI:FingerID score keep their transformed score
+     relative to that hit. A de novo structure with a higher one, which the
+     confidence does not cover, keeps its transformed score, but not below the
+     score of the hit. `candidate_score_sirius_confidence` is only given for the
+     hit.
    - When both a library MS^2^ similarity and a SIRIUS score are present,
      `spectral_fusion` defaults to `"mean"` (with `"corroborated"` and
      `"noisy_or"` also supported), and optional `use_zodiac` modulation is
@@ -102,8 +106,8 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      ignored.
 3. **Chemical class weighting (`weight_chemo`):**
    - ClassyFire and NPClassifier agreement with the class most supported by the
-     direct network neighbors (at least two of them) or predicted by CANOPUS is
-     combined with the spectral and biological scores as a weighted mean, with
+     direct network neighbors (of features with at least two; neighbors without
+     annotation support no class) or predicted by CANOPUS is combined with the spectral and biological scores as a weighted mean, with
      weights summing to 1 and missing evidence counted as 0.
 
 ## Avoiding duplicate final candidates across retention times
