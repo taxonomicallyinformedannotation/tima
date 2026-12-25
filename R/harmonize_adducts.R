@@ -1,15 +1,21 @@
 # Pre-computed formula normalization patterns (avoid re-creating each call)
 .FORMULA_SUBS_PATTERNS <- c(
-  "\\+NH4",
-  "\\+2NH4",
-  "\\+NH3",
-  "\\-NH3",
-  "\\-2NH3",
-  "\\-2H3N",
-  "\\-2H2O",
-  "\\-3H2O",
-  "\\-4H2O",
-  "\\-5H2O",
+  # The formula ends there: "-2H2O" is not the start of "-2H2O2"
+  paste0(
+    c(
+      "\\+NH4",
+      "\\+2NH4",
+      "\\+NH3",
+      "\\-NH3",
+      "\\-2NH3",
+      "\\-2H3N",
+      "\\-2H2O",
+      "\\-3H2O",
+      "\\-4H2O",
+      "\\-5H2O"
+    ),
+    "(?![A-Za-z0-9])"
+  ),
   "\\+H\\-H2O\\]",
   "\\+H\\-H4O2\\]",
   "\\+H\\-H6O3\\]",

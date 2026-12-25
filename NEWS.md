@@ -303,6 +303,9 @@
     base peak: 5 of the 279 positive spectra of the example library were lost,
     and 10 to 15 no longer found their own structure. Prepare spectral libraries
     again
+  - Repeated losses that start like water (`[M-2H2O2+H]+`, `[M-2H2O4S-H]-`) keep
+    their mass. They were read as `[M-H4O22+H]+` and `[M-H4O24S-H]-`, and the
+    feature lost its annotation
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and

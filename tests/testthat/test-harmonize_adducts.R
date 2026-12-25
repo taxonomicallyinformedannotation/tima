@@ -562,3 +562,19 @@ test_that("harmonize_adducts gives one name to the spellings of an ion", {
     rep("[M-H6N2+H]+", 2L)
   )
 })
+
+test_that("harmonize_adducts keeps the mass of repeated losses", {
+  adducts <- c(
+    "[M-2H2O2+H]+",
+    "[M-2H2O3S-H]-",
+    "[M-H2O4S-H2O4S-H]-",
+    "[M-2H2O+H]+",
+    "[M+2NH4]2+"
+  )
+  harmonized <- harmonize_adducts(
+    data.frame(adduct = adducts),
+    adducts_translations = adducts_translations
+  )$adduct
+  mz <- function(x) calculate_mz_from_mass_batch(rep(1000, length(x)), x)
+  expect_equal(mz(harmonized), mz(adducts), tolerance = 1e-9)
+})
