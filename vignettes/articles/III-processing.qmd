@@ -71,8 +71,8 @@ During `weight_annotations()`, candidate structures are scored in three steps:
    - When SIRIUS reports a COSMIC confidence for a feature, its best
      CSI:FingerID hit in the structure database takes that confidence as score
      and the transformed scores of the other candidates are scaled around it,
-     linearly to 0 below the hit and to 1 above it (de novo structures, which the
-     confidence does not cover), so that their order stays.
+     linearly to 0 below the hit and to 1 above it (de novo structures, which
+     the confidence does not cover), so that their order stays.
      `candidate_score_sirius_confidence` is only given for the hit.
    - When both a library MS^2^ similarity and a SIRIUS score are present,
      `spectral_fusion` defaults to `"mean"` (with `"corroborated"` and
