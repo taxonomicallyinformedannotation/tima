@@ -70,9 +70,12 @@
   - Automatic RT unit detection reads a 95th percentile above 240 as seconds and
     up to 60 as minutes, and aborts in between, where a long run in minutes and
     a short run in seconds cannot be told apart: set `rt_unit` explicitly
-  - A COSMIC confidence scores only the best CSI:FingerID hit of its feature;
-    the other candidates keep their CSI score relative to that hit (every
-    candidate of the feature used to take the confidence as score)
+  - A COSMIC confidence scores only the best CSI:FingerID hit of its feature in
+    the structure database; candidates with a lower CSI score keep it relative
+    to that hit (every candidate from the database used to take the confidence
+    as score), and de novo structures with a higher one keep it. Only that hit has a
+    `candidate_score_sirius_confidence` and counts as confident in the
+    high-evidence filter and in the assignment across retention times
   - mzTab-M `reliability` follows the kind of evidence, not the score: 2 for a
     spectral library match, 3 for exact mass and in-silico candidates, 4 without
     structure. Level 1 (reference standard) is never assigned
@@ -386,6 +389,18 @@
   - `prepare_libraries_sop_merged()` called without files includes BiGG, like
     the pipeline
   - `change_params_small()` accepts a file that is already in the cache
+  - An interrupted download or export no longer leaves a truncated file that
+    later runs take for the complete library: a file gets its name once it is
+    complete. Delete a library in `~/.tima/data` whose download was interrupted
+  - `get_file()` explains errors such as 404 at once instead of retrying them
+  - Error messages print braces in names of files and columns as they are (they
+    were run as R code, so a column name of a table could run code)
+  - A results file with another extension than `.tsv` or `.csv` is no longer
+    overwritten by the mzTab-M export, and one without extension is written
+  - Without a SIRIUS threshold, the high-evidence filter still accepts
+    candidates by their forward or reverse similarity
+  - `create_edges_spectra()` takes one file, as it always did: a list passed its
+    checks and then failed
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
