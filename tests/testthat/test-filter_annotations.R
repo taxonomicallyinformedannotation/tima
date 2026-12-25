@@ -1290,3 +1290,39 @@ test_that("an adduct that cannot be read does not contradict the MS1 one", {
     c("[M+H]+", "unknown")
   )
 })
+
+test_that("apply_rt_filter keeps every annotation when a structure has several standards", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "A", "B", NA, NA),
+    candidate_library = "library",
+    candidate_structure_molecular_formula = c("X", "X", "Y", "Z1", "Z2"),
+    candidate_spectrum_id = c("S1", "S2", "S3", NA, NA),
+    candidate_score_similarity = c("0.45", "0.97", "0.6", NA, NA),
+    rt = c("5", "5", "5", "8", "8")
+  )
+  errors <- list(
+    unrelated = rep(NA_real_, 5L),
+    own = c(0.1, 0.1, NA, NA, NA)
+  )
+  for (structure in names(errors)) {
+    standards <- tidytable::tidytable(
+      candidate_structure_inchikey_connectivity_layer = c(
+        if (structure == "own") c("A", "A") else c("C", "C"),
+        NA
+      ),
+      rt_target = c("3.0", "4.9", "8.0"),
+      source = c("one", "two", "three")
+    )
+    res <- apply_rt_filter(annotations, standards)
+    expect_identical(
+      res$candidate_spectrum_id,
+      annotations$candidate_spectrum_id
+    )
+    expect_identical(
+      res$candidate_structure_molecular_formula,
+      annotations$candidate_structure_molecular_formula
+    )
+    expect_equal(res$candidate_structure_error_rt, errors[[structure]])
+  }
+})
