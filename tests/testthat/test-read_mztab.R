@@ -560,6 +560,47 @@ test_that("read_mztab_tables parses mzTab-M JSON fixtures in both naming flavors
   }
 })
 
+test_that("read_mztab() keeps features, intensities and samples of MetaboScape", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  source <- resolve_fixture_path(
+    "mztab/MetaboScape-2025b-QJZ-2025-02-20-source-comparison.json"
+  )
+  read_mztab(
+    input = source,
+    output_features = file.path(directory, "features.tsv"),
+    output_metadata = file.path(directory, "metadata.tsv")
+  )
+  json <- jsonlite::fromJSON(source, simplifyVector = FALSE)
+  expected <- json$small_molecule_feature
+  samples <- vapply(json$metadata$assay, `[[`, character(1L), "name")
+
+  features <- as.data.frame(
+    tidytable::fread(file.path(directory, "features.tsv"))
+  )
+  expect_identical(
+    features$feature_id,
+    vapply(expected, `[[`, character(1L), "smf_id")
+  )
+  expect_false(anyNA(features$mz))
+  expect_identical(
+    features$adduct,
+    vapply(json$small_molecule_summary, `[[`, character(1L), "adduct_ions")
+  )
+  expect_equal(
+    unname(as.matrix(features[samples])),
+    t(vapply(
+      expected,
+      function(x) as.numeric(unlist(x$abundance_assay)),
+      numeric(length(samples))
+    ))
+  )
+  expect_identical(
+    tidytable::fread(file.path(directory, "metadata.tsv"))$filename,
+    samples
+  )
+})
+
 test_that("read_mztab_tables supports rmzTabM-style JSON object layout", {
   tmp <- withr::local_tempfile(fileext = ".json")
 

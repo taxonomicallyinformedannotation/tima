@@ -417,6 +417,8 @@
   - Samples with several organisms: a taxonomic rank missing for an organism
     looked up in Open Tree of Life is no longer taken from another organism of
     the sample, which changed `score_biological`
+  - `read_mztab()` keeps the intensities, sample names and adducts of
+    MetaboScape mzTab-M JSON files, which could not be processed further
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a

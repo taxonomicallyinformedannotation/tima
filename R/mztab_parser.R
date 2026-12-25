@@ -352,6 +352,19 @@ NULL
   paste(unique(vals), collapse = "|")
 }
 
+#' Split the arrays of a row holding one value per assay or study variable
+#' @description Gives the columns of plain-text mzTab, e.g.
+#'   `abundance_assay[1]`.
+#' @noRd
+.mztab_json_split_abundances <- function(row) {
+  indexed <- grepl("^abundance_", names(row)) & lengths(row) > 0L
+  split <- lapply(names(row)[indexed], function(name) {
+    values <- as.list(row[[name]])
+    stats::setNames(values, paste0(name, "[", seq_along(values), "]"))
+  })
+  c(row[!indexed], unlist(split, recursive = FALSE))
+}
+
 #' @keywords internal
 .mztab_json_rows_to_table <- function(rows) {
   if (is.null(rows) || length(rows) == 0L) {
@@ -362,7 +375,7 @@ NULL
     if (!is.list(one) || length(one) == 0L) {
       return(NULL)
     }
-    vals <- lapply(one, .mztab_json_scalar)
+    vals <- lapply(.mztab_json_split_abundances(one), .mztab_json_scalar)
     out <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
     drop_cols <- intersect(
       c("prefix", "header_prefix", "comment"),
@@ -406,6 +419,18 @@ NULL
     return(tidytable::tidytable(key = character(0), value = character(0)))
   }
 
+  # Samples and assays are arrays of named objects, `assay[1]` in plain text
+  for (key in intersect(c("sample", "assay"), names(meta))) {
+    entries <- Filter(function(x) is.list(x) && !is.null(x$id), meta[[key]])
+    if (length(entries) > 0L) {
+      ids <- vapply(entries, function(x) as.character(x$id), character(1L))
+      meta[[key]] <- NULL
+      meta[paste0(key, "[", ids, "]")] <- lapply(entries, function(x) {
+        .mztab_json_scalar(x$name)
+      })
+    }
+  }
+
   keys <- names(meta)
   vals <- vapply(meta, .mztab_json_scalar, FUN.VALUE = character(1L))
   keep <- !is.na(vals) & nzchar(vals)
@@ -423,6 +448,22 @@ NULL
   keys <- gsub("^mz_tab_type$", "mzTab-type", keys)
 
   tidytable::tidytable(key = keys, value = vals)
+}
+
+#' Link summary rows to their feature when they share its identifier
+#' @description MetaboScape gives both rows the same UUID and no
+#'   `smf_id_refs`. Equal integers mean nothing, as each table counts its own.
+#' @noRd
+.mztab_json_link_rows <- function(sml, smf) {
+  if (
+    all(c("SML_ID", "SMF_ID_REFS") %in% names(sml)) &&
+      "SMF_ID" %in% names(smf) &&
+      all(is.na(sml$SMF_ID_REFS))
+  ) {
+    shared <- sml$SML_ID %in% smf$SMF_ID & grepl("[^0-9]", sml$SML_ID)
+    sml$SMF_ID_REFS[shared] <- sml$SML_ID[shared]
+  }
+  sml
 }
 
 #' @keywords internal
@@ -463,10 +504,11 @@ NULL
     c("small_molecule_evidence", "smallMoleculeEvidence")
   )
 
+  smf <- .mztab_json_rows_to_table(smf)
   list(
     metadata = .mztab_json_metadata_to_table(meta),
-    sml = .mztab_json_rows_to_table(sml),
-    smf = .mztab_json_rows_to_table(smf),
+    sml = .mztab_json_link_rows(.mztab_json_rows_to_table(sml), smf),
+    smf = smf,
     sme = .mztab_json_rows_to_table(sme)
   )
 }
