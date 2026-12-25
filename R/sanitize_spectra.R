@@ -672,7 +672,7 @@ sanitize_spectra <- function(
     summary_txt
   )
   log_warn("%s", warn_msg)
-  cli::cli_warn(
+  .warn_text(
     warn_msg,
     class = "tima_recurring_artifact_warning",
     call = NULL

@@ -227,7 +227,7 @@ annotate_spectra <- function(
 
   missing_lib <- libs_vec[!file.exists(libs_vec)]
   if (length(missing_lib) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "library file(s) not found",
         "x" = paste(missing_lib, collapse = ", ")
@@ -274,7 +274,7 @@ annotate_spectra <- function(
 
   n_ms1_skipped <- attr(query_sp, "tima_ms1_skipped")
   if (isTRUE(is.numeric(n_ms1_skipped) && n_ms1_skipped > 0L)) {
-    cli::cli_warn(
+    .warn_text(
       paste0(
         "Skipped ",
         n_ms1_skipped,
@@ -587,7 +587,7 @@ normalize_input_files <- function(x, label) {
     x <- unlist(x, use.names = FALSE)
   }
   if (!is.character(x)) {
-    cli::cli_abort(
+    .abort_text(
       paste0(label, " elements must be character strings"),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -681,7 +681,7 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
     )
   }
 
-  cli::cli_warn(
+  .warn_text(
     c(
       "No MS2 spectra were found in the input file(s); ",
       "MS1-only data cannot be annotated by spectral matching.",

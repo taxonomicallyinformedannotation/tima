@@ -2,7 +2,7 @@
 #' @noRd
 .strip_sirius_name_part <- function(x, pattern, missing_msg) {
   if (missing(x) || is.null(x)) {
-    cli::cli_abort(
+    .abort_text(
       missing_msg,
       class = c("tima_validation_error", "tima_error"),
       call = NULL

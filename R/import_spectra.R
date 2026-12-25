@@ -218,7 +218,7 @@ import_spectra <- function(
   }
 
   if (!file.exists(file)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "spectra file not found",
         "x" = file
@@ -298,7 +298,7 @@ import_spectra <- function(
         stop(e)
       }
       log_error("Failed to import spectra: %s", conditionMessage(e))
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to import spectra",
           "x" = file,

@@ -651,7 +651,7 @@ write_mztab <- function(
   passthrough_lines,
   edges_file
 ) {
-  create_dir(output)
+  ensure_directory_exists(dirname(output))
   export_comments <- .mztab_build_export_comments(results)
   ambiguity_comments <- .mztab_build_ambiguity_comments(results)
   rm(results)

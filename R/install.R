@@ -317,7 +317,7 @@ install_tima <- function(
       cli::cli_abort(
         c(
           "failed to install package {.val {package}}",
-          "x" = e$message
+          "x" = "{e$message}"
         ),
         class = c("tima_runtime_error", "tima_error")
       )

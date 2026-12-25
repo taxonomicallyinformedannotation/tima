@@ -205,7 +205,7 @@
   )
   missing_cols <- setdiff(required_ott_cols, names(ott_table))
   if (length(missing_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "OTT (Open Tree of Life) taxonomy file is missing required columns",
         "x" = sprintf(
@@ -359,7 +359,7 @@
   min_rel_intensity
 ) {
   if (!"sample" %in% names(feature_table_0)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Features file does not contain the 'sample' column",
         "i" = sprintf(
@@ -373,7 +373,7 @@
     )
   }
   if (!name_filename %in% names(metadata_table)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Metadata file does not contain the filename column",
         "i" = sprintf(

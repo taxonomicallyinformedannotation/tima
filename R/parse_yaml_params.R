@@ -32,7 +32,7 @@ parse_yaml_params <- function(def, usr = NULL) {
   }
 
   if (!file.exists(def)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "default YAML file not found",
         "x" = def
@@ -45,7 +45,7 @@ parse_yaml_params <- function(def, usr = NULL) {
   params <- tryCatch(
     yaml::read_yaml(file = def),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to parse default YAML file",
           "x" = conditionMessage(e)
@@ -57,7 +57,7 @@ parse_yaml_params <- function(def, usr = NULL) {
   )
 
   if (!is.list(params) || length(params) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "default YAML file is empty or invalid",
         "x" = def
@@ -76,7 +76,7 @@ parse_yaml_params <- function(def, usr = NULL) {
       yaml::read_yaml(file = usr),
       error = function(e) {
         log_error("Failed to parse user YAML file: %s", e$message)
-        cli::cli_abort(
+        .abort_text(
           c(
             "failed to parse user YAML file",
             "x" = conditionMessage(e)

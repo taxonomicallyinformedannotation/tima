@@ -74,7 +74,7 @@ copy_backbone <- function(
   pkg_path <- system.file(package = package)
 
   if (nchar(pkg_path) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "package not found. is it installed?",
         "x" = package
@@ -92,7 +92,7 @@ copy_backbone <- function(
     },
     error = function(e) {
       log_error("Failed to create cache directory: %s", e$message)
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to create cache directory",
           "x" = conditionMessage(e)
@@ -114,7 +114,7 @@ copy_backbone <- function(
     },
     error = function(e) {
       log_error("Failed to copy package backbone: %s", e$message)
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to copy package backbone",
           "x" = conditionMessage(e)

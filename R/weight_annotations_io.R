@@ -73,7 +73,7 @@ validate_weight_annotations_inputs <- function(
   )
   missing_required <- Filter(function(x) !file.exists(x), required_files)
   if (length(missing_required) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Required file(s) not found",
         "x" = paste(
@@ -90,7 +90,7 @@ validate_weight_annotations_inputs <- function(
 
   missing_annotations <- annotations[!file.exists(annotations)]
   if (length(missing_annotations) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Annotation file(s) not found",
         "x" = paste(missing_annotations, collapse = ", ")
@@ -183,7 +183,7 @@ load_annotation_tables <- function(annotations, ms1_only) {
       ))
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load annotation files", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -321,7 +321,7 @@ load_structure_organism_pairs <- function(
       selector = select_structure_organism_pair_loading_columns
     ),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load library file", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -431,7 +431,7 @@ load_edges_table <- function(edges, candidates_neighbors) {
       selector = .select_edges_working_columns
     ),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load edges file", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL

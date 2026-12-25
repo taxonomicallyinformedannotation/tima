@@ -41,7 +41,7 @@ get_params <- function(step) {
         nchars = file.info(docopt_path)$size
       ),
       error = function(e) {
-        cli::cli_abort(
+        .abort_text(
           c(
             "failed to read docopt file",
             "x" = conditionMessage(e)
@@ -140,7 +140,7 @@ get_params <- function(step) {
   )
 
   if (!step_normalized %in% available_steps) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "step does not exist",
         "x" = as.character(step),
@@ -170,7 +170,7 @@ get_params <- function(step) {
   }
 
   if (!file.exists(default_param_path)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "default parameter file not found",
         "x" = as.character(step),
@@ -203,7 +203,7 @@ get_params <- function(step) {
   }
 
   if (!is.list(params) || length(params) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "failed to load parameters for step",
         "x" = as.character(step)

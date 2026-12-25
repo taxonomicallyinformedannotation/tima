@@ -121,7 +121,7 @@ prepare_annotations_spectra <- function(
 
   missing_files <- input[!file.exists(input)]
   if (length(missing_files) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "input file(s) not found",
         "x" = paste(missing_files, collapse = ", ")

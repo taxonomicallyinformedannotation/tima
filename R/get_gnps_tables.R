@@ -144,7 +144,7 @@ validate_gnps_job_id <- function(gnps_job_id, gnps_job_example) {
     } else {
       paste(as.character(gnps_job_id), collapse = ", ")
     }
-    cli::cli_abort(
+    .abort_text(
       c(
         "invalid GNPS job ID",
         "x" = received,
@@ -266,7 +266,7 @@ get_gnps_tables <- function(
   validate_gnps_job_id(gnps_job_id, gnps_job_example)
 
   if (!workflow %in% c("fbmn", "classical")) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "unsupported workflow",
         "x" = workflow,

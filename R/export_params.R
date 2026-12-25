@@ -52,7 +52,7 @@ export_params <- function(
       )
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to export parameters",
           "x" = conditionMessage(e)

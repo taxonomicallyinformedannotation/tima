@@ -227,7 +227,7 @@ harmonize_adducts <- function(
 #' @keywords internal
 validate_adduct_translations <- function(translations) {
   if (!is.character(translations)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "adducts_translations must be a character vector",
         "x" = class(translations)[1]

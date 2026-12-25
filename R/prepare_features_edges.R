@@ -231,7 +231,7 @@ prepare_features_edges <- function(
       )
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to read edge files",
           "x" = conditionMessage(e)

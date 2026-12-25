@@ -100,7 +100,7 @@ validate_all_single_strings <- function(
 .abort_if_failed_predicates <- function(x_list, checks, error_msg) {
   if (!all(checks)) {
     invalid_params <- names(x_list)[!checks]
-    cli::cli_abort(
+    .abort_text(
       c(
         error_msg,
         "x" = paste(invalid_params, collapse = ", ")

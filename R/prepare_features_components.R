@@ -99,7 +99,7 @@ prepare_features_components <- function(
         tidytable::bind_rows()
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to read component files",
           "x" = conditionMessage(e)

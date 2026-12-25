@@ -370,7 +370,7 @@ validate_filter_annotations_inputs <- function(
         is.na(tolerance_rt) ||
         tolerance_rt <= 0)
   ) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "tolerance_rt must be a positive number when RT library is provided",
         "x" = as.character(tolerance_rt)
@@ -384,7 +384,7 @@ validate_filter_annotations_inputs <- function(
   .assert_single_char(features, "features")
 
   if (!file.exists(features)) {
-    cli::cli_abort(
+    .abort_text(
       c("features file not found", "x" = features),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -420,7 +420,7 @@ validate_filter_annotations_inputs <- function(
 
   missing_annotations <- ann_vec[!file.exists(ann_vec)]
   if (length(missing_annotations) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "annotation file(s) not found",
         "x" = paste(missing_annotations, collapse = ", ")
@@ -433,7 +433,7 @@ validate_filter_annotations_inputs <- function(
   if (length(rts) > 0) {
     rts_exist <- file.exists(unlist(rts))
     if (!all(rts_exist)) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "retention time file(s) not found",
           "x" = paste(rts[!rts_exist], collapse = ", ")

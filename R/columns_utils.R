@@ -473,7 +473,7 @@ determine_columns_to_process <- function(df, cols) {
 
   missing_cols <- setdiff(cols, names(df))
   if (length(missing_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "column(s) not found",
         "x" = paste(missing_cols, collapse = ", ")

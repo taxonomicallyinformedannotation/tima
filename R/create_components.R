@@ -527,7 +527,7 @@ create_components <- function(
 
   if (!all(input_exists)) {
     missing_files <- input[!input_exists]
-    cli::cli_abort(
+    .abort_text(
       c(
         "input file(s) not found",
         "x" = paste(missing_files, collapse = ", ")

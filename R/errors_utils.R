@@ -78,10 +78,35 @@ format_error <- function(
   paste(parts[nzchar(parts)], collapse = "\n")
 }
 
+#' Abort or warn with text that is not a cli template
+#'
+#' @description cli evaluates what is between braces in a message as R code.
+#'     Names of files and columns, and messages of other errors, can contain
+#'     braces.
+#'
+#' @param message Character vector, printed as it is
+#' @param ... Further arguments of cli::cli_abort() or cli::cli_warn()
+#'
+#' @noRd
+.abort_text <- function(message, ...) {
+  cli::cli_abort(.escape_braces(message), ...)
+}
+
+#' @noRd
+.warn_text <- function(message, ...) {
+  cli::cli_warn(.escape_braces(message), ...)
+}
+
+#' @noRd
+.escape_braces <- function(text) {
+  escaped <- gsub("}", "}}", gsub("{", "{{", text, fixed = TRUE), fixed = TRUE)
+  stats::setNames(escaped, names(text))
+}
+
 #' Abort with a classed TIMA error
 #'
-#' @description Creates a formatted TIMA error message and throws it using
-#'     cli::cli_abort so callers can assert on error classes in tests.
+#' @description Creates a formatted TIMA error message and throws it so
+#'     that callers can assert on error classes in tests.
 #'
 #' @param problem Main problem statement
 #' @param expected What was expected
@@ -104,7 +129,7 @@ tima_abort <- function(
   context = NULL,
   class = "tima_error"
 ) {
-  cli::cli_abort(
+  .abort_text(
     message = format_error(
       problem = problem,
       expected = expected,
@@ -127,7 +152,7 @@ tima_abort <- function(
 #' @return No return value. Always throws an error.
 #' @noRd
 tima_abort_message <- function(message, class = "tima_error") {
-  cli::cli_abort(
+  .abort_text(
     message = message,
     class = class,
     call = NULL

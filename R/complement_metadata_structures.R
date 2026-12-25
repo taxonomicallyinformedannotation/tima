@@ -500,7 +500,7 @@ complement_metadata_structures <- function(
       (!"structure_smiles_no_stereo" %in% colnames(stereo_full) ||
         all(is.na(stereo_full$structure_smiles_no_stereo)))
   ) {
-    cli::cli_abort(
+    .abort_text(
       paste(
         "stereochemistry data must contain",
         "structure_inchikey_connectivity_layer and structure_smiles_no_stereo"

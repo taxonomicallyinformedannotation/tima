@@ -245,7 +245,7 @@ prepare_taxa <- function(
   ))
   missing_select_cols <- setdiff(expected_cols, avail_cols)
   if (length(missing_select_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Failed to prepare taxa: missing expected columns after joining with OTT taxonomy",
         "x" = sprintf(

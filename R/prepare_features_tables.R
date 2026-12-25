@@ -228,7 +228,7 @@ prepare_features_tables <- function(
       "`%s` must be a single non-empty character string",
       param_name
     )
-    cli::cli_abort(
+    .abort_text(
       msg,
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -247,7 +247,7 @@ prepare_features_tables <- function(
   )
 
   if (nrow(tbl) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "features file is empty",
         "x" = features
@@ -748,7 +748,7 @@ prepare_features_tables <- function(
     }
 
     if (required) {
-      cli::cli_abort(
+      .abort_text(
         c(
           sprintf("Required column '%s' is missing", requested),
           i = sprintf("Tried aliases: %s", paste(candidates, collapse = ", ")),

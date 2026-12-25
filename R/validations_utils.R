@@ -465,7 +465,7 @@ validate_tolerance_ppm <- function(
 #' @noRd
 .assert_single_char <- function(x, param_name) {
   if (missing(x) || !is.character(x) || length(x) != 1L || is.na(x)) {
-    cli::cli_abort(
+    .abort_text(
       paste(param_name, "must be a single character string"),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -530,7 +530,7 @@ validate_tolerance_ppm <- function(
 #' @noRd
 .assert_non_empty_string <- function(val, nm) {
   if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
-    cli::cli_abort(
+    .abort_text(
       paste(nm, "must be a single non-empty character string"),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -543,7 +543,7 @@ validate_tolerance_ppm <- function(
 #' @noRd
 .assert_positive_numeric <- function(val, nm) {
   if (!is.numeric(val) || length(val) != 1L || is.na(val) || val <= 0) {
-    cli::cli_abort(
+    .abort_text(
       paste(nm, "must be a single positive numeric value"),
       class = c("tima_validation_error", "tima_error"),
       call = NULL

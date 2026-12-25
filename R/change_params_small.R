@@ -8,7 +8,7 @@
 #' @noRd
 validate_params_small_inputs <- function(ms_pol) {
   if (!is.null(ms_pol) && !ms_pol %in% c("pos", "neg")) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "ms_pol must be either 'pos' or 'neg'",
         "x" = as.character(ms_pol)
@@ -33,7 +33,7 @@ validate_params_small_inputs <- function(ms_pol) {
 #' @noRd
 copy_file_to_target <- function(file_path, target_dir, file_description) {
   if (!file.exists(file_path)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         paste0(file_description, " file does not exist"),
         "x" = file_path
@@ -66,7 +66,7 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
     file.copy(from = file_path, to = target_path, overwrite = TRUE)
   }
   if (!all(copied)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         paste0(file_description, " could not be copied"),
         "x" = file_path

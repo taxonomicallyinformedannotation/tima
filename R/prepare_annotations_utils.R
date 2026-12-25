@@ -32,7 +32,7 @@ NULL
     str_vec <- unlist(str_files)
     missing <- str_vec[!file.exists(str_vec)]
     if (length(missing) > 0L) {
-      cli::cli_abort(
+      .abort_text(
         c(missing_header, "x" = paste(missing, collapse = ", ")),
         class = c("tima_validation_error", "tima_error"),
         call = NULL

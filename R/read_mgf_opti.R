@@ -150,7 +150,7 @@ read_mgf_opti <- function(
     )
   }
   if (!file.exists(f)) {
-    cli::cli_abort(
+    .abort_text(
       c("MGF file not found", "x" = f),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -162,7 +162,7 @@ read_mgf_opti <- function(
       !is.finite(msLevel) ||
       msLevel < 1L
   ) {
-    cli::cli_abort(
+    .abort_text(
       c("msLevel must be a positive integer", "x" = as.character(msLevel)),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -209,7 +209,7 @@ read_mgf_opti <- function(
     all(begins < ends) &&
     all(utils::head(ends, -1L) < utils::tail(begins, -1L))
   if (!balanced) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "unbalanced BEGIN IONS / END IONS blocks in MGF file",
         "x" = f,
@@ -360,7 +360,7 @@ read_mgf_opti <- function(
 #' @keywords internal
 read_mgf_metadata <- function(f) {
   if (length(f) != 1L || !file.exists(f)) {
-    cli::cli_abort(
+    .abort_text(
       c("MGF file not found", "x" = as.character(f)),
       class = c("tima_validation_error", "tima_error"),
       call = NULL

@@ -67,7 +67,7 @@ select_sop_columns <- function(df) {
   }
   missing_cols <- setdiff(unname(col_map), nms)
   if (length(missing_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       paste0(
         "Column(s) ",
         paste(missing_cols, collapse = ", "),

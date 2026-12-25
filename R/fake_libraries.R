@@ -37,7 +37,7 @@
   if (.fake_archive_exists(export)) {
     moved <- move_file_safely(basename(export), export)
     if (!isTRUE(moved)) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to move temporary archive",
           "x" = export

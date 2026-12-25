@@ -138,7 +138,7 @@ process_smiles <- function(
   )
 
   if (!smiles_colname %in% names(df)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "column not found in data frame",
         "x" = smiles_colname
@@ -393,7 +393,7 @@ formula_charge <- function(formula) {
       run_python_smiles_processor(input_smi_file, output_csv_file)
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "rdkit smiles processing failed",
           "x" = conditionMessage(e)
@@ -479,7 +479,7 @@ load_python_smiles_processor <- function() {
         "Failed to load Python processor: %s",
         conditionMessage(e)
       )
-      cli::cli_abort(
+      .abort_text(
         c(
           "cannot load python smiles processor",
           "x" = conditionMessage(e)

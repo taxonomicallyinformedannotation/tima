@@ -46,7 +46,7 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 
   # Validate mode contains 'pos' or 'neg'
   if (!grepl("pos|neg", mode, ignore.case = TRUE)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "mode must contain 'pos' or 'neg'",
         "x" = as.character(mode)

@@ -111,7 +111,7 @@ safe_fread <- function(
         )
       }
 
-      cli::cli_abort(
+      .abort_text(
         msg,
         class = c("tima_runtime_error", "tima_error"),
         call = NULL

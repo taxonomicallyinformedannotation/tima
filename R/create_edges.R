@@ -221,7 +221,7 @@ create_edges <- function(
 #' @noRd
 .create_edges_validate_lengths <- function(frags, precs, nspecs) {
   if (length(frags) != nspecs || length(precs) != nspecs) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "length mismatch among frags, precs, and nspecs",
         "x" = paste0(

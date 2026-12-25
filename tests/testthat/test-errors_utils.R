@@ -47,3 +47,56 @@ test_that(".fuzzy_match handles non-character inputs gracefully", {
   expect_null(fuzz(123, c("pos", "neg")))
   expect_null(fuzz("pos", c(1L, 2L)))
 })
+
+test_that("messages print braces of file names and columns, and do not run them", {
+  expect_error(
+    prepare_features_tables(
+      features = "missing_{batch1}.csv",
+      output = "out.tsv",
+      name_features = "id"
+    ),
+    "missing_{batch1}.csv",
+    fixed = TRUE
+  )
+  expect_error(
+    tima_abort(problem = "bad {stop('run')}"),
+    "bad {stop('run')}",
+    fixed = TRUE
+  )
+  expect_warning(.warn_text(c("x" = "{a}")), "{a}", fixed = TRUE)
+})
+
+test_that("cli messages built from runtime text go through the literal helpers", {
+  is_text <- function(x) {
+    if (is.call(x) && identical(x[[1L]], quote(c))) {
+      return(all(vapply(as.list(x)[-1L], is_text, NA)))
+    }
+    is.character(x)
+  }
+  offending <- character()
+  visit <- function(x, where) {
+    if (!is.call(x) && !is.pairlist(x)) {
+      return(character())
+    }
+    here <- if (
+      is.call(x) &&
+        deparse(x[[1L]])[[1L]] %in% c("cli::cli_abort", "cli::cli_warn") &&
+        !is_text(x[[2L]]) &&
+        !identical(x[[2L]], quote(.escape_braces(message)))
+    ) {
+      paste(where, deparse(x[[2L]])[[1L]])
+    }
+    parts <- lapply(as.list(x), function(part) {
+      if (missing(part)) character() else visit(part, where)
+    })
+    c(here, unlist(parts))
+  }
+  ns <- asNamespace("tima")
+  for (name in ls(ns, all.names = TRUE)) {
+    fun <- get(name, envir = ns)
+    if (is.function(fun)) {
+      offending <- c(offending, visit(body(fun), name))
+    }
+  }
+  expect_identical(offending, character())
+})
