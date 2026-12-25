@@ -94,8 +94,8 @@
 #' @include create_dir.R
 #' @include validations_params.R
 #'
-#' @param input `character` Path to TIMA results file produced by
-#'   `weight_annotations()`.
+#' @param input `character` Path to the full or filtered TIMA results file
+#'   produced by `weight_annotations()`. The mini file cannot be exported.
 #' @param output `character` File name of the mzTab-M file (`.mztab` extension
 #'   recommended).  The file is written next to `input`: a directory in
 #'   `output` is ignored.
@@ -141,7 +141,8 @@
 #' @param base_mztab `character | NULL` Optional existing mzTab-M file to
 #'   complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are
 #'   appended without duplication. Non-managed lines/sections are passed through
-#'   unchanged.
+#'   unchanged. Annotations that only a previous TIMA run gave stay in the file:
+#'   start again from the original file to replace them.
 #'
 #' @return Character path to the written mzTab-M file (invisibly).
 #'
@@ -449,6 +450,15 @@ write_mztab <- function(
     )
   }
 
+  if ("mz" %in% names(results) && !"feature_mz" %in% names(results)) {
+    stop(
+      "The mini results cannot be exported to mzTab-M. ",
+      "Use the full or the filtered results: ",
+      input,
+      call. = FALSE
+    )
+  }
+
   # Each row in `results` is one feature × candidate pair.
   # Detect "summarized" form (pipe-separated multi-values) by checking
   # whether score_weighted_chemo contains "|" characters – if so, we expand to one
@@ -492,10 +502,23 @@ write_mztab <- function(
   # Keep SMF -> SME evidence links explicit in the exported table.
   smf_table <- .mztab_refresh_smf_sme_refs(smf = smf_table, sme = sme_table)
   # SMF_ID is a running number: the feature identifier is kept beside it
-  smf_table$opt_global_feature_id <- .mztab_smf_feature_ids(
-    smf_table,
-    column = "feature_id"
-  )
+  if ("opt_global_feature_id" %in% names(smf_table)) {
+    from_base <- .mztab_norm_scalar(smf_table$feature_id) == "null"
+    smf_table$feature_id[from_base] <-
+      smf_table$opt_global_feature_id[from_base]
+  }
+  feature_ids <- .mztab_smf_feature_ids(smf_table, column = "feature_id")
+  known <- .mztab_norm_scalar(smf_table$feature_id)
+  if (any(known != "null" & known != feature_ids)) {
+    log_warn(
+      paste(
+        "The base mzTab-M file and the results use the same identifiers for",
+        "different features. All features of the output are identified by SMF_ID,",
+        "except in its edge lines"
+      )
+    )
+  }
+  smf_table$opt_global_feature_id <- feature_ids
   list(sml = sml_table, smf = smf_table, sme = sme_table)
 }
 

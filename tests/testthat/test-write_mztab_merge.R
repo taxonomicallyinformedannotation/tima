@@ -1218,6 +1218,55 @@ test_that("merging a new run replaces the scores of the previous one", {
   expect_identical(partial$sml$best_id_confidence_value, "0.3")
 })
 
+test_that("merging keeps the identifiers of features without new annotation", {
+  first <- .write_mztab_build_tables(
+    .merge_results(
+      feature_id = c("2", "3", "7"),
+      feature_mz = c("195.0652", "301.1434", "449.1078"),
+      feature_pred_tax_npc_01pat_val = c("Alkaloids", "Alkaloids", "Alkaloids")
+    ),
+    NULL,
+    NULL
+  )
+  # The files do not have this internal column
+  first$smf$feature_id <- NULL
+  first$sme$feature_id <- NULL
+  first$smf$opt_other_tool <- "value"
+  base <- .merge_base(first$sml, first$smf, first$sme)
+  merge <- function(id, mz) {
+    .write_mztab_build_tables(
+      .merge_results(
+        feature_id = id,
+        feature_mz = mz,
+        feature_pred_tax_npc_01pat_val = "Terpenoids"
+      ),
+      NULL,
+      base
+    )
+  }
+  smf <- merge("11", "611.1607")$smf
+  expect_identical(smf$opt_global_feature_id, c("2", "3", "7", "11"))
+
+  # The predicted class is that of the new run, for the features it has
+  smf <- merge("3", "301.1434")$smf
+  expect_identical(smf$opt_global_feature_id, c("2", "3", "7"))
+  expect_identical(
+    smf$opt_global_feature_pred_tax_npc_01pat_val,
+    c("Alkaloids", "Terpenoids", "Alkaloids")
+  )
+  expect_identical(smf$opt_other_tool, rep("value", 3L))
+
+  # The same identifier for another feature: evidence of each stays apart
+  rec <- new.env()
+  local_mocked_bindings(log_warn = function(msg, ...) {
+    rec$warned <- msg
+  })
+  both <- merge("2", "611.1607")
+  expect_match(rec$warned, "identified by SMF_ID")
+  expect_identical(both$smf$opt_global_feature_id, c("1", "2", "3", "4"))
+  expect_identical(both$smf$SME_ID_REFS, c("1", "2", "3", "4"))
+})
+
 test_that("a compound on several rows is updated on the row of its features", {
   sml <- data.frame(
     SML_ID = c("1", "2", "3"),

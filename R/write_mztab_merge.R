@@ -223,7 +223,13 @@
   )))
 
   smf_base <- .mztab_ensure_cols(smf_base, smf_all_cols)
-  smf_new <- .mztab_ensure_cols(smf_new, smf_all_cols)
+  smf_new <- .mztab_ensure_cols(
+    smf_new,
+    union(
+      grep("^opt_", smf_all_cols, value = TRUE, invert = TRUE),
+      names(smf_new)
+    )
+  )
   sme_base <- .mztab_ensure_cols(sme_base, sme_all_cols)
   sme_new <- .mztab_ensure_cols(sme_new, sme_all_cols)
   sml_base <- .mztab_ensure_cols(sml_base, sml_all_cols)
@@ -554,7 +560,7 @@
     mapped_ids <- as.character(base_df$SMF_ID[match_idx[dup_idx]])
     id_map <- stats::setNames(as.list(mapped_ids), old_ids)
 
-    # Carry feature_id and non-null opt_* enrichment onto matched base rows.
+    # The TIMA columns of a matched feature are those of the new results
     b_rows <- match_idx[dup_idx]
     if (
       "feature_id" %in% colnames(base_df) && "feature_id" %in% colnames(new_df)
@@ -566,17 +572,7 @@
       intersect(colnames(base_df), colnames(new_df)),
       value = TRUE
     )
-    for (oc in opt_cols) {
-      cur_v <- as.character(base_df[[oc]][b_rows])
-      new_v <- as.character(new_df[[oc]][dup_idx])
-      fill <- (is.na(cur_v) | !nzchar(cur_v) | cur_v == "null") &
-        !is.na(new_v) &
-        nzchar(new_v) &
-        new_v != "null"
-      if (any(fill)) {
-        base_df[[oc]][b_rows[fill]] <- new_v[fill]
-      }
-    }
+    base_df[b_rows, opt_cols] <- new_df[dup_idx, opt_cols]
   }
 
   if (length(new_row_indices) > 0L) {

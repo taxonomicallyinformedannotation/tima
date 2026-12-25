@@ -25,8 +25,8 @@ write_mztab(
 )
 }
 \arguments{
-\item{input}{\code{character} Path to TIMA results file produced by
-\code{weight_annotations()}.}
+\item{input}{\code{character} Path to the full or filtered TIMA results file
+produced by \code{weight_annotations()}. The mini file cannot be exported.}
 
 \item{output}{\code{character} File name of the mzTab-M file (\code{.mztab} extension
 recommended).  The file is written next to \code{input}: a directory in
@@ -87,7 +87,8 @@ information lives in the same artifact.}
 \item{base_mztab}{\code{character | NULL} Optional existing mzTab-M file to
 complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are
 appended without duplication. Non-managed lines/sections are passed through
-unchanged.}
+unchanged. Annotations that only a previous TIMA run gave stay in the file:
+start again from the original file to replace them.}
 }
 \value{
 Character path to the written mzTab-M file (invisibly).

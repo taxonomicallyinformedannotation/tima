@@ -1846,6 +1846,19 @@ test_that(".write_mztab_read_results reads rows and builds a skeleton", {
   expect_true(all(c("feature_id", "feature_mz", "feature_rt") %in% names(res0)))
 })
 
+test_that("the mini results are refused instead of written without features", {
+  input <- temp_test_path("results_mini.tsv")
+  tidytable::fwrite(
+    data.frame(feature_id = "1", rt = 5, mz = 181.07, name = "glucose"),
+    input,
+    sep = "\t"
+  )
+  expect_error(
+    write_mztab(input = input, output = "mini.mztab"),
+    "mini results"
+  )
+})
+
 test_that(".write_mztab_build_tables builds linked SML/SMF/SME tables", {
   tmpdir <- .make_mztab_test_dir()
   results <- .write_mztab_read_results(

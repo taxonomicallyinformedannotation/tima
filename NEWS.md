@@ -120,6 +120,14 @@
   - Library matches keep the adduct of their own library spectrum. When all
     spectra of a library matched, as with small libraries or `ms2approx`, they
     could get that of another spectrum of the library
+  - `write_mztab()` with a `base_mztab` keeps the identifiers of the features
+    without new annotation (they became row numbers), warns when both files use
+    the same ones for different features, and replaces the predicted classes and
+    candidate counts of a previous TIMA run
+  - `write_mztab()` stops on the `mini` results. It wrote a file without m/z,
+    retention times and annotations
+  - The log counts the library matches removed for their adduct whatever the
+    name of the library
   - The class predicted from the network neighbors is the most supported one
     also when no candidate of the feature has a score, as in samples without
     organism. It was the first one in alphabetical order
