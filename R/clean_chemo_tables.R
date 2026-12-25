@@ -11,10 +11,9 @@ NULL
 #' @param score_chemical_npc_pathway NPClassifier pathway weight
 #' @param score_chemical_npc_superclass NPClassifier superclass weight
 #' @param score_chemical_npc_class NPClassifier class weight
-#' @param df_reported Optional table of the structures reported in the mini
-#'     tier, one row per feature. The structure labels of these features are
-#'     those of the reported structure, not of a better scored candidate that
-#'     is not reported.
+#' @param df_reported Structures reported in the mini tier. The class of a
+#'     feature is the one of its reported structure or the predicted one, never
+#'     that of a candidate that is not reported.
 #'
 #' @return Mini-tier taxonomy table keyed by feature_id
 #' @keywords internal
@@ -27,7 +26,7 @@ build_mini_taxonomy_table <- function(
   score_chemical_npc_pathway,
   score_chemical_npc_superclass,
   score_chemical_npc_class,
-  df_reported = NULL
+  df_reported = df_percentile
 ) {
   if (!"score_weighted_chemo" %in% names(df_percentile)) {
     df_percentile$score_weighted_chemo <- NA_real_
@@ -150,12 +149,7 @@ build_mini_taxonomy_table <- function(
       score = .parse_numeric_vector(df$score_weighted_chemo)
     )
   }
-  str_labels <- structure_labels(df_percentile)
-  if (!is.null(df_reported) && nrow(df_reported) > 0L) {
-    reported <- structure_labels(df_reported)
-    others <- !str_labels$fid_id %in% reported$fid_id
-    str_labels <- Map(function(x, y) c(x[others], y), str_labels, reported)
-  }
+  str_labels <- structure_labels(df_reported)
   str_fid_id <- str_labels$fid_id
   label_cla_str <- str_labels$cla
   label_npc_str <- str_labels$npc

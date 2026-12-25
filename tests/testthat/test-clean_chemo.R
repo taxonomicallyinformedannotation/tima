@@ -1320,9 +1320,9 @@ test_that("build_mini_taxonomy_table labels the reported structure", {
   expect_identical(out$feature_id, c("F1", "F2", "F3"))
   expect_identical(
     out$label_classyfire,
-    c("Indoles", "Flavones", "Predicted")
+    c("Indoles", NA, "Predicted")
   )
-  expect_identical(out$label_npclassifier, c("NpcB", "NpcA", NA))
+  expect_identical(out$label_npclassifier, c("NpcB", NA, NA))
 })
 
 test_that("build_mini_taxonomy_table coerces factor taxonomy columns", {
