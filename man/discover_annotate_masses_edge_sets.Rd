@@ -10,8 +10,6 @@ discover_annotate_masses_edge_sets(
   transition_tables,
   adducts,
   evidence_seed_adducts,
-  clusters,
-  neutral_losses_list,
   ms_mode,
   tolerance_ppm,
   tolerance_rt,

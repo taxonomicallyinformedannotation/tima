@@ -63,10 +63,6 @@ calculate_entropy_and_similarity <- function(
   ppm,
   threshold,
   approx,
-  query_adducts = NULL,
-  lib_adducts = NULL,
-  compute_forward_reverse = TRUE,
-  compute_entropy = TRUE,
   query_window_masses = NULL,
   lib_window_masses = NULL
 ) {
@@ -108,8 +104,6 @@ calculate_entropy_and_similarity <- function(
   space <- .resolve_similarity_window_masses(
     query_precursors = query_precursors,
     lib_precursors = lib_precursors,
-    query_adducts = query_adducts,
-    lib_adducts = lib_adducts,
     query_window_masses = query_window_masses,
     lib_window_masses = lib_window_masses
   )
@@ -186,8 +180,7 @@ calculate_entropy_and_similarity <- function(
           dalton = dalton,
           ppm = ppm,
           threshold = threshold,
-          use_precursor = use_precursor,
-          compute_forward_reverse = compute_forward_reverse
+          use_precursor = use_precursor
         ))
       }
 
@@ -202,8 +195,7 @@ calculate_entropy_and_similarity <- function(
         method = method,
         dalton = dalton,
         ppm = ppm,
-        threshold = threshold,
-        compute_forward_reverse = compute_forward_reverse
+        threshold = threshold
       )
     }
   )
@@ -214,7 +206,6 @@ calculate_entropy_and_similarity <- function(
     results = results,
     lib_ids = lib_ids,
     lib_spectra = lib_spectra,
-    compute_entropy = compute_entropy,
     space_label = space_label
   )
   rm(results)
@@ -269,8 +260,6 @@ calculate_entropy_and_similarity <- function(
 .resolve_similarity_window_masses <- function(
   query_precursors,
   lib_precursors,
-  query_adducts,
-  lib_adducts,
   query_window_masses,
   lib_window_masses
 ) {
@@ -279,19 +268,6 @@ calculate_entropy_and_similarity <- function(
       space_label = "neutral_M",
       query_precursors_used = as.numeric(query_window_masses),
       lib_precursors_used = as.numeric(lib_window_masses)
-    ))
-  }
-  if (!is.null(query_adducts) && !is.null(lib_adducts)) {
-    return(list(
-      space_label = "neutral_M",
-      query_precursors_used = convert_precursor_to_neutral_if_possible(
-        precursors = query_precursors,
-        adducts = query_adducts
-      ),
-      lib_precursors_used = convert_precursor_to_neutral_if_possible(
-        precursors = lib_precursors,
-        adducts = lib_adducts
-      )
     ))
   }
   list(
@@ -374,23 +350,17 @@ calculate_entropy_and_similarity <- function(
     return(NULL)
   }
   n_v <- length(valid_indices)
-  fwd_out <- if (is.null(scores_forward)) {
-    rep.int(NA_real_, n_v)
-  } else {
-    as.numeric(scores_forward[valid_indices])
-  }
-  rev_out <- if (is.null(scores_reverse)) {
-    rep.int(NA_real_, n_v)
-  } else {
-    as.numeric(scores_reverse[valid_indices])
-  }
   list(
     feature_id = rep(current_id, n_v),
     precursorMz = rep.int(current_precursor, n_v),
     lib_pos = lib_indices_sub[valid_indices],
     candidate_score_similarity = as.numeric(scores[valid_indices]),
-    candidate_score_similarity_forward = fwd_out,
-    candidate_score_similarity_reverse = rev_out,
+    candidate_score_similarity_forward = as.numeric(
+      scores_forward[valid_indices]
+    ),
+    candidate_score_similarity_reverse = as.numeric(
+      scores_reverse[valid_indices]
+    ),
     candidate_count_similarity_peaks_matched = as.integer(
       matched_counts[valid_indices]
     )
@@ -409,8 +379,7 @@ calculate_entropy_and_similarity <- function(
   dalton,
   ppm,
   threshold,
-  use_precursor = TRUE,
-  compute_forward_reverse = TRUE
+  use_precursor = TRUE
 ) {
   q_prec <- if (isTRUE(use_precursor)) {
     as.numeric(current_ion_precursor)
@@ -450,24 +419,14 @@ calculate_entropy_and_similarity <- function(
     if (length(valid_indices) == 0L) {
       return(NULL)
     }
-    fwd_col <- if (isTRUE(compute_forward_reverse)) {
-      batch_result[, 3L]
-    } else {
-      NULL
-    }
-    rev_col <- if (isTRUE(compute_forward_reverse)) {
-      batch_result[, 4L]
-    } else {
-      NULL
-    }
     return(.format_similarity_hits(
       current_id = current_id,
       current_precursor = current_precursor,
       lib_indices_sub = lib_indices_sub,
       valid_indices = valid_indices,
       scores = scores_col,
-      scores_forward = fwd_col,
-      scores_reverse = rev_col,
+      scores_forward = batch_result[, 3L],
+      scores_reverse = batch_result[, 4L],
       matched_counts = batch_result[, 2L]
     ))
   }
@@ -495,21 +454,11 @@ calculate_entropy_and_similarity <- function(
         ppm,
         matchedPeaksCount = TRUE
       )
-      fwd_val <- if (isTRUE(compute_forward_reverse)) {
-        as.numeric(res[[3L]])
-      } else {
-        NA_real_
-      }
-      rev_val <- if (isTRUE(compute_forward_reverse)) {
-        as.numeric(res[[4L]])
-      } else {
-        NA_real_
-      }
       c(
         as.numeric(res[[1L]]),
         as.numeric(as.integer(res[[2L]])),
-        fwd_val,
-        rev_val
+        as.numeric(res[[3L]]),
+        as.numeric(res[[4L]])
       )
     },
     numeric(4L)
@@ -540,8 +489,7 @@ calculate_entropy_and_similarity <- function(
   method,
   dalton,
   ppm,
-  threshold,
-  compute_forward_reverse
+  threshold
 ) {
   q_sp <- .normalize_spectrum_for_c(current_spectrum)
   pair_mat <- vapply(
@@ -574,24 +522,21 @@ calculate_entropy_and_similarity <- function(
         return(c(sc_val, 0, NA_real_, NA_real_))
       }
 
-      if (compute_forward_reverse) {
-        fwd_rev <- gnps_chain_dp_wrapper(
-          q_sp,
-          lib_sp,
-          current_ion_precursor,
-          target_ion_precursor,
-          dalton,
-          ppm,
-          matchedPeaksCount = TRUE
-        )
-        return(c(
-          sc_val,
-          similarity[[2L]],
-          as.numeric(fwd_rev[[3L]]),
-          as.numeric(fwd_rev[[4L]])
-        ))
-      }
-      c(similarity[1:2], NA_real_, NA_real_)
+      fwd_rev <- gnps_chain_dp_wrapper(
+        q_sp,
+        lib_sp,
+        current_ion_precursor,
+        target_ion_precursor,
+        dalton,
+        ppm,
+        matchedPeaksCount = TRUE
+      )
+      c(
+        sc_val,
+        similarity[[2L]],
+        as.numeric(fwd_rev[[3L]]),
+        as.numeric(fwd_rev[[4L]])
+      )
     },
     numeric(4L)
   )
@@ -614,7 +559,6 @@ calculate_entropy_and_similarity <- function(
   results,
   lib_ids,
   lib_spectra,
-  compute_entropy,
   space_label
 ) {
   non_null <- results[!vapply(results, is.null, logical(1))]
@@ -639,7 +583,7 @@ calculate_entropy_and_similarity <- function(
   )
   n_total <- length(matched_lib_pos)
   entropies_all <- rep.int(NA_real_, n_total)
-  if (compute_entropy && n_total > 0L) {
+  if (n_total > 0L) {
     u_pos <- unique(matched_lib_pos)
     u_ent <- vapply(
       u_pos,

@@ -28,11 +28,8 @@
 compute_intensity_covariance_edges <- function(
   features_table,
   tolerance_rt,
-  correlation_p_threshold = 0.05,
-  log_transform = TRUE,
-  alternative = c("greater", "two.sided")
+  correlation_p_threshold = 0.05
 ) {
-  alternative <- match.arg(alternative)
   if (nrow(features_table) == 0L) {
     return(.empty_covariance_edges())
   }
@@ -132,15 +129,13 @@ compute_intensity_covariance_edges <- function(
     idx_j = idx_j,
     intensity_vectors = intensity_vectors,
     vec_lens = vec_lens,
-    n_pairs_tested = n_pairs_tested,
-    log_transform = log_transform
+    n_pairs_tested = n_pairs_tested
   )
 
   .finalize_covariance_edges(
     cor_res = cor_res,
     pair_feat_i = pair_feat_i,
     pair_feat_j = pair_feat_j,
-    alternative = alternative,
     correlation_p_threshold = correlation_p_threshold,
     n_pairs_tested = n_pairs_tested,
     n_not_in_matrix = n_not_in_matrix,
@@ -247,8 +242,7 @@ compute_intensity_covariance_edges <- function(
   idx_j,
   intensity_vectors,
   vec_lens,
-  n_pairs_tested,
-  log_transform
+  n_pairs_tested
 ) {
   n_insuff <- 0L
   n_bad <- 0L
@@ -282,9 +276,7 @@ compute_intensity_covariance_edges <- function(
       byrow = TRUE
     )
     mask <- !is.na(mat) & mat > 0
-    if (isTRUE(log_transform)) {
-      mat[mask] <- log10(mat[mask])
-    }
+    mat[mask] <- log10(mat[mask])
     mat[!mask] <- 0
 
     ci_all <- fastmatch::fmatch(idx_i[pair_sub], u_feats)
@@ -383,7 +375,6 @@ compute_intensity_covariance_edges <- function(
   cor_res,
   pair_feat_i,
   pair_feat_j,
-  alternative,
   correlation_p_threshold,
   n_pairs_tested,
   n_not_in_matrix,
@@ -400,16 +391,11 @@ compute_intensity_covariance_edges <- function(
     n_kept <- cor_res$n_samp_all[keep]
     df <- n_kept - 2L
     t_stat <- sqrt(df) * r_kept / sqrt(pmax(0, 1 - r_kept * r_kept))
-    p_raw_kept <- if (identical(alternative, "greater")) {
-      stats::pt(-t_stat, df = df)
-    } else {
-      2 * stats::pt(-abs(t_stat), df = df)
-    }
     tidytable::tidytable(
       feature_id = pair_feat_i[keep],
       feature_id_dest = pair_feat_j[keep],
       correlation = r_kept,
-      p_value_raw = p_raw_kept,
+      p_value_raw = stats::pt(-t_stat, df = df),
       n_samples = n_kept
     ) |>
       # Benjamini-Hochberg over every test performed (positive or not)

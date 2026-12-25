@@ -10,20 +10,14 @@ NULL
 #' @keywords internal
 discover_evidence_adduct_signal <- function(
   features_table,
-  universe = NULL,
   adducts,
   candidate_adducts = NULL,
-  clusters,
-  neutral_losses,
   ms_mode,
   tolerance_ppm,
   tolerance_dalton = NULL,
   tolerance_rt,
   exact_masses
 ) {
-  invisible(tolerance_dalton)
-  invisible(clusters)
-  invisible(neutral_losses)
   empty_hyp <- tidytable::tidytable(
     feature_id = character(),
     adduct = character(),
@@ -52,14 +46,12 @@ discover_evidence_adduct_signal <- function(
     return(list(hypotheses = empty_hyp, edges = empty_edges))
   }
 
-  if (is.null(universe)) {
-    universe <- build_adduct_universe(
-      adducts_list = list(pos = candidate_adducts, neg = candidate_adducts),
-      clusters_list = list(pos = character(), neg = character()),
-      neutral_losses_list = character(),
-      polarity = ms_mode
-    )
-  }
+  universe <- build_adduct_universe(
+    adducts_list = list(pos = candidate_adducts, neg = candidate_adducts),
+    clusters_list = list(pos = character(), neg = character()),
+    neutral_losses_list = character(),
+    polarity = ms_mode
+  )
   if (nrow(universe) == 0L) {
     return(list(hypotheses = empty_hyp, edges = empty_edges))
   }
@@ -107,7 +99,6 @@ discover_evidence_adduct_signal <- function(
 #' @keywords internal
 filter_modifier_evidence_by_pairwise_support <- function(
   evidence_signal,
-  universe,
   adduct_edges,
   cluster_edges,
   loss_edges,
@@ -123,7 +114,6 @@ filter_modifier_evidence_by_pairwise_support <- function(
   ) {
     return(evidence_signal)
   }
-  invisible(universe)
 
   adduct_requires_pairwise_map <- tidytable::tidytable(
     adduct = unique(evidence_signal$hypotheses$adduct)

@@ -35,8 +35,6 @@
 #'     (0-1)
 #' @param score_chemical_npc_class [numeric] Score for NPC class match (0-1,
 #'     highest)
-#' @param weight_by_pred_score [logical] If `TRUE`, weights predicted chemical
-#'     class frequencies by their CANOPUS/CSI prediction probabilities.
 #'
 #' @return Data frame with chemically weighted annotations including chemical
 #'     consistency scores and final weighted scores
@@ -71,8 +69,7 @@ weight_chemo <- function(
   score_chemical_cla_parent,
   score_chemical_npc_pathway,
   score_chemical_npc_superclass,
-  score_chemical_npc_class,
-  weight_by_pred_score = FALSE
+  score_chemical_npc_class
 ) {
   ctx <- log_operation(
     "weight_chemo",
@@ -138,8 +135,7 @@ weight_chemo <- function(
   annot_table_wei_chemo <- .weight_chemo_add_level_scores(
     annot_table_wei_bio_clean,
     chemo_levels = chemo_levels,
-    n_annotations = n_annotations,
-    weight_by_pred_score = weight_by_pred_score
+    n_annotations = n_annotations
   )
   rm(annot_table_wei_bio_clean, chemo_levels)
 
@@ -177,49 +173,42 @@ weight_chemo <- function(
     list(
       cand = "candidate_structure_tax_cla_01kin",
       fval = "feature_pred_tax_cla_01kin_val",
-      fscore = "feature_pred_tax_cla_01kin_score",
       weight = level_scores$score_chemical_cla_kingdom,
       out = "score_chemical_1"
     ),
     list(
       cand = "candidate_structure_tax_npc_01pat",
       fval = "feature_pred_tax_npc_01pat_val",
-      fscore = "feature_pred_tax_npc_01pat_score",
       weight = level_scores$score_chemical_npc_pathway,
       out = "score_chemical_2"
     ),
     list(
       cand = "candidate_structure_tax_cla_02sup",
       fval = "feature_pred_tax_cla_02sup_val",
-      fscore = "feature_pred_tax_cla_02sup_score",
       weight = level_scores$score_chemical_cla_superclass,
       out = "score_chemical_3"
     ),
     list(
       cand = "candidate_structure_tax_npc_02sup",
       fval = "feature_pred_tax_npc_02sup_val",
-      fscore = "feature_pred_tax_npc_02sup_score",
       weight = level_scores$score_chemical_npc_superclass,
       out = "score_chemical_4"
     ),
     list(
       cand = "candidate_structure_tax_cla_03cla",
       fval = "feature_pred_tax_cla_03cla_val",
-      fscore = "feature_pred_tax_cla_03cla_score",
       weight = level_scores$score_chemical_cla_class,
       out = "score_chemical_5"
     ),
     list(
       cand = "candidate_structure_tax_npc_03cla",
       fval = "feature_pred_tax_npc_03cla_val",
-      fscore = "feature_pred_tax_npc_03cla_score",
       weight = level_scores$score_chemical_npc_class,
       out = "score_chemical_6"
     ),
     list(
       cand = "candidate_structure_tax_cla_04dirpar",
       fval = "feature_pred_tax_cla_04dirpar_val",
-      fscore = "feature_pred_tax_cla_04dirpar_score",
       weight = level_scores$score_chemical_cla_parent,
       out = "score_chemical_7"
     )
@@ -281,15 +270,11 @@ weight_chemo <- function(
 #' Compute the chemical score column of one taxonomy level
 #'
 #' @description Rows matching the level (see `.weight_chemo_level_hits()`) get
-#'     the level weight, optionally scaled by the prediction score clamped to
-#'     `[0, 1]` when `weight_by_pred_score` is `TRUE` and the score column
-#'     exists; all other rows get `NA`.
+#'     the level weight; all other rows get `NA`.
 #'
 #' @param tbl [data.frame] Annotation table.
 #' @param lvl [list] One level spec from `.weight_chemo_levels()`.
 #' @param n_annotations [integer] Number of rows of `tbl`.
-#' @param weight_by_pred_score [logical] Scale by prediction scores.
-#' @param df_names [character] Column names of `tbl`.
 #'
 #' @return Numeric vector of length `n_annotations`.
 #'
@@ -297,9 +282,7 @@ weight_chemo <- function(
 .weight_chemo_level_column <- function(
   tbl,
   lvl,
-  n_annotations,
-  weight_by_pred_score,
-  df_names
+  n_annotations
 ) {
   cand_vals <- tbl[[lvl$cand]]
   fval <- tbl[[lvl$fval]]
@@ -311,19 +294,7 @@ weight_chemo <- function(
   if (length(hit_idx) == 0L) {
     return(col_out)
   }
-  w_val <- as.numeric(lvl$weight)
-  if (isTRUE(weight_by_pred_score) && lvl$fscore %in% df_names) {
-    sc_raw <- tbl[[lvl$fscore]][hit_idx]
-    sc_num <- .parse_numeric_vector(sc_raw)
-    ok_sc <- !is.na(sc_num) & is.finite(sc_num)
-    w_vec <- rep.int(w_val, length(hit_idx))
-    if (any(ok_sc)) {
-      w_vec[ok_sc] <- w_val * pmin(pmax(sc_num[ok_sc], 0), 1)
-    }
-    col_out[hit_idx] <- w_vec
-  } else {
-    col_out[hit_idx] <- w_val
-  }
+  col_out[hit_idx] <- as.numeric(lvl$weight)
   col_out
 }
 
@@ -362,7 +333,6 @@ weight_chemo <- function(
 #' @param tbl [data.table] Annotation table (modified by reference).
 #' @param chemo_levels [list] Level specs from `.weight_chemo_levels()`.
 #' @param n_annotations [integer] Number of rows of `tbl`.
-#' @param weight_by_pred_score [logical] Scale by prediction scores.
 #'
 #' @return `tbl` with the score columns added.
 #'
@@ -370,17 +340,13 @@ weight_chemo <- function(
 .weight_chemo_add_level_scores <- function(
   tbl,
   chemo_levels,
-  n_annotations,
-  weight_by_pred_score
+  n_annotations
 ) {
-  df_names <- names(tbl)
   lvl_cols <- lapply(chemo_levels, function(lvl) {
     .weight_chemo_level_column(
       tbl,
       lvl = lvl,
-      n_annotations = n_annotations,
-      weight_by_pred_score = weight_by_pred_score,
-      df_names = df_names
+      n_annotations = n_annotations
     )
   })
   out_names <- vapply(chemo_levels, `[[`, character(1L), "out")

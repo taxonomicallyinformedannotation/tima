@@ -2,26 +2,6 @@
 
 library(testthat)
 
-test_that("resolve_annotate_masses_coverage_mode applies defaults and fallback", {
-  expect_identical(
-    resolve_annotate_masses_coverage_mode(NULL),
-    "best_supported_conflict_free"
-  )
-  expect_identical(
-    resolve_annotate_masses_coverage_mode(NA_character_),
-    "best_supported_conflict_free"
-  )
-  expect_identical(
-    resolve_annotate_masses_coverage_mode("broad_conflict_free"),
-    "broad_conflict_free"
-  )
-  expect_identical(
-    resolve_annotate_masses_coverage_mode("unknown_mode"),
-    "best_supported_conflict_free"
-  )
-})
-
-
 test_that("derive_annotate_masses_coverage_path handles common path shapes", {
   expect_identical(
     derive_annotate_masses_coverage_path("results/ann.tsv"),

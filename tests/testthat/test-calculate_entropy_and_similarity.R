@@ -105,27 +105,6 @@ test_that("non-GNPS methods skip GNPS forward/reverse pass below threshold", {
   expect_true(nrow(out) == 0L || all(is.na(out$candidate_score_similarity)))
 })
 
-test_that("adduct-aware scoring uses neutral-M space when both sides carry adducts", {
-  out <- calculate_entropy_and_similarity(
-    lib_ids = 1L,
-    lib_precursors = 61.0,
-    lib_spectra = list(sp_acetic),
-    query_ids = 1L,
-    query_precursors = 61.0,
-    query_spectra = list(sp_acetic),
-    method = "cosine",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0.0,
-    approx = TRUE,
-    query_adducts = "[M+H]+",
-    lib_adducts = "[M+Na]+"
-  )
-
-  expect_true(nrow(out) >= 1L)
-  expect_equal(out$.similarity_space[1], "neutral_M")
-})
-
 # ---- approx = FALSE precursor filter -----------------------------------------
 
 test_that("approx=FALSE excludes library spectra outside precursor window", {
@@ -323,58 +302,6 @@ test_that("entropy computes forward/reverse scores by default for retained match
   expect_true("candidate_score_similarity_reverse" %in% names(out))
   expect_equal(out$candidate_score_similarity_forward[1], 1.0, tolerance = 1e-6)
   expect_equal(out$candidate_score_similarity_reverse[1], 1.0, tolerance = 1e-6)
-})
-
-test_that("entropy skips forward/reverse work when explicitly disabled", {
-  state <- new.env(parent = emptyenv())
-  state$called <- 0L
-  local_mocked_bindings(
-    gnps_chain_dp_wrapper = function(...) {
-      state$called <- state$called + 1L
-      list(1.0, 1L, 0.5, 0.5)
-    }
-  )
-
-  out <- calculate_entropy_and_similarity(
-    lib_ids = 1L,
-    lib_precursors = 30.05,
-    lib_spectra = list(sp_ethane),
-    query_ids = 1L,
-    query_precursors = 30.05,
-    query_spectra = list(sp_ethane),
-    method = "entropy",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0.0,
-    approx = TRUE,
-    compute_forward_reverse = FALSE
-  )
-
-  # Called for the count of matched peaks only
-  expect_equal(state$called, 1L)
-  expect_true(all(is.na(out$candidate_score_similarity_forward)))
-  expect_true(all(is.na(out$candidate_score_similarity_reverse)))
-})
-
-test_that("entropy can be skipped while keeping forward/reverse scoring", {
-  out <- calculate_entropy_and_similarity(
-    lib_ids = 1L,
-    lib_precursors = 30.05,
-    lib_spectra = list(sp_ethane),
-    query_ids = 1L,
-    query_precursors = 30.05,
-    query_spectra = list(sp_ethane),
-    method = "entropy",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0.0,
-    approx = TRUE,
-    compute_entropy = FALSE
-  )
-
-  expect_true(all(is.na(out$candidate_spectrum_entropy)))
-  expect_true(!all(is.na(out$candidate_score_similarity_forward)))
-  expect_true(!all(is.na(out$candidate_score_similarity_reverse)))
 })
 
 test_that("entropy hits report one-to-one matched peaks within dalton plus ppm", {
@@ -674,7 +601,7 @@ test_that("entropy scores several queries against the same library spectra", {
   expect_true(all(out_pair$candidate_count_similarity_peaks_matched == 2L))
 })
 
-test_that("cosine and gnps use C batch regardless of compute_forward_reverse and pre-sort inputs", {
+test_that("cosine sorts unsorted peaks and skips empty spectra", {
   sp_unsorted_int <- matrix(c(60L, 45L, 7L, 3L), ncol = 2L)
   out_cos_fr <- calculate_entropy_and_similarity(
     lib_ids = c(10L, 20L),
@@ -687,8 +614,7 @@ test_that("cosine and gnps use C batch regardless of compute_forward_reverse and
     dalton = 0.01,
     ppm = 10,
     threshold = 0.5,
-    approx = FALSE,
-    compute_forward_reverse = TRUE
+    approx = FALSE
   )
   expect_identical(nrow(out_cos_fr), 1L)
   expect_equal(
@@ -705,50 +631,6 @@ test_that("cosine and gnps use C batch regardless of compute_forward_reverse and
     out_cos_fr$candidate_count_similarity_peaks_matched[[1L]],
     2L
   )
-
-  out_cos_nofr <- calculate_entropy_and_similarity(
-    lib_ids = 10L,
-    lib_precursors = 61.0,
-    lib_spectra = list(sp_acetic),
-    query_ids = 1L,
-    query_precursors = 61.0,
-    query_spectra = list(sp_acetic),
-    method = "cosine",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0.5,
-    approx = TRUE,
-    compute_forward_reverse = FALSE
-  )
-  expect_equal(
-    out_cos_nofr$candidate_score_similarity[[1L]],
-    1.0,
-    tolerance = 1e-12
-  )
-  expect_true(is.na(out_cos_nofr$candidate_score_similarity_forward[[1L]]))
-  expect_true(is.na(out_cos_nofr$candidate_score_similarity_reverse[[1L]]))
-
-  out_gnps_nofr <- calculate_entropy_and_similarity(
-    lib_ids = 10L,
-    lib_precursors = 30.05,
-    lib_spectra = list(sp_ethane),
-    query_ids = 1L,
-    query_precursors = 30.05,
-    query_spectra = list(sp_ethane),
-    method = "gnps",
-    dalton = 0.01,
-    ppm = 10,
-    threshold = 0.5,
-    approx = TRUE,
-    compute_forward_reverse = FALSE
-  )
-  expect_equal(
-    out_gnps_nofr$candidate_score_similarity[[1L]],
-    1.0,
-    tolerance = 1e-12
-  )
-  expect_true(is.na(out_gnps_nofr$candidate_score_similarity_forward[[1L]]))
-  expect_true(is.na(out_gnps_nofr$candidate_score_similarity_reverse[[1L]]))
 })
 
 test_that("entropy mode skips empty/invalid library entries and GNPS fallback normalizes unsorted integer spectra", {
@@ -781,8 +663,7 @@ test_that("entropy mode skips empty/invalid library entries and GNPS fallback no
     dalton = 0.01,
     ppm = 10,
     threshold = 0.5,
-    approx = TRUE,
-    compute_forward_reverse = TRUE
+    approx = TRUE
   )
   expect_equal(out_fb$candidate_score_similarity[[1L]], 1.0, tolerance = 1e-12)
   expect_equal(

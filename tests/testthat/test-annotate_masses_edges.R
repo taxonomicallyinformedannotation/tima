@@ -869,8 +869,6 @@ test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos a
         ion_tables$evidence_seed_adducts,
         ad_mod
       )),
-      clusters = ion_tables$clusters,
-      neutral_losses_list = character(0),
       ms_mode = mode,
       tolerance_ppm = 10,
       tolerance_rt = 0.05,

@@ -170,7 +170,6 @@ stri_replace_all_fixed <- function(
   str,
   pattern,
   replacement,
-  case_insensitive = FALSE,
   vectorize_all = FALSE
 ) {
   .stri_replace_all_recycle(
@@ -178,28 +177,12 @@ stri_replace_all_fixed <- function(
     pattern = pattern,
     replacement = replacement,
     step_fn = function(cur, pat, repl) {
-      if (case_insensitive) {
-        pat <- gsub(
-          pattern = "([][{}()+*^$.|\\\\?])",
-          replacement = "\\\\\\1",
-          x = pat,
-          perl = TRUE
-        )
-        gsub(
-          pattern = pat,
-          replacement = repl,
-          x = cur,
-          perl = TRUE,
-          ignore.case = TRUE
-        )
-      } else {
-        gsub(
-          pattern = pat,
-          replacement = repl,
-          x = cur,
-          fixed = TRUE
-        )
-      }
+      gsub(
+        pattern = pat,
+        replacement = repl,
+        x = cur,
+        fixed = TRUE
+      )
     }
   )
 }

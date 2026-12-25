@@ -7,8 +7,7 @@
 enforce_non_conflicting_annotation_states(
   annotations,
   adduct_edges,
-  baseline_adduct = NULL,
-  coverage_mode = "best_supported_conflict_free"
+  baseline_adduct = NULL
 )
 }
 \description{
@@ -18,9 +17,8 @@ Strategy:
 via \code{\link[=enforce_graph_adduct_consistency]{enforce_graph_adduct_consistency()}}.
 \item For features represented in that constrained graph, keep only annotation
 rows whose adduct state key matches the assigned graph-consistent state.
-\item For features with no constraining edge evidence, either keep broad rows
-(\code{broad_conflict_free}) or keep only best-supported rows
-(\code{best_supported_conflict_free}).
+\item For features with no constraining edge evidence, keep only the
+best-supported rows.
 }
 }
 \keyword{internal}

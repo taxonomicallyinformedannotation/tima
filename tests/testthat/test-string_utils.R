@@ -128,7 +128,7 @@ test_that("stri_split_regex, stri_trans_totitle, and stri_extract_all_regex work
   )
 })
 
-test_that("stri_replace_all_fixed and stri_replace_all_regex handle empty patterns, case_insensitive metacharacters, and recycling", {
+test_that("stri_replace_all_fixed and stri_replace_all_regex handle empty patterns and recycling", {
   # Empty patterns return input unchanged
   expect_identical(
     stri_replace_all_fixed(c("abc", "def"), character(0), character(0)),
@@ -143,17 +143,6 @@ test_that("stri_replace_all_fixed and stri_replace_all_regex handle empty patter
   expect_identical(
     stri_replace_all_fixed("a.b+c", c(".", "+"), "_"),
     "a_b_c"
-  )
-
-  # Case-insensitive fixed replacement escaping regex metacharacters
-  expect_identical(
-    stri_replace_all_fixed(
-      str = " Foo[1]+Bar(2)?$^* ",
-      pattern = c("foo[1]", "BAR(2)?$^*"),
-      replacement = c("ALPHA", "BETA"),
-      case_insensitive = TRUE
-    ),
-    " ALPHA+BETA "
   )
 
   # Regex replacement with recycling

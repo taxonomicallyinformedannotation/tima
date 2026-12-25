@@ -11,8 +11,7 @@ build_annotate_masses_annotations(
   tolerance_ppm,
   tolerance_dalton,
   adduct_edges,
-  baseline_adduct,
-  coverage_mode = "best_supported_conflict_free"
+  baseline_adduct
 )
 }
 \description{

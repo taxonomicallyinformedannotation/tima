@@ -476,8 +476,6 @@ annotate_masses <- function(
     ),
     adducts = ion_tables$adducts,
     evidence_seed_adducts = ion_tables$evidence_seed_adducts,
-    clusters = ion_tables$clusters,
-    neutral_losses_list = neutral_losses_list,
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
     tolerance_rt = tolerance_rt,
@@ -1174,8 +1172,7 @@ build_annotate_masses_annotations <- function(
   tolerance_ppm,
   tolerance_dalton,
   adduct_edges,
-  baseline_adduct,
-  coverage_mode = "best_supported_conflict_free"
+  baseline_adduct
 ) {
   matched <- match_candidates_to_library(
     candidates = node_hypotheses,
@@ -1230,8 +1227,7 @@ build_annotate_masses_annotations <- function(
   enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
-    baseline_adduct = baseline_adduct,
-    coverage_mode = coverage_mode
+    baseline_adduct = baseline_adduct
   )
 }
 
@@ -1266,15 +1262,13 @@ build_annotate_masses_annotations <- function(
 #'      via [enforce_graph_adduct_consistency()].
 #'   2) For features represented in that constrained graph, keep only annotation
 #'      rows whose adduct state key matches the assigned graph-consistent state.
-#'   3) For features with no constraining edge evidence, either keep broad rows
-#'      (`broad_conflict_free`) or keep only best-supported rows
-#'      (`best_supported_conflict_free`).
+#'   3) For features with no constraining edge evidence, keep only the
+#'      best-supported rows.
 #' @keywords internal
 enforce_non_conflicting_annotation_states <- function(
   annotations,
   adduct_edges,
-  baseline_adduct = NULL,
-  coverage_mode = "best_supported_conflict_free"
+  baseline_adduct = NULL
 ) {
   n_in <- nrow(annotations)
   if (n_in == 0L) {
@@ -1336,85 +1330,82 @@ enforce_non_conflicting_annotation_states <- function(
   n_u_f <- length(u_f)
   f_id <- match(f_col, u_f)
 
-  coverage_mode <- resolve_annotate_masses_coverage_mode(coverage_mode)
-  if (coverage_mode == "best_supported_conflict_free") {
-    src_col <- if ("source" %in% colnames(annotations)) {
-      as.character(annotations$source)
-    } else {
-      rep(NA_character_, n_in)
-    }
-    has_err <- if ("candidate_structure_error_mz" %in% colnames(annotations)) {
-      !is.na(annotations$candidate_structure_error_mz)
-    } else {
-      logical(n_in)
-    }
-    supp_strength <- if ("adduct_support" %in% colnames(annotations)) {
-      s_tmp <- as.integer(annotations$adduct_support)
-      s_tmp[is.na(s_tmp)] <- 0L
-      s_tmp
-    } else {
-      integer(n_in)
-    }
+  src_col <- if ("source" %in% colnames(annotations)) {
+    as.character(annotations$source)
+  } else {
+    rep(NA_character_, n_in)
+  }
+  has_err <- if ("candidate_structure_error_mz" %in% colnames(annotations)) {
+    !is.na(annotations$candidate_structure_error_mz)
+  } else {
+    logical(n_in)
+  }
+  supp_strength <- if ("adduct_support" %in% colnames(annotations)) {
+    s_tmp <- as.integer(annotations$adduct_support)
+    s_tmp[is.na(s_tmp)] <- 0L
+    s_tmp
+  } else {
+    integer(n_in)
+  }
 
-    baseline_on <- !is.null(baseline_adduct) &&
-      length(baseline_adduct) >= 1L &&
-      !is.na(baseline_adduct[[1L]]) &&
-      nzchar(baseline_adduct[[1L]])
-    baseline_label <- if (baseline_on) baseline_adduct[[1L]] else NA_character_
+  baseline_on <- !is.null(baseline_adduct) &&
+    length(baseline_adduct) >= 1L &&
+    !is.na(baseline_adduct[[1L]]) &&
+    nzchar(baseline_adduct[[1L]])
+  baseline_label <- if (baseline_on) baseline_adduct[[1L]] else NA_character_
 
-    supp_class_rank <- rep(7L, n_in)
-    if (baseline_on) {
-      supp_class_rank[
-        !is.na(annotations$adduct) & annotations$adduct == baseline_label
-      ] <- 6L
-    }
-    supp_class_rank[!is.na(src_col) & src_col == "evidence"] <- 5L
-    supp_class_rank[!is.na(src_col) & src_col %in% c("cluster", "loss")] <- 4L
-    # A loss or cluster passed on from a baseline ion (no adduct-graph support,
-    # `collect_node_adduct_hypotheses()`) is only as strong as the primary
-    # baseline ion: it ties with it instead of evicting it.
-    if ("candidate_adduct_origin" %in% colnames(annotations)) {
-      supp_class_rank[
-        !is.na(src_col) &
-          src_col %in% c("loss", "cluster") &
-          !is.na(annotations$candidate_adduct_origin) &
-          annotations$candidate_adduct_origin == "baseline"
-      ] <- 6L
-    }
-    supp_class_rank[!is.na(src_col) & src_col == "multi"] <- 3L
+  supp_class_rank <- rep(7L, n_in)
+  if (baseline_on) {
+    supp_class_rank[
+      !is.na(annotations$adduct) & annotations$adduct == baseline_label
+    ] <- 6L
+  }
+  supp_class_rank[!is.na(src_col) & src_col == "evidence"] <- 5L
+  supp_class_rank[!is.na(src_col) & src_col %in% c("cluster", "loss")] <- 4L
+  # A loss or cluster passed on from a baseline ion (no adduct-graph support,
+  # `collect_node_adduct_hypotheses()`) is only as strong as the primary
+  # baseline ion: it ties with it instead of evicting it.
+  if ("candidate_adduct_origin" %in% colnames(annotations)) {
     supp_class_rank[
       !is.na(src_col) &
-        src_col %in% c("pair", "preassigned", "preassigned_propagated")
-    ] <- 2L
-    supp_class_rank[!has_err] <- supp_class_rank[!has_err] + 10L
+        src_col %in% c("loss", "cluster") &
+        !is.na(annotations$candidate_adduct_origin) &
+        annotations$candidate_adduct_origin == "baseline"
+    ] <- 6L
+  }
+  supp_class_rank[!is.na(src_col) & src_col == "multi"] <- 3L
+  supp_class_rank[
+    !is.na(src_col) &
+      src_col %in% c("pair", "preassigned", "preassigned_propagated")
+  ] <- 2L
+  supp_class_rank[!has_err] <- supp_class_rank[!has_err] + 10L
 
-    # Unconstrained features have keep == TRUE for all their rows; pick best
-    # (min supp_class_rank, max supp_strength) per unconstrained feature.
-    unc_idx <- which(feat_is_unconstrained)
-    if (length(unc_idx) > 0L) {
-      f_unc <- f_id[unc_idx]
-      r_unc <- supp_class_rank[unc_idx]
-      s_unc <- supp_strength[unc_idx]
-      max_s <- max(s_unc, 0L) + 2L
-      score_unc <- r_unc * max_s - s_unc
+  # Unconstrained features have keep == TRUE for all their rows; pick best
+  # (min supp_class_rank, max supp_strength) per unconstrained feature.
+  unc_idx <- which(feat_is_unconstrained)
+  if (length(unc_idx) > 0L) {
+    f_unc <- f_id[unc_idx]
+    r_unc <- supp_class_rank[unc_idx]
+    s_unc <- supp_strength[unc_idx]
+    max_s <- max(s_unc, 0L) + 2L
+    score_unc <- r_unc * max_s - s_unc
 
-      # Collapse consecutive identical (f_unc, score_unc)
-      n_u <- length(unc_idx)
-      diff_prev <- if (n_u > 1L) {
-        c(TRUE, f_unc[-1L] != f_unc[-n_u] | score_unc[-1L] != score_unc[-n_u])
-      } else {
-        TRUE
-      }
-      f_sub <- f_unc[diff_prev]
-      sc_sub <- score_unc[diff_prev]
-
-      ord_sc <- order(sc_sub, method = "radix")
-      win_sc <- ord_sc[!duplicated(f_sub[ord_sc])]
-      best_sc_lut <- integer(n_u_f)
-      best_sc_lut[f_sub[win_sc]] <- sc_sub[win_sc]
-
-      keep[unc_idx] <- keep[unc_idx] & (score_unc == best_sc_lut[f_unc])
+    # Collapse consecutive identical (f_unc, score_unc)
+    n_u <- length(unc_idx)
+    diff_prev <- if (n_u > 1L) {
+      c(TRUE, f_unc[-1L] != f_unc[-n_u] | score_unc[-1L] != score_unc[-n_u])
+    } else {
+      TRUE
     }
+    f_sub <- f_unc[diff_prev]
+    sc_sub <- score_unc[diff_prev]
+
+    ord_sc <- order(sc_sub, method = "radix")
+    win_sc <- ord_sc[!duplicated(f_sub[ord_sc])]
+    best_sc_lut <- integer(n_u_f)
+    best_sc_lut[f_sub[win_sc]] <- sc_sub[win_sc]
+
+    keep[unc_idx] <- keep[unc_idx] & (score_unc == best_sc_lut[f_unc])
   }
 
   n_dropped_rows <- sum(!keep)

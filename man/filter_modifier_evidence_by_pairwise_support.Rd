@@ -6,7 +6,6 @@
 \usage{
 filter_modifier_evidence_by_pairwise_support(
   evidence_signal,
-  universe,
   adduct_edges,
   cluster_edges,
   loss_edges,

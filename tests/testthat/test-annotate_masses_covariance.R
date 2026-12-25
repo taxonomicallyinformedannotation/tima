@@ -172,9 +172,7 @@ test_that("compute_intensity_covariance_edges respects RT window", {
 
 .reference_covariance <- function(
   intensities,
-  threshold,
-  log_transform = TRUE,
-  alternative = "greater"
+  threshold
 ) {
   # Independent oracle: all pairs, pairwise-complete positive values, BH
   ids <- names(intensities)
@@ -183,9 +181,7 @@ test_that("compute_intensity_covariance_edges respects RT window", {
     x <- intensities[[p[[1L]]]]
     y <- intensities[[p[[2L]]]]
     ok <- !is.na(x) & !is.na(y) & x > 0 & y > 0
-    xv <- if (isTRUE(log_transform)) log10(x[ok]) else x[ok]
-    yv <- if (isTRUE(log_transform)) log10(y[ok]) else y[ok]
-    ct <- stats::cor.test(xv, yv, alternative = alternative)
+    ct <- stats::cor.test(log10(x[ok]), log10(y[ok]), alternative = "greater")
     data.frame(
       key = paste(sort(p), collapse = "-"),
       r = unname(ct$estimate),
@@ -320,7 +316,7 @@ test_that("covariance handles constant vectors, sparse samples, and RT boundarie
   expect_identical(result$feature_id_dest, "f2")
 })
 
-test_that("compute_intensity_covariance_edges covers edge cases and alternative = two.sided", {
+test_that("compute_intensity_covariance_edges covers edge cases", {
   # 1. Fewer than 2 features with non-NA rt
   ft_1 <- tidytable::tidytable(
     feature_id = "f1",
@@ -354,7 +350,7 @@ test_that("compute_intensity_covariance_edges covers edge cases and alternative 
     0L
   )
 
-  # 4. Mixed-type list (character, nested list, integer, NULL) + multiple sample lengths + <3 shared samples + two.sided
+  # 4. Mixed-type list (character, nested list, integer, NULL) + multiple sample lengths + <3 shared samples
   ft_mixed <- tidytable::tidytable(
     feature_id = c("f1", "f2", "f3", "f4", "f5", "f6"),
     rt = c(1.0, 1.05, 1.1, 1.15, 1.2, 1.25),
@@ -377,8 +373,7 @@ test_that("compute_intensity_covariance_edges covers edge cases and alternative 
   )
   res_mixed <- compute_intensity_covariance_edges(
     ft_mixed2,
-    tolerance_rt = 0.5,
-    alternative = "two.sided"
+    tolerance_rt = 0.5
   )
   expect_gt(nrow(res_mixed), 0L)
 })

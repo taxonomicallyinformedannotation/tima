@@ -702,8 +702,6 @@ discover_annotate_masses_edge_sets <- function(
   transition_tables,
   adducts,
   evidence_seed_adducts,
-  clusters,
-  neutral_losses_list,
   ms_mode,
   tolerance_ppm,
   tolerance_rt,
@@ -711,7 +709,6 @@ discover_annotate_masses_edge_sets <- function(
   exact_masses,
   correlation_p_threshold = 0.05
 ) {
-  invisible(tolerance_dalton)
   adduct_diffs <- transition_tables$adduct_diffs
   adduct_edges <- match_pairs_to_adduct_diffs(pairs, adduct_diffs)
   adduct_edges <- apply_adduct_consistency_filter(df_add = adduct_edges)
@@ -738,8 +735,6 @@ discover_annotate_masses_edge_sets <- function(
     features_table = features_table,
     adducts = adducts,
     candidate_adducts = evidence_candidate_adducts,
-    clusters = clusters,
-    neutral_losses = neutral_losses_list,
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
@@ -747,7 +742,6 @@ discover_annotate_masses_edge_sets <- function(
     exact_masses = exact_masses
   ) |>
     filter_modifier_evidence_by_pairwise_support(
-      universe = NULL,
       adduct_edges = adduct_edges,
       cluster_edges = cluster_edges,
       loss_edges = loss_edges,

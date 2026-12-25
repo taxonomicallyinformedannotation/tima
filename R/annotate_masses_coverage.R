@@ -1,22 +1,3 @@
-#' Resolve annotate_masses coverage mode
-#' @keywords internal
-resolve_annotate_masses_coverage_mode <- function(coverage_mode) {
-  mode <- coverage_mode
-  if (is.null(mode) || (length(mode) == 1L && is.na(mode))) {
-    mode <- "best_supported_conflict_free"
-  }
-  mode <- tolower(as.character(mode[[1L]]))
-  allowed <- c("best_supported_conflict_free", "broad_conflict_free")
-  if (!mode %in% allowed) {
-    log_warn(
-      "Invalid coverage_mode='%s', falling back to 'best_supported_conflict_free'",
-      mode
-    )
-    mode <- "best_supported_conflict_free"
-  }
-  mode
-}
-
 #' Write the empty-output sentinel files
 #' @keywords internal
 write_empty_annotate_masses_outputs <- function(

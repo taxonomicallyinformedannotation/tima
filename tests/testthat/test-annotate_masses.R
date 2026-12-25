@@ -953,8 +953,7 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
       feature_id_dest = "F2",
       adduct_dest = "[M+Na]+"
     ),
-    baseline_adduct = "[M+H]+",
-    coverage_mode = "best_supported_conflict_free"
+    baseline_adduct = "[M+H]+"
   )
   expect_identical(nrow(out_nc), 2L)
 

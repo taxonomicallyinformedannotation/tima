@@ -23,8 +23,6 @@ test_that("discover_evidence_adduct_signal recovers multicharged ion species", {
   out <- discover_evidence_adduct_signal(
     features_table = features,
     adducts = c("[M+H]+", "[M+2H]2+"),
-    clusters = character(),
-    neutral_losses = character(),
     ms_mode = "pos",
     tolerance_ppm = 10,
     tolerance_dalton = 0.01,
@@ -73,7 +71,6 @@ test_that("pairwise-support filter removes modifier-bearing evidence-only adduct
 
   out <- filter_modifier_evidence_by_pairwise_support(
     evidence_signal = evidence_signal,
-    universe = universe,
     adduct_edges = tidytable::tidytable(
       feature_id = character(),
       adduct = character(),
@@ -146,8 +143,7 @@ test_that("conflict-resolution filter ranks the adducts when there is no adduct 
   out <- enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
-    baseline_adduct = "[M+H]+",
-    coverage_mode = "best_supported_conflict_free"
+    baseline_adduct = "[M+H]+"
   )
 
   expect_identical(out$feature_id, c("F1", "F2"))
@@ -178,8 +174,7 @@ test_that("best-supported conflict-free mode keeps strongest unconstrained suppo
   out <- enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
-    baseline_adduct = "[M+H]+",
-    coverage_mode = "best_supported_conflict_free"
+    baseline_adduct = "[M+H]+"
   )
 
   iso <- out |> tidytable::filter(feature_id == "ISO")
@@ -241,8 +236,7 @@ test_that("best-supported conflict-free mode preserves support hierarchy among s
   out <- enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
-    baseline_adduct = "[M-H]-",
-    coverage_mode = "best_supported_conflict_free"
+    baseline_adduct = "[M-H]-"
   )
 
   unc1 <- out |> tidytable::filter(feature_id == "F_UNC1")
@@ -706,8 +700,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
       discover_evidence_adduct_signal(
         features_table = ft_3[0L, ],
         adducts = "[M+H]+",
-        clusters = character(),
-        neutral_losses = character(),
         ms_mode = "pos",
         tolerance_ppm = 10,
         tolerance_rt = 0.05,
@@ -722,24 +714,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
         features_table = ft_3,
         adducts = "[M+H]+",
         candidate_adducts = "",
-        clusters = character(),
-        neutral_losses = character(),
-        ms_mode = "pos",
-        tolerance_ppm = 10,
-        tolerance_rt = 0.05,
-        exact_masses = 200.0
-      )$hypotheses
-    ),
-    0L
-  )
-  expect_identical(
-    nrow(
-      discover_evidence_adduct_signal(
-        features_table = ft_3,
-        universe = tidytable::tidytable(),
-        adducts = "[M+H]+",
-        clusters = character(),
-        neutral_losses = character(),
         ms_mode = "pos",
         tolerance_ppm = 10,
         tolerance_rt = 0.05,
@@ -766,7 +740,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
         adduct_dest = character()
       )
     ),
-    universe = tidytable::tidytable(),
     adduct_edges = tidytable::tidytable(
       feature_id = "F1",
       adduct = "[M-H2O+H]+",
@@ -926,7 +899,6 @@ test_that("filter_modifier_evidence_by_pairwise_support uses the given tolerance
         ),
         edges = edges
       ),
-      universe = NULL,
       adduct_edges = edges,
       cluster_edges = tidytable::tidytable(
         feature_id = character(),

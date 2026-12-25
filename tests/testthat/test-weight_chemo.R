@@ -530,7 +530,7 @@ test_that("weight_chemo matches $-delimited multi-token predictions without subs
     0.4
   )
 
-  # Validation: negative weight summing to 1.0, invalid score_chemical_*, and weight_by_pred_score = TRUE
+  # Validation: negative weight summing to 1.0 and invalid score_chemical_*
   expect_error(
     call_weight_chemo(
       annot,
@@ -557,24 +557,6 @@ test_that("weight_chemo matches $-delimited multi-token predictions without subs
     ),
     "score_chemical_cla_kingdom out of valid range",
     class = "tima_validation_error"
-  )
-  annot$feature_pred_tax_cla_04dirpar_score <- c(0.5, 0.5, 0.5)
-  res_pred <- call_weight_chemo(
-    annot,
-    weight_spectral = 0,
-    weight_biological = 0,
-    weight_chemical = 1,
-    score_chemical_cla_parent = 0.8,
-    score_chemical_npc_pathway = 0.1,
-    score_chemical_npc_superclass = 0.2,
-    score_chemical_npc_class = 0.3,
-    weight_by_pred_score = TRUE
-  )
-  expect_equal(
-    res_pred$score_chemical[
-      res_pred$candidate_structure_inchikey_connectivity_layer == "IK3"
-    ],
-    0.4
   )
 })
 
@@ -646,7 +628,6 @@ test_that(".weight_chemo_levels maps level weights to ordered outputs", {
     c(0.1, 0.5, 0.2, 0.6, 0.3, 0.7, 0.4)
   )
   expect_identical(lvls[[7L]]$cand, "candidate_structure_tax_cla_04dirpar")
-  expect_identical(lvls[[2L]]$fscore, "feature_pred_tax_npc_01pat_score")
 })
 
 test_that(".weight_chemo_level_hits matches whole $-delimited tokens", {
@@ -676,24 +657,19 @@ test_that(".weight_chemo_level_hits matches whole $-delimited tokens", {
   )
 })
 
-test_that(".weight_chemo_level_column assigns and scales level weights", {
+test_that(".weight_chemo_level_column assigns the level weight to matching rows", {
   tbl <- data.table::data.table(
     cand = c("A", "A", "A", "B"),
-    fval = c("A", "A", "A", "A"),
-    fscore = c(0.4, NA, -1, 0.9)
+    fval = c("A", "A", "A", "A")
   )
-  lvl <- list(cand = "cand", fval = "fval", fscore = "fscore", weight = 0.5)
+  lvl <- list(cand = "cand", fval = "fval", weight = 0.5)
   expect_identical(
-    .weight_chemo_level_column(tbl, lvl, 4L, FALSE, names(tbl)),
+    .weight_chemo_level_column(tbl, lvl, 4L),
     c(0.5, 0.5, 0.5, NA)
   )
-  expect_equal(
-    .weight_chemo_level_column(tbl, lvl, 4L, TRUE, names(tbl)),
-    c(0.2, 0.5, 0, NA)
-  )
-  lvl_missing <- list(cand = "nope", fval = "fval", fscore = "x", weight = 1)
+  lvl_missing <- list(cand = "nope", fval = "fval", weight = 1)
   expect_identical(
-    .weight_chemo_level_column(tbl, lvl_missing, 4L, TRUE, names(tbl)),
+    .weight_chemo_level_column(tbl, lvl_missing, 4L),
     rep(NA_real_, 4L)
   )
 })
@@ -725,7 +701,7 @@ test_that(".weight_chemo_add_level_scores adds level and max columns", {
     score_chemical_npc_superclass = 0.6,
     score_chemical_npc_class = 0.7
   ))
-  res <- .weight_chemo_add_level_scores(tbl, lvls, 3L, FALSE)
+  res <- .weight_chemo_add_level_scores(tbl, lvls, 3L)
   expect_identical(res$score_chemical_1, c(0.1, NA, NA))
   expect_identical(res$score_chemical_2, c(0.5, NA, NA))
   expect_identical(res$score_chemical_7, rep(NA_real_, 3L))

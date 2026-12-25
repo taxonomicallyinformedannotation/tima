@@ -764,8 +764,7 @@ test_that("entropy method normalizes integer matrices and guards matched-peak er
     method = "entropy",
     dalton = 0.01,
     ppm = 10,
-    threshold = 0.5,
-    compute_forward_reverse = TRUE
+    threshold = 0.5
   )
   expect_equal(pw$candidate_score_similarity, 1.0, tolerance = 1e-6)
   expect_equal(pw$candidate_score_similarity_forward, 1.0, tolerance = 1e-6)
