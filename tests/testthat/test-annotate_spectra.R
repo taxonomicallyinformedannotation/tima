@@ -85,6 +85,47 @@ test_that("annotate_spectra produces output file and columns", {
   ))
 })
 
+test_that("library spectra keep their own adduct whatever the order of the matches", {
+  withr::local_dir(new = temp_test_dir("ann_spe_adducts"))
+  paths <- get_default_paths()
+  precursors <- c(195.0877, 203.0526, 219.0265)
+  adducts <- c("[M+H]+", "[M+Na]+", "[M+K]+")
+  spectrum <- function(i, headers) {
+    format_mgf_block(
+      pepmass = precursors[[i]],
+      peaks = paste(precursors[[i]] - c(80, 50, 0), "100"),
+      charge = "1+",
+      mslevel = "2",
+      extra_headers = headers,
+      trailing_blank = TRUE
+    )
+  }
+  lib_path <- file.path("data", "interim", "libraries", "lib_pos.mgf")
+  write_test_mgf(
+    lapply(1:3, function(i) {
+      spectrum(
+        i,
+        c(
+          paste0("ADDUCT=", adducts[[i]]),
+          paste0("SPECTRUM_ID=S", i),
+          "SMILES=CCC"
+        )
+      )
+    }),
+    lib_path
+  )
+  write_test_mgf(
+    lapply(3:1, function(i) spectrum(i, paste0("FEATURE_ID=", i))),
+    paths$data$source$spectra
+  )
+  out <- safe_fread(annotate_spectra(
+    libraries = list(pos = lib_path),
+    polarity = "pos"
+  ))
+  expect_identical(nrow(out), 3L)
+  expect_identical(out$candidate_adduct, adducts[as.integer(out$feature_id)])
+})
+
 # Threshold filtering ----
 
 test_that("threshold filtering removes low similarity candidates", {

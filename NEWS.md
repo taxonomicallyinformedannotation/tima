@@ -117,6 +117,9 @@
   - Only ions listed in `adducts` or `clusters` are tested on every feature (Na,
     K, NH4, dimer and formic acid adducts were always tested); results with the
     default lists do not change
+  - Library matches keep the adduct of their own library spectrum. When all
+    spectra of a library matched, as with small libraries or `ms2approx`, they
+    could get that of another spectrum of the library
   - The class predicted from the network neighbors is the most supported one
     also when no candidate of the feature has a score, as in samples without
     organism. It was the first one in alphabetical order

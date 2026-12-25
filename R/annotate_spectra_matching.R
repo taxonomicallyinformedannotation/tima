@@ -162,11 +162,6 @@ build_library_metadata <- function(
       NA_character_,
       subset_idx = target_ids
     )
-  } else if (
-    length(target_adduct_raw) == length(target_ids) &&
-      length(target_ids) != lib_len
-  ) {
-    as.character(target_adduct_raw)
   } else {
     as.character(target_adduct_raw[target_ids])
   }

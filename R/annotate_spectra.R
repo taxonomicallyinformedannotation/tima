@@ -478,7 +478,7 @@ annotate_spectra <- function(
         spectral_library,
         lib_precursors_all,
         target_ids = all_target_ids,
-        target_adduct_raw = lib_adducts_all[all_target_ids]
+        target_adduct_raw = lib_adducts_all
       )
       df_chunk <- finalize_results(
         df_sim = tidytable::as_tidytable(x = sim_chunk),
