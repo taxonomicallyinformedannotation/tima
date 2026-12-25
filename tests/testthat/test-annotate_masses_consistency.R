@@ -701,9 +701,7 @@ test_that("edges and annotations agree on the adduct and no feature is lost", {
     adduct_edges = adduct_edges,
     cluster_edges = tidytable::tidytable(),
     loss_edges = tidytable::tidytable(),
-    annotations = kept,
-    tolerance_ppm = 10,
-    tolerance_dalton = 0.01
+    annotations = kept
   )$adduct_edges
   expect_identical(edges$feature_id, "F1")
   expect_identical(edges$adduct_dest, "[M+Na]+")

@@ -217,9 +217,7 @@ test_that("coverage_audit attribute survives post-matching annotation transforms
       loss = character(),
       feature_id_dest = character()
     ),
-    annotations = derived,
-    tolerance_ppm = 10,
-    tolerance_dalton = 0.0025
+    annotations = derived
   )
   expect_identical(attr(retained$annotations, "coverage_audit"), audit)
   expect_true(all(retained$annotations$component_id == "M_1"))

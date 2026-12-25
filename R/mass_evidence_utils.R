@@ -237,13 +237,6 @@ annotate_adduct_universe_metadata <- function(universe, polarity) {
         TRUE ~ 4L
       )),
       requires_core_support = adduct_tier >= 2L,
-      min_cluster_support = as.integer(tidytable::case_when(
-        is.na(adduct_tier) ~ NA_integer_,
-        adduct_tier <= 1L ~ 1L,
-        adduct_tier == 2L ~ 2L,
-        adduct_tier == 3L ~ 3L,
-        TRUE ~ 4L
-      )),
       is_core_adduct = adduct_tier <= 1L
     )
 

@@ -8,9 +8,7 @@ retain_supported_single_m_edges(
   adduct_edges,
   cluster_edges,
   loss_edges,
-  annotations,
-  tolerance_ppm,
-  tolerance_dalton
+  annotations
 )
 }
 \description{

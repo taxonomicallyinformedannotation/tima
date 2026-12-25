@@ -586,9 +586,7 @@ annotate_masses <- function(
     adduct_edges = network$adduct_edges_combined,
     cluster_edges = hyp_res$cluster_edges,
     loss_edges = hyp_res$loss_edges,
-    annotations = annotations,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+    annotations = annotations
   )
 
   annotations <- demote_neutral_difference_evidence(

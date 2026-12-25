@@ -432,11 +432,8 @@ retain_supported_single_m_edges <- function(
   adduct_edges,
   cluster_edges,
   loss_edges,
-  annotations,
-  tolerance_ppm,
-  tolerance_dalton
+  annotations
 ) {
-  invisible(c(tolerance_ppm, tolerance_dalton))
   if (
     nrow(adduct_edges) == 0L &&
       nrow(cluster_edges) == 0L &&

@@ -447,9 +447,7 @@ test_that("retain_supported_single_m_edges assigns connected components consiste
     adduct_edges = adduct_edges,
     cluster_edges = tidytable::tidytable(),
     loss_edges = tidytable::tidytable(),
-    annotations = annotations,
-    tolerance_ppm = 10,
-    tolerance_dalton = 0.01
+    annotations = annotations
   )
 
   comp_f1_f2 <- out$annotations$component_id[

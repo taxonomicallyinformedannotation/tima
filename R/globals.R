@@ -106,7 +106,6 @@ utils::globalVariables(
     "mass_compatible",
     "mass_diff",
     "matched_peaks",
-    "min_cluster_support",
     "mz",
     "mz_offset",
     "mz_slope",

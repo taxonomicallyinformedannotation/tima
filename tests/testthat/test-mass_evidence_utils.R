@@ -373,34 +373,11 @@ test_that("annotate_adduct_universe_metadata maps tiers to support requirements"
   rownames(out) <- NULL
 
   # Core adducts (tier 0/1) need no peer support and are not "core support".
-  expect_equal(
-    out$min_cluster_support[out$adduct_tier <= 1L],
-    rep(1L, sum(out$adduct_tier <= 1L))
-  )
   expect_false(any(out$requires_core_support[out$adduct_tier <= 1L]))
   expect_true(all(out$is_core_adduct[out$adduct_tier <= 1L]))
 
-  # Tiers 2/3/4 need 2/3/4 supporting features respectively.
-  expect_equal(
-    out$min_cluster_support[out$adduct_tier == 2L],
-    rep(2L, sum(out$adduct_tier == 2L))
-  )
-  expect_equal(
-    out$min_cluster_support[out$adduct_tier == 3L],
-    rep(3L, sum(out$adduct_tier == 3L))
-  )
-  expect_equal(
-    out$min_cluster_support[out$adduct_tier == 4L],
-    rep(4L, sum(out$adduct_tier == 4L))
-  )
   expect_true(all(out$requires_core_support[out$adduct_tier >= 2L]))
   expect_false(any(out$is_core_adduct[out$adduct_tier >= 2L]))
-
-  # min_cluster_support is exactly the tier for tiers >= 2 and 1 for the rest.
-  expect_equal(
-    out$min_cluster_support,
-    ifelse(out$adduct_tier <= 1L, 1L, out$adduct_tier)
-  )
 })
 
 test_that("annotate_adduct_universe_metadata derives term counts and flags", {
@@ -517,7 +494,6 @@ test_that("every documented common neutral loss yields tier 2", {
     ))
     expect_true(out$has_only_common_losses[[1L]], info = f)
     expect_equal(out$adduct_tier[[1L]], 2L, info = f)
-    expect_equal(out$min_cluster_support[[1L]], 2L, info = f)
   }
 })
 
@@ -529,7 +505,6 @@ test_that("an undocumented neutral loss is exotic and costs a tier", {
     ))
     expect_false(out$has_only_common_losses[[1L]], info = f)
     expect_equal(out$adduct_tier[[1L]], 3L, info = f)
-    expect_equal(out$min_cluster_support[[1L]], 3L, info = f)
   }
 })
 
@@ -542,7 +517,6 @@ test_that("every documented common cluster yields tier 3", {
     expect_true(out$has_only_common_clusters[[1L]], info = f)
     expect_true(out$has_cluster[[1L]], info = f)
     expect_equal(out$adduct_tier[[1L]], 3L, info = f)
-    expect_equal(out$min_cluster_support[[1L]], 3L, info = f)
   }
 })
 
@@ -686,5 +660,4 @@ test_that("annotate_adduct_universe_metadata assigns tiers at the rule boundarie
   # Baseline; common carrier; dimer with one loss; two losses; two losses at
   # charge 2; tetramer; exotic carrier.
   expect_identical(out$adduct_tier, c(0L, 1L, 2L, 3L, 3L, 4L, 4L))
-  expect_identical(out$min_cluster_support, c(1L, 1L, 2L, 3L, 3L, 4L, 4L))
 })
