@@ -154,11 +154,15 @@
   ya$files$annotations$filtered <- replace_path(ya$files$annotations$filtered)
   ya$files$features$raw <- staged$fil_fea_raw
   ya$files$features$prepared <- replace_path(ya$files$features$prepared)
-  ya$files$libraries$spectral$raw <- .stage_multi_upload(
+  lib_spe_mgf <- .stage_multi_upload(
     upload_df = input$lib_spe_mgf,
-    dest_dir = file.path(paths_data_source, "libraries", "spectra", "exp"),
-    default = ya$files$libraries$spectral$raw
+    dest_dir = file.path(paths_data_source, "libraries", "spectra", "exp")
   )
+  if (!is.null(lib_spe_mgf)) {
+    ya$files$libraries$spectral$raw <- lib_spe_mgf
+    # Spectra without retention time are ignored by `prepare_libraries_rt()`
+    ya$files$libraries$temporal$exp$mgf[[staged$ms_pol]] <- lib_spe_mgf
+  }
   ya$files$libraries$temporal$exp$csv <- staged$lib_tmp_exp_csv
   ya$files$libraries$temporal$is$csv <- staged$lib_tmp_is_csv
   ya$files$networks$spectral$edges$raw$ms1 <- replace_path(

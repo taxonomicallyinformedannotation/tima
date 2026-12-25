@@ -312,23 +312,26 @@ test_that("the app starts from the parameters shipped with the package", {
   app$.log_trace <- function(...) NULL
   app$.get_params <- function(...) list(files = list(pattern = "example"))
   app$.replace_id <- function(x, ...) x
-  app$.stage_multi_upload <- function(..., default) default
+  app$.stage_multi_upload <- function(..., default = NULL) default
 
   shipped <- yaml::read_yaml(
     system.file("params", "prepare_params_advanced.yaml", package = "tima")
   )
   saved <- withr::local_tempfile(fileext = ".yaml")
   input <- as.list(input)
-  app$.save_write_advanced_yaml(
-    input = input,
-    yamls_params = list(prepare_params_advanced = shipped),
-    default_paths = list(params = list(prepare_params_advanced = saved)),
-    staged = list(
-      ms_pol = input$ms_pol,
-      hig_evi = input$high_evidence,
-      summarize = input$summarize
+  save_inputs <- function() {
+    app$.save_write_advanced_yaml(
+      input = input,
+      yamls_params = list(prepare_params_advanced = shipped),
+      default_paths = list(params = list(prepare_params_advanced = saved)),
+      staged = list(
+        ms_pol = input$ms_pol,
+        hig_evi = input$high_evidence,
+        summarize = input$summarize
+      )
     )
-  )
+  }
+  save_inputs()
   sections <- c(
     "annotations",
     "ms",
@@ -345,4 +348,14 @@ test_that("the app starts from the parameters shipped with the package", {
     x[order(names(x))]
   }
   expect_equal(flat(yaml::read_yaml(saved)), flat(shipped))
+
+  # The retention times of an uploaded spectral library are used too
+  app$.stage_multi_upload <- function(...) "own.mgf"
+  save_inputs()
+  libraries <- yaml::read_yaml(saved)$files$libraries
+  expect_identical(libraries$spectral$raw, "own.mgf")
+  expect_identical(
+    libraries$temporal$exp$mgf,
+    list(neg = list(), pos = "own.mgf")
+  )
 })
