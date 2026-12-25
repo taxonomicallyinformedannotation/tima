@@ -187,8 +187,8 @@
     are the ones searched, next to your own. The list was ignored
   - A structure-organism library that cannot be downloaded is replaced by an
     empty one for this run only, and downloaded again at the next. The HMDB
-    placeholder held `1-methylhistidine`, reported as found in humans by HMDB and
-    13 related databases. Delete files smaller than 1000 bytes under
+    placeholder held `1-methylhistidine`, reported as found in humans by HMDB
+    and 13 related databases. Delete files smaller than 1000 bytes under
     `data/source/libraries/sop` left by earlier runs
   - Taxonomy caches of the merged library are skipped when their path is empty
   - Structure classes are no longer borrowed from a stereoisomer whose entry
@@ -215,8 +215,8 @@
     (`reliability`, `best_id_confidence_value`, `opt_*`) for samples, and reads
     `retention_time_in_seconds` in seconds, whatever the gradient
   - `prepare_annotations_mztab()` imports each candidate of an ambiguous summary
-    row, without the adduct or score when the row does not tell to which
-    feature or candidate they belong
+    row, without the adduct or score when the row does not tell to which feature
+    or candidate they belong
   - `write_mztab()` writes the InChIKey of candidates without cross-reference
     (`null` before, with `reliability` 4), keeps the summary aligned when a name
     contains `|` (written ` / ` there), counts the candidates in the ambiguity
@@ -256,7 +256,8 @@
     match. `filter_annotations()` marks them in the new column
     `candidate_superseded` instead of removing them, so filter again before
     using it
-  - `summarize = TRUE` picks the same candidate among ties whatever the row order
+  - `summarize = TRUE` picks the same candidate among ties whatever the row
+    order
   - `candidates_evaluated` and `candidates_best` count the candidates before the
     sampling of ties
   - An output name without `.tsv` no longer makes the `full` table overwrite the
@@ -280,8 +281,8 @@
     of peaks, and their chemical consistency vote
   - Edge weights use the smaller of both peak counts, so edges and components no
     longer depend on the order of the spectra
-  - `create_edges_spectra()` stops when spectra carry no feature identifier
-    (it numbered the spectra left after filtering)
+  - `create_edges_spectra()` stops when spectra carry no feature identifier (it
+    numbered the spectra left after filtering)
   - Spectral libraries without any SMILES in a polarity give an empty library
     (they gave copies of their first spectrum)
   - With `approx = TRUE`, a match in neutral-mass space requires equal neutral
