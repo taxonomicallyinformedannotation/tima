@@ -174,11 +174,11 @@ ms:
     - "C18H34O (oleoyl)" # ~266.261
     - "C18H36O (stearoyl)" # ~268.277
     - "C20H32O (arachidonyl)" # ~288.245
-    - "C20H34O (eicosadienoyl)" # ~290.261
+    - "C20H34O (eicosatrienoyl)" # ~290.261
     - "C12H20O8 (2xmethylpentose/desoxyhexose-H2O)" # ~292.116
     - "C22H32O (DHA acyl)" # ~312.245
-    - "C22H34O (EPA acyl)" # ~314.261
-    - "C22H36O (docosadienoyl)" # ~316.277
+    - "C22H34O (DPA acyl)" # ~314.261
+    - "C22H36O (docosatetraenoyl)" # ~316.277
     - "C12H20O10 (2xhexose-H2O)" # ~324.106
     - "C18H30O15 (3xhexose-H2O)" # ~486.158
     # less common ones
