@@ -1,7 +1,7 @@
 #' @title Write TIMA results as mzTab-M
 #'
 #' @description Exports TIMA weighted-annotation results to mzTab-M 2.1.0
-#' plain-text format.  The output is a compliant mzTab-M file containing:
+#' plain-text format.  The output contains:
 #'
 #' * **MTD** – metadata (software, database, instrument, evidence measures,
 #'   ms_run, sample, assay, study_variable).
@@ -13,10 +13,10 @@
 #' @details
 #' The profile follows from the sections written: `M+S+F+E` for annotated
 #' features.  TIMA does not quantify, so the abundances it adds are `null`, and
-#' so are the fields without TIMA equivalent. The `charge` of an evidence row is
-#' `null` where the adduct is unknown (a match to a library spectrum without
-#' adduct), although the specification does not allow it: the results hold no
-#' charge for it.
+#' so are the fields without TIMA equivalent. The specification does not allow
+#' `null` for `charge`, but it is written for features, as their candidates can
+#' have different adducts, and for evidence rows of unknown adduct (a match to a
+#' library spectrum without adduct).
 #'
 #' TIMA columns are mapped to canonical mzTab fields where a direct
 #' equivalent exists; only truly unmapped columns fall back to

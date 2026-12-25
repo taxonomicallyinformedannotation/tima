@@ -248,10 +248,11 @@
     always ranked after the remaining candidates. A peak without any other
     candidate loses the structure in the `filtered` and `mini` tables, while the
     `full` table still lists it at rank 1
-  - The class labels of the `mini` table describe the structure it reports, not
-    a better scored candidate that is left out. Without a reported structure,
-    they are the classes predicted from CANOPUS or the network: these were blank
-    when they agreed with the candidates left out
+  - The class labels of the `mini` table are no longer those of a better scored
+    candidate that is left out. They are the classes of the reported structure
+    or, when their score is higher or no structure is reported, those predicted
+    from CANOPUS or the network, which were blank when they agreed with the
+    candidates left out
   - Several retention time standards for one structure no longer remove
     annotations: every annotation stays, with the error to the closest standard
     (each feature kept a single spectrum per structure and library, not
