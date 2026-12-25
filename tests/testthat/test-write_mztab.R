@@ -610,6 +610,26 @@ test_that("write_mztab embeds optional edges table in JSON exports", {
   expect_equal(payload$tima_edges[[1]]$score, "0.91")
 })
 
+test_that("read_mztab reads back the intensities of its own JSON exports", {
+  tmpdir <- withr::local_tempdir()
+  results <- .make_tima_results(tmpdir, n_features = 2L, n_candidates = 1L)
+  features <- lapply(c("mztab", "json"), function(format) {
+    out <- file.path(tmpdir, paste0("export.", format))
+    table <- file.path(tmpdir, paste0(format, ".tsv"))
+    write_mztab(
+      input = results,
+      output = out,
+      base_mztab = resolve_fixture_path(
+        "mztab/progenesis_2.4.6505.48857_MTBLS263.json"
+      )
+    )
+    read_mztab(input = out, output_features = table)
+    tidytable::fread(table)
+  })
+  expect_identical(names(features[[2L]]), names(features[[1L]]))
+  expect_identical(features[[2L]], features[[1L]])
+})
+
 test_that("write_mztab produces SMF section with one row per feature", {
   tmpdir <- withr::local_tempdir()
   n_feat <- 4L

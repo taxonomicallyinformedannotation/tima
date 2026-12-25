@@ -357,7 +357,7 @@ NULL
 #'   `abundance_assay[1]`.
 #' @noRd
 .mztab_json_split_abundances <- function(row) {
-  indexed <- grepl("^abundance_", names(row)) & lengths(row) > 0L
+  indexed <- grepl("^abundance_[a-z_]+$", names(row)) & lengths(row) > 0L
   split <- lapply(names(row)[indexed], function(name) {
     values <- as.list(row[[name]])
     stats::setNames(values, paste0(name, "[", seq_along(values), "]"))
