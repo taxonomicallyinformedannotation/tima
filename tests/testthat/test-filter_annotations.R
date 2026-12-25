@@ -712,6 +712,13 @@ test_that("enforce_ms1_adduct_semantics drops incompatible non-MS1 adducts and k
 
   out <- enforce_ms1_adduct_semantics(df)
 
+  # A library match has a similarity, whatever the name of its library
+  named <- df
+  named$candidate_library[2:3] <- "gnps"
+  named$candidate_score_similarity <- c(NA, "0.9", "0.9")
+  audit <- attr(enforce_ms1_adduct_semantics(named), "adduct_semantics_audit")
+  expect_identical(audit$n_removed_spectral, 1L)
+
   # Non-MS1 [M+H]+ is incompatible with strong [M+NH4]+ at same m/z and must drop.
   expect_false(any(
     out$candidate_library == "spectral" & out$candidate_adduct == "[M+H]+"

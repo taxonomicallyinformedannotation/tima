@@ -493,12 +493,8 @@ enforce_ms1_adduct_semantics <- function(
     adduct_string = as.character(cand_adducts[chosen_strong_idx])
   )
 
-  is_spectral_row <- if ("candidate_library" %in% names(out)) {
-    u_libs <- as.character(unique(out$candidate_library)[
-      !is.na(unique(out$candidate_library))
-    ])
-    spectral_libs <- u_libs[grepl("spectral", tolower(u_libs), fixed = TRUE)]
-    !is.na(fastmatch::fmatch(out$candidate_library, spectral_libs))
+  is_spectral_row <- if ("candidate_score_similarity" %in% names(out)) {
+    !is.na(out$candidate_score_similarity)
   } else {
     !is_ms1_row
   }
