@@ -207,10 +207,14 @@ expand_combined_scores_for_filtering <- function(
   validate_dataframe(wide_bio_table, param_name = "wide_bio_table")
   validate_dataframe(wide_chemo_table, param_name = "wide_chemo_table")
 
-  chemo_cols_to_add <- setdiff(
-    names(wide_chemo_table),
-    names(wide_bio_table)
-  )
+  # The predicted classes of the chemical table include those of CANOPUS, on
+  # which the chemical score is based; the biological table only has the network
+  # consensus
+  is_predicted_class <- function(x) startsWith(x, "feature_pred_tax_")
+  chemo_cols_to_add <- names(wide_chemo_table)[
+    is_predicted_class(names(wide_chemo_table)) |
+      !names(wide_chemo_table) %in% names(wide_bio_table)
+  ]
 
   # Fast path when all three tables are row-aligned with unique keys
   aligned <- nrow(wide_bio_table) == nrow(wide_chemo_table) &&
@@ -383,6 +387,9 @@ expand_combined_scores_for_filtering <- function(
       by = c("feature_id", "candidate_structure_inchikey_connectivity_layer")
     ) |>
     select_clean_chemo_working_columns() |>
+    tidytable::select(
+      -tidyselect::any_of(Filter(is_predicted_class, chemo_cols_to_add))
+    ) |>
     tidytable::left_join(
       y = chemo_lookup |>
         tidytable::semi_join(
