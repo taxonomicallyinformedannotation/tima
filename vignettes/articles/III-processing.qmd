@@ -122,6 +122,8 @@ A single compound (2D `InChIKey`) cannot elute at two different retention times
 the same peak (`[M+H]+`, `[M+Na]+`, or in-source fragments grouped by 1D
 complete-linkage RT clustering so every cluster has diameter `<= 0.05` min) can
 share the same top candidate, but distinct chromatographic peaks cannot.
+Co-eluting ions without any common top candidate are different compounds, which
+each keep a structure.
 
 When two peaks at different retention times initially rank the same structure
 1st---typically isomers sharing an exact mass or a similar MS^2^ spectrum---TIMA

@@ -24,7 +24,8 @@ Ensures two peaks eluting at different retention times
 
 Co-eluting ions within \code{rt_tolerance} (default \code{0.05} min, e.g. \verb{[M+H]+},
 \verb{[M+Na]+}, and in-source fragments) are grouped into the same RT cluster
-and can share the same top candidate. Across distinct RT clusters, TIMA
+and can share the same top candidate. Co-eluting ions that share none are
+different compounds, which each keep a structure. Across RT clusters, TIMA
 finds the best assignment of the leading candidates to the competing peaks
 (via the Hungarian algorithm). A peak that ranks an assigned structure
 first always competes for it. In the other peaks, an assigned structure is

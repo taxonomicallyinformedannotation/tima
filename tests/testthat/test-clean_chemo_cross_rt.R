@@ -1145,3 +1145,30 @@ test_that("a structure of one ion of a peak is not taken from another one", {
       0L
   )
 })
+
+test_that("a compound does not lose its structure because of a co-eluting one", {
+  # Feature 3 has the structures of features 1 and 2, which are two compounds
+  df <- tidytable::tidytable(
+    feature_id = c("1", "1", "2", "2", "3", "3", "3"),
+    rt = c(5, 5, 5.04, 5.04, 8, 8, 8),
+    rank_final = c(1L, 2L, 1L, 2L, 1L, 1L, 3L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_C",
+      "IK_B",
+      "IK_C",
+      "IK_A",
+      "IK_B",
+      "IK_C"
+    ),
+    score_weighted_chemo = c(0.92, 0.5, 0.9, 0.5, 0.4, 0.4, 0.3),
+    candidate_score_similarity = c(0.92, NA, 0.9, NA, NA, NA, NA)
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  out <- out[out$rank_final == 1L, ]
+  expect_identical(out$feature_id, c("1", "2", "3"))
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_A", "IK_B", "IK_C")
+  )
+})

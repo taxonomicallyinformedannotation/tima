@@ -250,6 +250,9 @@
     always ranked after the remaining candidates. A peak without any other
     candidate loses the structure in the `filtered` and `mini` tables, while the
     `full` table still lists it at rank 1
+  - Two compounds that co-elute within 0.05 min each keep their structure when a
+    peak at another retention time ranks both first. Only one of them did, so
+    the match of the other could go to a peak with MS1 evidence only
   - The class labels of the `mini` table are no longer those of a better scored
     candidate that is left out. They are the classes of the reported structure
     or, when their score is higher or no structure is reported, those predicted

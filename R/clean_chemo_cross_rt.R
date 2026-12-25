@@ -500,6 +500,17 @@ NULL
       af_local_cid <- fastmatch::fmatch(r1_cid_key, u_r1_cid)
       n_cids <- length(u_r1_cid)
     }
+    # Co-eluting features are ions of one peak when they share a structure
+    # ranked first, not when a feature eluting elsewhere has those of both
+    cid_r1_key <- as.double(af_local_cid[r1_af_pos] - 1L) * n_r1_ik + r1_ik_pos
+    u_cid_r1 <- unique(cid_r1_key)
+    af_peak <- igraph::components(igraph::make_graph(
+      edges = rbind(r1_af_pos, n_af + fastmatch::fmatch(cid_r1_key, u_cid_r1)),
+      n = n_af + length(u_cid_r1),
+      directed = FALSE
+    ))$membership[seq_len(n_af)]
+    af_local_cid <- fastmatch::fmatch(af_peak, unique(af_peak))
+    n_cids <- max(af_local_cid)
     v_local_cid <- af_local_cid[af_pos_v]
 
     ord_v <- if (!is.null(row_tiers)) {
@@ -751,7 +762,8 @@ NULL
 #'
 #'   Co-eluting ions within `rt_tolerance` (default `0.05` min, e.g. `[M+H]+`,
 #'   `[M+Na]+`, and in-source fragments) are grouped into the same RT cluster
-#'   and can share the same top candidate. Across distinct RT clusters, TIMA
+#'   and can share the same top candidate. Co-eluting ions that share none are
+#'   different compounds, which each keep a structure. Across RT clusters, TIMA
 #'   finds the best assignment of the leading candidates to the competing peaks
 #'   (via the Hungarian algorithm). A peak that ranks an assigned structure
 #'   first always competes for it. In the other peaks, an assigned structure is
