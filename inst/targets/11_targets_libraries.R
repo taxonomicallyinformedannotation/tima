@@ -12,6 +12,7 @@ targets_section_libraries <- function() {
       tar_target(
         name = lib_spe_exp_int_pre,
         command = {
+          input_lib_spe
           prepare_libraries_spectra(
             input = par_pre_lib_spe$files$libraries$spectral$raw,
             min_fragments = par_pre_lib_spe$ms$thresholds$ms2$min_fragments,
@@ -45,6 +46,7 @@ targets_section_libraries <- function() {
       tar_target(
         name = lib_rt,
         command = {
+          input_lib_rt
           prepare_libraries_rt(
             mgf_exp = par_pre_lib_rt$files$libraries$temporal$exp$mgf,
             mgf_is = par_pre_lib_rt$files$libraries$temporal$is$mgf,
@@ -183,6 +185,7 @@ targets_section_libraries <- function() {
         tar_target(
           name = lib_sop_clo_pre,
           command = {
+            input_lib_sop_clo
             prepare_libraries_sop_closed(
               input = par_pre_lib_sop_clo$files$libraries$sop$raw$closed,
               output = par_pre_lib_sop_clo$files$libraries$sop$prepared$closed

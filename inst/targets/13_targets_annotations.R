@@ -35,6 +35,7 @@ targets_section_annotations <- function() {
     tar_target(
       name = ann_spe_exp_gnp_pre,
       command = {
+        input_gnps
         prepare_annotations_gnps(
           input = par_pre_ann_gnp$files$annotations$raw$spectral$gnps,
           output = par_pre_ann_gnp$files$annotations$prepared$structural$gnps,
@@ -49,6 +50,7 @@ targets_section_annotations <- function() {
     tar_target(
       name = ann_spe_exp_mzm_pre,
       command = {
+        input_mzmine
         prepare_annotations_mzmine(
           input = par_pre_ann_mzm$files$annotations$raw$spectral$mzmine,
           output = par_pre_ann_mzm$files$annotations$prepared$structural$mzmine,
@@ -63,6 +65,7 @@ targets_section_annotations <- function() {
     tar_target(
       name = ann_spe_exp_mzt_pre,
       command = {
+        input_mztab
         prepare_annotations_mztab(
           input = par_pre_ann_mzt$files$mztab$raw,
           output = par_pre_ann_mzt$files$annotations$prepared$structural$mztab,
@@ -122,6 +125,7 @@ targets_section_annotations <- function() {
     tar_target(
       name = ann_sir_pre,
       command = {
+        input_sirius
         prepare_annotations_sirius(
           input_directory = par_pre_ann_sir$files$annotations$raw$sirius,
           output_ann = par_pre_ann_sir$files$annotations$prepared$structural$sirius,

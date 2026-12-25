@@ -242,3 +242,62 @@ test_that("prepared libraries are written where they are configured", {
   )
   expect_identical(big[[1L]]$cue$mode, "always")
 })
+
+test_that("steps run again when the content of a file of the user changes", {
+  env <- local_pipeline(c(
+    "10_targets_inputs.R",
+    "11_targets_libraries_helpers.R",
+    "11_targets_libraries.R",
+    "13_targets_annotations.R",
+    "15_targets_taxa.R",
+    "20_targets_export_mztab.R"
+  ))
+  inputs <- unlist(list(env$targets_section_inputs()))
+  inputs <- inputs[vapply(inputs, inherits, logical(1L), "tar_target")]
+  names(inputs) <- vapply(inputs, function(x) x$settings$name, character(1L))
+  commands <- target_commands(list(
+    env$targets_section_libraries(),
+    env$targets_section_annotations(),
+    env$targets_section_taxa(),
+    env$targets_section_export_mztab()
+  ))
+  steps <- c(
+    tax_pre = "input_metadata",
+    ann_spe_exp_gnp_pre = "input_gnps",
+    ann_spe_exp_mzm_pre = "input_mzmine",
+    ann_spe_exp_mzt_pre = "input_mztab",
+    exp_mzt = "input_mztab",
+    ann_sir_pre = "input_sirius",
+    lib_spe_exp_int_pre = "input_lib_spe",
+    lib_rt = "input_lib_rt",
+    lib_sop_clo_pre = "input_lib_sop_clo"
+  )
+  for (step in names(steps)) {
+    expect_true(steps[[step]] %in% all.vars(commands[[step]]), info = step)
+    input <- inputs[[steps[[step]]]]
+    expect_identical(input$settings$format, "file")
+    expect_identical(input$cue$mode, "always")
+  }
+
+  # Files that do not exist yet are left out
+  existing <- withr::local_tempfile(lines = "a")
+  expect_identical(
+    eval(
+      target_commands(inputs$input_lib_rt)$input_lib_rt,
+      list(
+        par_pre_lib_rt = list(
+          files = list(
+            libraries = list(
+              temporal = list(
+                exp = list(csv = list(existing, "missing.csv")),
+                is = list(csv = list()),
+                prepared = "prepared.tsv"
+              )
+            )
+          )
+        )
+      )
+    ),
+    existing
+  )
+})

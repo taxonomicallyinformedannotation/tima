@@ -2,6 +2,7 @@ targets_section_taxa <- function() {
   tar_target(
     name = tax_pre,
     command = {
+      input_metadata
       prepare_taxa(
         input = fea_pre,
         name_filename = par_pre_tax$names$filename,
