@@ -55,134 +55,38 @@
   )
 }
 
-#' Build COM lines summarizing ambiguity cardinalities in SML output
+#' Build COM lines summarizing the number of candidates per feature
+#'
+#' @description Candidates are the rows of the SME section. The second line names
+#'   the SML columns whose `|`-separated values correspond to one another.
 #' @keywords internal
 .mztab_build_ambiguity_comments <- function(results) {
-  if (!is.data.frame(results) || nrow(results) == 0L) {
-    return(character(0))
-  }
-
-  has_multivalue <- FALSE
-  if (
-    all(
-      c(
-        "database_identifier",
-        "chemical_formula",
-        "smiles",
-        "inchi",
-        "chemical_name",
-        "uri",
-        "adduct_ions"
-      ) %in%
-        colnames(results)
-    )
-  ) {
-    has_multivalue <- any(vapply(
-      c(
-        "database_identifier",
-        "chemical_formula",
-        "smiles",
-        "inchi",
-        "chemical_name",
-        "uri",
-        "adduct_ions"
-      ),
-      function(col) {
-        any(grepl("|", as.character(results[[col]]), fixed = TRUE))
-      },
-      FUN.VALUE = logical(1L)
-    ))
-  }
-
-  if (has_multivalue) {
-    results <- .mztab_expand_summarized(results)
-  }
-
-  if (!"feature_id" %in% colnames(results)) {
-    return(character(0))
-  }
-
-  raw_fids <- as.character(results$feature_id)
-  valid_fid_mask <- !is.na(raw_fids) & nzchar(raw_fids) & raw_fids != "null"
-  feature_ids <- raw_fids[valid_fid_mask]
+  feature_ids <- setdiff(as.character(results$feature_id), c(NA, "", "null"))
   if (length(feature_ids) == 0L) {
     return(character(0))
   }
 
-  u_fids <- unique(feature_ids)
-  fid_idx <- fastmatch::fmatch(feature_ids, u_fids)
-  counts <- tabulate(fid_idx, nbins = length(u_fids))
-
-  if (!has_multivalue) {
-    n_features <- length(counts)
-    bins <- c(
-      `1` = sum(counts == 1L),
-      `2` = sum(counts == 2L),
-      `3+` = sum(counts >= 3L)
-    )
-    return(c(
-      paste0(
-        "COM\tTIMA ambiguity\tfeatures=",
-        n_features,
-        "; candidate_rows=",
-        length(feature_ids),
-        "; 1-candidate=",
-        unname(bins[["1"]]),
-        "; 2-candidate=",
-        unname(bins[["2"]]),
-        "; 3+-candidate=",
-        unname(bins[["3+"]]),
-        "; max-candidate=1"
-      ),
-      "COM\tTIMA ambiguity\taligned_fields=database_identifier|chemical_formula|smiles|inchi|chemical_name|uri|adduct_ions; cardinality_verified=TRUE"
-    ))
-  }
-
-  aligned_cols <- c(
-    "database_identifier",
-    "chemical_formula",
-    "smiles",
-    "inchi",
-    "chemical_name",
-    "uri",
-    "adduct_ions"
+  candidates <- .mztab_sme_annotated_rows(as.data.frame(results))
+  counts <- tabulate(
+    fastmatch::fmatch(as.character(candidates$feature_id), feature_ids),
+    nbins = length(feature_ids)
   )
-
-  cols_norm <- lapply(
-    aligned_cols,
-    function(col) .mztab_norm_scalar(results[[col]][valid_fid_mask])
-  )
-  tuple_key <- do.call(paste, c(cols_norm, list(sep = "||")))
-  comb_key <- paste(fid_idx, tuple_key, sep = "\r")
-  keep_unique <- !duplicated(comb_key)
-  candidate_counts <- tabulate(fid_idx[keep_unique], nbins = length(u_fids))
-
-  bins <- c(
-    `1` = sum(counts == 1L),
-    `2` = sum(counts == 2L),
-    `3+` = sum(counts >= 3L)
-  )
-
   c(
-    paste0(
-      "COM\tTIMA ambiguity\tfeatures=",
+    sprintf(
+      paste0(
+        "COM\tTIMA ambiguity\tfeatures=%d; candidate_rows=%d; 1-candidate=%d; ",
+        "2-candidate=%d; 3+-candidate=%d; max-candidate=%d"
+      ),
       length(counts),
-      "; candidate_rows=",
-      length(feature_ids),
-      "; 1-candidate=",
-      unname(bins[["1"]]),
-      "; 2-candidate=",
-      unname(bins[["2"]]),
-      "; 3+-candidate=",
-      unname(bins[["3+"]]),
-      "; max-candidate=",
-      max(candidate_counts, na.rm = TRUE)
+      sum(counts),
+      sum(counts == 1L),
+      sum(counts == 2L),
+      sum(counts >= 3L),
+      max(counts)
     ),
     paste0(
-      "COM\tTIMA ambiguity\taligned_fields=",
-      paste(aligned_cols, collapse = "|"),
-      "; cardinality_verified=",
-      all(candidate_counts %in% c(1L, 2L, 3L, 4L, 5L, 6L, 7L))
+      "COM\tTIMA ambiguity\taligned_fields=database_identifier|",
+      "chemical_formula|smiles|inchi|chemical_name|uri|theoretical_neutral_mass"
     )
   )
 }

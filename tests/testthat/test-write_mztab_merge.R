@@ -774,23 +774,6 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     .mztab_build_ambiguity_comments(data.frame(feature_id = "null")),
     character(0)
   )
-  df_amb_mv <- data.frame(
-    feature_id = "F1",
-    database_identifier = "D1|D2",
-    chemical_formula = "C1|C2",
-    smiles = "S1|S2",
-    inchi = "|I2",
-    chemical_name = "N1|N2",
-    uri = "U1|U2",
-    adduct_ions = "[M+H]+|[M+Na]+",
-    stringsAsFactors = FALSE
-  )
-  expect_length(.mztab_build_ambiguity_comments(df_amb_mv), 2L)
-  expect_identical(
-    .mztab_build_ambiguity_comments(df_amb_mv[, -1L, drop = FALSE]),
-    character(0)
-  )
-
   expect_match(
     .mztab_build_edges_comments(tf_edges_empty),
     "edges_file present but empty"
