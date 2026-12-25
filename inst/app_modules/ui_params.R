@@ -16,7 +16,6 @@
       .with_help(c(
         "Fraction of the best score of the feature a candidate must reach.",
         "0.9 keeps candidates with scores >= 90% of the best score.",
-        "This ensures mini and filtered outputs have the same row counts.",
         "Lower values (e.g., 0.8) = more candidates, higher values (e.g., 0.95) = fewer candidates."
       )),
     shiny::sliderInput(

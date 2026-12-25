@@ -577,8 +577,8 @@ clean_bio <- function(
   edge_src <- fastmatch::fmatch(edges_filtered$feature_source, u_fids)
   edge_tgt <- fastmatch::fmatch(edges_filtered$feature_target, u_fids)
 
-  # Only count target features that have at least one annotation, matching the
-  # semantics of the original inner_join with distinct annotated feature_ids.
+  # Only count target features of the annotation table. It also holds the
+  # features without candidate: neighbors that support no class.
   is_annotated_fid <- tabulate(ann_fid, nbins = n_fids) > 0L
   keep_edge <- !is.na(edge_src) & !is.na(edge_tgt) & is_annotated_fid[edge_tgt]
   edge_src_ann <- edge_src[keep_edge]
