@@ -796,9 +796,17 @@ finalize_results <- function(
   t_pmz_keep <- as.numeric(meta$target_precursorMz[idx_m_keep])
   q_pmz_keep <- prec_mz[keep_ord]
   use_nm_err <- !is.na(q_nm_keep) & (exact_keep | rescued_keep)
-  err_mz_keep <- t_pmz_keep - q_pmz_keep
+  err_mz_keep <- q_pmz_keep - t_pmz_keep
   if (any(use_nm_err)) {
-    err_mz_keep[use_nm_err] <- t_nm_keep[use_nm_err] - q_nm_keep[use_nm_err]
+    # The library ion may be another adduct: compare both masses as query ions
+    mz_as_query_ion <- function(neutral_masses) {
+      calculate_mz_from_mass_batch(
+        neutral_masses[use_nm_err],
+        q_add_keep[use_nm_err]
+      )
+    }
+    err_mz_keep[use_nm_err] <- mz_as_query_ion(q_nm_keep) -
+      mz_as_query_ion(t_nm_keep)
   }
 
   cols <- list(

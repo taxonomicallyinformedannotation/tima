@@ -79,7 +79,9 @@ the MS1 primary assignment (preferably \code{primary} + \code{supported_strong})
 }
 \value{
 Character scalar: the output file path (invisible). Side effect:
-writes the annotations table to \code{output}.
+writes the annotations table to \code{output}. In it,
+\code{candidate_structure_error_mz} is the measured minus the theoretical
+\code{m/z} of the ion.
 }
 \description{
 Annotates MS/MS query spectra against one or more spectral

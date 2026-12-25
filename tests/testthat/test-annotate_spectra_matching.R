@@ -1319,7 +1319,50 @@ test_that("finalize_results keeps library adduct and precursor mass error for pr
   out <- finalize_results(df_sim = df_sim, meta = meta, query_meta = query_meta)
   expect_identical(out$candidate_adduct, "[M-H]-")
   expect_identical(out$candidate_adduct_match_mode, "precursor_mz")
-  expect_equal(out$candidate_structure_error_mz, -0.0001, tolerance = 1e-6)
+  expect_equal(out$candidate_structure_error_mz, 0.0001, tolerance = 1e-6)
+})
+
+.annotate_mgf_blocks <- function(query, library, ...) {
+  dir <- withr::local_tempdir()
+  annotate_spectra(
+    input = write_test_mgf(query, file.path(dir, "query.mgf")),
+    libraries = write_test_mgf(library, file.path(dir, "library.mgf")),
+    polarity = "pos",
+    output = file.path(dir, "annotations.tsv"),
+    method = "cosine",
+    threshold = 0,
+    ppm = 10,
+    dalton = 0.01,
+    cutoff = 0,
+    min_fragments = 2L,
+    ...
+  ) |>
+    tidytable::fread()
+}
+.caffeine_block <- function(adduct, headers, offset = 0) {
+  format_mgf_block(
+    pepmass = calculate_mz_from_mass(194.0804, adduct) + offset,
+    peaks = c("83.0604 40", "110.0713 100", "138.0662 80", "163.039 60"),
+    extra_headers = c(paste0("ADDUCT=", adduct), headers)
+  )
+}
+.library_headers <- c(
+  "SPECTRUMID=A",
+  "NAME=caffeine",
+  "SMILES=CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+)
+
+test_that("the spectral mass error is measured minus theoretical m/z", {
+  error_mz <- function(query_adduct, library_adduct) {
+    .annotate_mgf_blocks(
+      query = .caffeine_block(query_adduct, "FEATURE_ID=1", offset = 0.001),
+      library = .caffeine_block(library_adduct, .library_headers),
+      approx = FALSE
+    )$candidate_structure_error_mz
+  }
+  expect_equal(error_mz("[M+H]+", "[M+H]+"), 0.001, tolerance = 1e-3)
+  # Matched by neutral mass: still the error of the measured ion
+  expect_equal(error_mz("[2M+H]+", "[M+H]+"), 0.001, tolerance = 1e-3)
 })
 
 test_that("filter_library_paths_by_polarity ignores directory names", {

@@ -94,7 +94,9 @@
 #'   `feature_id`, and MGF adduct metadata is used only as fallback.
 #'
 #' @return Character scalar: the output file path (invisible). Side effect:
-#'     writes the annotations table to `output`.
+#'     writes the annotations table to `output`. In it,
+#'     `candidate_structure_error_mz` is the measured minus the theoretical
+#'     `m/z` of the ion.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3801 Spectral library search
