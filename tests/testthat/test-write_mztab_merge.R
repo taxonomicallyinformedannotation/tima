@@ -454,12 +454,10 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
 
   # Metadata builder with non-key/value existing_metadata, empty software_version,
   # NULL catalog default, and xrefs_index when no existing database[n] is present
-  cat_orig <- .mztab_schema_catalog("")
-  cat_null_uri <- cat_orig
-  cat_null_uri$terms$metadata_defaults["uri[1]"] <- list(NULL)
-  cat_null_uri$terms$params$default_database <- NULL
+  cat_no_database <- .mztab_schema_catalog("")
+  cat_no_database$terms$params$default_database <- NULL
   meta_edge <- testthat::with_mocked_bindings(
-    .mztab_schema_catalog = function(...) cat_null_uri,
+    .mztab_schema_catalog = function(...) cat_no_database,
     .mztab_build_metadata_table(
       mztab_id = "id1",
       title = "t1",

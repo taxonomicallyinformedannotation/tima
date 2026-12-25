@@ -11,10 +11,9 @@
 #'   associated SMF and SME rows. Features of the same compound are not merged.
 #'
 #' @details
-#' The function intentionally writes in **Summary** mode because TIMA
-#' is an annotation/prioritization tool and does not guarantee complete
-#' quantification matrices.  Fields that have no TIMA equivalent (e.g.
-#' full InChI, spectra_ref) are written as `null`.
+#' The profile follows from the sections written: `M+S+F+E` for annotated
+#' features.  TIMA does not quantify, so the abundances it adds are `null`, and
+#' so are the fields without TIMA equivalent.
 #'
 #' TIMA columns are mapped to canonical mzTab fields where a direct
 #' equivalent exists; only truly unmapped columns fall back to
@@ -77,7 +76,8 @@
 #'   untargeted metabolomics (per PSI-MS ontology).
 #' * `sample[1]` defaults to `"TIMA_sample_1"`; description can be overridden
 #'   via the `sample_name` parameter.
-#' * `publication` emits a formatted citation when `publication` is supplied.
+#' * `publication[1]` is written when `publication` is supplied, with the
+#'   qualifier of the mzTab-M specification (`doi:`, `pubmed:` or `uri:`).
 #' * The software entry includes the TIMA repository URL as a
 #'   `software[1]-setting` for machine-readable provenance.
 #'
@@ -92,8 +92,9 @@
 #'
 #' @param input `character` Path to TIMA results file produced by
 #'   `weight_annotations()`.
-#' @param output `character` Destination path for the mzTab-M file
-#'   (`.mztab` extension recommended).
+#' @param output `character` File name of the mzTab-M file (`.mztab` extension
+#'   recommended).  The file is written next to `input`: a directory in
+#'   `output` is ignored.
 #' @param ms_run_location `character` URI/path to the originating raw data
 #'   file (used in `MTD ms_run[1]-location`).  Defaults to `"null"`.
 #' @param ms_run_format `character` CV Param string for the raw file format,
@@ -114,7 +115,8 @@
 #'   `sample[1]-description`.  When `NULL`, a generic metabolomics description
 #'   is used.
 #' @param publication `character | NULL` Bibliographic reference for the study
-#'   (PubMed URL or DOI).  When provided, emitted as `MTD publication[1]`.
+#'   (DOI, PubMed identifier, or the URL of either).  When provided, emitted as
+#'   `MTD publication[1]`.
 #' @param title `character` Free-text study title written to `MTD title`.
 #' @param description `character` Free-text experiment description written to
 #'   `MTD description`.

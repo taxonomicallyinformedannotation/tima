@@ -340,6 +340,31 @@
   )
 }
 
+#' Qualify a publication as mzTab-M requires
+#'
+#' @description PubMed identifiers are prefixed by `pubmed:`, DOIs by `doi:` and
+#'   other addresses by `uri:`, as in the description of `publication` in the
+#'   mzTab-M 2.1 specification. Anything else is returned unchanged.
+#' @noRd
+.mztab_publication <- function(x) {
+  x <- trimws(x)
+  doi <- "^(https?://(dx[.])?doi[.]org/|doi: *)?(10[.][0-9]{4,}/[^|]+)$"
+  pubmed <- paste0(
+    "^(https?://pubmed[.]ncbi[.]nlm[.]nih[.]gov/|",
+    "https?://(www[.])?ncbi[.]nlm[.]nih[.]gov/pubmed/|",
+    "pmid: *|pubmed: *)?([0-9]+)/?$"
+  )
+  if (grepl(doi, x, ignore.case = TRUE)) {
+    sub(doi, "doi:\\3", x, ignore.case = TRUE)
+  } else if (grepl(pubmed, x, ignore.case = TRUE)) {
+    sub(pubmed, "pubmed:\\3", x, ignore.case = TRUE)
+  } else if (grepl("^https?://", x, ignore.case = TRUE)) {
+    paste0("uri:", x)
+  } else {
+    x
+  }
+}
+
 #' @noRd
 .mztab_meta_add_header_and_cv <- function(
   meta,
@@ -362,8 +387,7 @@
     list(
       "mzTab-ID" = .mztab_escape(mztab_id),
       "title" = .mztab_escape(title),
-      "description" = .mztab_escape(description),
-      "uri[1]" = defaults[["uri[1]"]]
+      "description" = .mztab_escape(description)
     )
   )
   meta <- .mztab_meta_add_cv(meta, catalog$terms$cv_registry, has_sml, has_smf)
@@ -372,7 +396,7 @@
     list(
       "publication[1]" = .mztab_meta_if_set(
         publication,
-        .mztab_escape(publication)
+        .mztab_publication(.mztab_escape(publication))
       )
     )
   )

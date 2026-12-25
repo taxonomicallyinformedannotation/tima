@@ -307,16 +307,11 @@ test_that(".mztab_meta_add_header_and_cv writes publication and keeps key order"
   keys <- mztab_meta_keys(m)
   expect_false("mzTab-mode" %in% keys)
   expect_identical(
-    keys[1:6],
-    c(
-      "mzTab-version",
-      "mzTab-profile",
-      "mzTab-ID",
-      "title",
-      "description",
-      "uri[1]"
-    )
+    keys[1:5],
+    c("mzTab-version", "mzTab-profile", "mzTab-ID", "title", "description")
   )
+  # uri[1] is the address of the source data, which TIMA does not know
+  expect_false("uri[1]" %in% keys)
   expect_identical(m$env[["publication[1]"]], "doi:10.1/x")
   expect_identical(
     which(keys == "publication[1]") + 1L,
@@ -331,6 +326,33 @@ test_that(".mztab_meta_add_header_and_cv writes publication and keeps key order"
     catalog = catalog
   )
   expect_false("publication[1]" %in% mztab_meta_keys(m_null))
+})
+
+test_that(".mztab_publication writes the qualifiers of the specification", {
+  expect_identical(
+    vapply(
+      c(
+        "10.3389/fpls.2019.01329",
+        "https://doi.org/10.3389/fpls.2019.01329",
+        "DOI: 10.3389/fpls.2019.01329",
+        "https://pubmed.ncbi.nlm.nih.gov/31708947/",
+        "http://www.ncbi.nlm.nih.gov/pubmed/31708947",
+        "PMID: 31708947",
+        "31708947",
+        "https://example.org/article",
+        "pubmed:21063943|doi:10.1007/978-1-60761-987-1_6"
+      ),
+      .mztab_publication,
+      character(1L),
+      USE.NAMES = FALSE
+    ),
+    c(
+      rep("doi:10.3389/fpls.2019.01329", 3L),
+      rep("pubmed:31708947", 4L),
+      "uri:https://example.org/article",
+      "pubmed:21063943|doi:10.1007/978-1-60761-987-1_6"
+    )
+  )
 })
 
 test_that(".mztab_meta_contact_spec keeps non-empty fields at the next index", {

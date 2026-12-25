@@ -155,10 +155,7 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
     mtd
   )))
   expect_true(any(grepl("^MTD\\tmzTab-ID\\tmetadata_defaults$", mtd)))
-  expect_true(any(grepl(
-    "^MTD\\turi\\[1\\]\\thttps://github.com/taxonomicallyinformedannotation/tima$",
-    mtd
-  )))
+  expect_false(any(startsWith(mtd, "MTD\turi[1]")))
 })
 
 test_that("write_mztab writes SMF evidence references and ambiguity code", {
@@ -209,7 +206,7 @@ test_that("write_mztab emits publication and instrument metadata when provided",
   write_mztab(
     input = results,
     output = out,
-    publication = "doi:10.0000/example.1",
+    publication = "https://doi.org/10.0000/example.1",
     instrument = "[MS, MS:1001742, LTQ Orbitrap Velos, ]",
     sample_name = "Liver extract"
   )
