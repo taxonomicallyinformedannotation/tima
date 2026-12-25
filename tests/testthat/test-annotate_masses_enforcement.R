@@ -83,6 +83,11 @@ test_that("loss atom requirement helpers parse formulas and adducts", {
     NA_character_,
     c(H = 1L)
   )))
+  # Whatever the other elements are
+  expect_false(formula_satisfies_loss_requirements(
+    "C15H22N6O5Se",
+    c(C = 6L, H = 8L, O = 6L)
+  ))
 })
 
 test_that("enforce_loss_formula_compatibility demotes incompatible structural matches", {

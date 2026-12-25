@@ -1336,13 +1336,7 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
   )
   testthat::with_mocked_bindings(
     parse_atomic_formula = function(...) stop("parse boom"),
-    {
-      expect_identical(loss_term_atom_requirements("H2O"), integer())
-      expect_true(is.na(formula_satisfies_loss_requirements(
-        "C6H12O6",
-        c(H = 2L)
-      )))
-    }
+    expect_identical(loss_term_atom_requirements("H2O"), integer())
   )
   testthat::with_mocked_bindings(
     normalize_adduct_string = function(...) stop("norm error"),

@@ -353,14 +353,8 @@ formula_satisfies_loss_requirements <- function(formula, loss_requirements) {
   if (is.null(formula) || is.na(formula) || !nzchar(formula)) {
     return(NA)
   }
-  parsed <- tryCatch(
-    parse_atomic_formula(formula),
-    error = function(.err) {
-      invisible(.err)
-      NULL
-    }
-  )
-  if (is.null(parsed) || length(parsed) == 0L) {
+  parsed <- .count_formula_atoms(formula)
+  if (is.null(parsed)) {
     return(NA)
   }
   m_el <- match(names(loss_requirements), names(parsed), nomatch = 0L)

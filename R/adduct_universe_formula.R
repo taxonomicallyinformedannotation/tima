@@ -96,6 +96,16 @@ parse_atomic_formula <- function(formula) {
   if (is.null(formula) || is.na(formula) || !nzchar(formula)) {
     return(integer())
   }
+  atoms <- .count_formula_atoms(formula)
+  if (!all(names(atoms) %in% names(ATOMIC_MONOISOTOPIC_MASS))) {
+    return(NULL)
+  }
+  atoms
+}
+
+#' Counts of all elements of a formula, also of those without a mass here.
+#' @noRd
+.count_formula_atoms <- function(formula) {
   mat <- regmatches(
     formula,
     gregexec("([A-Z][a-z]?)([0-9]*)", formula, perl = TRUE)
@@ -104,9 +114,6 @@ parse_atomic_formula <- function(formula) {
     return(NULL)
   }
   els <- mat[2L, ]
-  if (!all(els %in% names(ATOMIC_MONOISOTOPIC_MASS))) {
-    return(NULL)
-  }
   cnt_str <- mat[3L, ]
   cnts <- ifelse(nzchar(cnt_str), as.integer(cnt_str), 1L)
   if (!anyDuplicated(els)) {

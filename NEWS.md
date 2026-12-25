@@ -353,7 +353,8 @@
   - Without any adduct edge in the data, each feature keeps its best adduct
     instead of all baseline ions with an arbitrary primary one
   - The formula of a structure must hold the atoms of a loss for every loss
-    adduct, also when the adduct comes from upstream or from co-eluting evidence
+    adduct, also when the adduct comes from upstream or from co-eluting
+    evidence, or when the structure has elements such as Se, As, or Co
   - Features whose upstream adduct cannot be read (`[M+?]+`, `unknown`) are
     annotated from the baseline ions instead of not at all
   - `[M+H]1+` and `[M+H]+1` are read as `[M+H]+`, and repeated losses get one
