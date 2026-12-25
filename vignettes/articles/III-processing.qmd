@@ -100,7 +100,8 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      unchanged weights, while under-sampled species back off to the nearest
      well-represented rank. Ranks coarser than `sop_coverage_min_rank` keep
      their base scores, and each organism of a multi-organism sample is treated
-     independently.
+     independently. A rank that only some of three or more organisms share
+     cannot be assigned to one of them and keeps its base score too.
    - Network neighbor consistency (`clean_bio`) weights each neighbor's chemical
      class vote by its edge similarity score; edges with similarity `<= 0` are
      ignored.

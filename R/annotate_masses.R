@@ -75,8 +75,9 @@
 #' @param solvents_list List of solvents to be used
 #' @param neutral_losses_list List of neutral losses to be used
 #' @param ms_mode Ionization mode. Must be 'pos' or 'neg'
-#' @param tolerance_ppm Relative mass tolerance (ppm) to perform annotation.
-#'   Should be <= 20 ppm. A match within either `tolerance_ppm` or
+#' @param tolerance_ppm Relative mass tolerance (ppm) to perform annotation,
+#'   applied to the neutral mass and not to the m/z of the ion. Should be
+#'   <= 20 ppm. A match within either `tolerance_ppm` or
 #'   `tolerance_dalton` is accepted, so the effective window is the larger of
 #'   the two.
 #' @param tolerance_dalton Absolute mass tolerance (Da) to perform annotation.
