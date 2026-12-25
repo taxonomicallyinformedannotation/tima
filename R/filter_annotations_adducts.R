@@ -21,7 +21,10 @@ filter_ms1_redundancy <- function(
   similarity_threshold = 0.3,
   min_peaks = 2L
 ) {
-  if (!"ms1" %in% names(annotation_tables_list)) {
+  if (
+    all(names(annotation_tables_list) == "ms1") ||
+      !"ms1" %in% names(annotation_tables_list)
+  ) {
     log_debug("No MS1 annotations to filter, combining all annotations")
     return(tidytable::bind_rows(annotation_tables_list))
   }

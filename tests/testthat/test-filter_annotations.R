@@ -381,6 +381,14 @@ test_that("filter_ms1_redundancy handles no MS1 annotations", {
   expect_true(all(result$candidate_library == "spectral"))
 })
 
+test_that("filter_ms1_redundancy keeps MS1 annotations that come alone", {
+  ms1 <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "IK1"
+  )
+  expect_equal(filter_ms1_redundancy(list(ms1 = ms1)), ms1)
+})
+
 test_that("apply_rt_filter computes RT errors without hard cutoff", {
   features_ann <- tidytable::tidytable(
     feature_id = c("F1", "F2", "F3"),
