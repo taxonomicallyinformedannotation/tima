@@ -46,7 +46,7 @@
     if (
       anyNA(
         lapply(
-          X = strsplit(x = taxon, split = "|", fixed = TRUE),
+          X = strsplit(x = taxon, split = "|", fixed = TRUE)[[1L]],
           FUN = function(t_nm) {
             rotl::tnrs_match_names(
               names = t_nm,
