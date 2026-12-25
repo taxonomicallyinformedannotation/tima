@@ -1269,10 +1269,15 @@ test_that(".build_stereo_bridge borrows classes from the stereoisomer that has s
       structure_inchikey_connectivity_layer = "FTVWIRXFELQLPI",
       structure_inchikey_no_stereo = "FTVWIRXFELQLPI-N"
     ),
+    # A row without class, or one saying so, is not a classification
     tax_cla = tidytable::tidytable(
-      candidate_structure_inchikey = inchikeys[2L]
+      candidate_structure_inchikey = inchikeys,
+      candidate_structure_tax_cla_01kin_i = c(NA, "Organic compounds")
     ),
-    tax_npc = tidytable::tidytable(candidate_structure_smiles = "stereo")
+    tax_npc = tidytable::tidytable(
+      candidate_structure_smiles = c("flat", "stereo"),
+      candidate_structure_tax_npc_01pat_s = c("notClassified", "Terpenoids")
+    )
   )
   expect_identical(bridge$by_no_stereo$.bridge_inchikey, inchikeys[2L])
   expect_identical(bridge$by_connectivity$.bridge_smiles, "stereo")
