@@ -441,6 +441,14 @@
     by their `m/z` errors, as documented. Differences below about 0.003 Da were
     ignored, and the peaks reported as tied
   - The mzTab-M export of the pipeline and the app states the scan polarity
+  - `change_params_small()` replaces a SIRIUS directory of the same name. The
+    files of the earlier one stayed, and its annotations were imported as those
+    of the new data
+  - `read_mztab()` finds the species of mzTab-M files without sample and assay
+    names. It wrote all metadata, contacts and file paths included, as organisms
+    for `prepare_taxa()` to look up in Open Tree of Life
+  - NPClassifier classes that GNPS joins with `|` count as several classes, not
+    as one unknown class
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a

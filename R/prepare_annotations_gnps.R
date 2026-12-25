@@ -134,6 +134,11 @@ prepare_annotations_gnps <- function(
         candidate_structure_tax_cla_chemontid = NA,
         candidate_structure_tax_cla_01kin = NA
       ) |>
+      ## GNPS joins several classes of one level with "|"
+      tidytable::mutate(tidytable::across(
+        .cols = tidyselect::starts_with("candidate_structure_tax_npc_"),
+        .fns = ~ gsub("|", " $ ", .x, fixed = TRUE)
+      )) |>
       .bracket_gnps_adducts() |>
       select_annotations_columns(
         str_stereo = str_stereo,

@@ -96,6 +96,31 @@ test_that(".mztab_sample_species_map supports sample-organism plain-text fields"
   expect_identical(unname(species_map[["sample[1]"]]), "Homo sapiens")
 })
 
+test_that("the species is found without sample and assay names", {
+  metadata <- tidytable::tidytable(
+    key = c(
+      "contact[1]-email",
+      "sample[1]-species[1]",
+      "assay[1]-sample_ref",
+      "assay[2]-ms_run_ref"
+    ),
+    value = c(
+      "someone@example.org",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]",
+      "sample[1]",
+      "ms_run[2]"
+    )
+  )
+  # As in the feature table, which keeps the names of these columns
+  expect_identical(
+    as.list(.mztab_metadata_table(metadata)),
+    list(
+      filename = c("abundance_assay[1]", "abundance_assay[2]"),
+      ATTRIBUTE_species = c("Homo sapiens", NA)
+    )
+  )
+})
+
 test_that("the metadata of a sample hold all its species", {
   metadata <- .mztab_metadata_table(tidytable::tidytable(
     key = c(
@@ -926,10 +951,13 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
     nrow(.mztab_metadata_table(tidytable::tidytable(other = "x"))),
     0L
   )
-  raw_meta <- .mztab_metadata_table(
-    tidytable::tidytable(key = "title", value = "Study")
+  # Other metadata are neither samples nor organisms
+  expect_equal(
+    nrow(.mztab_metadata_table(
+      tidytable::tidytable(key = "title", value = "Study")
+    )),
+    0L
   )
-  expect_equal(raw_meta$filename, "title")
 
   tf_proxy <- withr::local_tempfile(fileext = ".mgf")
   .write_proxy_mgf(

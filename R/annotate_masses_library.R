@@ -526,7 +526,7 @@ match_candidates_to_library <- function(
     # A match within EITHER tolerance is accepted, i.e. the effective window
     # is max(ppm, Da), the same window used to pre-filter the library in
     # annotate_masses_features.R. With the defaults (10 ppm, 0.0025 Da) the
-    # Da floor applies below m/z 250 and the ppm window above it.
+    # Da floor applies below 250 Da and the ppm window above it.
     tidytable::filter(.ppm_ok | .dalton_ok) |>
     tidytable::select(-.abs_error, -.ppm_error, -.ppm_ok, -.dalton_ok) |>
     tidytable::distinct()

@@ -257,7 +257,8 @@ ms:
       #' A MS1 match within EITHER the ppm OR the Dalton tolerance is
       #' accepted: the effective window is the larger of the two. The Dalton
       #' value thus acts as a floor for low masses. The default equals 10 ppm
-      #' at m/z 250, so it only widens the window below m/z 250.
+      #' at a mass of 250 Da, so it only widens the window below. For MS1, the
+      #' mass is that of the neutral molecule.
       dalton:
         #' Absolute mass tolerance for MS1 in Dalton. FLOAT
         ms1: 0.0025

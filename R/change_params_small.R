@@ -61,6 +61,8 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
   )
 
   copied <- if (dir.exists(file_path)) {
+    # file.copy() would keep the files of an earlier directory of this name
+    unlink(target_path, recursive = TRUE)
     file.copy(from = file_path, to = target_dir, recursive = TRUE)
   } else {
     file.copy(from = file_path, to = target_path, overwrite = TRUE)

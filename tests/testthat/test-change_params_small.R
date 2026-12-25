@@ -447,6 +447,12 @@ test_that("copy_file_to_target copies directories and reports failures", {
     "summary"
   )
 
+  # Another directory of the same name replaces the first one
+  other <- file.path(source_dir, "other", "sirius")
+  dir.create(file.path(other, "2_feature"), recursive = TRUE)
+  copy_file_to_target(other, target_dir, "SIRIUS annotations")
+  expect_identical(list.files(result), "2_feature")
+
   expect_error(
     suppressWarnings(copy_file_to_target(
       file.path(workspace, "1_feature", "structures.tsv"),

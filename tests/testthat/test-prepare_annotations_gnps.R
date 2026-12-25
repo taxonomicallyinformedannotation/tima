@@ -80,7 +80,7 @@ test_that("test-prepare_annotations_gnps processes minimal valid GNPS file", {
     `InChIKey-Planar` = c("AAAAAAAAAAAAAA-BBBBBBBBBB"),
     npclassifier_pathway = c("Path"),
     npclassifier_superclass = c("Sup"),
-    npclassifier_class = c("Cla"),
+    npclassifier_class = c("Flavones|Flavonols"),
     ExactMass = c("100.0"),
     superclass = c("Super"),
     class = c("Class"),
@@ -103,6 +103,7 @@ test_that("test-prepare_annotations_gnps processes minimal valid GNPS file", {
   df <- tidytable::fread(out)
   expect_true("feature_id" %in% names(df))
   expect_equal(df$candidate_structure_error_mz, 0.001)
+  expect_identical(df$candidate_structure_tax_npc_03cla, "Flavones $ Flavonols")
 })
 
 test_that(".add_gnps_error_mz converts MZErrorPPM to Da and ignores MassDiff", {

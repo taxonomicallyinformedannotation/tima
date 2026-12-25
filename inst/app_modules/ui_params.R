@@ -85,7 +85,8 @@
     ) |>
       .with_help(c(
         "Minimal consistency score (chemical) to consider a class.",
-        "Everything below will be considered as not consistent."
+        "Classes voted by the network neighbors with a lower score will be",
+        "considered as not consistent. CANOPUS classes are not affected."
       )),
     shiny::sliderInput(
       inputId = "ann_thr_ms1_bio",

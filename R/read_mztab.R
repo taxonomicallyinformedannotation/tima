@@ -177,9 +177,13 @@ read_mztab <- function(
     sample_keys
   )
 
-  # assay[N] -> assay name
-  assay_key_pat <- "^assay\\[([0-9]+)\\]$"
-  assay_keys <- grep(assay_key_pat, names(kv), value = TRUE)
+  # assay[N] -> assay name, which some writers leave out
+  assay_pattern <- "^(assay\\[[0-9]+\\])(-.*)?$"
+  assay_keys <- unique(sub(
+    assay_pattern,
+    "\\1",
+    grep(assay_pattern, names(kv), value = TRUE)
+  ))
   assay_names <- stats::setNames(kv[assay_keys], assay_keys)
 
   # Map assay[N]-sample_ref to sample[M]
@@ -209,8 +213,9 @@ read_mztab <- function(
     repeated <- out_vals %in% out_vals[duplicated(out_vals)]
     out_vals[repeated] <- label[repeated]
   }
-  keep <- !is.na(out_vals) & nzchar(out_vals)
-  stats::setNames(out_vals[keep], abundance_cols[keep])
+  unnamed <- is.na(out_vals) | !nzchar(out_vals)
+  out_vals[unnamed] <- abundance_cols[unnamed]
+  stats::setNames(out_vals, abundance_cols)
 }
 
 #' @keywords internal
@@ -540,17 +545,13 @@ read_mztab <- function(
     tidytable::mutate(sample_id = key) |>
     tidytable::select(sample_id, sample_name = value)
 
-  assays <- metadata_df |>
-    tidytable::filter(grepl("^assay\\[[0-9]+\\]$", key)) |>
-    tidytable::mutate(assay_id = key) |>
-    tidytable::select(assay_id, assay_name = value)
-
   assay_ref <- metadata_df |>
     tidytable::filter(grepl("^assay\\[[0-9]+\\]-sample_ref$", key)) |>
     tidytable::mutate(assay_id = sub("-sample_ref$", "", key)) |>
     tidytable::select(assay_id, sample_id = value)
 
   species_map <- .mztab_sample_species_map(metadata_df)
+  columns <- .mztab_assay_sample_map(metadata_df)
 
   # Build TIMA-compatible metadata: filename = sample name, ATTRIBUTE_species
   if (nrow(samples) > 0L) {
@@ -565,7 +566,6 @@ read_mztab <- function(
     ] <- NA_character_
 
     # Assays named otherwise than their sample need a row of their own
-    columns <- .mztab_assay_sample_map(metadata_df)
     named_assays <- assay_ref |>
       tidytable::mutate(
         sample_name = unname(columns[sub(
@@ -587,32 +587,17 @@ read_mztab <- function(
     return(tima_meta)
   }
 
-  # Fallback: try via assay linkage
-  out <- assays |>
-    tidytable::left_join(assay_ref, by = "assay_id") |>
-    tidytable::left_join(samples, by = "sample_id")
-
-  if (nrow(out) > 0L) {
-    out$ATTRIBUTE_species <- unname(species_map[out$sample_id])
-    out$ATTRIBUTE_species[
-      is.na(out$ATTRIBUTE_species) | !nzchar(out$ATTRIBUTE_species)
-    ] <- NA_character_
-    out <- out |>
-      tidytable::mutate(filename = as.character(assay_name)) |>
-      tidytable::select(filename, ATTRIBUTE_species)
-    return(out)
+  # Without sample names, the assays are those of the feature table
+  sample_ids <- assay_ref$sample_id[match(
+    names(columns),
+    sub("^assay", "abundance_assay", assay_ref$assay_id)
+  )]
+  out <- tidytable::tidytable(
+    filename = unname(columns),
+    ATTRIBUTE_species = unname(species_map[sample_ids])
+  )
+  if (all(is.na(out$ATTRIBUTE_species))) {
+    log_warn("No species is linked to an assay in the mzTab metadata")
   }
-
-  # Last-resort fallback: export raw key/value pairs under the TIMA-compatible
-  # schema so no metadata is lost and downstream consumers (which expect
-  # `filename`/`ATTRIBUTE_species`) keep working. This shape is not assay- or
-  # sample-oriented, so warn that the linkage is absent.
-  log_warn(
-    "mzTab metadata has no sample or assay linkage; exporting raw key/value pairs"
-  )
-  metadata_df <- as.data.frame(metadata_df, stringsAsFactors = FALSE)
-  tidytable::tidytable(
-    filename = as.character(metadata_df$key),
-    ATTRIBUTE_species = as.character(metadata_df$value)
-  )
+  out
 }
