@@ -292,7 +292,9 @@
     (`null` before, with `reliability` 4), keeps the summary aligned when a name
     contains `|` (written ` / ` there), counts the candidates in the ambiguity
     comment, and qualifies `publication[1]` (`doi:`, `pubmed:`, `uri:`).
-    `uri[1]`, the address of the source data, is no longer that of TIMA
+    `uri[1]`, the address of the source data, is no longer that of TIMA. A
+    candidate gets no identifier of a database that lists several of its
+    stereoisomers: galactose could carry the ChEBI identifier of glucose
   - Merging into an existing mzTab updates the summary row of the same features
     when a compound has several, and writes the columns of all the assays, study
     variables and confidence measures that the file declares

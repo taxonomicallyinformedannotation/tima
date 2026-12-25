@@ -1137,6 +1137,67 @@ test_that("write_mztab prefers prefixed database_identifier from xrefs and prese
   expect_identical(sme_vals[[ik_pos]], "RYYVLZVUVIJVGH")
 })
 
+test_that("write_mztab does not pick the identifier of one of several stereoisomers", {
+  tmpdir <- withr::local_tempdir()
+  in_path <- file.path(tmpdir, "ann.tsv")
+  out <- file.path(tmpdir, "stereo.mztab")
+  xrefs_tsv <- file.path(tmpdir, "xrefs.tsv")
+
+  tidytable::fwrite(
+    data.frame(
+      feature_id = c("F1", "F2"),
+      feature_mz = c("181.071", "195.088"),
+      feature_rt = "1.0",
+      candidate_structure_name = c("D-Galactopyranose", "Caffeine"),
+      candidate_structure_inchikey_connectivity_layer = c(
+        "WQZGKKKJIJFFOK",
+        "RYYVLZVUVIJVGH"
+      ),
+      candidate_adduct = "[M+H]+",
+      candidate_library = "spectral",
+      score_weighted_chemo = "0.9",
+      rank_final = "1"
+    ),
+    in_path,
+    sep = "\t"
+  )
+  # Glucose, then galactose
+  tidytable::fwrite(
+    data.frame(
+      inchikey = c(
+        "WQZGKKKJIJFFOK-GASJEMHNSA-N",
+        "WQZGKKKJIJFFOK-SVZMEOIVSA-N",
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N"
+      ),
+      prefix = c("chebi", "chebi", "chebi", "wikidata"),
+      id = c("4167", "4139", "27732", "Q60235")
+    ),
+    xrefs_tsv,
+    sep = "\t"
+  )
+
+  write_mztab(input = in_path, output = out, xrefs_file = xrefs_tsv)
+  lines <- readLines(out, warn = FALSE)
+  for (section in c("SMH|SML", "SEH|SME")) {
+    rows <- strsplit(
+      grep(paste0("^(", section, ")\t"), lines, value = TRUE),
+      "\t",
+      fixed = TRUE
+    )
+    values <- do.call(rbind, rows[-1L])
+    colnames(values) <- rows[[1L]]
+    expect_identical(
+      unname(values[, "database_identifier"]),
+      c("IK:WQZGKKKJIJFFOK", "CHEBI:27732")
+    )
+    expect_identical(
+      unname(values[, "uri"]),
+      c("null", "https://www.wikidata.org/wiki/Q60235")
+    )
+  }
+})
+
 test_that(".mztab_build_xrefs_index returns NULL for missing file", {
   expect_null(.mztab_build_xrefs_index(NULL))
   expect_null(.mztab_build_xrefs_index("nonexistent_file.tsv"))

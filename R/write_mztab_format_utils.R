@@ -349,6 +349,8 @@
 }
 
 #' Build a named list (InChIKey -> data.frame) for fast xrefs look-up.
+#' @description Candidates have no stereochemistry, so a database with entries
+#'   for several stereoisomers of a candidate has no identifier for it.
 #' @keywords internal
 .mztab_build_xrefs_index <- function(xrefs_file) {
   if (
@@ -410,6 +412,10 @@
     ,
     drop = FALSE
   ]
+  database <- paste(xrefs_df$ik14, xrefs_df$prefix, sep = "\r")
+  first <- fastmatch::fmatch(database, database)
+  stereoisomers <- database[xrefs_df$inchikey != xrefs_df$inchikey[first]]
+  xrefs_df <- xrefs_df[!database %in% stereoisomers, , drop = FALSE]
 
   split(xrefs_df, xrefs_df$ik14)
 }
