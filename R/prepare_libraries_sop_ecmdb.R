@@ -101,8 +101,7 @@ prepare_libraries_sop_ecmdb <- function(
     }
 
     export_params(
-      parameters = step_params %||%
-        get_params(step = "prepare_libraries_sop_ecmdb"),
+      parameters = step_params,
       step = "prepare_libraries_sop_ecmdb"
     )
     export_output(x = ecmdb_prepared, file = output)

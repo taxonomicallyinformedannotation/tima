@@ -647,7 +647,7 @@ create_components <- function(
   )
 
   export_params(
-    parameters = step_params %||% get_params(step = "create_components"),
+    parameters = step_params,
     step = "create_components"
   )
 

@@ -5,6 +5,7 @@
 #'     and formatting for TIMA annotation workflows.
 #'
 #' @include columns_utils.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include round_reals.R
 #' @include select_sop_columns.R
@@ -31,13 +32,14 @@ prepare_libraries_sop_hmdb <- function(
   input = NULL,
   output = NULL
 ) {
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "prepare_libraries_sop_hmdb",
     paths = list(
       input = c("files", "libraries", "sop", "raw", "hmdb"),
       output = c("files", "libraries", "sop", "prepared", "hmdb")
     )
   )
+  export_params(parameters = step_params, step = "prepare_libraries_sop_hmdb")
   prepare_libraries_sop_hmdb_like(
     input = input,
     output = output,

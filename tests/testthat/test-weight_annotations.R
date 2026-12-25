@@ -1145,7 +1145,8 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
     get_default_paths = function() {
       list(data = list(processed = list(path = tmp_dir)))
     },
-    get_params = function(step) list(step = step),
+    # Would read the flags of weight_annotations() as those of another step
+    get_params = function(step) stop("command line arguments of ", step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1156,7 +1157,8 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
       full = tidytable::tidytable(a = 1L)
     ),
     output = file.path(tmp_dir, "nested", "out.tsv"),
-    pattern = "pat"
+    pattern = "pat",
+    params = list()
   )
   expect_identical(names(exp_res), c("filtered", "full"))
   expect_identical(basename(exp_res[["filtered"]]), "out_filtered.tsv")
@@ -1172,7 +1174,8 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
         full = one_row[c(1L, 1L, 1L), ]
       ),
       output = output,
-      pattern = sub(".", "_", output, fixed = TRUE)
+      pattern = sub(".", "_", output, fixed = TRUE),
+      params = list()
     )
     written <- dir(dirname(exp_res[["full"]]))
     expect_setequal(
@@ -1449,7 +1452,6 @@ test_that("export_results strips NA and blank feature_id rows before writing TSV
     get_default_paths = function() {
       list(data = list(processed = list(path = td)))
     },
-    get_params = function(step) list(step = step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1461,7 +1463,8 @@ test_that("export_results strips NA and blank feature_id rows before writing TSV
   out_paths <- export_results(
     results_list = list(mini = stub_tbl, filtered = stub_tbl, full = stub_tbl),
     output = file.path(td, "custom_results.tsv"),
-    pattern = "custom"
+    pattern = "custom",
+    params = list()
   )
   mini_path <- sub("\\.tsv$", "_mini.tsv", unname(out_paths[["full"]]))
 
@@ -1595,7 +1598,6 @@ test_that("weight_annotations() accepts a raw YAML parameter list via params", {
         )
       )
     },
-    get_params = function(step) list(step = step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1653,4 +1655,26 @@ test_that("load_annotation_tables restores superseded MS1 annotations when restr
   }
   expect_identical(structures(FALSE), c("spectral A", "ms1 B"))
   expect_identical(structures(TRUE), c("ms1 B", "ms1 A"))
+})
+
+test_that("export_results saves the parameters used in a form that reads back", {
+  withr::local_dir(new = temp_test_dir("export_results_params"))
+  params <- weight_annotations_params(
+    candidates = list(final = 7L),
+    options = list(remove_ties = TRUE)
+  )
+  one_row <- tidytable::tidytable(feature_id = "1")
+  paths <- export_results(
+    results_list = list(mini = one_row, filtered = one_row, full = one_row),
+    output = "out.tsv",
+    pattern = "pat",
+    params = params
+  )
+  saved <- list.files(
+    dirname(paths[["full"]]),
+    pattern = "_weight_annotations.yaml$",
+    full.names = TRUE
+  )
+  read_back <- do.call(weight_annotations_params, yaml::read_yaml(saved))
+  expect_equal(read_back, params)
 })

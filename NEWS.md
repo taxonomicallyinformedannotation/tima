@@ -307,6 +307,11 @@
   - Repeated losses that start like water (`[M-2H2O2+H]+`, `[M-2H2O4S-H]-`) keep
     their mass. They were read as `[M-H4O22+H]+` and `[M-H4O24S-H]-`, and the
     feature lost its annotation
+  - The YAML files saved by the steps hold the values the step was called with.
+    They held those of the configuration, whatever the arguments. Every step
+    saves one, and `weight_annotations()` also puts it next to its results
+  - `weight_annotations()` works with command line arguments. It stopped when
+    saving its results
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and

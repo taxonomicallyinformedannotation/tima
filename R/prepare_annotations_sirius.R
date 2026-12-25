@@ -343,11 +343,10 @@ prepare_annotations_sirius <-
   output_can,
   output_for,
   output_ann,
-  step_params = NULL
+  step_params
 ) {
   export_params(
-    parameters = step_params %||%
-      get_params(step = "prepare_annotations_sirius"),
+    parameters = step_params,
     step = "prepare_annotations_sirius"
   )
   export_output(x = splits$canopus, file = output_can)

@@ -110,7 +110,7 @@ prepare_taxa <- function(
   export_and_return <- function(taxed_tbl) {
     log_complete(ctx, n_features = nrow(taxed_tbl))
     export_params(
-      parameters = step_params %||% get_params(step = "prepare_taxa"),
+      parameters = step_params,
       step = "prepare_taxa"
     )
     export_output(x = taxed_tbl, file = output)

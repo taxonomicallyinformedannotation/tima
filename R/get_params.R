@@ -27,6 +27,67 @@
 #' params <- get_params("prepare_params")
 #' }
 get_params <- function(step) {
+  params <- .get_configured_params(step)
+
+  docopt_path <- file.path(
+    pkg_system_file("scripts/docopt"),
+    paste0(sub("_advanced", "", step, fixed = TRUE), ".txt")
+  )
+
+  docopt_text <- if (file.exists(docopt_path)) {
+    tryCatch(
+      readChar(
+        con = docopt_path,
+        nchars = file.info(docopt_path)$size
+      ),
+      error = function(e) {
+        cli::cli_abort(
+          c(
+            "failed to read docopt file",
+            "x" = conditionMessage(e)
+          ),
+          class = c("tima_runtime_error", "tima_error"),
+          call = NULL
+        )
+      }
+    )
+  } else {
+    NULL
+  }
+
+  if (is.null(docopt_text)) {
+    return(params)
+  }
+
+  cli_args <- tryCatch(
+    docopt::docopt(
+      doc = docopt_text,
+      version = get_default_paths()$version %||%
+        as.character(utils::packageVersion("tima"))
+    ),
+    error = function(e) {
+      cli::cli_abort(
+        c(
+          "CLI argument parsing failed for step {.val {step}}",
+          "x" = "{conditionMessage(e)}"
+        ),
+        class = c("tima_validation_error", "tima_error"),
+        call = NULL
+      )
+    }
+  )
+
+  params <- parse_cli_params(arguments = cli_args, parameters = params)
+
+  params
+}
+
+#' Parameters of a step from its YAML files, without command line arguments
+#'
+#' @description The arguments of the command line belong to the step that is run.
+#'   The parameters of any other step must be read without them.
+#' @noRd
+.get_configured_params <- function(step) {
   if (missing(step) || is.null(step)) {
     cli::cli_abort(
       "step name must be provided and non-empty",
@@ -120,32 +181,6 @@ get_params <- function(step) {
     )
   }
 
-  docopt_path <- file.path(
-    pkg_system_file("scripts/docopt"),
-    paste0(step_normalized, ".txt")
-  )
-
-  docopt_text <- if (file.exists(docopt_path)) {
-    tryCatch(
-      readChar(
-        con = docopt_path,
-        nchars = file.info(docopt_path)$size
-      ),
-      error = function(e) {
-        cli::cli_abort(
-          c(
-            "failed to read docopt file",
-            "x" = conditionMessage(e)
-          ),
-          class = c("tima_runtime_error", "tima_error"),
-          call = NULL
-        )
-      }
-    )
-  } else {
-    NULL
-  }
-
   user_param_path <- file.path(
     get_path(paths$params$user$path),
     paste0(step, ".yaml")
@@ -178,29 +213,6 @@ get_params <- function(step) {
     )
   }
 
-  if (is.null(docopt_text)) {
-    return(params)
-  }
-
-  cli_args <- tryCatch(
-    docopt::docopt(
-      doc = docopt_text,
-      version = paths$version %||% as.character(utils::packageVersion("tima"))
-    ),
-    error = function(e) {
-      cli::cli_abort(
-        c(
-          "CLI argument parsing failed for step {.val {step}}",
-          "x" = "{conditionMessage(e)}"
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-  )
-
-  params <- parse_cli_params(arguments = cli_args, parameters = params)
-
   params
 }
 
@@ -223,21 +235,37 @@ get_params <- function(step) {
   cur
 }
 
+#' Set a nested value in a list by character key path
+#'
+#' @inheritParams .pluck_path
+#' @param value Value to set; `NULL` is kept as such.
+#'
+#' @return The list, completed where `path` did not exist.
+#' @noRd
+.put_path <- function(x, path, value) {
+  if (length(path) == 0L) {
+    return(value)
+  }
+  if (!is.list(x)) {
+    x <- list()
+  }
+  x[path[[1L]]] <- list(.put_path(x[[path[[1L]]]], path[-1L], value))
+  x
+}
+
 #' Resolve missing formal arguments from a single `get_params()` read
 #'
 #' Checks which named arguments in `paths` were omitted by the caller in `env`.
-#' If none were omitted, returns `NULL` without calling `get_params()`.
-#' Otherwise calls `get_params(step = step)` once, assigns each omitted argument
-#' in `env`, and returns the loaded parameter list for optional reuse (for
-#' example by `export_params()`). Explicitly passed `NULL` values are preserved.
+#' If any was omitted, calls `get_params(step = step)` once and assigns each
+#' omitted argument in `env`. Explicitly passed `NULL` values are preserved.
 #'
 #' @param step Character scalar workflow step name passed to `get_params()`.
 #' @param paths Named list mapping argument names to character key paths inside
 #'   the step parameter list.
 #' @param env Calling function evaluation frame (default: `parent.frame()`).
 #'
-#' @return The loaded parameter list if at least one argument was missing, or
-#'   `NULL` if all arguments were supplied by the caller.
+#' @return The parameters the step uses, for `export_params()`: those of
+#'   `get_params()`, if read, with the values supplied by the caller.
 #' @noRd
 .resolve_step_defaults <- function(step, paths, env = parent.frame()) {
   arg_names <- names(paths)
@@ -246,12 +274,12 @@ get_params <- function(step) {
     function(nm) eval(call("missing", as.symbol(nm)), envir = env),
     logical(1L)
   )
-  if (!any(is_missing)) {
-    return(NULL)
-  }
-  params <- get_params(step = step)
+  params <- if (any(is_missing)) get_params(step = step) else list()
   for (nm in arg_names[is_missing]) {
     assign(nm, .pluck_path(params, paths[[nm]]), envir = env)
+  }
+  for (nm in arg_names[!is_missing]) {
+    params <- .put_path(params, paths[[nm]], get(nm, envir = env))
   }
   params
 }

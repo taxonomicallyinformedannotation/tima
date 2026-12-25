@@ -230,8 +230,7 @@ prepare_libraries_spectra <-
         note = "Input file(s) not found, keeping the library already prepared"
       )
       export_params(
-        parameters = step_params %||%
-          get_params(step = "prepare_libraries_spectra"),
+        parameters = step_params,
         step = "prepare_libraries_spectra"
       )
       return(invisible(c(
@@ -340,8 +339,7 @@ prepare_libraries_spectra <-
     length_spectra_neg <- length(spectra_neg)
     rm(sop, spectra_pos, spectra_neg)
     export_params(
-      parameters = step_params %||%
-        get_params(step = "prepare_libraries_spectra"),
+      parameters = step_params,
       step = "prepare_libraries_spectra"
     )
 

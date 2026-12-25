@@ -29,7 +29,9 @@
 #'   emits a deprecation warning; construct a parameter object with
 #'   [weight_annotations_params()] and pass it to `params` instead.
 #'
-#' @return The path to the weighted annotations
+#' @return The path to the weighted annotations. The parameters used are saved
+#'   next to them, in the file ending with `_weight_annotations.yaml`, which
+#'   `do.call(weight_annotations_params, yaml::read_yaml(file))` reads back.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3803 Natural product identification
@@ -251,7 +253,12 @@ weight_annotations <- function(params = NULL, ...) {
   log_complete(ctx, n_annotations = nrow(results_list$taxa))
   log_debug("Exporting results to disk")
 
-  output_paths <- export_results(results_list, files$output, files$pattern)
+  output_paths <- export_results(
+    results_list,
+    output = files$output,
+    pattern = files$pattern,
+    params = params
+  )
   rm(results_list)
 
   log_info("Results exported: %s", basename(output_paths["full"]))

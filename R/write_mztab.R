@@ -82,6 +82,7 @@
 #'   `software[1]-setting` for machine-readable provenance.
 #'
 #' @include calculate_mass_of_m.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include mztab_parser.R
 #' @include safe_fread.R
@@ -208,6 +209,7 @@ write_mztab <- function(
   p["base_mztab"] <- list(
     .write_mztab_resolve_base(p$base_mztab, step_params)
   )
+  export_params(parameters = p, step = "write_mztab")
 
   # Resolve xrefs index (connectivity-layer InChIKey only → list of prefix+id rows)
   xrefs_index <- .mztab_build_xrefs_index(p$xrefs_file)
@@ -384,19 +386,18 @@ write_mztab <- function(
 #' Resolve and validate the base mzTab-M file
 #'
 #' @description When `base_mztab` is `NULL`, falls back to
-#'   `files$mztab$raw` from `step_params` (or from [get_params()] when no
-#'   step parameters are available, `NULL` on error). A non-`NULL` result
-#'   must be an existing file.
+#'   `files$mztab$raw` from `step_params`, or from [get_params()] when it is
+#'   not there (`NULL` on error). A non-`NULL` result must be an existing file.
 #'
 #' @param base_mztab `character | NULL` User-supplied base file.
-#' @param step_params `list | NULL` Resolved step parameters.
+#' @param step_params `list` Resolved step parameters.
 #'
 #' @return `character | NULL` Path to the base mzTab-M file.
 #' @noRd
 .write_mztab_resolve_base <- function(base_mztab, step_params) {
   if (is.null(base_mztab)) {
-    base_mztab <- if (!is.null(step_params)) {
-      .pluck_path(step_params, c("files", "mztab", "raw"))
+    base_mztab <- if ("mztab" %in% names(step_params$files)) {
+      step_params$files$mztab$raw
     } else {
       tryCatch(
         get_params(step = "write_mztab")$files$mztab$raw,

@@ -138,7 +138,7 @@ prepare_features_edges <- function(
   rm(edges_ms1, edges_ms2, features_entropy)
 
   export_params(
-    parameters = step_params %||% get_params(step = "prepare_features_edges"),
+    parameters = step_params,
     step = "prepare_features_edges"
   )
   export_output(x = edges_table_treated, file = output)

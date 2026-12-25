@@ -19,7 +19,9 @@ emits a deprecation warning; construct a parameter object with
 \code{\link[=weight_annotations_params]{weight_annotations_params()}} and pass it to \code{params} instead.}
 }
 \value{
-The path to the weighted annotations
+The path to the weighted annotations. The parameters used are saved
+next to them, in the file ending with \verb{_weight_annotations.yaml}, which
+\code{do.call(weight_annotations_params, yaml::read_yaml(file))} reads back.
 }
 \description{
 This function weights annotations.

@@ -18,6 +18,7 @@
 #' table is written and the function returns silently.
 #'
 #' @include coerce_utils.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include prepare_annotations_utils.R
 #' @include read_mztab.R
@@ -63,7 +64,7 @@ prepare_annotations_mztab <- function(
   str_tax_npc = NULL,
   strict = FALSE
 ) {
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "prepare_annotations_mztab",
     paths = list(
       input = c("files", "mztab", "raw"),
@@ -106,6 +107,7 @@ prepare_annotations_mztab <- function(
   )
   validate_character(output, param_name = "output")
   assert_flag(strict, "strict")
+  export_params(parameters = step_params, step = "prepare_annotations_mztab")
 
   .validate_structure_files(
     str_stereo = str_stereo,

@@ -114,9 +114,9 @@ NULL
 
 #' Persist step parameters and write prepared annotations
 #' @keywords internal
-.export_prepared_annotations <- function(table, output, step, params = NULL) {
+.export_prepared_annotations <- function(table, output, step, params) {
   export_params(
-    parameters = params %||% get_params(step = step),
+    parameters = params,
     step = step
   )
   export_output(x = table, file = output[[1L]])

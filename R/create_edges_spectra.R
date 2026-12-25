@@ -13,6 +13,7 @@
 #' @include import_spectra.R
 #' @include logs_utils.R
 #' @include export_output.R
+#' @include export_params.R
 #' @include annotate_spectra.R
 #'
 #' @param input [character] Path to the query MGF file containing spectra
@@ -95,7 +96,7 @@ create_edges_spectra <- function(
   missing_amp <- missing(artifact_min_prevalence)
   missing_mask <- missing(mask_recurring_artifacts)
 
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "create_edges_spectra",
     paths = list(
       input = c("files", "spectral", "raw"),
@@ -161,6 +162,8 @@ create_edges_spectra <- function(
   )
   source_col <- cols$source_col
   target_col <- cols$target_col
+
+  export_params(parameters = step_params, step = "create_edges_spectra")
 
   log_info("Creating spectral similarity network edges")
   log_debug("Parameters - Method: %s", method)

@@ -157,7 +157,7 @@ annotate_spectra <- function(
   missing_amp <- missing(artifact_min_prevalence)
   missing_mask <- missing(mask_recurring_artifacts)
 
-  step_params <- .resolve_step_defaults(
+  params <- .resolve_step_defaults(
     step = "annotate_spectra",
     paths = list(
       input = c("files", "spectral", "raw"),
@@ -214,7 +214,6 @@ annotate_spectra <- function(
     cutoff = cutoff,
     approx = approx
   )
-  params <- step_params %||% get_params(step = "annotate_spectra")
   output_path <- cfg$output_path
   input_vec <- cfg$input_vec
   libs_vec <- cfg$libs_vec

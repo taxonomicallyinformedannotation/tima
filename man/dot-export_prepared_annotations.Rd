@@ -4,7 +4,7 @@
 \alias{.export_prepared_annotations}
 \title{Persist step parameters and write prepared annotations}
 \usage{
-.export_prepared_annotations(table, output, step, params = NULL)
+.export_prepared_annotations(table, output, step, params)
 }
 \description{
 Persist step parameters and write prepared annotations

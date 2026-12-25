@@ -40,13 +40,16 @@ test_that(".resolve_step_defaults() handles 0-read, 1-read, explicit NULL, and d
     list(input = input, output = output, ppm = ppm, step_params = step_params)
   }
 
-  # 1. All arguments provided -> 0 reads, returns NULL step_params
+  # 1. All arguments provided -> 0 reads, step_params holds them
   res_all <- demo_fn(input = "a", output = "b", ppm = 5)
   expect_identical(state$n_calls, 0L)
   expect_identical(res_all$input, "a")
   expect_identical(res_all$output, "b")
   expect_identical(res_all$ppm, 5)
-  expect_null(res_all$step_params)
+  expect_identical(
+    res_all$step_params,
+    list(files = list(input = "a", output = "b"), ms = list(ppm = 5))
+  )
 
   # 2. Explicit NULL is preserved and does NOT trigger YAML fallback
   res_null <- demo_fn(input = NULL, output = "b", ppm = 5)
@@ -68,6 +71,13 @@ test_that(".resolve_step_defaults() handles 0-read, 1-read, explicit NULL, and d
   expect_null(res_mix$input)
   expect_identical(res_mix$output, "yaml_out.tsv")
   expect_identical(res_mix$ppm, 10)
+  expect_identical(
+    demo_fn(input = NULL, ppm = 3)$step_params,
+    list(
+      files = list(input = NULL, output = "yaml_out.tsv"),
+      ms = list(ppm = 3)
+    )
+  )
 
   # 5. do.call() semantics: omitted args read once; explicit args (incl. NULL) read 0 times
   state$n_calls <- 0L

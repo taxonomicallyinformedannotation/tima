@@ -6,6 +6,7 @@
 #'     metabolites, such as sucrose and arginine.
 #'
 #' @include columns_utils.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include round_reals.R
 #' @include safe_fread.R
@@ -33,7 +34,7 @@ prepare_libraries_sop_pubchemlite <- function(
   input = NULL,
   output = NULL
 ) {
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "prepare_libraries_sop_pubchemlite",
     paths = list(
       input = c("files", "libraries", "sop", "raw", "pubchemlite"),
@@ -42,6 +43,10 @@ prepare_libraries_sop_pubchemlite <- function(
   )
   .assert_single_char(input, "input")
   .assert_single_char(output, "output")
+  export_params(
+    parameters = step_params,
+    step = "prepare_libraries_sop_pubchemlite"
+  )
 
   ctx <- log_operation("prepare_libraries_sop_pubchemlite", input = input)
 

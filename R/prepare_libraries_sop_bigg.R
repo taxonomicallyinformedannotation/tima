@@ -13,6 +13,7 @@
 #'     organism_taxonomy_01domain = "Biota" and ottid = 0.
 #'
 #' @include columns_utils.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include round_reals.R
 #' @include select_sop_columns.R
@@ -60,13 +61,14 @@ prepare_libraries_sop_bigg <- function(
   bigg_url = "https://bigg.ucsd.edu/static/models/",
   output = NULL
 ) {
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "prepare_libraries_sop_bigg",
     paths = list(
       output = c("files", "libraries", "sop", "prepared", "bigg")
     )
   )
   .assert_single_char(output, "output")
+  export_params(parameters = step_params, step = "prepare_libraries_sop_bigg")
   log_info("Preparing BiGG structure-organism pairs")
 
   if (file.exists(output) && file.size(output) >= 100000) {

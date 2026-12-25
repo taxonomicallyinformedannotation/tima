@@ -628,10 +628,11 @@ log_annotation_stats <- function(annotation_table) {
 #' @param results_list [list] List with full, filtered, mini data frames
 #' @param output [character] Base output filename
 #' @param pattern [character] Pattern for directory naming
+#' @param params `tima_weight_params` object used by [weight_annotations()]
 #'
 #' @return Named character vector with output file paths
 #' @keywords internal
-export_results <- function(results_list, output, pattern) {
+export_results <- function(results_list, output, pattern, params) {
   time <- format(Sys.time(), "%Y%m%d_%H%M%S")
   dir_time <- file.path(
     get_default_paths()$data$processed$path,
@@ -654,14 +655,19 @@ export_results <- function(results_list, output, pattern) {
   final_output_mini <- tier_path("mini")
 
   export_params(
-    parameters = get_params(step = "prepare_params"),
+    parameters = .get_configured_params("prepare_params"),
     directory = dir_time,
     step = "prepare_params"
   )
   export_params(
-    parameters = get_params(step = "prepare_params_advanced"),
+    parameters = .get_configured_params("prepare_params_advanced"),
     directory = dir_time,
     step = "prepare_params_advanced"
+  )
+  export_params(
+    parameters = unclass(params),
+    directory = dir_time,
+    step = "weight_annotations"
   )
 
   export_output(

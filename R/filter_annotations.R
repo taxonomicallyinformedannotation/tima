@@ -182,7 +182,7 @@ filter_annotations <- function(
   final_table <- .drop_empty_feature_ids(final_table)
 
   export_params(
-    parameters = step_params %||% get_params(step = "filter_annotations"),
+    parameters = step_params,
     step = "filter_annotations"
   )
   export_output(x = final_table, file = output[[1L]])

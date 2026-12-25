@@ -4,7 +4,7 @@
 \alias{export_results}
 \title{Export Results to Files}
 \usage{
-export_results(results_list, output, pattern)
+export_results(results_list, output, pattern, params)
 }
 \arguments{
 \item{results_list}{\link{list} List with full, filtered, mini data frames}
@@ -12,6 +12,8 @@ export_results(results_list, output, pattern)
 \item{output}{\link{character} Base output filename}
 
 \item{pattern}{\link{character} Pattern for directory naming}
+
+\item{params}{\code{tima_weight_params} object used by \code{\link[=weight_annotations]{weight_annotations()}}}
 }
 \value{
 Named character vector with output file paths

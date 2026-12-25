@@ -833,7 +833,7 @@ annotate_masses <- function(
   str_met,
   str_tax_cla,
   str_tax_npc,
-  step_params = NULL
+  step_params
 ) {
   start_time_export <- Sys.time()
   edges_out <- build_output_edges(
@@ -848,7 +848,7 @@ annotate_masses <- function(
   log_debug("Built edges output with %d edges", nrow(edges_out))
 
   export_params(
-    parameters = step_params %||% get_params(step = "annotate_masses"),
+    parameters = step_params,
     step = "annotate_masses"
   )
   nrows_edges_out <- nrow(edges_out)

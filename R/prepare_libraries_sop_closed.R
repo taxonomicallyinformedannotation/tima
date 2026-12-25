@@ -79,8 +79,7 @@ prepare_libraries_sop_closed <- function(
   }
 
   export_params(
-    parameters = step_params %||%
-      get_params(step = "prepare_libraries_sop_closed"),
+    parameters = step_params,
     step = "prepare_libraries_sop_closed"
   )
   export_output(x = closed_prepared, file = output)

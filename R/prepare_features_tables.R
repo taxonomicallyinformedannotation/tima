@@ -158,7 +158,7 @@ prepare_features_tables <- function(
   )
 
   export_params(
-    parameters = step_params %||% get_params(step = "prepare_features_tables"),
+    parameters = step_params,
     step = "prepare_features_tables"
   )
   export_output(x = features_prepared, file = output)

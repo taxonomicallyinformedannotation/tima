@@ -165,13 +165,23 @@ test_that("create_edges_spectra handles single spectrum", {
 test_that("create_edges_spectra creates output file", {
   withr::local_dir(new = temp_test_dir("create_edges_spectra_output"))
   mgf_file <- .write_two_spec_mgf()
+  saved <- function() {
+    list.files(
+      get_default_paths()$data$interim$params$path,
+      pattern = "_create_edges_spectra.yaml$",
+      full.names = TRUE
+    )
+  }
+  unlink(saved())
 
   output <- create_edges_spectra(
-    input = mgf_file
+    input = mgf_file,
+    ppm = 7
   )
 
   expect_true(file.exists(output))
   expect_match(output, "\\.tsv$")
+  expect_identical(yaml::read_yaml(saved())$ms$tolerances$mass$ppm$ms2, 7)
 
   df <- tidytable::fread(output)
   expect_false("componentindex" %in% colnames(df))

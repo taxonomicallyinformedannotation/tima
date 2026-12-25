@@ -394,7 +394,7 @@ prepare_libraries_rt <- function(
   df_rts,
   output_rt,
   output_sop,
-  step_params = NULL
+  step_params
 ) {
   sop <- tidytable::tidytable(
     structure_smiles = df_rts$structure_smiles,
@@ -445,7 +445,7 @@ prepare_libraries_rt <- function(
   }
 
   export_params(
-    parameters = step_params %||% get_params(step = "prepare_libraries_rt"),
+    parameters = step_params,
     step = "prepare_libraries_rt"
   )
   export_output(x = rts, file = output_rt)
