@@ -547,13 +547,7 @@ test_that("build_evidence_supported_hypotheses covers edge cases and baseline fa
     0L
   )
 
-  # Bounded-diameter clustering in .ppm_cluster_sorted splits transitive chains
-  expect_identical(
-    .ppm_cluster_sorted(c(100.0, 100.0008, 100.0016), tolerance_ppm = 10),
-    c(1L, 1L, 2L)
-  )
-
-  # Bounded-diameter RT clustering splits transitive RT chains (with/without prefilter)
+  # Ions in a chain support their neighbors (with/without prefilter)
   feats_rt_chain <- tidytable::tidytable(
     feature_id = c("F_RT1", "F_RT2", "F_RT3"),
     rt = c(1.00, 1.08, 1.16),
@@ -608,11 +602,46 @@ test_that("library prefilter rejects masses outside tolerance_ppm when tolerance
   expect_true(all(r$evidence_count[far] == 0L))
 })
 
-test_that(".split_transitive_rt_runs splits chained RT clusters exceeding tolerance_rt", {
-  step_rt <- c(TRUE, FALSE, FALSE, FALSE)
-  rt_vec <- c(1.00, 1.03, 1.06, 1.09)
-  split_res <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt = 0.05)
-  expect_identical(split_res, c(TRUE, FALSE, TRUE, FALSE))
+test_that("ions that co-elute stay linked when their group elutes for longer", {
+  # Sucrose (M = 342.1162) in the example: F5 co-elutes with all ions but F3
+  features <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F4", "F5"),
+    rt = c(0.1912, 0.1897, 0.1871, 0.18998, 0.2073),
+    mz = c(343.1231, 360.1496, 365.1049, 707.2200, 702.2654),
+    sample = "S1"
+  )
+  adducts <- c("[M+H]+", "[M+H4N]+", "[M+Na]+", "[2M+Na]+", "[2M+H4N]+")
+  hyps <- build_evidence_supported_hypotheses(
+    df_fea_min = features,
+    universe = build_adduct_universe(
+      adducts_list = list(pos = adducts),
+      clusters_list = list(pos = character()),
+      neutral_losses_list = character(),
+      polarity = "pos"
+    ),
+    tolerance_ppm = 10,
+    tolerance_rt = 0.02,
+    ms_mode = "pos",
+    exact_masses = 342.1162
+  )
+  supported <- tidytable::filter(hyps, candidate_adduct_origin == "supported")
+  expect_setequal(
+    paste(supported$feature_id, supported$adduct),
+    paste(features$feature_id, adducts)
+  )
+
+  edges <- build_evidence_edges(
+    supported,
+    tolerance_ppm = 10,
+    tolerance_rt = 0.02
+  )
+  expect_setequal(
+    c(edges$feature_id, edges$feature_id_dest),
+    supported$feature_id
+  )
+  rts <- stats::setNames(features$rt, features$feature_id)
+  apart <- abs(rts[edges$feature_id] - rts[edges$feature_id_dest])
+  expect_true(all(apart <= 0.02))
 })
 
 test_that("hypotheses whose implied masses disagree are not evidence for each other", {

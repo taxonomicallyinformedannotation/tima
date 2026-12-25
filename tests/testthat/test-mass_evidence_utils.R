@@ -181,42 +181,6 @@ test_that("ISOTOPE_MASS_SHIFT_DALTONS is the 13C - 12C mass difference", {
   )
 })
 
-test_that(".ppm_cluster_sorted splits on gaps beyond the ppm tolerance", {
-  v <- c(100, 100.0005, 100.002)
-
-  # 10 ppm at ~100 Da is 0.001 Da: the 0.0005 gap joins, the 0.0015 gap splits.
-  expect_equal(.ppm_cluster_sorted(v, 10), c(1L, 1L, 2L))
-  # 1 ppm is 0.0001 Da: every gap exceeds it.
-  expect_equal(.ppm_cluster_sorted(v, 1), c(1L, 2L, 3L))
-  # 2000 ppm swallows both gaps.
-  expect_equal(.ppm_cluster_sorted(v, 2000), c(1L, 1L, 1L))
-  # The comparison is strict: a gap exactly equal to the tolerance joins.
-  expect_equal(.ppm_cluster_sorted(c(100, 100.001), 10), c(1L, 1L))
-  expect_equal(.ppm_cluster_sorted(c(100, 100.0011), 10), c(1L, 2L))
-})
-
-test_that(".ppm_cluster_sorted gives every NA its own singleton cluster", {
-  expect_equal(
-    .ppm_cluster_sorted(c(100, 100.0001, NA_real_, NA_real_), 10),
-    c(1L, 1L, 2L, 3L)
-  )
-  expect_equal(
-    .ppm_cluster_sorted(c(NA_real_, NA_real_), 10),
-    c(1L, 2L)
-  )
-  # A gap across an NA never merges the neighbouring real values.
-  expect_equal(
-    .ppm_cluster_sorted(c(100, 100.0001, NA_real_, 100.0002), 10),
-    c(1L, 1L, 2L, 3L)
-  )
-})
-
-test_that(".ppm_cluster_sorted handles degenerate inputs", {
-  expect_identical(.ppm_cluster_sorted(numeric(0), 10), integer(0))
-  expect_equal(.ppm_cluster_sorted(100, 10), 1L)
-  expect_equal(.ppm_cluster_sorted(NA_real_, 10), 1L)
-})
-
 # --- annotate_adduct_universe_metadata -----------------------------------
 
 .tier_universe <- function() {
@@ -615,27 +579,6 @@ test_that("a factor adduct column is still matched against the baseline", {
   expect_equal(out$adduct_tier[[1L]], 0L)
   expect_false(out$is_baseline[[2L]])
   expect_equal(out$adduct_tier[[2L]], 1L)
-})
-
-test_that(".ppm_cluster_sorted keeps a gap equal to the tolerance and splits wider spans", {
-  # Gap of exactly 1 Da stays together, gap of 2 Da starts a new cluster.
-  expect_identical(
-    .ppm_cluster_sorted(
-      c(100, 101, 103),
-      tolerance_ppm = 0,
-      tolerance_dalton = 1
-    ),
-    c(1L, 1L, 2L)
-  )
-  # Each step is within tolerance but 102 is 2 Da from the cluster start.
-  expect_identical(
-    .ppm_cluster_sorted(
-      c(100, 101, 102),
-      tolerance_ppm = 0,
-      tolerance_dalton = 1
-    ),
-    c(1L, 1L, 2L)
-  )
 })
 
 test_that("annotate_adduct_universe_metadata assigns tiers at the rule boundaries", {

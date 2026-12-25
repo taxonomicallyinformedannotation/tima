@@ -434,6 +434,9 @@
     the adducts of its annotations. When several adducts could explain a
     feature, two steps could choose differently and remove all of its
     annotations (496 of the 5328 features of the example)
+  - Whether two co-eluting ions support each other's adduct no longer depends on
+    the ions that elute elsewhere, which separated 435 of the 3385 agreeing
+    pairs of the example
   - Spectral matches of a compound that loses ammonia (tryptophan) or HCl in the
     source are kept. The pair was read as `[M+H]+` and `[M+H4N]+` (or `[M-H]-`
     and `[M+Cl]-`) of a lighter compound, which has the same mass difference,

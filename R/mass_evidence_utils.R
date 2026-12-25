@@ -134,51 +134,46 @@ implied_neutral_mass <- function(
   }
 }
 
-#' Greedy ppm-tolerance clustering of a sorted numeric vector. NA values
-#' each get their own singleton cluster.
+#' Cluster the implied masses of co-eluting ions
 #'
-#' Sorted ascending values, single-link clustering at a
-#' relative tolerance reduces to consecutive-pair gap tests + cumsum.
+#' Ions are cut at gaps wider than the tolerances, in mass and in retention time
+#' in turn. This never separates two ions that agree in both, whatever else
+#' elutes. Missing values are clustered apart.
 #'
-#' @keywords internal
-.ppm_cluster_sorted <- function(
-  values,
+#' @return Integer mass cluster of each ion
+#' @noRd
+.cluster_coeluting_masses <- function(
+  m_vec,
+  rt_vec,
+  s_id_vec,
   tolerance_ppm,
-  tolerance_dalton = NULL
+  tolerance_dalton,
+  tolerance_rt
 ) {
-  n <- length(values)
-  if (n == 0L) {
+  if (length(m_vec) == 0L) {
     return(integer(0L))
   }
-  if (n == 1L) {
-    return(1L)
+  cut_at_gaps <- function(groups, values, tolerances) {
+    ord <- order(groups, values, method = "radix")
+    gap <- diff(values[ord])
+    is_cut <- diff(groups[ord]) != 0L | is.na(gap) | gap > tolerances[ord][-1L]
+    groups[ord] <- cumsum(c(TRUE, is_cut))
+    groups
   }
-  tol <- tolerance_ppm * 1e-6
-  tol_da <- if (!is.null(tolerance_dalton) && is.finite(tolerance_dalton)) {
-    as.numeric(tolerance_dalton)
-  } else {
-    0
-  }
-  # New-cluster mask: TRUE wherever the gap to the previous (sorted) value
-  # exceeds max(tol_da, tol * current value), or either side is NA.
-  prev_v <- c(NA_real_, values[-n])
-  gap <- values - prev_v
-  step_tol <- pmax(tol_da, tol * values)
-  boundary <- is.na(values) | is.na(prev_v) | (gap > step_tol)
-  # First element always starts a cluster.
-  boundary[1L] <- TRUE
-  if (any(!boundary[-1L] & !boundary[-n])) {
-    seq_n <- seq_len(n)
-    repeat {
-      run_start <- cummax(ifelse(boundary, seq_n, 0L))
-      idx_over <- which(!boundary & (values - values[run_start]) > step_tol)
-      if (length(idx_over) == 0L) {
-        break
-      }
-      boundary[idx_over[!duplicated(run_start[idx_over])]] <- TRUE
+  tolerances_m <- pmax(tolerance_dalton %||% 0, tolerance_ppm * 1e-6 * m_vec)
+  tolerances_rt <- rep(tolerance_rt, length(rt_vec))
+  groups <- s_id_vec
+  n_groups <- 0L
+  repeat {
+    groups <- groups |>
+      cut_at_gaps(m_vec, tolerances_m) |>
+      cut_at_gaps(rt_vec, tolerances_rt)
+    if (max(groups) == n_groups) {
+      break
     }
+    n_groups <- max(groups)
   }
-  cumsum(boundary)
+  groups
 }
 
 #' Add chemically informed plausibility metadata to the typed universe.

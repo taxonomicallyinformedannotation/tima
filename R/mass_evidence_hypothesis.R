@@ -331,7 +331,6 @@ build_evidence_supported_hypotheses <- function(
   if (allow_na_mass_cluster) {
     step_rt <- step_rt | is.na(m_cl_v)
   }
-  step_rt <- .split_transitive_rt_runs(step_rt, rt_vec, tolerance_rt)
   cs_step <- cumsum(step_rt)
   grp_base <- cummax(ifelse(!same_sm, cs_step, 0L))
   rt_cl <- cs_step - grp_base + 1L
@@ -401,11 +400,13 @@ build_evidence_supported_hypotheses <- function(
   # they merely match library masses that lie close to one another
   m_cl <- rep.int(NA_integer_, length(m_vec))
   anchored <- which(!is.na(m_idx))
-  anchored <- anchored[order(m_vec[anchored], method = "radix")]
-  m_cl[anchored] <- .ppm_cluster_sorted(
-    m_vec[anchored],
-    tol_ppm_num,
-    tolerance_dalton = tolerance_dalton
+  m_cl[anchored] <- .cluster_coeluting_masses(
+    m_vec = m_vec[anchored],
+    rt_vec = rt_vec[anchored],
+    s_id_vec = s_id_vec[anchored],
+    tolerance_ppm = tol_ppm_num,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
   )
   log_debug(
     "Exact-mass anchoring: %d matched targets in %.2fs",
@@ -440,22 +441,17 @@ build_evidence_supported_hypotheses <- function(
 ) {
   t_mc <- Sys.time()
   ppm_err <- rep(NA_real_, length(f_idx_vec))
-  ord_m <- order(m_vec, method = "radix")
-  f_idx_vec <- f_idx_vec[ord_m]
-  a_idx_vec <- a_idx_vec[ord_m]
-  m_vec <- m_vec[ord_m]
-  ppm_err <- ppm_err[ord_m]
-  s_id_vec <- s_id_vec[ord_m]
-  rt_vec <- rt_vec[ord_m]
-
-  mc_v <- .ppm_cluster_sorted(
-    m_vec,
-    tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+  mc_v <- .cluster_coeluting_masses(
+    m_vec = m_vec,
+    rt_vec = rt_vec,
+    s_id_vec = s_id_vec,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
   )
   log_debug(
     "Mass clustering: %d clusters in %.2fs",
-    mc_v[length(mc_v)],
+    length(unique(mc_v)),
     as.numeric(Sys.time() - t_mc, units = "secs")
   )
 
@@ -627,24 +623,6 @@ build_evidence_supported_hypotheses <- function(
     tidytable::n_distinct(hyps$evidence_cluster)
   )
   tidytable::as_tidytable(hyps)
-}
-
-#' Split single-linkage RT runs whose span exceeds tolerance_rt.
-#' @keywords internal
-.split_transitive_rt_runs <- function(step_rt, rt_vec, tolerance_rt) {
-  n_h <- length(step_rt)
-  if (n_h > 2L && any(!step_rt[-1L] & !step_rt[-n_h])) {
-    seq_h <- seq_len(n_h)
-    repeat {
-      run_start <- cummax(ifelse(step_rt, seq_h, 0L))
-      idx_over <- which(!step_rt & (rt_vec - rt_vec[run_start]) > tolerance_rt)
-      if (length(idx_over) == 0L) {
-        break
-      }
-      step_rt[idx_over[!duplicated(run_start[idx_over])]] <- TRUE
-    }
-  }
-  step_rt
 }
 
 #' Materialize baseline-only output when no library-supported hypothesis was

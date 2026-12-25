@@ -84,7 +84,8 @@ discover_evidence_adduct_signal <- function(
   evidence_edges <- build_evidence_edges(
     supported,
     tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
   ) |>
     tidytable::distinct()
   list(hypotheses = evidence_hyp, edges = evidence_edges)
