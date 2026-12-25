@@ -1,5 +1,5 @@
 You can use this script with the following example:
-  Rscript inst/scripts/create_edges_spectra.R --fil-spe-raw data/source/examples/spectra.mgf --fil-net-spe-edg-raw data/interim/features/example_edgesSpectra.tsv.gz --ms-tol-mas-dal-ms2 0.01 --ms-tol-mas-ppm-ms2 10 --ms-thr-ms2-int 5 --ms-thr-ms2-min-fragments 2
+  Rscript -e 'tima::create_edges_spectra()' --fil-spe-raw data/source/examples/spectra.mgf --fil-net-spe-edg-raw data/interim/features/example_edgesSpectra.tsv.gz --ms-tol-mas-dal-ms2 0.01 --ms-tol-mas-ppm-ms2 10 --ms-thr-ms2-int 5 --ms-thr-ms2-min-fragments 2
 
 Usage:
   create_edges_spectra.R [--fil-net-spe-edg-raw=<fil-net-spe-edg-raw>] [--fil-spe-raw=<fil-spe-raw>] [--ms-thr-ms2-int=<ms-thr-ms2-int>] [--ms-thr-ms2-rel-int=<ms-thr-ms2-rel-int>] [--ms-thr-ms2-ada-noi=<ms-thr-ms2-ada-noi>] [--ms-thr-ms2-min-fragments=<ms-thr-ms2-min-fragments>] [--ms-thr-ms2-art-pre=<ms-thr-ms2-art-pre>] [--ms-thr-ms2-mas-art=<ms-thr-ms2-mas-art>] [--ms-tol-mas-ppm-ms2=<ms-tol-mas-ppm-ms2>] [--ms-tol-mas-dal-ms2=<ms-tol-mas-dal-ms2>] [--sim-met-edg=<sim-met-edg>] [--sim-thr-edg=<sim-thr-edg>] [--sim-thr-mat=<sim-thr-mat>]

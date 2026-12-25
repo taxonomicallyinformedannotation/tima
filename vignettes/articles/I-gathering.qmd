@@ -133,8 +133,8 @@ targets::tar_make(
 
 This library is optional. As no standard LC method is shared among laboratories,
 it is laboratory-dependent. It can also be a library of *in silico* predicted
-retention times. To prepare your own library, have a look at
-`params/user/prepare_libraries_rt.yaml`.
+retention times. To prepare your own library, set its files under
+`files$libraries$temporal` in `params/prepare_params_advanced.yaml`.
 
 #### Structure-organism pairs
 
@@ -238,9 +238,9 @@ These steps need no parameter change.
 
 You can also add your own library to LOTUS. It must be formatted to be
 compatible; `prepare_libraries_sop_closed()` does so for closed, *in house*
-libraries. Before running it, modify
-`params/user/prepare_libraries_sop_closed.yaml`. If you need help formatting
-your library or would like to share it, feel free to contact us.
+libraries. Before running it, set `files$libraries$sop$raw$closed` in
+`params/prepare_params_advanced.yaml`. If you need help formatting your library
+or would like to share it, feel free to contact us.
 
 ##### Merging
 

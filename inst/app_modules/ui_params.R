@@ -14,9 +14,8 @@
       ticks = FALSE
     ) |>
       .with_help(c(
-        "Percentile threshold for selecting top candidates within each feature.",
-        "Keeps candidates with scores >= percentile * max_score.",
-        "0.9 keeps candidates with scores >= 90% of the maximum score (top 10%).",
+        "Fraction of the best score of the feature a candidate must reach.",
+        "0.9 keeps candidates with scores >= 90% of the best score.",
         "This ensures mini and filtered outputs have the same row counts.",
         "Lower values (e.g., 0.8) = more candidates, higher values (e.g., 0.95) = fewer candidates."
       )),
@@ -145,10 +144,7 @@
       choices = c("entropy", "gnps"),
       selected = "gnps"
     ) |>
-      .with_help(c(
-        "Similarity method to be used.",
-        "Entropy is faster."
-      )),
+      .with_help("Similarity method to be used."),
     shiny::sliderInput(
       inputId = "sim_thr_ann",
       label = "Minimal similarity score (annotation)",
@@ -168,10 +164,7 @@
       choices = c("entropy", "gnps"),
       selected = "gnps"
     ) |>
-      .with_help(c(
-        "Similarity method to be used.",
-        "Entropy is faster."
-      )),
+      .with_help("Similarity method to be used."),
     shiny::sliderInput(
       inputId = "sim_thr_edg",
       label = "Minimal similarity score (edges)",
@@ -445,7 +438,7 @@
       label = "Name of `compound name` variable in the input",
       value = "structure_name"
     ) |>
-      .with_help("Name of the `inchikey` column in your file."),
+      .with_help("Name of the `compound name` column in your file."),
     shiny::textInput(
       inputId = "names_inchikey",
       label = "Name of `inchikey` variable in the input",
@@ -471,7 +464,7 @@
         "Name of the `retention time` column in your features file.",
         "The default corresponds to the default in mzmine.",
         "If using SLAW, please input 'rt'",
-        "Assumed to be in minutes."
+        "Its unit is given by `Features retention time unit`."
       )),
     shiny::textInput(
       inputId = "names_rt_2",
@@ -511,7 +504,7 @@
       value = "ATTRIBUTE_species"
     ) |>
       .with_help(c(
-        "Name of the `taxon name` column in your edges file.",
+        "Name of the `taxon name` column in your metadata file.",
         "The default corresponds to the default in GNPS."
       )),
     shiny::h3("MGF names parameters"),
@@ -612,7 +605,7 @@
       value = FALSE
     ) |>
       .with_help(c(
-        "If checked, only one of the candidates with the exact same score will be kept randomly.",
+        "If checked, only one of the candidates with the exact same score will be kept, whichever InChIKey sorts first.",
         "Not advised, but here for convenience."
       )),
     shiny::selectInput(

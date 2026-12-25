@@ -47,8 +47,10 @@ an [issue](https://github.com/taxonomicallyinformedannotation/tima/issues).
 ### Reproducibility
 
 All parameters of all steps are stored as YAML files, so the parameters used to
-generate a file can be found again and shared. Parameters of each step can also
-be given as command line arguments; they are then saved as YAML.
+generate a file can be found again and shared. Parameters can also be given as
+command line arguments when a step is run on its own, for example
+`Rscript -e 'tima::annotate_spectra()' --ms-tol-mas-ppm-ms2=5`; they are then
+saved as YAML.
 
 The steps are chained in a [{targets}](https://books.ropensci.org/targets/)
 pipeline, which avoids re-computing steps that did not change.

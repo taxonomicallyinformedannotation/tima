@@ -1,5 +1,5 @@
 You can use this script with the following example:
-  Rscript inst/scripts/prepare_libraries_sop_hmdb.R --fil-lib-sop-raw-hmd data/source/libraries/sop/hmdb/structures.zip --fil-lib-sop-pre data/interim/libraries/sop/hmdb_prepared.tsv.gz
+  Rscript -e 'tima::prepare_libraries_sop_hmdb()' --fil-lib-sop-raw-hmd data/source/libraries/sop/hmdb/structures.zip --fil-lib-sop-pre data/interim/libraries/sop/hmdb_prepared.tsv.gz
 
 Usage:
   prepare_libraries_sop_hmdb.R [--fil-lib-sop-raw-hmd=<fil-lib-sop-raw-hmd>] [--fil-lib-sop-pre=<fil-lib-sop-pre>]

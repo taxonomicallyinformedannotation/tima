@@ -59,7 +59,7 @@ run_tima(log_level = "debug")
 run_tima(log_level = "warn")
 
 # Run with custom target pattern
-run_tima(target_pattern = "^prepare_")
+run_tima(target_pattern = "^lib_")
 
 # Preserve existing logs
 run_tima(clean_old_logs = FALSE)

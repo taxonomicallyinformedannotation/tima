@@ -146,9 +146,7 @@
     ) |>
       .with_help(c(
         "Name of your job.",
-        "All intermediate steps will use this pattern.",
-        "For example, the corresponding SIRIUS results will be named:",
-        "`yourPattern_sirius`."
+        "All intermediate steps will use this pattern."
       ))
   )
 }

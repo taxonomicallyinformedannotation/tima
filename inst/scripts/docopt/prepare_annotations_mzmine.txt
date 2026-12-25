@@ -1,5 +1,5 @@
 You can use this script with the following example:
-  Rscript inst/scripts/prepare_annotations_mzmine.R --fil-ann-raw-spe-mzm data/interim/annotations/example_mzmine.tsv --fil-ann-pre-str data/interim/annotations/example_mzminePrepared.tsv.gz
+  Rscript -e 'tima::prepare_annotations_mzmine()' --fil-ann-raw-spe-mzm data/interim/annotations/example_mzmine.tsv --fil-ann-pre-str data/interim/annotations/example_mzminePrepared.tsv.gz
 
 Usage:
   prepare_annotations_mzmine.R [--fil-ann-raw-spe-mzm=<fil-ann-raw-spe-mzm>] [--fil-ann-pre-str=<fil-ann-pre-str>]

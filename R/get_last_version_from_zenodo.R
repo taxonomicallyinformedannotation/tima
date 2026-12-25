@@ -258,14 +258,14 @@ is_download_needed <- function(path, zenodo_size) {
 #' # Download LOTUS database from Zenodo
 #' get_last_version_from_zenodo(
 #'   doi = "10.5281/zenodo.5794106",
-#'   pattern = "lotus.csv.gz",
+#'   pattern = "frozen_metadata.csv.gz",
 #'   path = "data/source/libraries/sop/lotus.csv.gz"
 #' )
 #'
 #' # The function will skip download if file exists with correct size
 #' get_last_version_from_zenodo(
 #'   doi = "10.5281/zenodo.5794106",
-#'   pattern = "lotus.csv.gz",
+#'   pattern = "frozen_metadata.csv.gz",
 #'   path = "data/source/libraries/sop/lotus.csv.gz"
 #' )
 #' }
