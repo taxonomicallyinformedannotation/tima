@@ -96,7 +96,9 @@
 #' @return Character scalar: the output file path (invisible). Side effect:
 #'     writes the annotations table to `output`. In it,
 #'     `candidate_structure_error_mz` is the measured minus the theoretical
-#'     `m/z` of the ion.
+#'     `m/z` of the ion. If the library spectrum has no adduct,
+#'     `candidate_adduct` is the one of the feature, or missing when it
+#'     contradicts the exact mass of the structure.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3801 Spectral library search

@@ -1447,3 +1447,39 @@ test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
 })
+
+test_that("a match without library adduct has none that contradicts its mass", {
+  exact_mass <- 478.40221
+  precursor <- calculate_mz_from_mass(exact_mass, "[M-H4O2+H]+")
+  lib_sp <- Spectra::Spectra(
+    data.frame(
+      msLevel = 2L,
+      precursorMz = precursor,
+      exact_mass = exact_mass,
+      spectrum_id = "S1",
+      library = "lib",
+      smiles = "C"
+    )
+  )
+  meta <- build_library_metadata(lib_sp, precursor, target_ids = 1L)
+  adduct_with <- function(query_adduct, target_adduct = NA_character_) {
+    meta$target_adduct <- target_adduct
+    finalize_results(
+      df_sim = tidytable::tidytable(
+        feature_id = "F1",
+        target_id = 1L,
+        precursorMz = precursor + 0.001,
+        candidate_spectrum_entropy = 1,
+        candidate_score_similarity = 0.7,
+        candidate_count_similarity_peaks_matched = 3L,
+        query_adduct = query_adduct,
+        query_neutral_mass = calculate_mass_of_m(precursor, query_adduct)
+      ),
+      meta = meta
+    )$candidate_adduct
+  }
+
+  expect_identical(adduct_with("[M-C12H20O10]+"), NA_character_)
+  expect_identical(adduct_with("[M-H4O2+H]+"), "[M-H4O2+H]+")
+  expect_identical(adduct_with("[M+H]+", "[M-H4O2+H]+"), "[M-H4O2+H]+")
+})

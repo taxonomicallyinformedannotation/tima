@@ -207,6 +207,13 @@ build_library_metadata <- function(
     NA_character_,
     subset_idx = target_ids
   )
+  exact_mass_sub <- extract_vector(
+    lib_sp,
+    "exact_mass",
+    lib_len,
+    NA_real_,
+    subset_idx = target_ids
+  )
   out <- tidytable::tidytable(
     target_id = target_ids,
     target_adduct = adducts_sub,
@@ -216,6 +223,7 @@ build_library_metadata <- function(
     target_library = library_sub,
     target_name = name_sub,
     target_tag = tag_sub,
+    target_exact_mass = as.numeric(exact_mass_sub),
     target_precursorMz = lib_precursors[target_ids]
   ) |>
     harmonize_adducts(
@@ -612,8 +620,6 @@ finalize_results <- function(
   dalton = 0.01,
   ppm = 10
 ) {
-  invisible(dalton)
-  invisible(ppm)
   n_sim <- nrow(df_sim)
   if (n_sim == 0L) {
     return(tidytable::tidytable())
@@ -719,6 +725,22 @@ finalize_results <- function(
     nzchar(target_adduct)
   if (any(use_target_add)) {
     eff_cand_adduct[use_target_add] <- target_adduct[use_target_add]
+  }
+  # Without library adduct, the one of the query is only valid if the structure
+  # has the mass it implies
+  if ("target_exact_mass" %in% names(meta)) {
+    mz_error <- abs(
+      prec_mz -
+        calculate_mz_from_mass_batch(
+          meta$target_exact_mass[idx_meta],
+          eff_cand_adduct
+        )
+    )
+    eff_cand_adduct[
+      is.na(target_adduct) &
+        !is.na(mz_error) &
+        mz_error > pmax(dalton, ppm * prec_mz * 1e-6)
+    ] <- NA_character_
   }
 
   # Deduplicate on (feature_id, query_adduct, candidate_library, smiles_no_stereo)

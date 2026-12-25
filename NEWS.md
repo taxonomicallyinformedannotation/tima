@@ -295,6 +295,9 @@
     (`DPA acyl`) and `C22H36O` (`docosatetraenoyl`) name the right acyl groups
   - Fragments above the precursor `m/z` are kept in the spectra of multiply
     charged precursors. They were removed as noise
+  - A match to a library spectrum without adduct takes the adduct of the feature
+    only if the mass of the structure agrees. A 478.40 Da structure at `m/z`
+    443.39 was reported as `[M-C12H20O10]+`; the adduct is now missing
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and
