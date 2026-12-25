@@ -360,6 +360,17 @@ test_that("count_candidates counts correctly", {
   f1 <- result[result$feature_id == "F1", ]
   expect_equal(f1$candidates_evaluated, 3)
   expect_equal(f1$candidates_best, 2)
+
+  # F3 has no structure, F1 has a row without one
+  structures <- c("IK1", "IK2", NA, "IK3", "IK4", NA)
+  df_ranked <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2", "F3"),
+    candidate_structure_inchikey_connectivity_layer = structures
+  )
+  result <- count_candidates(df_ranked, df_ranked[c(1L, 3L, 4L, 6L), ])
+  expect_equal(result$feature_id, c("F1", "F2"), ignore_attr = TRUE)
+  expect_identical(result$candidates_evaluated, c(2L, 2L))
+  expect_identical(result$candidates_best, c(1L, 1L))
 })
 
 test_that("count_candidates handles features not in percentile table", {

@@ -397,7 +397,7 @@ apply_percentile_filter <- function(df, best_percentile) {
 #' Count Evaluated and Best Candidates
 #'
 #' @description Internal helper to count candidates before and after
-#'     percentile filtering.
+#'     percentile filtering. Rows without structure are not candidates.
 #'
 #' @param df_ranked Data frame with all ranked candidates
 #' @param df_percentile Data frame with percentile-filtered candidates
@@ -405,7 +405,14 @@ apply_percentile_filter <- function(df, best_percentile) {
 #' @return Data frame with feature_id, candidates_evaluated, candidates_best
 #' @keywords internal
 count_candidates <- function(df_ranked, df_percentile) {
-  fids_eval <- df_ranked$feature_id
+  fids_of_candidates <- function(df) {
+    structures <- df$candidate_structure_inchikey_connectivity_layer
+    if (is.null(structures)) {
+      return(df$feature_id)
+    }
+    df$feature_id[!is.na(structures)]
+  }
+  fids_eval <- fids_of_candidates(df_ranked)
   u_fids <- unique(fids_eval)
   if (length(u_fids) == 0L) {
     return(tidytable::tidytable(
@@ -418,7 +425,7 @@ count_candidates <- function(df_ranked, df_percentile) {
     fastmatch::fmatch(fids_eval, u_fids),
     nbins = length(u_fids)
   )
-  fids_best <- df_percentile$feature_id
+  fids_best <- fids_of_candidates(df_percentile)
   idx_best <- fastmatch::fmatch(fids_best, u_fids, nomatch = 0L)
   n_best <- tabulate(idx_best[idx_best > 0L], nbins = length(u_fids))
   n_best[n_best == 0L] <- NA_integer_
