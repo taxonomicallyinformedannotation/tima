@@ -323,8 +323,8 @@
     one
   - `filter_annotations()` works with MS1 annotations only
   - `run_tima()` runs every step again after an update of `tima`. It kept the
-    results of the version before; `install_tima()` was meant to discard them but
-    looked for them in the working directory. Prepared libraries in
+    results of the version before; `install_tima()` was meant to discard them
+    but looked for them in the working directory. Prepared libraries in
     `~/.tima/data/interim/libraries` are still kept: delete them to rebuild them
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies`, `options$force` of `annotate_masses()` and the merged
