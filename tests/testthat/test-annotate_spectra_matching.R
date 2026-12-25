@@ -1396,6 +1396,30 @@ test_that("approx mode rescues no spectrum of another neutral mass", {
   expect_true("precursor_mz" %in% out$candidate_adduct_match_mode)
 })
 
+test_that("a raw spectral library is sanitized like the query", {
+  # Two peaks within tolerance and a precursor peak
+  block <- function(headers) {
+    format_mgf_block(
+      pepmass = 301,
+      peaks = c(
+        "100.0001 50",
+        "100.005 50",
+        "150.1 60",
+        "200.2 80",
+        "300.999 10",
+        "301.0 300"
+      ),
+      extra_headers = headers
+    )
+  }
+  out <- .annotate_mgf_blocks(
+    query = block("FEATURE_ID=1"),
+    library = block(.library_headers),
+    approx = FALSE
+  )
+  expect_equal(out$candidate_score_similarity, 1, tolerance = 1e-6)
+})
+
 test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
