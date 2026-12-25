@@ -1448,11 +1448,15 @@ test_that("filter_library_paths_by_polarity ignores directory names", {
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
 })
 
-test_that("a match without library adduct has none that contradicts its mass", {
+test_that("a match without library adduct has none that is not verified", {
   exact_mass <- 478.40221
   precursor <- calculate_mz_from_mass(exact_mass, "[M-H4O2+H]+")
-  lib_sp <- Spectra::Spectra(
-    data.frame(
+  adduct_with <- function(
+    query_adduct,
+    target_adduct = NA_character_,
+    mass_field = "exact_mass"
+  ) {
+    library <- data.frame(
       msLevel = 2L,
       precursorMz = precursor,
       exact_mass = exact_mass,
@@ -1460,9 +1464,9 @@ test_that("a match without library adduct has none that contradicts its mass", {
       library = "lib",
       smiles = "C"
     )
-  )
-  meta <- build_library_metadata(lib_sp, precursor, target_ids = 1L)
-  adduct_with <- function(query_adduct, target_adduct = NA_character_) {
+    names(library)[names(library) == "exact_mass"] <- mass_field
+    meta <- Spectra::Spectra(library) |>
+      build_library_metadata(precursor, target_ids = 1L)
     meta$target_adduct <- target_adduct
     finalize_results(
       df_sim = tidytable::tidytable(
@@ -1481,5 +1485,18 @@ test_that("a match without library adduct has none that contradicts its mass", {
 
   expect_identical(adduct_with("[M-C12H20O10]+"), NA_character_)
   expect_identical(adduct_with("[M-H4O2+H]+"), "[M-H4O2+H]+")
+  # Raw libraries
+  expect_identical(
+    adduct_with("[M-C12H20O10]+", mass_field = "EXACTMASS"),
+    NA_character_
+  )
+  expect_identical(
+    adduct_with("[M-H4O2+H]+", mass_field = "EXACTMASS"),
+    "[M-H4O2+H]+"
+  )
+  expect_identical(
+    adduct_with("[M-H4O2+H]+", mass_field = "comment"),
+    NA_character_
+  )
   expect_identical(adduct_with("[M+H]+", "[M-H4O2+H]+"), "[M-H4O2+H]+")
 })

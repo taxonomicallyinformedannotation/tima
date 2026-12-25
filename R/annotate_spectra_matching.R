@@ -209,7 +209,7 @@ build_library_metadata <- function(
   )
   exact_mass_sub <- extract_vector(
     lib_sp,
-    "exact_mass",
+    c("exact_mass", "exactmass"),
     lib_len,
     NA_real_,
     subset_idx = target_ids
@@ -738,8 +738,7 @@ finalize_results <- function(
     )
     eff_cand_adduct[
       is.na(target_adduct) &
-        !is.na(mz_error) &
-        mz_error > pmax(dalton, ppm * prec_mz * 1e-6)
+        (is.na(mz_error) | mz_error > pmax(dalton, ppm * prec_mz * 1e-6))
     ] <- NA_character_
   }
 

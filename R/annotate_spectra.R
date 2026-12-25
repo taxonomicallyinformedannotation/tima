@@ -96,9 +96,10 @@
 #' @return Character scalar: the output file path (invisible). Side effect:
 #'     writes the annotations table to `output`. In it,
 #'     `candidate_structure_error_mz` is the precursor `m/z` of the query minus
-#'     the one of the library spectrum, which can itself be a measured value. If the library spectrum has no adduct,
-#'     `candidate_adduct` is the one of the feature, or missing when it
-#'     contradicts the exact mass of the structure.
+#'     the one of the library spectrum, which can itself be a measured value. If
+#'     the library spectrum has no adduct, `candidate_adduct` is the one of the
+#'     feature if it agrees with the exact mass given by the library (`EXACTMASS`
+#'     in raw files), and missing otherwise.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3801 Spectral library search
