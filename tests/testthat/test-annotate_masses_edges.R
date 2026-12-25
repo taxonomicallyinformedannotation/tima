@@ -440,7 +440,7 @@ test_that("retain_supported_single_m_edges assigns connected components consiste
   )
   annotations <- tidytable::tidytable(
     feature_id = c("F1", "F2", "F3", "F4", "F5"),
-    adduct = "[M+H]+"
+    adduct = c("[M+H]+", "[M+Na]+", "[M+H]+", "[M+H]+", "[M+H]+")
   )
 
   out <- retain_supported_single_m_edges(
