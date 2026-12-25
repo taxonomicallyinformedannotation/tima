@@ -1629,3 +1629,28 @@ test_that("weight_annotations() rejects unnamed, unknown, and duplicate legacy a
     class = "tima_validation_error"
   )
 })
+
+test_that("load_annotation_tables restores superseded MS1 annotations when restricted to MS1", {
+  annotations <- withr::local_tempfile(fileext = ".tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = "F1",
+      candidate_library = c("spectral", "ms1", "ms1"),
+      candidate_structure_inchikey_connectivity_layer = c("A", "B", "A"),
+      candidate_score_similarity = c(0.9, NA, NA),
+      candidate_superseded = c(NA, NA, TRUE)
+    ),
+    annotations,
+    sep = "\t"
+  )
+  structures <- function(ms1_only) {
+    out <- load_annotation_tables(annotations, ms1_only = ms1_only)
+    expect_false("candidate_superseded" %in% names(out))
+    paste(
+      out$candidate_library,
+      out$candidate_structure_inchikey_connectivity_layer
+    )
+  }
+  expect_identical(structures(FALSE), c("spectral A", "ms1 B"))
+  expect_identical(structures(TRUE), c("ms1 B", "ms1 A"))
+})

@@ -152,7 +152,9 @@ validate_weight_annotations_inputs <- function(
 #' @param annotations [character] Vector of file paths to annotation
 #'     files.
 #' @param ms1_only [logical] If TRUE, keep only annotations where both
-#'     `candidate_score_similarity` and `candidate_score_sirius_csi` are NA.
+#'     `candidate_score_similarity` and `candidate_score_sirius_csi` are NA,
+#'     including the MS1 annotations that [filter_annotations()] marked as
+#'     superseded by a spectral match.
 #'
 #' @return Data frame with combined (and optionally filtered) annotations.
 #' @keywords internal
@@ -193,6 +195,16 @@ load_annotation_tables <- function(annotations, ms1_only) {
   )
 
   annotation_table <- .drop_empty_feature_ids(annotation_table)
+
+  # MS1 annotations superseded by a spectral match only count without the latter
+  if ("candidate_superseded" %in% names(annotation_table)) {
+    if (!ms1_only) {
+      annotation_table <- annotation_table[
+        !annotation_table$candidate_superseded %in% c("TRUE", TRUE),
+      ]
+    }
+    annotation_table$candidate_superseded <- NULL
+  }
 
   if (ms1_only) {
     n_before <- nrow(annotation_table)

@@ -20,7 +20,8 @@ match to suppress the corresponding MS1 annotation (default 0.3)}
 the corresponding MS1 annotation (default 2)}
 }
 \value{
-Data frame with filtered annotations
+Data frame with filtered annotations. Its attribute \code{superseded}
+holds the MS1 annotations removed, if any
 }
 \description{
 Internal helper to remove MS1 annotations that have

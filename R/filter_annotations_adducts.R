@@ -13,7 +13,8 @@
 #' @param min_peaks Minimum matched peaks for a spectral match to suppress
 #'     the corresponding MS1 annotation (default 2)
 #'
-#' @return Data frame with filtered annotations
+#' @return Data frame with filtered annotations. Its attribute `superseded`
+#'     holds the MS1 annotations removed, if any
 #' @keywords internal
 filter_ms1_redundancy <- function(
   annotation_tables_list,
@@ -75,20 +76,22 @@ filter_ms1_redundancy <- function(
     n_spectral
   )
 
-  n_ms1_before <- nrow(ms1_tbl)
   join_cols <- intersect(
     anti_join_cols,
     intersect(names(ms1_tbl), names(annotations_tables_spectral))
   )
 
-  ms1_tbl <- .suppress_ms1_by_quality_spectral(
+  is_superseded <- .is_superseded_by_spectral(
     ms1_tbl = ms1_tbl,
     spectral_tbl = annotations_tables_spectral,
     qual_idx = qual_idx,
     join_cols = join_cols
   )
 
-  log_info("Removed %d redundant MS1 annotations", n_ms1_before - nrow(ms1_tbl))
+  superseded <- if (any(is_superseded)) ms1_tbl[is_superseded, ]
+  ms1_tbl <- ms1_tbl[!is_superseded, ]
+
+  log_info("Removed %d redundant MS1 annotations", sum(is_superseded))
 
   if (any(zero_mask)) {
     ms1_tbl <- .transfer_zero_sim_to_ms1(
@@ -100,26 +103,27 @@ filter_ms1_redundancy <- function(
     annotations_tables_spectral <- annotations_tables_spectral[!zero_mask, ]
   }
 
-  tidytable::bind_rows(ms1_tbl, annotations_tables_spectral)
+  annotation_table <- tidytable::bind_rows(ms1_tbl, annotations_tables_spectral)
+  attr(annotation_table, "superseded") <- superseded
+  annotation_table
 }
 
-.suppress_ms1_by_quality_spectral <- function(
+.is_superseded_by_spectral <- function(
   ms1_tbl,
   spectral_tbl,
   qual_idx,
   join_cols
 ) {
-  n_ms1_before <- nrow(ms1_tbl)
-  n_quality <- length(qual_idx)
-  if (n_ms1_before == 0L || n_quality == 0L || length(join_cols) == 0L) {
-    return(ms1_tbl)
+  superseded <- logical(nrow(ms1_tbl))
+  if (
+    length(superseded) == 0L ||
+      length(qual_idx) == 0L ||
+      length(join_cols) == 0L
+  ) {
+    return(superseded)
   }
   if (length(join_cols) != 2L) {
-    spectral_keys <- tidytable::as_tidytable(as.list(spectral_tbl)[join_cols])[
-      qual_idx,
-    ] |>
-      tidytable::distinct()
-    return(tidytable::anti_join(ms1_tbl, y = spectral_keys, by = join_cols))
+    return(ms1_tbl[[join_cols]] %in% spectral_tbl[[join_cols]][qual_idx])
   }
 
   c1 <- join_cols[[1L]]
@@ -134,7 +138,7 @@ filter_ms1_redundancy <- function(
   }
   idx_cand <- which(!is.na(m_fid))
   if (length(idx_cand) == 0L) {
-    return(ms1_tbl)
+    return(superseded)
   }
   u_iks <- unique(s2)
   m_ik <- if (anyNA(u_iks)) {
@@ -144,7 +148,7 @@ filter_ms1_redundancy <- function(
   }
   in_both <- which(!is.na(m_ik))
   if (length(in_both) == 0L) {
-    return(ms1_tbl)
+    return(superseded)
   }
   idx_sub <- idx_cand[in_both]
   fid_id_s <- if (anyNA(u_fids)) {
@@ -161,12 +165,8 @@ filter_ms1_redundancy <- function(
   spec_k <- unique(as.double(fid_id_s - 1L) * n_ik + ik_id_s)
   ms1_k <- as.double(m_fid[idx_sub] - 1L) * n_ik + m_ik[in_both]
   matched <- !is.na(fastmatch::fmatch(ms1_k, spec_k))
-  if (!any(matched)) {
-    return(ms1_tbl)
-  }
-  keep_mask <- !logical(n_ms1_before)
-  keep_mask[idx_sub[matched]] <- FALSE
-  ms1_tbl[keep_mask, ]
+  superseded[idx_sub[matched]] <- TRUE
+  superseded
 }
 
 .transfer_zero_sim_to_ms1 <- function(

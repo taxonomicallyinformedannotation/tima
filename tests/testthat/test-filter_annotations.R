@@ -1054,7 +1054,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
   expect_true(file.exists(out_f))
 })
 
-test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handle non-matching guards", {
+test_that(".is_superseded_by_spectral and .transfer_zero_sim_to_ms1 handle non-matching guards", {
   ms1 <- tidytable::tidytable(
     feature_id = c("F1", "F2"),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
@@ -1066,7 +1066,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_no_fid,
       qual_idx = 1L,
@@ -1075,7 +1075,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1096,7 +1096,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_no_ik,
       qual_idx = 1L,
@@ -1105,7 +1105,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1126,7 +1126,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9, 0.0)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_cross,
       qual_idx = c(1L, 2L),
@@ -1135,7 +1135,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1325,4 +1325,54 @@ test_that("apply_rt_filter keeps every annotation when a structure has several s
     )
     expect_equal(res$candidate_structure_error_rt, errors[[structure]])
   }
+})
+
+test_that("filter_annotations keeps superseded MS1 annotations apart", {
+  td <- withr::local_tempdir()
+  write_tsv <- function(x, name) {
+    path <- file.path(td, name)
+    tidytable::fwrite(x, path, sep = "\t")
+    path
+  }
+  local_mocked_bindings(
+    get_params = function(step) list(step = step),
+    export_params = function(...) invisible(NULL),
+    .package = "tima"
+  )
+  ms1 <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_adduct = "[M+H]+",
+    candidate_library = "ms1",
+    candidate_structure_inchikey_connectivity_layer = c("A", "B")
+  )
+  spectral <- ms1[1L, ]
+  spectral$candidate_library <- "spectral"
+  spectral$candidate_score_similarity <- 0.9
+  out <- filter_annotations(
+    annotations = list(
+      ms1 = write_tsv(ms1, "ms1.tsv"),
+      spectral = write_tsv(spectral, "spectral.tsv")
+    ),
+    features = write_tsv(
+      tidytable::tidytable(feature_id = "F1", rt = 5, mz = 101.0073),
+      "features.tsv"
+    ),
+    rts = write_tsv(
+      tidytable::tidytable(
+        candidate_structure_inchikey_connectivity_layer = "A",
+        rt = 4.9
+      ),
+      "rt.tsv"
+    ),
+    output = file.path(td, "out.tsv"),
+    tolerance_rt = Inf
+  ) |>
+    tidytable::fread()
+  expect_identical(out$candidate_library, c("ms1", "spectral", "ms1"))
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("B", "A", "A")
+  )
+  expect_identical(out$candidate_superseded, c(NA, NA, TRUE))
+  expect_equal(out$candidate_structure_error_rt, c(NA, 0.1, 0.1))
 })

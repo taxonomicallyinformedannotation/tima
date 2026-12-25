@@ -11,7 +11,9 @@ load_annotation_tables(annotations, ms1_only)
 files.}
 
 \item{ms1_only}{\link{logical} If TRUE, keep only annotations where both
-\code{candidate_score_similarity} and \code{candidate_score_sirius_csi} are NA.}
+\code{candidate_score_similarity} and \code{candidate_score_sirius_csi} are NA,
+including the MS1 annotations that \code{\link[=filter_annotations]{filter_annotations()}} marked as
+superseded by a spectral match.}
 }
 \value{
 Data frame with combined (and optionally filtered) annotations.

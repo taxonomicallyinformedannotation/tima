@@ -35,9 +35,12 @@ high-evidence filter of \code{\link[=weight_annotations]{weight_annotations()}}}
 Character string path to the filtered annotations file
 }
 \description{
-This function filters initial annotations by removing MS1-only
-annotations that also have quality spectral matches (gated on similarity
-and matched peaks), and joins retention time library data when available.
+This function filters initial annotations by setting aside
+MS1-only annotations that also have quality spectral matches (gated on
+similarity and matched peaks), and joins retention time library data when
+available. The annotations set aside are marked in the column
+\code{candidate_superseded} and only used by \code{\link[=weight_annotations]{weight_annotations()}} when
+restricted to MS1 annotations.
 A finite \code{tolerance_rt} removes the annotations deviating more from the
 library; otherwise \code{candidate_structure_error_rt} is only evaluated
 downstream during high-evidence filtering, tie-breaking, and cross-RT

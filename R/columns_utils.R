@@ -255,6 +255,7 @@ select_weight_annotations_working_columns <- function(df) {
     "candidate_adduct",
     "candidate_query_adduct",
     "candidate_adduct_match_mode",
+    "candidate_superseded",
     "annotation_note",
     "score_biological",
     "score_chemical",

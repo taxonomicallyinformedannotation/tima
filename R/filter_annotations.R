@@ -1,8 +1,11 @@
 #' @title Filter annotations
 #'
-#' @description This function filters initial annotations by removing MS1-only
-#'     annotations that also have quality spectral matches (gated on similarity
-#'     and matched peaks), and joins retention time library data when available.
+#' @description This function filters initial annotations by setting aside
+#'     MS1-only annotations that also have quality spectral matches (gated on
+#'     similarity and matched peaks), and joins retention time library data when
+#'     available. The annotations set aside are marked in the column
+#'     `candidate_superseded` and only used by [weight_annotations()] when
+#'     restricted to MS1 annotations.
 #'     A finite `tolerance_rt` removes the annotations deviating more from the
 #'     library; otherwise \code{candidate_structure_error_rt} is only evaluated
 #'     downstream during high-evidence filtering, tie-breaking, and cross-RT
@@ -135,11 +138,23 @@ filter_annotations <- function(
     nrow(annotation_table)
   )
 
+  superseded <- attr(annotation_table, "superseded")
   features_annotated_table_1 <- .filter_annotations_attach_features(
     annotation_table = annotation_table,
     features_table = features_table
   )
-  rm(annotation_table)
+  if (!is.null(superseded)) {
+    superseded <- .filter_annotations_attach_features(
+      annotation_table = superseded,
+      features_table = features_table
+    )
+    superseded$candidate_superseded <- TRUE
+    features_annotated_table_1 <- tidytable::bind_rows(
+      features_annotated_table_1,
+      superseded
+    )
+  }
+  rm(annotation_table, superseded)
 
   features_annotated_table_2 <- .filter_annotations_apply_rt(
     features_annotated_table_1 = features_annotated_table_1,
