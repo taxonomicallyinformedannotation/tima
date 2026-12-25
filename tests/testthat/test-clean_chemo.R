@@ -1277,24 +1277,24 @@ test_that("enforce_cluster_entity_consensus handles 1-row partitions and feature
   f2_100 <- out[
     out$feature_id == "F2" & out$candidate_structure_exact_mass == 100,
   ]
-  expect_identical(f2_100$rank_final, 1L)
-  expect_true(f2_100$cluster_consensus_promoted_from_anchor)
+  expect_identical(f2_100$rank_final, 3L)
+  expect_false(f2_100$cluster_consensus_promoted_from_anchor)
 
   f2_win <- out[
     out$feature_id == "F2" &
       out$candidate_structure_inchikey_connectivity_layer == "IK_WIN",
   ]
-  expect_identical(f2_win$rank_final, 2L)
+  expect_identical(f2_win$rank_final, 1L)
   expect_true(f2_win$cluster_consensus_promoted_from_anchor)
 
   f2_lose <- out[
     out$feature_id == "F2" &
       out$candidate_structure_inchikey_connectivity_layer == "IK_LOSE",
   ]
-  expect_identical(f2_lose$rank_final, 3L)
+  expect_identical(f2_lose$rank_final, 2L)
   expect_false(f2_lose$cluster_consensus_promoted_from_anchor)
 
-  # All non-MS2 features already have anchor at rank 1 (reorder_fids_id empty)
+  # All non-MS2 features already have anchor at rank 1
   df_already <- tidytable::tidytable(
     feature_id = c("F0", "F1"),
     rt = c(2.0, 2.0),
@@ -1314,4 +1314,5 @@ test_that("enforce_cluster_entity_consensus handles 1-row partitions and feature
     out_already$cluster_consensus_promoted_from_anchor,
     c(FALSE, TRUE)
   )
+  expect_true(all(is.na(out_already$annotation_note)))
 })

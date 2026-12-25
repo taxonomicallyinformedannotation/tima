@@ -24,8 +24,10 @@ same chemical entity.
 \if{html}{\out{<div class="sourceCode">}}\preformatted{For each (component_id, neutral_M) group:
 - Identify the best-ranked feature by score_weighted_chemo
 - Extract its best InChIKey from rank_final == 1
-- All other features in the group reorder their rank=1 candidates
-  such that the anchoring InChIKey becomes rank=1 (if present)
+- Every other feature whose rank 1 candidates of that mass are other
+  ones, without MS2 evidence, gets the anchoring InChIKey at rank 1 (if
+  present). Its other candidates follow in their previous order, ties
+  included
 }\if{html}{\out{</div>}}
 }
 \keyword{internal}

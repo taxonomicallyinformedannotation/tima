@@ -46,7 +46,6 @@ ccc_promote <- function(df, has_ms2 = rep(FALSE, nrow(df))) {
   .reorder_and_promote_consensus(
     df_out = df_out,
     anc = ccc_anchors(df, has_ms2),
-    cand_m_key = df$candidate_structure_exact_mass,
     has_ms2 = has_ms2
   )
 }
@@ -252,11 +251,11 @@ test_that(".reorder_and_promote_consensus promotes the anchor InChIKey", {
   expect_identical(out$cluster_consensus_group_id, rep("C1::200.0000", 4L))
 })
 
-test_that(".reorder_and_promote_consensus closes rank gaps per feature", {
+test_that(".reorder_and_promote_consensus only ranks promoted features again", {
   df <- ccc_ranked()
   df$rank_final <- c(1L, 5L, 1L, 3L)
   out <- ccc_promote(df)
-  expect_identical(out$rank_final, c(1L, 2L, 1L, 2L))
+  expect_identical(out$rank_final, c(1L, 2L, 1L, 3L))
   expect_identical(
     out$candidate_structure_inchikey_connectivity_layer,
     c("IK2", "IK1", "IK2", "IK1")
@@ -308,4 +307,69 @@ test_that(".reorder_and_promote_consensus keeps an existing group id", {
     sort(out$cluster_consensus_group_id),
     c("C1::200.0000", "C1::200.0000", "C1::200.0000", "preset")
   )
+})
+
+test_that(".reorder_and_promote_consensus keeps ranks and ties of features that already rank the anchor first", {
+  df <- tidytable::tidytable(
+    feature_id = c(rep("A", 5L), "B", "B"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK1",
+      "IK2",
+      "IK3",
+      "IK4",
+      "IK5",
+      "IK1",
+      "IK5"
+    ),
+    # IK5 belongs to another mass group, shared with B as well
+    candidate_structure_exact_mass = c(200, 200, 200, 200, 300, 200, 300),
+    score_weighted_chemo = c(0.9, 0.9, 0.5, 0.5, 0.7, 0.8, 0.8),
+    rank_final = c(1L, 1L, 4L, 4L, 3L, 1L, 1L)
+  )
+  out <- ccc_promote(df)
+  key <- paste0(
+    out$feature_id,
+    out$candidate_structure_inchikey_connectivity_layer
+  )
+  # B agrees with A on both masses and keeps its tie
+  expect_identical(
+    out$rank_final[match(c("BIK1", "BIK5"), key)],
+    c(1L, 1L)
+  )
+  expect_identical(
+    out$cluster_consensus_promoted_from_anchor[match("BIK1", key)],
+    TRUE
+  )
+  expect_true(is.na(out$annotation_note[match("BIK1", key)]))
+  # A ranks its candidates across both masses, ties included
+  expect_identical(
+    out$rank_final[match(paste0("AIK", 1:5), key)],
+    c(1L, 1L, 4L, 4L, 3L)
+  )
+})
+
+test_that(".reorder_and_promote_consensus promotes in the mass of the rank-1 candidate only", {
+  df <- tidytable::tidytable(
+    feature_id = c("A", "B", rep("C", 5L)),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK1",
+      "IK2",
+      "IK3",
+      "IK2",
+      "IK4",
+      "IK5",
+      "IK1"
+    ),
+    candidate_structure_exact_mass = c(200, 300, 300, 300, 300, 300, 200),
+    score_weighted_chemo = c(0.9, 0.9, 0.8, 0.5, 0.7, 0.7, 0.6),
+    rank_final = c(1L, 1L, 1L, 5L, 2L, 2L, 4L)
+  )
+  out <- ccc_promote(df)
+  c_rows <- out[out$feature_id == "C", ]
+  expect_identical(c_rows$rank_final, c(1L, 2L, 3L, 3L, 5L))
+  expect_identical(
+    c_rows$candidate_structure_inchikey_connectivity_layer,
+    c("IK2", "IK3", "IK4", "IK5", "IK1")
+  )
+  expect_identical(!is.na(c_rows$annotation_note), 1:5 == 1L)
 })
