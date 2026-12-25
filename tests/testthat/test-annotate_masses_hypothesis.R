@@ -126,14 +126,15 @@ test_that("conflict-resolution filter removes edge-conflicting annotation states
   expect_false(any(out$feature_id == "F2" & out$adduct == "[M+K]+"))
 })
 
-test_that("conflict-resolution filter always keeps preassigned adducts even if not best-supported", {
+test_that("conflict-resolution filter ranks the adducts when there is no adduct edge", {
+  # F1 carries an upstream adduct, F2 only its baseline ions
   annotations <- tidytable::tidytable(
-    feature_id = c("F1", "F1", "F1"),
-    adduct = c("[M+H]+", "[M+Na]+", "[M+K]+"),
-    source = c("pair", "pair", "preassigned"),
-    is_preassigned = c(FALSE, FALSE, TRUE),
-    adduct_support = c(5L, 5L, 0L),
-    candidate_structure_error_mz = c(NA_real_, NA_real_, NA_real_)
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    adduct = c("[M+H]+", "[2M+H]+", "[M+K]+", "[2M+H]+", "[M+H]+"),
+    source = c("baseline", "baseline", "preassigned", "baseline", "baseline"),
+    is_preassigned = c(FALSE, FALSE, TRUE, FALSE, FALSE),
+    adduct_support = rep(0L, 5L),
+    candidate_structure_error_mz = rep(NA_real_, 5L)
   )
   adduct_edges <- tidytable::tidytable(
     feature_id = character(),
@@ -145,11 +146,12 @@ test_that("conflict-resolution filter always keeps preassigned adducts even if n
   out <- enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+",
     coverage_mode = "best_supported_conflict_free"
   )
 
-  # Preassigned adduct should NOT be dropped even though it has zero support
-  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+K]+"))
+  expect_identical(out$feature_id, c("F1", "F2"))
+  expect_identical(out$adduct, c("[M+K]+", "[M+H]+"))
 })
 
 test_that("best-supported conflict-free mode keeps strongest unconstrained support", {

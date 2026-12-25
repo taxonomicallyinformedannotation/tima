@@ -1256,7 +1256,7 @@ enforce_non_conflicting_annotation_states <- function(
   coverage_mode = "best_supported_conflict_free"
 ) {
   n_in <- nrow(annotations)
-  if (n_in == 0L || nrow(adduct_edges) == 0L) {
+  if (n_in == 0L) {
     return(annotations)
   }
   required_cols <- c("feature_id", "adduct")
