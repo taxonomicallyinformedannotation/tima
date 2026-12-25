@@ -97,6 +97,10 @@
     (`[M]-` next to `[M-H]-`, `[M+H]+` next to `[M]+`), nor used as evidence for
     adducts, clusters or losses, when the spacing of both peaks is closer to
     13C. The 10 ppm default covers both above m/z 447
+  - An ion of a dimer needs the atoms of its losses in two molecules, not in one
+    (`[2M-2H2O+H]+` was refused to structures with one oxygen), and a library
+    spectrum of another adduct is no longer matched to an ion whose losses its
+    structure cannot provide
   - `candidate_adduct_match_mode` is `unconstrained`, not `incompatible`, for
     kept candidates without readable adduct
   - `[M+Na2]2+`, `[M+K2]2+`, `[M+Cu2]2+` and `[M+H8N2]2+`, which are among the

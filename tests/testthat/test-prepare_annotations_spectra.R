@@ -180,6 +180,22 @@ test_that("test-prepare_annotations_spectra preserves spectral rescue provenance
   expect_equal(df$candidate_query_adduct[[1L]], "[M+H]+")
   expect_equal(df$candidate_adduct_match_mode[[1L]], "m_delta_rescued")
   expect_match(df$annotation_note[[1L]], "neutral-mass space")
+
+  # Methane has no water to lose, whatever its spectrum of another ion shows
+  tbl <- tidytable::bind_rows(tbl, tbl, tbl)
+  tbl$feature_id <- c("F1", "F2", "F3")
+  tbl$candidate_adduct <- c("[M+Na]+", "[M-H2O+H]+", "[M-H2O+H]+")
+  tbl$candidate_adduct_match_mode[[3L]] <- "exact_adduct"
+  tidytable::fwrite(x = tbl, file = ann1, sep = "\t")
+  prepare_annotations_spectra(
+    input = ann1,
+    output = out,
+    str_stereo = s$stereo,
+    str_met = s$met,
+    str_tax_cla = s$cla,
+    str_tax_npc = s$npc
+  )
+  expect_identical(tidytable::fread(out)$feature_id, c("F1", "F3"))
 })
 
 test_that(".ensure_expected_annotation_cols adds missing columns and enforces column order", {

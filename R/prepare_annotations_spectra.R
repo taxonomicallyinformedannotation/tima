@@ -207,6 +207,23 @@ prepare_annotations_spectra <- function(
     ) |>
     tidytable::filter(!is.na(candidate_structure_inchikey_connectivity_layer))
 
+  # The library spectrum of a rescued match is of another ion, so nothing says
+  # yet that its structure can form the one observed
+  rescued <- which(table$candidate_adduct_match_mode == "m_delta_rescued")
+  impossible <- rescued[
+    !.formulas_allow_adducts(
+      table$candidate_structure_molecular_formula[rescued],
+      table$candidate_adduct[rescued]
+    )
+  ]
+  if (length(impossible) > 0L) {
+    log_info(
+      "Removed %d spectral match(es) whose structure lacks the lost atoms",
+      length(impossible)
+    )
+    table <- table[-impossible, ]
+  }
+
   .export_prepared_annotations(
     table = table,
     output = output,

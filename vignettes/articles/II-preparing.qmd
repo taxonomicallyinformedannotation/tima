@@ -148,6 +148,7 @@ checks that loss adducts make chemical sense:
 - **Formula check on neutral losses:** A neutral loss (`[M-loss+carrier]`) is
   only kept if the candidate's molecular formula actually contains the lost
   atoms (for example, `[M-H3N+H]+` is rejected on structures without nitrogen).
+  Multimers share them: `[2M-2H2O+H]+` needs one oxygen per molecule.
 
 ### Spectral
 

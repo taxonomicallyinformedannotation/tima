@@ -303,13 +303,15 @@ adduct_loss_atom_requirements <- function(adduct) {
 #'
 #' An ion with a loss needs the atoms of that loss, which are in its adduct. The
 #' ion it comes from needs those that its adduct does not bring: `[M+H4N]+`
-#' losing `H5ON` needs `HO`.
+#' losing `H5ON` needs `HO`. The molecules of a multimer share the loss:
+#' `[2M-2H2O+H]+` needs one `H2O` in each.
 #' @noRd
 .ion_loss_requirements <- function(adduct, loss_term) {
   own <- adduct_loss_atom_requirements(adduct)
   lost <- loss_term_atom_requirements(loss_term)
   if (length(lost) == 0L || any(names(own) != "H")) {
-    return(own)
+    n_mer <- max(1, parse_adduct(adduct)[["n_mer"]])
+    return(ceiling(own / n_mer))
   }
   carrier <- .adduct_atoms(adduct, sign = "+")
   els <- names(lost)
@@ -317,6 +319,29 @@ adduct_loss_atom_requirements <- function(adduct) {
     ifelse(els %in% names(own), own[els], 0L) -
     ifelse(els %in% names(carrier), carrier[els], 0L)
   needed[needed > 0L]
+}
+
+#' Which formulas contain the atoms that their adduct removes
+#' @noRd
+.formulas_allow_adducts <- function(formulas, adducts) {
+  pairs <- unique(data.frame(formula = formulas, adduct = adducts))
+  allowed <- vapply(
+    seq_len(nrow(pairs)),
+    function(i) {
+      !isFALSE(formula_satisfies_loss_requirements(
+        formula = pairs$formula[[i]],
+        loss_requirements = .ion_loss_requirements(
+          pairs$adduct[[i]],
+          NA_character_
+        )
+      ))
+    },
+    logical(1L)
+  )
+  allowed[match(
+    paste(formulas, adducts, sep = "\r"),
+    paste(pairs$formula, pairs$adduct, sep = "\r")
+  )]
 }
 
 #' Check whether formula contains all atoms required by adduct losses

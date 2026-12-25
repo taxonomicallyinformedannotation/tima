@@ -107,6 +107,19 @@ test_that("enforce_loss_formula_compatibility demotes incompatible structural ma
   expect_equal(nrow(untouched), 1L)
 })
 
+test_that("the molecules of a dimer share the atoms that it loses", {
+  annotations <- tidytable::tidytable(
+    adduct = c("[2M-2H2O+H]+", "[2M-3H2O+H]+", "[M-2H2O+H]+"),
+    candidate_structure_molecular_formula = "C7H9N5O",
+    candidate_structure_error_mz = 0,
+    candidate_structure_name = "one oxygen"
+  )
+  expect_identical(
+    enforce_loss_formula_compatibility(annotations)$candidate_structure_name,
+    c("one oxygen", NA, NA)
+  )
+})
+
 test_that("a structure must hold the atoms of a loss whatever the adduct's source", {
   annotations <- tidytable::tidytable(
     feature_id = c("F1", "F1", "F2"),
