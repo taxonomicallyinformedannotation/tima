@@ -52,7 +52,8 @@ Products
 Social Molecular Networking) result tables from a completed job. It fetches
 features, metadata, spectra, and annotation files from GNPS servers. When a
 job ID is not provided or GNPS resources are missing, small fake files are
-written so downstream steps do not fail during testing.
+written so downstream steps do not fail during testing. Files that exist
+are kept.
 }
 \examples{
 \dontrun{

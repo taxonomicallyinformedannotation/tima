@@ -43,7 +43,7 @@ are used as annotations. Features and spectra must be given too}
 
 \item{hig_evi}{Logical. Filter for high evidence candidates only}
 
-\item{summarize}{Logical. Summarize all candidates per feature to single row}
+\item{summarize}{Logical. Keep only the best candidate of each feature}
 
 \item{cache_dir}{Character. Cache directory path (for testing; uses
 go_to_cache() if NULL)}
