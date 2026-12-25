@@ -1019,6 +1019,14 @@ test_that("13C peaks are no evidence and ions with two carriers are annotated", 
     )
     expect_identical(ions$linked, 1:2)
   }
+  # Also when errors below 2 ppm leave only the isotopologue and the partner
+  # within the tolerance of one mass
+  scattered <- adducts(
+    c(mz("[M-H]-") + 0.0009, mz("[M+Cl]-"), mz("[M-H]-") + isotope - 0.001),
+    "neg"
+  )
+  expect_identical(scattered$adducts, c("[M-H]-", "[M+Cl]-", "[M-H]-"))
+  expect_identical(scattered$tiers[[3L]], "baseline")
   # The same three ions with the spacing of hydrogen
   radical <- c("[M-H]-", "[M+Cl]-", "[M]-")
   expect_identical(

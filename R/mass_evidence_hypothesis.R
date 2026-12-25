@@ -157,6 +157,18 @@ build_evidence_supported_hypotheses <- function(
     )
   }
   rm(f_idx_vec, a_idx_vec, m_vec, s_id_vec, rt_vec)
+  clustered$cid[.evidence_isotopologue_rows(
+    clustered = clustered,
+    feature_mzs = feature_mzs,
+    feature_rts = feature_rts,
+    feature_sample_ids = feat_sample_id,
+    n_mer_v = n_mer_v,
+    z_v = z_v,
+    am_v = am_v,
+    tolerance_ppm = tol_ppm_num,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
+  )] <- NA_integer_
 
   .evidence_finalize_hypotheses(
     clustered = clustered,
@@ -465,18 +477,22 @@ build_evidence_supported_hypotheses <- function(
 #'
 #' @description Within the mass tolerance, the 13C peak of `[M-H]-` can also be
 #'   `[M]-`, and the one of `[M]+` can be `[M+H]+`. It is the isotopologue when
-#'   the spacing of both peaks is closer to 13C than to the adduct difference.
+#'   the spacing to a co-eluting lighter peak is closer to 13C than to the
+#'   adduct difference, and that peak also agrees with an ion of the cluster.
 #'
 #' @return Row indices of the hypotheses of the heavier peak
 #' @noRd
 .evidence_isotopologue_rows <- function(
-  f_idx_vec,
-  a_idx_vec,
-  cid,
+  clustered,
   feature_mzs,
+  feature_rts,
+  feature_sample_ids,
   n_mer_v,
   z_v,
-  am_v
+  am_v,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt
 ) {
   adducts <- seq_along(am_v)
   pairs <- expand.grid(light = adducts, heavy = adducts)
@@ -485,23 +501,58 @@ build_evidence_supported_hypotheses <- function(
       z_v[pairs$light] == z_v[pairs$heavy] &
       round(am_v[pairs$heavy] - am_v[pairs$light]) == 1,
   ]
-  rows <- which(!is.na(cid) & a_idx_vec %in% unlist(pairs))
-  unlist(lapply(seq_len(nrow(pairs)), function(p) {
-    light <- rows[a_idx_vec[rows] == pairs$light[p]]
-    heavy <- rows[a_idx_vec[rows] == pairs$heavy[p]]
-    couples <- merge(
-      data.frame(cluster = cid[light], light = light),
-      data.frame(cluster = cid[heavy], heavy = heavy),
-      by = "cluster"
-    )
-    spacing <- abs(z_v[pairs$light[p]]) *
-      (feature_mzs[f_idx_vec[couples$heavy]] -
-        feature_mzs[f_idx_vec[couples$light]])
-    difference <- am_v[pairs$heavy[p]] - am_v[pairs$light[p]]
-    couples$heavy[
-      abs(spacing - ISOTOPE_MASS_SHIFT_DALTONS) < abs(spacing - difference)
-    ]
-  }))
+  clustered <- data.frame(
+    row = seq_along(clustered$cid),
+    cid = clustered$cid,
+    feature = clustered$f_idx_vec,
+    adduct = clustered$a_idx_vec,
+    mass = clustered$m_vec
+  )
+  heavy <- merge(
+    clustered[!is.na(clustered$cid), ],
+    data.frame(adduct = pairs$heavy, light_adduct = pairs$light),
+    by = "adduct"
+  )
+  tolerance <- pmax(tolerance_dalton %||% 0, tolerance_ppm * 1e-6 * heavy$mass)
+  z <- abs(z_v[heavy$adduct])
+  n_mer <- n_mer_v[heavy$adduct]
+  difference <- am_v[heavy$adduct] - am_v[heavy$light_adduct]
+
+  by_mz <- order(feature_mzs, na.last = NA)
+  sorted_mzs <- feature_mzs[by_mz]
+  widest <- (ISOTOPE_MASS_SHIFT_DALTONS + difference) / 2
+  narrowest <- ISOTOPE_MASS_SHIFT_DALTONS - n_mer * tolerance
+  heavy_mzs <- feature_mzs[heavy$feature]
+  below <- findInterval(heavy_mzs - widest / z, sorted_mzs)
+  n_light <- findInterval(heavy_mzs - narrowest / z, sorted_mzs) - below
+  couples <- heavy[rep.int(seq_along(n_light), n_light), ]
+  couples$light <- by_mz[sequence(n_light, from = below + 1L)]
+  couples$tolerance <- rep.int(tolerance, n_light)
+  couples <- couples[
+    feature_sample_ids[couples$light] == feature_sample_ids[couples$feature] &
+      abs(feature_rts[couples$light] - feature_rts[couples$feature]) <=
+        tolerance_rt,
+  ]
+  couples$light_mass <- couples$mass +
+    (abs(z_v[couples$adduct]) *
+      (feature_mzs[couples$light] - feature_mzs[couples$feature]) +
+      am_v[couples$adduct] -
+      am_v[couples$light_adduct]) /
+      n_mer_v[couples$adduct]
+
+  mates <- merge(
+    couples[c("row", "cid", "feature", "light_mass", "tolerance")],
+    data.frame(
+      cid = clustered$cid,
+      mate = clustered$feature,
+      mate_mass = clustered$mass
+    )[clustered$cid %in% couples$cid, ],
+    by = "cid"
+  )
+  unique(mates$row[
+    mates$mate != mates$feature &
+      abs(mates$mate_mass - mates$light_mass) <= mates$tolerance
+  ])
 }
 
 .evidence_finalize_hypotheses <- function(
@@ -535,15 +586,6 @@ build_evidence_supported_hypotheses <- function(
 
   t_score <- Sys.time()
   n_h <- length(f_idx_vec)
-  cid[.evidence_isotopologue_rows(
-    f_idx_vec = f_idx_vec,
-    a_idx_vec = a_idx_vec,
-    cid = cid,
-    feature_mzs = feature_mzs,
-    n_mer_v = n_mer_v,
-    z_v = z_v,
-    am_v = am_v
-  )] <- NA_integer_
   valid_idx <- which(!is.na(cid))
   c_v <- cid[valid_idx]
   f_v <- f_idx_vec[valid_idx]
