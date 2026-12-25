@@ -653,6 +653,14 @@ test_that(".weight_chemo_level_hits matches whole $-delimited tokens", {
   cand <- c("A", "B", NA, "notClassified", "C", "A")
   fval <- c("A $ X", "X$Y", "A", "notClassified", "C", "AB")
   expect_identical(.weight_chemo_level_hits(cand, fval), c(1L, 5L))
+  # A structure can be in several classes too
+  expect_identical(
+    .weight_chemo_level_hits(
+      c("A $ B", "A $ B", "A $ B", "A $ notClassified"),
+      c("B", "B $ A", "C", "notClassified")
+    ),
+    1:2
+  )
   expect_identical(
     .weight_chemo_level_hits(character(0L), character(0L)),
     integer(0L)

@@ -10,6 +10,7 @@
 #' @include validations_utils.R
 #' @include weights_utils.R
 #' @include logs_utils.R
+#' @include string_utils.R
 #' @include columns_utils.R
 #' @include validations_params.R
 #'
@@ -227,10 +228,9 @@ weight_chemo <- function(
 
 #' Find rows whose candidate class matches a predicted feature token
 #'
-#' @description Splits each unique `$`-delimited feature prediction into
-#'     trimmed tokens and returns the row indices where the candidate value
-#'     equals one of the tokens of that row's prediction. NA values and
-#'     `"notClassified"` candidates never match. Uses a dense lookup table when
+#' @description A structure can belong to several classes, so candidates and
+#'     predictions can both be `$`-delimited. Returns the row indices where they
+#'     have a class in common. NA values and `"notClassified"` never match. Uses a dense lookup table when
 #'     `n_unique_candidates * n_unique_predictions <= 1e6`, sparse keys
 #'     otherwise.
 #'
@@ -244,22 +244,20 @@ weight_chemo <- function(
   u_f <- unique(fval)
   u_f <- u_f[!is.na(u_f)]
   u_c <- unique(cand_vals)
-  u_c <- u_c[!is.na(u_c) & u_c != "notClassified"]
+  u_c <- u_c[!is.na(u_c)]
   n_uf <- length(u_f)
   n_uc <- length(u_c)
   if (n_uf == 0L || n_uc == 0L) {
     return(integer(0L))
   }
-  parts <- strsplit(u_f, "$", fixed = TRUE)
-  lens <- lengths(parts)
-  toks <- trimws(unlist(parts, use.names = FALSE))
-  tok_c_id <- fastmatch::fmatch(toks, u_c)
-  ok_tok <- which(!is.na(tok_c_id))
-  if (length(ok_tok) == 0L) {
+  tok_f <- .split_classes(u_f)
+  tok_c <- .split_classes(u_c)
+  shared <- split(tok_f$id, tok_f$class)[tok_c$class]
+  tok_c_id <- rep.int(tok_c$id, lengths(shared))
+  tok_f_id <- unlist(shared, use.names = FALSE)
+  if (length(tok_c_id) == 0L) {
     return(integer(0L))
   }
-  tok_f_id <- rep.int(seq_len(n_uf), lens)[ok_tok]
-  tok_c_id <- tok_c_id[ok_tok]
   f_id <- fastmatch::fmatch(fval, u_f)
   c_id <- fastmatch::fmatch(cand_vals, u_c)
   valid_idx <- which(!is.na(f_id) & !is.na(c_id))

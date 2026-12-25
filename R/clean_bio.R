@@ -8,6 +8,7 @@
 #' @include coerce_utils.R
 #' @include validations_utils.R
 #' @include logs_utils.R
+#' @include string_utils.R
 #' @include validations_params.R
 #'
 #' @param annot_table_wei_bio Data frame containing biologically weighted
@@ -646,14 +647,24 @@ clean_bio <- function(
     }
 
     col_vals <- annotations_for_join[[lvl$col]][ord_score]
-    valid_tax <- !is.na(col_vals) & col_vals != "notClassified"
-    if (!any(valid_tax)) {
+    # A structure in several classes ("A $ B") votes for each of them
+    u_vals <- unique(col_vals[!is.na(col_vals)])
+    classes <- .split_classes(u_vals)
+    if (nrow(classes) == 0L) {
       return(empty_result)
     }
+    val_id <- fastmatch::fmatch(col_vals, u_vals)
+    n_classes <- tabulate(classes$id, nbins = length(u_vals))[val_id]
+    n_classes[is.na(n_classes)] <- 0L
+    row_v <- rep.int(seq_along(col_vals), n_classes)
 
-    vals_v <- col_vals[valid_tax]
-    fid_v <- ann_fid_sorted[valid_tax]
-    sc_v <- scores_sorted[valid_tax]
+    first_class <- match(seq_along(u_vals), classes$id)[val_id]
+    voting <- n_classes > 0L
+    vals_v <- classes$class[
+      sequence(n_classes[voting], from = first_class[voting])
+    ]
+    fid_v <- ann_fid_sorted[row_v]
+    sc_v <- scores_sorted[row_v]
 
     u_tax <- sort(unique(vals_v))
     n_tax <- length(u_tax)

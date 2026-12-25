@@ -312,6 +312,9 @@
     saves one, `weight_annotations()` next to its results
   - `weight_annotations()` works with command line arguments. It stopped when
     saving its results
+  - Structures in several chemical classes (`A $ B`, a tenth of LOTUS) match a
+    prediction of any of them and support each of them in the network. They
+    matched none, and lost their chemical score
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and

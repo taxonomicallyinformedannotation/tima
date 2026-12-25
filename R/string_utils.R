@@ -223,3 +223,19 @@ stri_replace_all_regex <- function(
 stri_extract_all_regex <- function(str, pattern) {
   regmatches(str, gregexpr(pattern, str, perl = TRUE))
 }
+
+#' Split `$`-delimited chemical classes
+#'
+#' @param x [character] Classes, without `NA`.
+#'
+#' @return Table of the classes of each element of `x` (`id`, its position),
+#'     without `"notClassified"`.
+#' @noRd
+.split_classes <- function(x) {
+  parts <- strsplit(x, "$", fixed = TRUE)
+  out <- tidytable::tidytable(
+    id = rep.int(seq_along(x), lengths(parts)),
+    class = trimws(as.character(unlist(parts, use.names = FALSE)))
+  )
+  out[!out$class %in% c("", "notClassified"), ]
+}
