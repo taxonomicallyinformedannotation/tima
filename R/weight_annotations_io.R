@@ -627,25 +627,19 @@ export_results <- function(results_list, output, pattern) {
   )
 
   output_name <- basename(output)
+  tier_path <- function(tier) {
+    file.path(
+      dir_time,
+      sub(
+        "((\\.[[:alnum:]]+)(\\.gz)?)?$",
+        paste0("_", tier, "\\1"),
+        output_name
+      )
+    )
+  }
   final_output <- file.path(dir_time, output_name)
-  final_output_filtered <- file.path(
-    dir_time,
-    gsub(
-      output_name,
-      pattern = ".tsv",
-      replacement = "_filtered.tsv",
-      fixed = TRUE
-    )
-  )
-  final_output_mini <- file.path(
-    dir_time,
-    gsub(
-      output_name,
-      pattern = ".tsv",
-      replacement = "_mini.tsv",
-      fixed = TRUE
-    )
-  )
+  final_output_filtered <- tier_path("filtered")
+  final_output_mini <- tier_path("mini")
 
   export_params(
     parameters = get_params(step = "prepare_params"),

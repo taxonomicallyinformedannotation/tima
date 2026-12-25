@@ -1162,6 +1162,29 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
   expect_identical(basename(exp_res[["filtered"]]), "out_filtered.tsv")
   expect_identical(basename(exp_res[["full"]]), "out.tsv")
   expect_true(all(file.exists(exp_res)))
+  # The three tables never share a file, whatever the extension of the output
+  one_row <- tidytable::tidytable(a = 1L)
+  for (output in c("out.csv", "out.tsv.gz", "v1.2_out")) {
+    exp_res <- export_results(
+      results_list = list(
+        mini = one_row,
+        filtered = one_row[c(1L, 1L), ],
+        full = one_row[c(1L, 1L, 1L), ]
+      ),
+      output = output,
+      pattern = sub(".", "_", output, fixed = TRUE)
+    )
+    written <- dir(dirname(exp_res[["full"]]))
+    expect_setequal(
+      written,
+      switch(
+        output,
+        out.csv = c("out.csv", "out_filtered.csv", "out_mini.csv"),
+        out.tsv.gz = c("out.tsv.gz", "out_filtered.tsv.gz", "out_mini.tsv.gz"),
+        c("v1.2_out", "v1.2_out_filtered", "v1.2_out_mini")
+      )
+    )
+  }
 
   # 4. .dedup_ordered_tuple_indices across 32-bit, 53-bit, and table-fallback regimes
   tup_df <- tidytable::tidytable(
