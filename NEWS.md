@@ -119,6 +119,9 @@
     default lists do not change
   - Features without structure keep their `component_id` in the results and in
     the mzTab-M export
+  - Structures of an mzTab-M file whose SMILES cannot be read keep their own
+    chemical classes. All of them had those of the first one, or of any
+    structure when RDKit was missing
   - `write_mztab()` keeps feature identifiers in `opt_global_feature_id` and
     `read_mztab()` restores them, together with features without annotation
   - Isotope-labelled SMILES no longer take the InChIKey of the natural compound

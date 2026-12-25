@@ -913,6 +913,20 @@ test_that(".normalize_enrichment_text handles sentinels and preserves valid n/e 
   )
   expect_equal(enr_df$candidate_structure_molecular_formula, "C2H6O")
 
+  # Two structures without no-stereo InChIKey are not the same one
+  without_key <- .apply_structure_enrichment_fast(
+    data.frame(candidate_structure_inchikey_connectivity_layer = c("A", "B")),
+    tidytable::tidytable(
+      .structure_key = NA_character_,
+      .enr_candidate_structure_tax_npc_03cla = c("Cholines", "Flavonols")
+    ),
+    row_to_sk = 1:2
+  )
+  expect_identical(
+    without_key$candidate_structure_tax_npc_03cla,
+    c("Cholines", "Flavonols")
+  )
+
   df_plain <- data.frame(x = "1", stringsAsFactors = FALSE)
   df_ens <- .ensure_structure_placeholders(df_plain)
   expect_identical(.ensure_structure_placeholders(df_ens), df_ens)
