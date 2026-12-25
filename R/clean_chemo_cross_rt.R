@@ -789,6 +789,8 @@ NULL
 #'     `rank_final = 1`.
 #'   - If two RT clusters have 100% identical scores and errors across all
 #'     metrics, all tied optimal candidates are kept at `rank_final = 1`.
+#'   - Candidates tied within a peak, such as isomers known by their mass only,
+#'     share its rank 1, also when another peak ranks one of them first.
 #'
 #'   Every promoted candidate receives an `annotation_note` (and `note` in
 #'   `mini`):
@@ -824,6 +826,52 @@ resolve_cross_rt_duplicate_candidates <- function(
   df_ranked,
   rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
+  # A candidate that moved up can be the first one of another peak. Two peaks
+  # can displace each other in turn, hence the limit.
+  for (pass in seq_len(10L)) {
+    before <- df_ranked
+    df_ranked <- .resolve_cross_rt_once(before, rt_tolerance)
+    if (!.cross_rt_promoted_twice(before, df_ranked, rt_tolerance)) {
+      break
+    }
+  }
+  df_ranked
+}
+
+#' Is a newly first structure also the first one of another peak?
+#' @noRd
+.cross_rt_promoted_twice <- function(before, after, rt_tolerance) {
+  first <- function(df) {
+    df <- df[
+      which(
+        df$rank_final == 1L &
+          !is.na(df$candidate_structure_inchikey_connectivity_layer)
+      ),
+    ]
+    tidytable::distinct(tidytable::tidytable(
+      fid = as.character(df$feature_id),
+      ik = df$candidate_structure_inchikey_connectivity_layer,
+      rt = .parse_numeric_vector(df$rt %||% df$feature_rt)
+    ))
+  }
+  if (identical(before, after)) {
+    return(FALSE)
+  }
+  now <- first(after)
+  moved_up <- tidytable::anti_join(now, first(before), by = c("fid", "ik"))
+  pairs <- tidytable::inner_join(
+    moved_up,
+    now,
+    by = "ik",
+    suffix = c("", "_other"),
+    relationship = "many-to-many"
+  )
+  any(abs(pairs$rt - pairs$rt_other) > rt_tolerance + 1e-12, na.rm = TRUE)
+}
+
+#' One pass of the cross-RT resolver
+#' @noRd
+.resolve_cross_rt_once <- function(df_ranked, rt_tolerance) {
   inp <- .resolve_cross_rt_inputs(df_ranked, rt_tolerance)
   if (is.null(inp)) {
     return(df_ranked)

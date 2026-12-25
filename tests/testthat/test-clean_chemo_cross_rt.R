@@ -1006,6 +1006,31 @@ test_that("resolve_cross_rt_duplicate_candidates never assigns another feature's
   expect_identical(sum(n_dup > 0L), 0L)
 })
 
+test_that("a candidate that moves up is not the first one of another peak", {
+  # F1 and F4 are ions of one peak that F6 wins IK_C from. The next candidate
+  # of F1 is the first one of F3.
+  similarities <- c(NA, 0.3, NA, 0.8, 0.3, 0.73, 0.56, 0.5)
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F3", "F3", "F4", "F4", "F6"),
+    rt = c(2.02, 2.02, 2.02, 0.67, 0.67, 2.04, 2.04, 1.68),
+    candidate_structure_inchikey_connectivity_layer = paste0(
+      "IK_",
+      c("C", "A", "G", "A", "G", "C", "I", "C")
+    ),
+    rank_final = c(1L, 2L, 3L, 1L, 2L, 1L, 2L, 1L),
+    score_weighted_chemo = c(0.53, 0.3, 0.23, 0.8, 0.3, 0.73, 0.56, 0.5),
+    candidate_score_similarity = similarities
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  r1 <- out[out$rank_final == 1L, ]
+  expect_identical(
+    r1$candidate_structure_inchikey_connectivity_layer[
+      match(c("F1", "F3", "F4", "F6"), r1$feature_id)
+    ],
+    c("IK_G", "IK_A", "IK_I", "IK_C")
+  )
+})
+
 test_that("resolve_cross_rt_duplicate_candidates ranks taken structures last without any promotion", {
   # F1 keeps IK_A although F3 only has that one, and IK_B belongs to F4
   df <- tidytable::tidytable(

@@ -120,6 +120,8 @@
   - Library matches keep the adduct of their own library spectrum. When all
     spectra of a library matched, as with small libraries or `ms2approx`, they
     could get that of another spectrum of the library
+  - A candidate that moves up to rank 1, as its feature lost the first one to
+    another retention time, is no longer the first one of a third peak
   - `write_mztab()` with a `base_mztab` keeps the identifiers of the features
     without new annotation (they became row numbers), warns when both files use
     the same ones for different features, and replaces the predicted classes and

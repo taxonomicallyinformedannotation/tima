@@ -54,6 +54,8 @@ Exact ties are never broken at random:
 \code{rank_final = 1}.
 \item If two RT clusters have 100\% identical scores and errors across all
 metrics, all tied optimal candidates are kept at \code{rank_final = 1}.
+\item Candidates tied within a peak, such as isomers known by their mass only,
+share its rank 1, also when another peak ranks one of them first.
 }
 
 Every promoted candidate receives an \code{annotation_note} (and \code{note} in

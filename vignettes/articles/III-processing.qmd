@@ -160,6 +160,9 @@ is ranked after the remaining candidates, whatever its score:
     rank 1 together.
   - If two peaks have 100% identical scores and errors across all metrics, both
     candidates are kept tied at rank 1 on both peaks.
+  - Candidates tied within a peak, such as isomers known by their mass only,
+    share its rank 1, even if another peak ranks one of them first. Such a
+    structure is therefore listed at several retention times.
 - **Reported in the output tables:** Every promotion is noted in
   `annotation_note` (`full` and `filtered` tables) and `note` (`mini` table),
   for example:
