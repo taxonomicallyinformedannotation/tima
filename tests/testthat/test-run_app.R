@@ -359,6 +359,7 @@ test_that("the app starts from the parameters shipped with the package", {
   app$.log_trace <- function(...) NULL
   app$.get_params <- function(...) list(files = list(pattern = "example"))
   app$.replace_id <- function(x, ...) x
+  app$.replace_gnps_table_id <- app$.replace_id
   app$.stage_multi_upload <- function(..., default = NULL) default
 
   shipped <- yaml::read_yaml(

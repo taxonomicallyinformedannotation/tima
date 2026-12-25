@@ -445,8 +445,8 @@
   user_gnps_for_id <- prep_params_for_id$gnps$id %||%
     adv_params_for_id$gnps$id
   example_gnps_for_id <- get_default_paths()$gnps$example
-  replace_id_cached <- function(x) {
-    replace_id(
+  replace_id_cached <- function(x, replace = replace_id) {
+    replace(
       x = x,
       user_filename = user_filename_for_id,
       user_gnps = user_gnps_for_id,
@@ -587,14 +587,6 @@
       "prepare_annotations_gnps",
       "files",
       "annotations",
-      "raw",
-      "spectral",
-      "gnps"
-    ),
-    c(
-      "prepare_annotations_gnps",
-      "files",
-      "annotations",
       "prepared",
       "structural",
       "gnps"
@@ -693,6 +685,14 @@
   }
 
   res <- Reduce(apply_at, id_targets, init = yamls_params)
+  gnps_results <- .pluck_path(
+    res,
+    c("prepare_annotations_gnps", "files", "annotations", "raw", "spectral")
+  )$gnps
+  if (!is.null(gnps_results)) {
+    res$prepare_annotations_gnps$files$annotations$raw$spectral$gnps <-
+      replace_id_cached(gnps_results, replace = replace_gnps_table_id)
+  }
 
   resolve_preserve <- function(val) {
     if (is.null(val)) {

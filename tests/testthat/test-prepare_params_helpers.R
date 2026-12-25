@@ -446,6 +446,37 @@ test_that(".prepare_params_resolve_ids prefers the GNPS id", {
   )
 })
 
+test_that(".prepare_params_resolve_ids keeps the GNPS results of the user", {
+  resolved <- function(path, id = NULL) {
+    .prepare_params_resolve_ids(
+      list(
+        prepare_annotations_gnps = list(
+          files = list(
+            annotations = list(raw = list(spectral = list(gnps = path)))
+          )
+        )
+      ),
+      params_small = list(
+        files = list(pattern = "MYRUN"),
+        gnps = list(id = id)
+      ),
+      params_advanced = list()
+    )$prepare_annotations_gnps$files$annotations$raw$spectral$gnps
+  }
+  own <- c(
+    "data/source/gnps.tsv",
+    "data/source/DB_result.tsv",
+    "data/source/DB_gnps.tsv",
+    "data/interim/annotations/METABOLOMICS-SNETS-V2_view.tsv"
+  )
+  expect_identical(vapply(own, resolved, "", USE.NAMES = FALSE), own)
+  # Written by `get_gnps_tables()`
+  expect_identical(
+    resolved("data/interim/annotations/example_gnps.tsv", id = "abc123"),
+    "data/interim/annotations/abc123_gnps.tsv"
+  )
+})
+
 test_that(".prepare_params_resolve_ids leaves missing targets absent", {
   local_mocked_bindings(
     get_params = function(step) {

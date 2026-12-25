@@ -106,8 +106,8 @@
   staged
 ) {
   par_small <- .get_params(step = "prepare_params")
-  replace_path <- function(x) {
-    .replace_id(
+  replace_path <- function(x, replace = .replace_id) {
+    replace(
       x = x,
       user_filename = par_small$files$pattern,
       user_gnps = staged$gnps_job_id,
@@ -131,7 +131,8 @@
 
   ya$files$pattern <- staged$fil_pat
   ya$files$annotations$raw$spectral$gnps <- replace_path(
-    ya$files$annotations$raw$spectral$gnps
+    ya$files$annotations$raw$spectral$gnps,
+    replace = .replace_gnps_table_id
   )
   ya$files$annotations$raw$spectral$mzmine <- staged$fil_mzm_raw
   ya$files$annotations$raw$spectral$spectral <- replace_path(
