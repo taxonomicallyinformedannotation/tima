@@ -309,7 +309,7 @@
     feature lost its annotation
   - The YAML files saved by the steps hold the values the step was called with.
     They held those of the configuration, whatever the arguments. Every step
-    saves one, and `weight_annotations()` also puts it next to its results
+    saves one, `weight_annotations()` next to its results
   - `weight_annotations()` works with command line arguments. It stopped when
     saving its results
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
