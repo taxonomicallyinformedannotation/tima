@@ -796,7 +796,7 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   )
 
   # 7. generate_multi_hypotheses_from_node_masses, match_candidates_to_library,
-  # prune_candidates_by_network_consensus, and propagate_annotations_across_m_cliques
+  # and prune_candidates_by_network_consensus
   expect_identical(
     nrow(generate_multi_hypotheses_from_node_masses(
       node_hypotheses = tidytable::tidytable(
@@ -850,80 +850,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
     baseline_adduct = NULL
   )
   expect_identical(nrow(pruned_cand), 1L)
-
-  # propagate_annotations_across_m_cliques edge cases
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(
-      annotations = tidytable::tidytable(),
-      node_hypotheses = tidytable::tidytable()
-    )),
-    0L
-  )
-  nh_prop <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    mz = c(mz_h, mz_na),
-    rt = c(1.0, 1.0),
-    adduct = c("[M+H]+", "[M+Na]+"),
-    mass = c(M_true, M_true)
-  )
-  attr(nh_prop, "component_membership") <- tidytable::tidytable(
-    feature_id = "F1",
-    component_id = "C1"
-  )
-  attr(nh_prop, "feature_m_map") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1"),
-    neutral_mass = c(M_true, M_true)
-  )
-  ann_prop <- tidytable::tidytable(
-    feature_id = "F1",
-    rt = 1.0,
-    mz = mz_h,
-    adduct = "[M+H]+",
-    mass = M_true,
-    structure_exact_mass = M_true,
-    error_mz = 0.0,
-    source = "propagated_clique_supported",
-    is_preassigned = FALSE,
-    candidate_adduct_origin = "supported",
-    adduct_support = 0L
-  )
-  # Single-feature component returns unchanged
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(ann_prop, nh_prop)),
-    1L
-  )
-
-  # Multi-feature component with propagation + existing propagated_clique_supported + coverage_audit
-  attr(nh_prop, "component_membership") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1")
-  )
-  nh_prop_both <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    mz = c(mz_h, mz_h),
-    rt = c(1.0, 1.0),
-    adduct = c("[M+H]+", "[M+H]+"),
-    mass = c(M_true, M_true)
-  )
-  attr(nh_prop_both, "component_membership") <- attr(
-    nh_prop,
-    "component_membership"
-  )
-  attr(nh_prop_both, "feature_m_map") <- attr(nh_prop, "feature_m_map")
-  attr(ann_prop, "coverage_audit") <- list(n_input = 1L)
-  prop_out <- propagate_annotations_across_m_cliques(
-    annotations = ann_prop,
-    node_hypotheses = nh_prop_both,
-    tolerance_ppm = 10,
-    tolerance_dalton = NULL
-  )
-  expect_identical(nrow(prop_out), 2L)
-  # Calling again when F2 already has propagated_clique_supported row returns unchanged
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(prop_out, nh_prop_both)),
-    2L
-  )
 })
 
 test_that("a pair that fits the 13C spacing is not matched to an adduct difference", {

@@ -525,8 +525,8 @@ annotate_masses <- function(
 #' Refine the annotate_masses hypotheses and match them to the library
 #'
 #' @description Builds the node hypotheses, matches them against the
-#'   structure library, ranks and propagates the annotations, keeps only the
-#'   supported single-M edges and logs the summary.
+#'   structure library, ranks the annotations, keeps only the supported
+#'   single-M edges and logs the summary.
 #'
 #' @return List with `annotations`, `adduct_edges_combined`, `cluster_edges`,
 #'   `loss_edges` and `covariance_edges`.
@@ -579,12 +579,6 @@ annotate_masses <- function(
   annotations <- derive_primary_secondary_annotations(
     annotations = annotations,
     baseline_adducts = network$baseline_adducts
-  )
-  annotations <- propagate_annotations_across_m_cliques(
-    annotations = annotations,
-    node_hypotheses = node_hypotheses,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
   )
 
   supported_graph <- retain_supported_single_m_edges(
