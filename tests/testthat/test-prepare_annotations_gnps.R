@@ -115,6 +115,12 @@ test_that(".add_gnps_error_mz converts MZErrorPPM to Da and ignores MassDiff", {
     .add_gnps_error_mz(df)$candidate_structure_error_mz,
     c(0.001, -0.001)
   )
+  # Measured minus library m/z, whatever the sign of the ppm error
+  signed <- cbind(df, SpecMZ = c("499.999", "250.001"), LibMZ = c("500", "250"))
+  expect_equal(
+    .add_gnps_error_mz(signed)$candidate_structure_error_mz,
+    c(-0.001, 0.001)
+  )
   no_ppm <- .add_gnps_error_mz(data.frame(Precursor_MZ = "500"))
   expect_true(is.na(no_ppm$candidate_structure_error_mz))
 })
