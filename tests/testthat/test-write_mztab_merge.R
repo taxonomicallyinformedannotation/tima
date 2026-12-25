@@ -1230,3 +1230,59 @@ test_that("merging a new run replaces the scores of the previous one", {
   expect_identical(partial$sml$SMF_ID_REFS, "1|2")
   expect_identical(partial$sml$best_id_confidence_value, "0.3")
 })
+
+test_that("a compound on several rows is updated on the row of its features", {
+  sml <- data.frame(
+    SML_ID = c("1", "2", "3"),
+    SMF_ID_REFS = c("1", "2", "3"),
+    database_identifier = "IK:A",
+    chemical_name = "caffeine",
+    chemical_formula = "C8H10N4O2",
+    smiles = "null",
+    inchi = "null",
+    adduct_ions = "[M+H]1+",
+    reliability = "2",
+    best_id_confidence_measure = "score",
+    best_id_confidence_value = c("0.9", "0.8", "0.7")
+  )
+  new <- sml
+  new$best_id_confidence_value <- c("0.3", "0.6", "0.5")
+  ids <- list(`1` = "1", `2` = "2", `3` = "3")
+  merged <- .mztab_merge_sml_rows(sml, new[3:1, ], ids)$sml
+  expect_identical(merged$SMF_ID_REFS, c("1", "2", "3"))
+  expect_identical(merged$best_id_confidence_value, c("0.3", "0.6", "0.5"))
+})
+
+test_that("tables added to a base have the columns it declares", {
+  base <- .merge_base(
+    sml = data.frame(),
+    smf = data.frame(),
+    sme = data.frame()
+  )
+  base$metadata <- data.frame(
+    key = c(
+      "assay[1]",
+      "assay[2]",
+      "assay[2]-ms_run_ref",
+      "study_variable[1]",
+      "id_confidence_measure[1]"
+    ),
+    value = c("a", "b", "ms_run[1]", "all", "[, , percent match, ]")
+  )
+  merged <- .write_mztab_build_tables(.merge_results(), NULL, base)
+  expect_identical(
+    grep("^abundance", names(merged$sml), value = TRUE),
+    c(
+      "abundance_assay[1]",
+      "abundance_assay[2]",
+      "abundance_study_variable[1]",
+      "abundance_variation_study_variable[1]"
+    )
+  )
+  expect_identical(unique(merged$sml[["abundance_assay[2]"]]), "null")
+  expect_identical(
+    grep("^abundance", names(merged$smf), value = TRUE),
+    c("abundance_assay[1]", "abundance_assay[2]")
+  )
+  expect_identical(merged$sme[["id_confidence_measure[1]"]], "null")
+})
