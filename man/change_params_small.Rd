@@ -66,6 +66,9 @@ This function:
 \item Updates the prepare_params YAML configuration
 \item Handles NA values properly for YAML null representation
 }
+The paths of SIRIUS, mzmine and mzTab-M annotations and the taxon belong to
+one data set: those not given are cleared. Other parameters not given stay as
+they are.
 }
 \section{Working directory}{
 
