@@ -246,6 +246,23 @@ test_that("prepare_libraries_rt filters out invalid entries", {
 
 # Functional Tests - Combined Sources ----
 
+test_that("prepare_libraries_rt reports the entries it cannot use", {
+  entries <- tidytable::tidytable(
+    rt = c(1, 2),
+    inchikey = "AAAAAAAAAAAAAA-UHFFFAOYSA-N",
+    smiles = c("C", NA)
+  )
+  state <- new.env(parent = emptyenv())
+  local_mocked_bindings(log_warn = function(msg, ...) {
+    state$message <- sprintf(msg, ...)
+  })
+  expect_identical(
+    nrow(.polish_rt_library_df(entries, "experimental", "minutes")),
+    1L
+  )
+  expect_match(state$message, "1 of 2 experimental retention time entries")
+})
+
 test_that("prepare_libraries_rt combines experimental and predicted data", {
   dir <- withr::local_tempdir()
   csv_exp <- file.path(dir, "exp_rt.csv")

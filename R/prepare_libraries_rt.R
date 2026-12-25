@@ -32,14 +32,16 @@
 #'     MGF
 #' @param col_rt [character] Name of retention time column in
 #'     MGF
-#' @param col_sm [character] Name of SMILES column in MGF
+#' @param col_sm [character] Name of SMILES column in MGF. Entries without
+#'     SMILES are ignored
 #' @param name_inchikey [character] Name of InChIKey column in
 #'     CSV
 #' @param name_name [character] Name of compound name column in
 #'     CSV
 #' @param name_rt [character] Name of retention time column in
 #'     CSV
-#' @param name_smiles [character] Name of SMILES column in CSV
+#' @param name_smiles [character] Name of SMILES column in CSV. Entries without
+#'     SMILES are ignored
 #' @param unit_rt [character] RT unit: "seconds" or "minutes"
 #'
 #' @return Character string path to the prepared retention time library
@@ -272,6 +274,14 @@ prepare_libraries_rt <- function(
   data.table::set(df_tmp, j = "type", value = type)
 
   keep <- !is.na(rt_num) & !is.na(df_tmp$smiles)
+  if (!all(keep)) {
+    log_warn(
+      "%d of %d %s retention time entries have no retention time or no SMILES and are ignored",
+      sum(!keep),
+      length(keep),
+      type
+    )
+  }
   df_tmp <- if (all(keep)) df_tmp else df_tmp[keep, ]
   df_tmp <- tidytable::distinct(df_tmp)
 
@@ -418,7 +428,7 @@ prepare_libraries_rt <- function(
 
   if (nrow(rts) == 0L) {
     log_warn(
-      "No retention time library found, returning empty retention time and sop tables."
+      "No usable retention time entry, returning empty retention time and sop tables."
     )
     sop <- tidytable::tidytable(
       structure_name = NA_character_,
