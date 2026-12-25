@@ -246,7 +246,9 @@
     candidate loses the structure in the `filtered` and `mini` tables, while the
     `full` table still lists it at rank 1
   - The class labels of the `mini` table describe the structure it reports, not
-    a better scored candidate that is left out
+    a better scored candidate that is left out. Without a reported structure,
+    they are the classes predicted from CANOPUS or the network: these were blank
+    when they agreed with the candidates left out
   - Several retention time standards for one structure no longer remove
     annotations: every annotation stays, with the error to the closest standard
     (each feature kept a single spectrum per structure and library, not
@@ -352,6 +354,14 @@
     configured paths of all prepared structure-organism pairs libraries are used
   - The app checks every organism of a list (`Gentiana lutea|Arnica montana`), not
     only a single one
+  - `annotate_masses()` keeps annotations of every feature, and its edges have the
+    adducts of its annotations. When several adducts could explain a feature, two
+    steps could choose differently and remove all of its annotations (496 of the
+    5328 features of the example)
+  - In-source fragments keep their structure next to an ammonium adduct: the
+    nitrogen of `[M+H4N]+` was asked from the structure
+  - The genus of a plant and of an animal with the same name (`Pieris`) no longer
+    counts as shared in the biological score
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
