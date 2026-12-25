@@ -560,6 +560,18 @@ test_that("create_edges_spectra keeps the same edges whatever the order of the s
   expect_identical(kept(6:1), kept(1:6))
 })
 
+test_that("create_edges_spectra stops when the spectra carry no feature identifier", {
+  withr::local_dir(new = temp_test_dir("create_edges_spectra_no_id"))
+  expect_error(
+    create_edges_spectra(
+      input = .write_family_mgf(ids = FALSE),
+      output = "edges.tsv"
+    ),
+    "no feature identifier",
+    class = "tima_validation_error"
+  )
+})
+
 test_that("create_edges_spectra breaks spurious recurring electronic-spike edges when masking enabled", {
   withr::local_dir(new = temp_test_dir("edg_spe_art_mask"))
   n_spec <- 22L

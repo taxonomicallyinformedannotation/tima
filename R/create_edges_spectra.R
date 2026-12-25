@@ -195,6 +195,18 @@ create_edges_spectra <- function(
     ))
   }
 
+  idz <- get_spectra_ids(spectra)
+  if (is.null(idz)) {
+    cli::cli_abort(
+      c(
+        "query spectra carry no feature identifier",
+        "i" = "Add a FEATURE_ID= line to each spectrum"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
+
   log_info("======================================")
   log_info("Take yourself a break, you deserve it.")
   log_info("======================================")
@@ -225,10 +237,6 @@ create_edges_spectra <- function(
   npeaks <- vapply(X = fragz, FUN = nrow, FUN.VALUE = numeric(1))
   rm(nspecz, fragz)
 
-  idz <- get_spectra_ids(spectra)
-  if (is.null(idz) || length(idz) != length(spectra)) {
-    idz <- seq_along(spectra)
-  }
   rm(spectra)
 
   edges <- .normalize_edge_table_ids(
