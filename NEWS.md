@@ -434,6 +434,13 @@
     libraries with a warning. They were merged into one structure with a mass
     that no compound has, and one of them in first position removed the last
     letter of all InChIKeys without stereochemistry
+  - The high-evidence filter keeps or drops an adduct with the main ion of its
+    own peak. For isomers of one network component at different retention times,
+    it followed the main ion of the other peak
+  - Peaks at different retention times with equal candidate scores are separated
+    by their `m/z` errors, as documented. Differences below about 0.003 Da were
+    ignored, and the peaks reported as tied
+  - The mzTab-M export of the pipeline and the app states the scan polarity
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a

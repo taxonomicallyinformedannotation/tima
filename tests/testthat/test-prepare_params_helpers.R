@@ -320,6 +320,7 @@ test_that(".apply_weighting_and_mztab_overrides sets weights and the mzTab path"
   expect_false(wa$options$use_zodiac)
   expect_true(wa$options$high_evidence)
   expect_false(wa$options$remove_ties)
+  expect_identical(out$write_mztab$ms$polarity, "pos")
   expect_identical(
     out$write_mztab$files$annotations$processed,
     "annotations_processed_TESTID.tsv"

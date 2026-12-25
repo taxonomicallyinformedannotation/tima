@@ -684,6 +684,41 @@ test_that("filter_high_evidence_only retains promoted MS1 candidates only when a
   expect_setequal(res_ab$feature_id, c("ANCHOR_PASS", "CHILD_PROM"))
 })
 
+test_that("a promoted row follows the anchor of its own peak", {
+  df <- tidytable::tidytable(
+    feature_id = c("EARLY", "EARLY_NA", "LATE", "LATE_NA"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_B",
+      "IK_B"
+    ),
+    score_biological = c(0.2, 0.2, 0.95, 0.95),
+    candidate_score_pseudo_initial = c(0.2, NA, 0.95, NA),
+    score_weighted_chemo = c(0.2, 0.2, 0.95, 0.2),
+    rank_final = 1L,
+    # Two isomers in one component
+    cluster_consensus_group_id = "C1::232.1463",
+    cluster_consensus_promoted_from_anchor = c(FALSE, TRUE, FALSE, TRUE),
+    cluster_consensus_anchor_feature_id = c("EARLY", "EARLY", "LATE", "LATE")
+  )
+  keep <- function(df) {
+    filter_high_evidence_only(
+      df,
+      score_bio_min = 0.85,
+      score_ini_min = 0.90,
+      score_final_min = 0.75,
+      confidence_sirius_min = NULL,
+      similarity_spectral_min = NULL,
+      matched_peaks_min = NULL
+    )$feature_id
+  }
+  expect_setequal(keep(df), c("LATE", "LATE_NA"))
+  # Also when both peaks report the same structure
+  df$candidate_structure_inchikey_connectivity_layer <- "IK_A"
+  expect_setequal(keep(df), c("LATE", "LATE_NA"))
+})
+
 test_that("filter_high_evidence_only qualifies analytical MS2 hits in taxonomy dead-zone", {
   df <- tidytable::tidytable(
     feature_id = c("ANA_INI", "ANA_DIR", "FAIL_PEAKS", "FAIL_ENTROPY"),

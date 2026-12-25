@@ -56,10 +56,10 @@
       ticks = FALSE
     ) |>
       .with_help(c(
-        "Only has impact if you provided a metadata file in the `Files` panel.",
-        "In this case, it will take the intensity matrix of your features",
-        "and attribute the n samples where the highest intensity",
-        "was observed as source to your features.",
+        "The n samples where the highest intensity was observed are kept.",
+        "Adducts and losses are only searched between ions that share one of",
+        "them. If you provided a metadata file in the `Files` panel, they are",
+        "also attributed as source to your features.",
         "Useful when your experiment contains different biological sources.",
         "As the samples where the measured intensity is the highest are also the ones",
         "with higher likelihood of the corresponding compounds being isolated,",

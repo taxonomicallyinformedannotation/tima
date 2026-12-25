@@ -401,6 +401,19 @@ filter_high_evidence_only <- function(
   validate_logical(rt_offset_correction, param_name = "rt_offset_correction")
 }
 
+#' Peaks of one component and mass share a group but not their anchor feature
+#' @noRd
+.consensus_anchor_key <- function(df_src) {
+  ifelse(
+    is.na(df_src$cluster_consensus_group_id),
+    NA_character_,
+    paste(
+      df_src$cluster_consensus_group_id,
+      df_src$cluster_consensus_anchor_feature_id
+    )
+  )
+}
+
 #' Rows promoted from an anchor feature that share its structure
 #'
 #' Their retention follows the anchor's (`.reconcile_consensus_parent_rows()`);
@@ -420,19 +433,12 @@ filter_high_evidence_only <- function(
     return(integer(0L))
   }
 
-  grp_col <- df_src$cluster_consensus_group_id
+  grp_col <- .consensus_anchor_key(df_src)
   prom_col <- df_src$cluster_consensus_promoted_from_anchor
   is_top <- !is.na(grp_col) &
     !is.na(df_src$rank_final) &
     df_src$rank_final == 1L
-  is_cross_rt_prom <- if ("annotation_note" %in% names(df_src)) {
-    notes_v <- as.character(df_src$annotation_note)
-    !is.na(notes_v) &
-      startsWith(notes_v, "Promoted to rank 1: cross-RT duplicate")
-  } else {
-    rep.int(FALSE, nrow(df_src))
-  }
-  child_idx <- which(is_top & !is.na(prom_col) & prom_col & !is_cross_rt_prom)
+  child_idx <- which(is_top & !is.na(prom_col) & prom_col)
   anchor_idx <- which(
     is_top & df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
   )
@@ -790,7 +796,7 @@ filter_high_evidence_only <- function(
   prom_idx,
   tier_vec
 ) {
-  grp_col <- df_src$cluster_consensus_group_id
+  grp_col <- .consensus_anchor_key(df_src)
   rk_col <- df_src$rank_final
   anchor_all_idx <- which(
     !is.na(grp_col) &

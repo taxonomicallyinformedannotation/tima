@@ -178,9 +178,9 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
   ))
 
   # 2. Supermodular quality coupling on 2x2 isomer conflict:
-  # F1 (|error_mz| = 0.2 ppm) and F2 (|error_mz| = 4.5 ppm) share the exact same
-  # candidate scores IK_A (0.85, rank 1) and IK_B (0.75, rank 2).
-  # F1 (smaller mass error) must strictly win IK_A (0.85) and F2 gets IK_B (0.75),
+  # F1 (|error_mz| = 0.1 mDa) and F2 (|error_mz| = 0.4 mDa) share the exact same
+  # candidate scores IK_A (0.85, rank 1) and IK_B (0.84, rank 2).
+  # F1 (smaller mass error) must strictly win IK_A (0.85) and F2 gets IK_B (0.84),
   # regardless of input row permutation.
   df_qual <- tidytable::tidytable(
     feature_id = c("F2", "F2", "F1", "F1"),
@@ -192,8 +192,8 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
       "IK_B",
       "IK_A"
     ),
-    score_weighted_chemo = c(0.75, 0.85, 0.75, 0.85),
-    candidate_structure_error_mz = c(4.5, 4.5, 0.2, 0.2)
+    score_weighted_chemo = c(0.84, 0.85, 0.84, 0.85),
+    candidate_structure_error_mz = c(4e-4, 4e-4, 1e-4, 1e-4)
   )
   out_q <- resolve_cross_rt_duplicate_candidates(df_qual, 0.05)
   expect_identical(

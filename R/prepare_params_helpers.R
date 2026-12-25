@@ -419,6 +419,11 @@
     "raw",
     small$files$mztab$raw
   )
+  yamls_params$write_mztab$ms <- .set_yaml_field(
+    yamls_params$write_mztab$ms,
+    "polarity",
+    small$ms$polarity
+  )
   yamls_params$write_mztab$files$annotations$processed <-
     wa$files$annotations$processed
   yamls_params$write_mztab$files$output$mztab <- paste0(

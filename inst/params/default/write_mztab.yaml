@@ -38,6 +38,7 @@ ms:
   run_id_format: null
 
   #' Ionisation polarity of the MS run: "positive", "negative", or null.
+  #' `prepare_params()` fills in the polarity of the job.
   polarity: null
 
   #' Optional instrument model CV Param, e.g. "[MS, MS:1001742, LTQ Orbitrap Velos, ]".

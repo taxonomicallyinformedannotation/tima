@@ -156,7 +156,8 @@ NULL
     rep.int(Inf, n)
   }
   err_mz[!is.finite(err_mz)] <- Inf
-  q_mz <- ifelse(is.finite(err_mz), 1 / (1 + err_mz), 0)
+  # In mDa: in Da, the differences between peaks are below the solver tolerance
+  q_mz <- ifelse(is.finite(err_mz), 1 / (1 + 1000 * err_mz), 0)
 
   fids <- as.character(df$feature_id)
   iks <- if ("candidate_structure_inchikey_connectivity_layer" %in% names(df)) {

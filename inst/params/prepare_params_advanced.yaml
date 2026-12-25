@@ -19,6 +19,7 @@ annotations:
     neighbors: 16
 
     #' Number of samples to keep per feature. INTEGER
+    #' Adducts and losses are only searched between ions that share one of them.
     samples: 1
 
   #' Erase MS2 results and keep MS1 only. BOOLEAN
