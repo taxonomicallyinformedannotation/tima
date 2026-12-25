@@ -714,7 +714,8 @@ NULL
 #'   and can share the same top candidate. Across distinct RT clusters, TIMA
 #'   finds the best assignment of the leading candidates to the competing peaks
 #'   (via the Hungarian algorithm). A peak that ranks an assigned structure
-#'   first always competes for it. A feature without any other candidate keeps
+#'   first always competes for it. In the other peaks, an assigned structure is
+#'   ranked after the remaining candidates, whatever its score. A feature without any other candidate keeps
 #'   its rank 1 here, and `drop_cross_rt_duplicate_final_candidates()` removes
 #'   it from the filtered tier. The assignment prioritizes:
 #'   1. Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
@@ -807,22 +808,13 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   col_rk <- inp$col_rk
   valid_up <- Filter(Negate(is.null), feat_updates)
-  if (length(valid_up) > 0L) {
-    all_f_rows_s <- unlist(
-      lapply(valid_up, `[[`, "f_rows_s"),
-      use.names = FALSE
-    )
-    all_new_rk <- unlist(lapply(valid_up, `[[`, "new_rk_f"), use.names = FALSE)
-    col_rk[all_f_rows_s] <- all_new_rk
-
-    reord_up <- Filter(function(u) isTRUE(u$reordered), valid_up)
-    n_reordered <- length(reord_up)
-  } else {
-    n_reordered <- 0L
-  }
-  if (n_reordered == 0L) {
+  if (length(valid_up) == 0L) {
     return(df_ranked)
   }
+  all_f_rows_s <- unlist(lapply(valid_up, `[[`, "f_rows_s"), use.names = FALSE)
+  all_new_rk <- unlist(lapply(valid_up, `[[`, "new_rk_f"), use.names = FALSE)
+  col_rk[all_f_rows_s] <- all_new_rk
+  reord_up <- Filter(function(u) isTRUE(u$reordered), valid_up)
 
   u_fids <- unique(inp$fids)
   fid_id <- fastmatch::fmatch(inp$fids, u_fids)
@@ -837,7 +829,7 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   log_info(
     "Disambiguated cross-RT duplicate rank-1 candidates across %d feature(s)",
-    n_reordered
+    length(reord_up)
   )
 
   if (is.unsorted(final_ord)) {

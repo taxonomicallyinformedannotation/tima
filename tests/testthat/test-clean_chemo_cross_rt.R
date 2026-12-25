@@ -1005,3 +1005,41 @@ test_that("resolve_cross_rt_duplicate_candidates never assigns another feature's
   )
   expect_identical(sum(n_dup > 0L), 0L)
 })
+
+test_that("resolve_cross_rt_duplicate_candidates ranks taken structures last without any promotion", {
+  # F1 keeps IK_A although F3 only has that one, and IK_B belongs to F4
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F3", "F4"),
+    rt = c(2, 2, 2, 8, 14),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_C",
+      "IK_A",
+      "IK_B"
+    ),
+    rank_final = c(1L, 2L, 3L, 1L, 1L),
+    score_weighted_chemo = c(0.95, 0.6, 0.5, 0.4, 0.9)
+  )
+  rank_in_f1 <- function(x) {
+    out <- resolve_cross_rt_duplicate_candidates(x)
+    f1 <- out[out$feature_id == "F1", ]
+    f1$rank_final[match(
+      c("IK_A", "IK_B", "IK_C"),
+      f1$candidate_structure_inchikey_connectivity_layer
+    )]
+  }
+  expect_identical(rank_in_f1(df), c(1L, 3L, 2L))
+  # The same with an unrelated feature that gets a promotion
+  unrelated <- tidytable::tidytable(
+    feature_id = c("F5", "F6", "F6"),
+    rt = c(20, 26, 26),
+    candidate_structure_inchikey_connectivity_layer = c("IK_X", "IK_X", "IK_Y"),
+    rank_final = c(1L, 1L, 2L),
+    score_weighted_chemo = c(0.9, 0.5, 0.4)
+  )
+  expect_identical(
+    rank_in_f1(tidytable::bind_rows(df, unrelated)),
+    c(1L, 3L, 2L)
+  )
+})
