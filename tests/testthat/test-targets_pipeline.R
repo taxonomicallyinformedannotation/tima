@@ -172,8 +172,9 @@ test_that("every script that runs a part of the pipeline selects targets", {
     full.names = TRUE
   )
   for (script in scripts) {
+    line <- grep("tar_make(", readLines(script), fixed = TRUE, value = TRUE)
     selected <- regmatches(
-      line <- grep("tar_make(", readLines(script), fixed = TRUE, value = TRUE),
+      line,
       regexpr('(?<=matches[(]")[^"]+', line, perl = TRUE)
     )
     for (pattern in selected) {
