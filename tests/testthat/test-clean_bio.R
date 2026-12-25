@@ -563,6 +563,33 @@ test_that("clean_bio breaks ties deterministically and deduplicates neighbor edg
   expect_equal(unique(f1_rows$feature_pred_tax_npc_01pat_score), 0.4)
 })
 
+test_that("the class most neighbors support is chosen when no candidate has a score", {
+  annotations <- make_clean_bio_annot(
+    feature_id = c("F1", "F1", "F2", "F3", "F4"),
+    seed = 202,
+    npc_01pat = c(
+      "Alkaloids",
+      "Terpenoids",
+      "Alkaloids",
+      "Terpenoids",
+      "Terpenoids"
+    ),
+    npc_03cla = rep("Iridoids", 5),
+    score_weighted_bio = 0
+  )
+  res <- clean_bio(
+    annot_table_wei_bio = annotations,
+    edges_table = tidytable::tidytable(
+      feature_source = "F1",
+      feature_target = c("F2", "F3", "F4"),
+      feature_spectrum_entropy = "0.5"
+    ),
+    minimal_consistency = 0
+  )
+  predicted <- res$feature_pred_tax_npc_01pat_val[res$feature_id == "F1"]
+  expect_identical(unique(predicted), "Terpenoids")
+})
+
 test_that("clean_bio handles unique vs duplicate feature-inchikey pairs and does not mutate input", {
   annotations_unique <- make_clean_bio_annot(
     feature_id = c("F1", "F2"),

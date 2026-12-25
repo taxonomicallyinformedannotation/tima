@@ -707,7 +707,8 @@ clean_bio <- function(
     score_vec <- cons_vec * src_sc
     score_vec[is.infinite(score_vec) & score_vec < 0] <- NA_real_
 
-    ord_res <- order(-score_vec, na.last = TRUE)
+    # Without score of its own, the neighbors alone decide on the class
+    ord_res <- order(-score_vec, -cons_vec, na.last = TRUE)
     keep_top <- ord_res[!duplicated(c_src[ord_res])]
 
     top_src <- c_src[keep_top]

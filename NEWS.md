@@ -117,6 +117,9 @@
   - Only ions listed in `adducts` or `clusters` are tested on every feature (Na,
     K, NH4, dimer and formic acid adducts were always tested); results with the
     default lists do not change
+  - The class predicted from the network neighbors is the most supported one
+    also when no candidate of the feature has a score, as in samples without
+    organism. It was the first one in alphabetical order
   - Features without structure keep their `component_id` in the results and in
     the mzTab-M export
   - Structures of an mzTab-M file whose SMILES cannot be read keep their own
