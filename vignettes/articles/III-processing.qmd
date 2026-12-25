@@ -90,7 +90,8 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      `weights.biological.sop_coverage_pseudocount` (`m`, default `1000`; `0`
      disables backoff) is positive, the sampling reliability
      `rho_i = n_i / (n_i + m)` is computed for each sample organism from the
-     full, unfiltered SOP library counts `n_i` at each present rank between
+     full, unfiltered SOP library counts `n_i` (a pair counts once per
+     reference reporting it) at each present rank between
      `sop_coverage_min_rank` (default `"class"`) and `species`. Walking down
      from `species` to `sop_coverage_min_rank`:
      `w_eff[i-1] = w_eff[i] - max(0, w[i] - w[i-1]) * (eps + (1 - eps) * rho_i)`
