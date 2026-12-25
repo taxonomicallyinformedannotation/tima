@@ -1435,31 +1435,51 @@ test_that("filter_annotations keeps superseded MS1 annotations apart", {
   spectral <- ms1[1L, ]
   spectral$candidate_library <- "spectral"
   spectral$candidate_score_similarity <- 0.9
-  out <- filter_annotations(
-    annotations = list(
-      ms1 = write_tsv(ms1, "ms1.tsv"),
-      spectral = write_tsv(spectral, "spectral.tsv")
-    ),
-    features = write_tsv(
-      tidytable::tidytable(feature_id = "F1", rt = 5, mz = 101.0073),
-      "features.tsv"
-    ),
-    rts = write_tsv(
-      tidytable::tidytable(
-        candidate_structure_inchikey_connectivity_layer = "A",
-        rt = 4.9
+  run <- function(ms1, spectral) {
+    filter_annotations(
+      annotations = list(
+        ms1 = write_tsv(ms1, "ms1.tsv"),
+        spectral = write_tsv(spectral, "spectral.tsv")
       ),
-      "rt.tsv"
-    ),
-    output = file.path(td, "out.tsv"),
-    tolerance_rt = Inf
-  ) |>
-    tidytable::fread()
+      features = write_tsv(
+        tidytable::tidytable(feature_id = "F1", rt = 5, mz = 101.0073),
+        "features.tsv"
+      ),
+      rts = write_tsv(
+        tidytable::tidytable(
+          candidate_structure_inchikey_connectivity_layer = "A",
+          rt = 4.9
+        ),
+        "rt.tsv"
+      ),
+      output = file.path(td, "out.tsv"),
+      tolerance_rt = Inf
+    ) |>
+      tidytable::fread()
+  }
+  out <- run(ms1, spectral)
   expect_identical(out$candidate_library, c("ms1", "spectral", "ms1"))
   expect_identical(
     out$candidate_structure_inchikey_connectivity_layer,
     c("B", "A", "A")
   )
   expect_identical(out$candidate_superseded, c(NA, NA, TRUE))
+
+  # A spectral match of the structure with the strong adduct confirms it
+  strong <- ms1[1L, ]
+  strong$candidate_annotation_level <- "primary"
+  strong$candidate_evidence_tier <- "supported_strong"
+  other <- spectral
+  other$candidate_structure_inchikey_connectivity_layer <- "C"
+  other$candidate_adduct <- "[M+Na]+"
+  confirmed <- run(strong, tidytable::bind_rows(spectral, other))
+  expect_identical(
+    confirmed$candidate_structure_inchikey_connectivity_layer,
+    c("A", "A")
+  )
+  expect_identical(
+    unique(confirmed$candidate_adduct_match_mode),
+    "exact_adduct"
+  )
   expect_equal(out$candidate_structure_error_rt, c(NA, 0.1, 0.1))
 })

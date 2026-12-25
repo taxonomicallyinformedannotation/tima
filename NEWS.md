@@ -120,6 +120,9 @@
   - Library matches keep the adduct of their own library spectrum. When all
     spectra of a library matched, as with small libraries or `ms2approx`, they
     could get that of another spectrum of the library
+  - Spectral and SIRIUS candidates that contradict a strong MS1 adduct are also
+    removed when the structure with that adduct is itself among the spectral or
+    SIRIUS candidates. They stayed and could rank first
   - A candidate that moves up to rank 1, as its feature lost the first one to
     another retention time, is no longer the first one of a third peak
   - Adducts written with the mass number of the main isotope (`[M+35Cl]-`,

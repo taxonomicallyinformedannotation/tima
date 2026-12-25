@@ -139,22 +139,16 @@ filter_annotations <- function(
     nrow(annotation_table)
   )
 
+  # The superseded rows hold the adduct of their feature too
   superseded <- attr(annotation_table, "superseded")
+  if (!is.null(superseded)) {
+    superseded$candidate_superseded <- TRUE
+    annotation_table <- tidytable::bind_rows(annotation_table, superseded)
+  }
   features_annotated_table_1 <- .filter_annotations_attach_features(
     annotation_table = annotation_table,
     features_table = features_table
   )
-  if (!is.null(superseded)) {
-    superseded <- .filter_annotations_attach_features(
-      annotation_table = superseded,
-      features_table = features_table
-    )
-    superseded$candidate_superseded <- TRUE
-    features_annotated_table_1 <- tidytable::bind_rows(
-      features_annotated_table_1,
-      superseded
-    )
-  }
   rm(annotation_table, superseded)
 
   features_annotated_table_2 <- .filter_annotations_apply_rt(
