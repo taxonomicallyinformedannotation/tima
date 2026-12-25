@@ -172,7 +172,6 @@ test_that(".apply_ms_and_network_overrides sets polarity, adducts and tolerances
   expect_identical(emptied$ms$adducts$neg, character(0L))
   expect_identical(am$ms$tolerances$mass$ppm$ms1, 5)
   expect_identical(am$names$source, "feature_source")
-  expect_true(am$options$force)
   expect_identical(
     am$files$libraries$sop$merged$keys,
     "keys_TESTID.tsv"

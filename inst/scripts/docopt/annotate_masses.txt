@@ -2,7 +2,7 @@ You can use this script with the following example:
   Rscript inst/scripts/annotate_masses.R
 
 Usage:
-  annotate_masses.R [--fil-ann-pre-str=<fil-ann-pre-str>] [--fil-fea-pre=<fil-fea-pre>] [--ms-add-neg=<ms-add-neg>] [--ms-add-pos=<ms-add-pos>] [--ms-clu=<ms-clu>] [--ms-sol=<ms-sol>] [--ms-neu=<ms-neu>] [--ms-pol=<ms-pol>] [--ms-tol-mas-ppm-ms1=<ms-tol-mas-ppm-ms1>] [--ms-tol-mas-dal-ms1=<ms-tol-mas-dal-ms1>] [--ms-tol-rt-add=<ms-tol-rt-add>] [--force=<force>]
+  annotate_masses.R [--fil-ann-pre-str=<fil-ann-pre-str>] [--fil-fea-pre=<fil-fea-pre>] [--ms-add-neg=<ms-add-neg>] [--ms-add-pos=<ms-add-pos>] [--ms-clu=<ms-clu>] [--ms-sol=<ms-sol>] [--ms-neu=<ms-neu>] [--ms-pol=<ms-pol>] [--ms-tol-mas-ppm-ms1=<ms-tol-mas-ppm-ms1>] [--ms-tol-mas-dal-ms1=<ms-tol-mas-dal-ms1>] [--ms-tol-rt-add=<ms-tol-rt-add>]
 
 Arguments:
   fil-ann-pre-str            List of prepared structural annotations. STRING
@@ -18,7 +18,6 @@ Arguments:
   ms-tol-mas-dal-ms1         Absolute mass tolerance for MS1 in Dalton. FLOAT
   ms-tol-rt-add              Retention time tolerance for adducts in minutes. FLOAT
 
-  force                      Do not use it. BOOLEAN
 
 Options:
   -h --help                  Shows this screen.

@@ -145,7 +145,6 @@
   am$ms$tolerances$correlation$p_value <- adv$ms$tolerances$correlation$p_value
   am$names$source <- adv$names$source
   am$names$target <- adv$names$target
-  am$options$force <- adv$options$force
   yamls_params$annotate_masses <- am
 
   as_cfg <- yamls_params$annotate_spectra
