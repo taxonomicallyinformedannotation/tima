@@ -378,6 +378,11 @@
   - `candidates_evaluated` counts structures. It was 1 for features without any
   - A `filtered` table without any row has the column names of the others
     (`feature_rt`, `feature_mz`)
+  - Replacing an input file under the same name runs the steps that use it again.
+    Only the feature table and the spectra were checked: after a correction of
+    the metadata, or a new SIRIUS, GNPS, mzmine or mzTab file, the previous
+    results were returned as if they were new. Your own spectral, retention time
+    and closed structure-organism pairs libraries are checked too
   - `prepare_params()` leaves the path of your own GNPS results alone. It
     renamed the file after the job, did not find it and went on without GNPS
     annotations. Output paths without a prefix (`results.tsv`) are kept, and a
