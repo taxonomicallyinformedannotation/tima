@@ -146,12 +146,18 @@ derive_primary_secondary_annotations <- function(
     min_err_fa <- err_s
   }
 
+  # Without evidence, a cation and an isomeric neutral structure tie: the ion
+  # with a charge carrier is the usual one
+  own_ion_fa <- best_src_fa == src_ranks[["baseline"]] &
+    u_a[a_fa] %in% c("[M]+", "[M]-")
+
   ord_fa <- order(
     f_fa,
     !any_str_fa,
     best_sr_fa,
     -max_sp_fa,
     best_src_fa,
+    own_ion_fa,
     min_err_fa,
     a_fa,
     method = "radix"

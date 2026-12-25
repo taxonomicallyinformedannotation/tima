@@ -3,12 +3,12 @@
 #' @include parse_adduct.R
 NULL
 
-#' Whether an adduct is a plain monomer ion: one charge-carrier term and a
-#' single charge (`[M+H]+`, `[M+Na]+`, `[M-H]-`), not a multimer, a multiply
-#' charged ion or an ion with a cluster or loss
+#' Whether an adduct is a plain monomer ion: a single charge with one
+#' charge-carrier term (`[M+H]+`, `[M+Na]+`, `[M-H]-`) or none (`[M]+`), not a
+#' multimer, a multiply charged ion or an ion with a cluster or loss
 #' @keywords internal
 is_plain_monomer_ion <- function(adduct) {
-  grepl("^\\[M[+-][A-Z][A-Za-z0-9]*\\][+-]$", as.character(adduct))
+  grepl("^\\[M([+-][A-Z][A-Za-z0-9]*)?\\][+-]$", as.character(adduct))
 }
 
 #' Whether an adduct carries a single charge

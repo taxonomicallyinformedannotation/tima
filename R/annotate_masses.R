@@ -1184,6 +1184,7 @@ build_annotate_masses_annotations <- function(
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   ) |>
+    .drop_charge_contradictions(structure_table = structure_table) |>
     prune_candidates_by_network_consensus(
       adduct_edges = adduct_edges,
       baseline_adduct = baseline_adduct
@@ -1360,8 +1361,11 @@ enforce_non_conflicting_annotation_states <- function(
 
   supp_class_rank <- rep(7L, n_in)
   if (baseline_on) {
+    # `[M]+` is to a permanent cation what `[M+H]+` is to a neutral structure
     supp_class_rank[
-      !is.na(annotations$adduct) & annotations$adduct == baseline_label
+      annotations$adduct %in%
+        baseline_label |
+        (has_err & annotations$adduct %in% c("[M]+", "[M]-"))
     ] <- 6L
   }
   supp_class_rank[!is.na(src_col) & src_col == "evidence"] <- 5L

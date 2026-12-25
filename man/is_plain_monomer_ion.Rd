@@ -2,15 +2,15 @@
 % Please edit documentation in R/annotate_masses_modifiers.R
 \name{is_plain_monomer_ion}
 \alias{is_plain_monomer_ion}
-\title{Whether an adduct is a plain monomer ion: one charge-carrier term and a
-single charge (\verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M-H]-}), not a multimer, a multiply
-charged ion or an ion with a cluster or loss}
+\title{Whether an adduct is a plain monomer ion: a single charge with one
+charge-carrier term (\verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M-H]-}) or none (\verb{[M]+}), not a
+multimer, a multiply charged ion or an ion with a cluster or loss}
 \usage{
 is_plain_monomer_ion(adduct)
 }
 \description{
-Whether an adduct is a plain monomer ion: one charge-carrier term and a
-single charge (\verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M-H]-}), not a multimer, a multiply
-charged ion or an ion with a cluster or loss
+Whether an adduct is a plain monomer ion: a single charge with one
+charge-carrier term (\verb{[M+H]+}, \verb{[M+Na]+}, \verb{[M-H]-}) or none (\verb{[M]+}), not a
+multimer, a multiply charged ion or an ion with a cluster or loss
 }
 \keyword{internal}

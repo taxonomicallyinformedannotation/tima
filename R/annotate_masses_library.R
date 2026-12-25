@@ -640,10 +640,13 @@ prune_candidates_by_network_consensus <- function(
   } else {
     !is.na(add_col) & add_col == baseline_adduct
   }
+  # A structure with its own charge is as likely as an isomeric neutral one
+  own_ion <- add_col %in% c("[M]+", "[M]-")
   feat_has_baseline_match <- logical(n_f)
   feat_has_baseline_match[f_id[baseline_match]] <- TRUE
   has_baseline_match <- feat_has_baseline_match[f_id]
   is_non_primary_baseline <- !baseline_match &
+    !own_ion &
     !is.na(src_col) &
     src_col == "baseline" &
     has_baseline_match

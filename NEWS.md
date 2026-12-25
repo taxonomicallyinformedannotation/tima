@@ -137,7 +137,9 @@
   - Permanently charged structures (choline) match as `[M]+`, now tested on
     every feature when listed in `adducts`, and no longer as `[M+H]+` or
     `[M+Na]+`; neutral structures are not proposed as `[M]+` from mass alone.
-    The exact mass of a charged structure counts all its electrons
+    They stay beside a neutral structure of the same ion mass, and their
+    in-source fragments are matched as `[M-C6H10O5]+`. The exact mass of a
+    charged structure counts all its electrons
   - MS1 hypotheses keep intensity covariance as evidence after a cluster or loss
     was found, and modifier support uses the tolerances of the run instead of 5
     ppm / 0.0025 Da
@@ -456,7 +458,8 @@
   - `prepare_taxa()` no longer stops when a sample has several metadata rows and
     any row holds several organisms (`A|B`)
   - `read_mztab()` keeps the intensities, sample names and adducts of
-    MetaboScape mzTab-M JSON files, which could not be processed further
+    MetaboScape mzTab-M JSON files, which could not be processed further, and
+    the intensities of JSON files from `write_mztab()`
   - Samples of several organisms: a candidate keeps its `score_biological` when
     its organism has several Open Tree of Life identifiers and the first has no
     or another lineage (*Phomopsis* in LOTUS)

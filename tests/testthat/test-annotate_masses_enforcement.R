@@ -262,6 +262,93 @@ test_that("permanent cations match as their own ion and neutral structures do no
   )
 })
 
+test_that("cations and neutral structures of the same ion mass are both kept", {
+  local_quiet_logging()
+  local_test_project(copy = TRUE)
+  env <- prepare_annotation_fixture_env("features", "structure_organism_pairs")
+  formulas <- c(
+    cyanidin = "C15H11O6+",
+    luteolin = "C15H10O6",
+    cyanidin_glucoside = "C21H21O11+",
+    luteolin_glucoside = "C21H20O11",
+    berberine = "C20H18NO4+",
+    neutral = "C21H18N2O"
+  )
+  masses <- c(
+    287.0555630,
+    286.0477380,
+    449.1083865,
+    448.1005614,
+    336.1235829,
+    314.1419132
+  )
+  keys <- paste0(strrep(LETTERS[1:6], 14L), "-UHFFFAOYSA")
+  smiles <- strrep("C", seq_along(formulas))
+  tables <- list(
+    library = data.frame(
+      structure_inchikey = paste0(keys, "-N"),
+      organism_name = "Vitis vinifera"
+    ),
+    str_stereo = data.frame(
+      structure_inchikey = paste0(keys, "-N"),
+      structure_inchikey_connectivity_layer = substr(keys, 1L, 14L),
+      structure_inchikey_no_stereo = paste0(keys, "-N"),
+      structure_smiles = smiles,
+      structure_smiles_no_stereo = smiles,
+      structure_name = names(formulas)
+    ),
+    str_met = data.frame(
+      structure_inchikey_no_stereo = paste0(keys, "-N"),
+      structure_molecular_formula = unname(formulas),
+      structure_exact_mass = masses
+    ),
+    features = data.frame(
+      feature_id = c("F1", "F2", "F3"),
+      rt = c(1, 1, 5),
+      # The glucosides with their fragments; the sodium ion of the last
+      # structure, where berberine would have to carry a proton besides its own
+      # charge
+      mz = c(449.1078, 287.0550, 337.1311)
+    )
+  )
+  for (name in names(tables)) {
+    tidytable::fwrite(tables[[name]], env[[name]], sep = "\t")
+  }
+
+  annotate_masses(
+    features = env$features,
+    output_annotations = env$output_annotations,
+    output_edges = env$output_edges,
+    library = env$library,
+    str_stereo = env$str_stereo,
+    str_met = env$str_met,
+    str_tax_cla = env$str_tax_cla,
+    str_tax_npc = env$str_tax_npc,
+    ms_mode = "pos"
+  )
+
+  out <- tidytable::fread(env$output_annotations)
+  out <- out[!is.na(out$candidate_structure_error_mz), ]
+  expect_setequal(
+    paste(out$feature_id, out$candidate_structure_name, out$candidate_adduct),
+    c(
+      "F1 cyanidin_glucoside [M]+",
+      "F1 luteolin_glucoside [M+H]+",
+      "F2 cyanidin [M]+",
+      "F2 luteolin [M+H]+",
+      "F2 cyanidin_glucoside [M-C6H10O5]+",
+      "F2 luteolin_glucoside [M-C6H10O5+H]+",
+      "F3 neutral [M+Na]+"
+    )
+  )
+  expect_identical(
+    unique(out$candidate_adduct[out$feature_id == "F1"][
+      out$candidate_annotation_level[out$feature_id == "F1"] == "primary"
+    ]),
+    "[M+H]+"
+  )
+})
+
 test_that("the atoms of an ammonium carrier are not asked from the structure", {
   # [M+NH4]+ and [M-H2O+H]+ of sweroside differ by H2O and NH3
   annotations <- tidytable::tidytable(

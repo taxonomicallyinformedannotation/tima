@@ -481,16 +481,13 @@ enforce_structure_charge_compatibility <- function(annotations) {
   structure_charge <- formula_charge(
     annotations$candidate_structure_molecular_formula
   )
-  u_add <- unique(annotations$adduct)
-  carried <- vapply(u_add, adduct_charge_from_structure, integer(1L))
-  carried <- carried[match(annotations$adduct, u_add)]
-  contradicts <- ifelse(
-    structure_charge == 0L,
-    carried != 0L & annotations$source %in% "baseline",
-    carried != structure_charge
-  )
   idx_drop <- which(
-    !is.na(annotations$candidate_structure_error_mz) & contradicts
+    !is.na(annotations$candidate_structure_error_mz) &
+      .contradicts_charge(
+        adduct = annotations$adduct,
+        mass_alone = .rests_on_mass_alone(annotations),
+        structure_charge = structure_charge
+      )
   )
   if (length(idx_drop) == 0L) {
     return(annotations)
@@ -500,6 +497,58 @@ enforce_structure_charge_compatibility <- function(annotations) {
     length(idx_drop)
   )
   .demote_structural_matches(annotations, idx_drop)
+}
+
+#' Drop matches to masses whose structures all contradict the adduct by charge
+#'
+#' The rows left compete for the ion of a feature, so an impossible one must not
+#' replace a possible one.
+#' @noRd
+.drop_charge_contradictions <- function(matched, structure_table) {
+  if (
+    nrow(matched) == 0L ||
+      !"structure_molecular_formula" %in% colnames(structure_table)
+  ) {
+    return(matched)
+  }
+  matched_mass <- .fast_num_to_char(matched$structure_exact_mass)
+  mass <- .fast_num_to_char(structure_table$structure_exact_mass)
+  in_use <- mass %in% matched_mass
+  charges <- unique(data.frame(
+    mass = mass[in_use],
+    charge = formula_charge(structure_table$structure_molecular_formula[in_use])
+  ))
+  ambiguous <- charges$mass[duplicated(charges$mass)]
+  charges <- charges[!charges$mass %in% ambiguous, ]
+  contradicts <- .contradicts_charge(
+    adduct = matched$adduct,
+    mass_alone = .rests_on_mass_alone(matched),
+    structure_charge = charges$charge[match(matched_mass, charges$mass)]
+  )
+  matched[!contradicts %in% TRUE, ]
+}
+
+#' Whether the adduct is a baseline ion, or a loss or cluster of one
+#' @noRd
+.rests_on_mass_alone <- function(annotations) {
+  origin <- annotations$source
+  if ("candidate_adduct_origin" %in% colnames(annotations)) {
+    from_baseline <- annotations$candidate_adduct_origin %in% "baseline"
+    origin[from_baseline] <- "baseline"
+  }
+  origin %in% "baseline"
+}
+
+#' @noRd
+.contradicts_charge <- function(adduct, mass_alone, structure_charge) {
+  u_add <- unique(adduct)
+  carried <- vapply(u_add, adduct_charge_from_structure, integer(1L))
+  carried <- carried[match(adduct, u_add)]
+  ifelse(
+    structure_charge == 0L,
+    carried != 0L & mass_alone,
+    carried != structure_charge
+  )
 }
 
 #' Charge an ion takes from M itself rather than from a charge carrier
