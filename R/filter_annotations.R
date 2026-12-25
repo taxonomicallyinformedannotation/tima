@@ -127,7 +127,8 @@ filter_annotations <- function(
           na.strings = c("", "NA"),
           colClasses = "character"
         ) |>
-          .drop_empty_feature_ids()
+          .drop_empty_feature_ids() |>
+          .drop_annotations_without_structure()
       },
       annotations,
       seq_along(annotations)
@@ -190,6 +191,33 @@ filter_annotations <- function(
   log_complete(ctx, n_filtered = nrow(final_table))
 
   output[[1L]]
+}
+
+#' Drop library and in-silico annotations without a usable structure
+#'
+#' @description A name alone or a SMILES that cannot be read would take a rank
+#'     and hide the other candidates of its feature, but cannot be reported.
+#'     Rows of the exact mass annotation without structure only hold the adduct
+#'     of the feature and stay.
+#' @noRd
+.drop_annotations_without_structure <- function(annotation_table) {
+  columns <- c(
+    "candidate_structure_inchikey_connectivity_layer",
+    "candidate_library"
+  )
+  if (!all(columns %in% names(annotation_table))) {
+    return(annotation_table)
+  }
+  unusable <- is.na(annotation_table[[columns[[1L]]]]) &
+    !annotation_table[[columns[[2L]]]] %in% c(NA, "TIMA MS1")
+  if (any(unusable)) {
+    log_info(
+      "Dropped %d annotation(s) without a usable structure",
+      sum(unusable)
+    )
+    annotation_table <- annotation_table[!unusable, ]
+  }
+  annotation_table
 }
 
 .filter_annotations_load_features <- function(features) {

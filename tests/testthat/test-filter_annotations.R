@@ -47,6 +47,35 @@ library(testthat)
   path
 }
 
+test_that("annotations without a usable structure do not hide the others", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  path <- function(name) file.path(directory, name)
+  write.table(
+    data.frame(
+      feature_id = c("F1", "F1", "F2", "F2"),
+      candidate_library = c("GNPS", "SIRIUS", "SIRIUS", "TIMA MS1"),
+      candidate_structure_name = c("Name only", "Caffeine", NA, NA),
+      candidate_structure_smiles_no_stereo = c(NA, "CN", "[PH](=O)(=O)", NA),
+      candidate_structure_inchikey_connectivity_layer = c(NA, "A", NA, NA),
+      candidate_adduct = "[M+H]+"
+    ),
+    path("annotations.tsv"),
+    sep = "\t",
+    row.names = FALSE
+  )
+  withr::local_dir(directory)
+  out <- filter_annotations(
+    annotations = path("annotations.tsv"),
+    features = .make_feat(path("features.tsv")),
+    rts = character(0),
+    output = path("out.tsv")
+  )
+  kept <- tidytable::fread(out)
+  expect_identical(kept$feature_id, c("F1", "F2"))
+  expect_identical(kept$candidate_library, c("SIRIUS", "TIMA MS1"))
+})
+
 # Validation through mother function
 
 test_that("filter_annotations() errors on missing annotations file", {
