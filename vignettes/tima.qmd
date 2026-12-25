@@ -168,4 +168,6 @@ whose organism is known.
 
 This placeholder is different from the one used for PubChem Lite xenobiotics
 (`organism_taxonomy_ottid = "93302"`, cellular organisms), which only labels
-that library source.
+that library source. PubChem Lite also lists natural metabolites, such as
+sucrose and arginine: the `xenobiotic` tag alone does not show that a compound
+is foreign to the sample.

@@ -1,7 +1,9 @@
 #' @title Prepare libraries of structure organism pairs PubChem Lite
 #'
 #' @description This function prepares the PubChem Lite CCSbase export for
-#'     exposomics as a xenobiotic structure-organism pairs library.
+#'     exposomics as a xenobiotic structure-organism pairs library. The
+#'     `xenobiotic` tag marks this source only: it also lists natural
+#'     metabolites, such as sucrose and arginine.
 #'
 #' @include columns_utils.R
 #' @include get_params.R
