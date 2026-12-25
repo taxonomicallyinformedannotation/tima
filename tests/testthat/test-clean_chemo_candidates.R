@@ -937,6 +937,11 @@ test_that("clean_chemo_candidates helpers cover edge cases, complete linkage, an
     .compute_cross_rt_new_ranks(integer(0L), integer(0L)),
     integer(0L)
   )
+  # Ties leave a gap, as in rank_candidates()
+  expect_identical(
+    .compute_cross_rt_new_ranks(c(0L, 0L, 1L, 1L, 2L), c(1L, 1L, 4L, 4L, 1L)),
+    c(1L, 1L, 3L, 3L, 5L)
+  )
 
   # 7. resolve_cross_rt_duplicate_candidates and drop_cross_rt_duplicate_final_candidates edge cases
   expect_identical(

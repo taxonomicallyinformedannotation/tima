@@ -922,3 +922,27 @@ test_that("clean_chemo avoids percentile starvation and promotes surviving runne
     "IK_RUNNER"
   )
 })
+
+test_that("drop_cross_rt_duplicate_final_candidates keeps the ranks of features without duplicate", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F2", "F2", "F3", "F3", "F3"),
+    rt = c(2, 8, 8, 8, 20, 20, 20),
+    rank_final = c(1L, 1L, 2L, 2L, 2L, 2L, 7L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_B",
+      "IK_C",
+      "IK_D",
+      "IK_E",
+      "IK_F"
+    ),
+    score_weighted_chemo = c(0.95, 0.9, 0.5, 0.5, 0.8, 0.8, 0.7)
+  )
+  out <- drop_cross_rt_duplicate_final_candidates(df)
+  expect_identical(
+    out$rank_final[out$feature_id == "F3"],
+    c(2L, 2L, 7L)
+  )
+  expect_identical(out$rank_final[out$feature_id == "F2"], c(1L, 1L))
+})

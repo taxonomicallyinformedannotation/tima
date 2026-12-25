@@ -922,7 +922,7 @@ resolve_cross_rt_duplicate_candidates <- function(
 #'
 #' @description Moves the feature's optimally assigned candidates to tier 0,
 #'   candidates taken by another RT cluster to tier 2, and the rest to tier 1,
-#'   then recomputes dense ranks. Returns `NULL` when nothing changes, and a
+#'   then ranks them again (1, 1, 3 after ties). Returns `NULL` when nothing changes, and a
 #'   promotion note when the rank-1 InChIKeys changed.
 #'
 #' @param loc Positions (into `act$in_act_fid`) of the feature's rows.
@@ -1196,7 +1196,8 @@ resolve_cross_rt_duplicate_candidates <- function(
   rk_na <- is.na(rk_key_part)
   rk_diff <- (rk_na[-1L] != rk_na[-m_f]) |
     (!rk_na[-1L] & rk_key_part[-1L] != rk_key_part[-m_f])
-  cumsum(c(TRUE, tier_s[-1L] != tier_s[-m_f] | rk_diff))
+  new_rk <- c(TRUE, tier_s[-1L] != tier_s[-m_f] | rk_diff)
+  cummax(ifelse(new_rk, seq_len(m_f), 1L))
 }
 
 #' Drop cross-RT duplicate rank-1 candidates from filtered-tier results
@@ -1278,6 +1279,10 @@ drop_cross_rt_duplicate_final_candidates <- function(
 
   keep_idx <- which(keep_row)
   out <- tidytable::as_tidytable(lapply(as.list(df_filtered), `[`, keep_idx))
+  # Features without duplicate keep the ranks of the full table
+  ranked_again <- inp$fids %in%
+    inp$fids[!keep_row | col_rk != inp$col_rk]
+  col_rk <- ifelse(ranked_again, col_rk, as.integer(df_filtered$rank_final))
   data.table::set(out, j = "rank_final", value = col_rk[keep_idx])
   if (added_note || "annotation_note" %in% names(out)) {
     data.table::set(out, j = "annotation_note", value = col_note[keep_idx])
@@ -1338,23 +1343,14 @@ drop_cross_rt_duplicate_final_candidates <- function(
   iks <- as.character(
     df_filtered$candidate_structure_inchikey_connectivity_layer
   )
-  col_rk_raw <- as.integer(df_filtered$rank_final)
-  u_fids <- unique(fids)
-  fid_id <- fastmatch::fmatch(fids, u_fids)
-  ord_rk <- order(fid_id, col_rk_raw, na.last = TRUE, method = "radix")
-  f_s <- fid_id[ord_rk]
-  r_s <- col_rk_raw[ord_rk]
-  new_f <- c(TRUE, f_s[-1L] != f_s[-n])
-  r_na <- is.na(r_s)
-  new_r <- c(
-    TRUE,
-    new_f[-1L] |
-      (r_na[-1L] != r_na[-n]) |
-      (!r_na[-1L] & r_s[-1L] != r_s[-n])
-  )
-  rk_dense_s <- cumsum(new_r) - cummax(ifelse(new_f, cumsum(new_r) - 1L, 0L))
-  col_rk_norm <- integer(n)
-  col_rk_norm[ord_rk] <- rk_dense_s
+  fid_id <- fastmatch::fmatch(fids, unique(fids))
+  # The high-evidence filter may have removed the first ranks of a feature
+  col_rk <- data.table::frankv(
+    list(fid_id, as.integer(df_filtered$rank_final)),
+    ties.method = "min"
+  ) -
+    data.table::frankv(fid_id, ties.method = "min") +
+    1L
 
   pw <- .cross_rt_row_priority_and_weights(df_filtered)
   list(
@@ -1363,7 +1359,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
     rt_cid = rt_cid,
     iks = iks,
     valid_ik = !is.na(iks) & nzchar(iks),
-    col_rk = col_rk_norm,
+    col_rk = col_rk,
     row_rt = row_rt,
     row_prio_rank = pw$prio_rank,
     row_weights = pw$weights,
@@ -1407,7 +1403,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
 #' Re-rank the kept filtered-tier rows of one feature
 #'
 #' @description Moves the feature's optimally assigned (or original rank-1)
-#'   kept candidates to tier 0 and the rest to tier 1, recomputes dense ranks,
+#'   kept candidates to tier 0 and the rest to tier 1, ranks them again,
 #'   and prepares a promotion note for newly promoted rank-1 rows without a
 #'   note.
 #'
