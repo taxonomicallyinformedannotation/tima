@@ -121,8 +121,13 @@ During `weight_annotations()`, candidate structures are scored in three steps:
 
 ## Avoiding duplicate final candidates across retention times
 
-A single compound (2D `InChIKey`) cannot elute at two different retention times
-(`> 0.05` min apart) on the same chromatographic gradient. Co-eluting ions of
+TIMA reports a structure at one retention time only: when several peaks
+(`> 0.05` min apart) rank the same structure first, at most one of them is taken
+to be that compound. Structures are compared by their 2D `InChIKey`, without
+stereochemistry. Stereoisomers that the column separates (such as *E*/*Z*
+isomers) therefore count as one structure: only one of their peaks keeps it,
+even if the spectra of all of them match, and the others get their next
+candidate or none. Look for such peaks in the `full` table. Co-eluting ions of
 the same peak (`[M+H]+`, `[M+Na]+`, or in-source fragments grouped by 1D
 complete-linkage RT clustering so every cluster has diameter `<= 0.05` min) can
 share the same top candidate, but distinct chromatographic peaks cannot.

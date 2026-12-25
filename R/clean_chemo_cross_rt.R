@@ -759,6 +759,8 @@ NULL
 #' @description Ensures two peaks eluting at different retention times
 #'   (`> rt_tolerance` min apart) do not keep the same planar structure
 #'   (`candidate_structure_inchikey_connectivity_layer`) at `rank_final = 1`.
+#'   Stereoisomers share it, so only one of those separated by the column keeps
+#'   its structure.
 #'
 #'   Co-eluting ions within `rt_tolerance` (default `0.05` min, e.g. `[M+H]+`,
 #'   `[M+Na]+`, and in-source fragments) are grouped into the same RT cluster

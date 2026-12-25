@@ -21,6 +21,8 @@ Updated \code{df_ranked} with cross-RT rank-1 duplicates disambiguated.
 Ensures two peaks eluting at different retention times
 (\verb{> rt_tolerance} min apart) do not keep the same planar structure
 (\code{candidate_structure_inchikey_connectivity_layer}) at \code{rank_final = 1}.
+Stereoisomers share it, so only one of those separated by the column keeps
+its structure.
 
 Co-eluting ions within \code{rt_tolerance} (default \code{0.05} min, e.g. \verb{[M+H]+},
 \verb{[M+Na]+}, and in-source fragments) are grouped into the same RT cluster
