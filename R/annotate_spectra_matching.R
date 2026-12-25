@@ -478,6 +478,7 @@ compute_similarity_safe <- function(
     query_ids,
     query_precursors,
     query_spectra,
+    approx,
     space_label,
     query_window_masses = NULL,
     lib_window_masses = NULL
@@ -524,7 +525,8 @@ compute_similarity_safe <- function(
     query_ids = query_ids,
     query_precursors = query_prec_match,
     query_spectra = query_sp@backend@peaksData,
-    space_label = "precursor_mz"
+    space_label = "precursor_mz",
+    approx = approx
   )
 
   query_neutral <- if (
@@ -587,6 +589,8 @@ compute_similarity_safe <- function(
           query_ids = query_ids[neutral_query_indices],
           query_precursors = query_prec_match[neutral_query_indices],
           query_spectra = query_sp@backend@peaksData[neutral_query_indices],
+          # An equal neutral mass is what this pass is about
+          approx = FALSE,
           space_label = "neutral_M",
           query_window_masses = query_neutral[neutral_query_indices],
           lib_window_masses = lib_neutral[neutral_lib_indices]

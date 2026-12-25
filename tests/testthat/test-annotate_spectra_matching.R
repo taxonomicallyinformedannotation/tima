@@ -1365,6 +1365,37 @@ test_that("the spectral mass error is measured minus theoretical m/z", {
   expect_equal(error_mz("[2M+H]+", "[M+H]+"), 0.001, tolerance = 1e-3)
 })
 
+test_that("approx mode rescues no spectrum of another neutral mass", {
+  hexose <- format_mgf_block(
+    pepmass = 198.0972,
+    peaks = c("60.02 40", "83.0604 40", "110.0713 100", "138.0662 80"),
+    extra_headers = c(
+      "SPECTRUMID=B",
+      "NAME=hexose",
+      "ADDUCT=[M+NH4]+",
+      "SMILES=OCC1OC(O)C(O)C(O)C1O"
+    )
+  )
+  out <- .annotate_mgf_blocks(
+    query = c(
+      .caffeine_block("[M+H]+", "FEATURE_ID=1"),
+      format_mgf_block(
+        pepmass = 203.0526,
+        peaks = c("60.02 100", "90.03 80"),
+        extra_headers = c("FEATURE_ID=2", "ADDUCT=[M+Na]+")
+      )
+    ),
+    library = c(.caffeine_block("[M+Na]+", .library_headers), hexose),
+    approx = TRUE
+  )
+  rescued <- out[out$candidate_adduct_match_mode == "m_delta_rescued", ]
+  expect_identical(
+    paste(rescued$feature_id, rescued$candidate_structure_name),
+    c("1 caffeine", "2 hexose")
+  )
+  expect_true("precursor_mz" %in% out$candidate_adduct_match_mode)
+})
+
 test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
