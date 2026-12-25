@@ -468,6 +468,8 @@ retain_supported_single_m_edges <- function(
 #' An edge is kept if:
 #' - one or both endpoints lack assigned nodes (insufficient evidence to reject), or
 #' - at least one assigned adduct combination supports the modifier relation.
+#' An m/z difference equals the mass of the cluster or loss for singly charged
+#' ions only, so features assigned to other charges have no such edge.
 #' @keywords internal
 filter_modifier_edges_by_assigned_adducts <- function(
   cluster_edges,
@@ -482,6 +484,24 @@ filter_modifier_edges_by_assigned_adducts <- function(
     ))
     assigned_nodes <- assigned_nodes[which(keep_an), , drop = FALSE]
   }
+  multiply_charged <- !is.na(assigned_nodes$adduct) &
+    !is_singly_charged(assigned_nodes$adduct)
+  only_multiply_charged <- setdiff(
+    assigned_nodes$feature_id[multiply_charged],
+    assigned_nodes$feature_id[!multiply_charged]
+  )
+  assigned_nodes <- assigned_nodes[!multiply_charged, , drop = FALSE]
+  drop_multiply_charged <- function(edges) {
+    edges[
+      !edges$feature_id %in%
+        only_multiply_charged &
+        !edges$feature_id_dest %in% only_multiply_charged,
+      ,
+      drop = FALSE
+    ]
+  }
+  cluster_edges <- drop_multiply_charged(cluster_edges)
+  loss_edges <- drop_multiply_charged(loss_edges)
 
   state_map <- build_adduct_state_key_map(unique(c(
     assigned_nodes$adduct,

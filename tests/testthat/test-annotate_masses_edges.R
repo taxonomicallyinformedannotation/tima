@@ -789,6 +789,45 @@ test_that("filter_modifier_edges_by_assigned_adducts keeps edges when endpoint a
   expect_equal(nrow(out$loss_edges), 1L)
 })
 
+test_that("modifier edges need singly charged ions", {
+  # [M+H2]2+ loses H2O at an m/z difference of 9.005, not 18.011
+  edges <- tidytable::tidytable(
+    feature_id = c("doubly", "either", "singly"),
+    mass = 18.0106,
+    feature_id_dest = "X"
+  )
+  out <- filter_modifier_edges_by_assigned_adducts(
+    cluster_edges = tidytable::mutate(edges, cluster = "H2O"),
+    loss_edges = tidytable::mutate(edges, loss = "H2O"),
+    assigned_nodes = tidytable::tidytable(
+      feature_id = c("doubly", "either", "either", "singly"),
+      adduct = c("[M+H2]2+", "[M+H2]2+", "[M+H]+", "[M+H]+")
+    )
+  )
+  expect_identical(out$cluster_edges$feature_id, c("either", "singly"))
+  expect_identical(out$loss_edges$feature_id, c("either", "singly"))
+
+  propagated <- .collect_modifier_node_hypotheses(
+    base_hyps = tidytable::tidytable(
+      feature_id = c("doubly", "either", "either"),
+      adduct = c("[M+H2]2+", "[M+H2]2+", "[M+H]+"),
+      source = "pair",
+      is_preassigned = FALSE,
+      adduct_support = 1L,
+      candidate_adduct_origin = "supported"
+    ),
+    edges = tidytable::tidytable(
+      feature_id = "fragment",
+      loss = "H2O",
+      mass = 18.0106,
+      feature_id_dest = c("doubly", "either")
+    ),
+    mod_col = "loss",
+    source_label = "loss"
+  )
+  expect_identical(propagated$adduct, "[M-H2O+H]+")
+})
+
 test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos and neg modes and resolves neg-mode modifier ambiguities", {
   M_test <- 200.1
   for (mode in c("pos", "neg")) {

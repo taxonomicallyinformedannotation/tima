@@ -759,8 +759,12 @@ collect_node_adduct_hypotheses <- function(
     )
   }
 
+  # An m/z difference equals the mass of the loss or cluster for one charge only
   support_base <- base_hyps |>
-    tidytable::filter(candidate_adduct_origin == "supported")
+    tidytable::filter(
+      candidate_adduct_origin == "supported",
+      is_singly_charged(adduct)
+    )
   baseline_plain <- base_hyps |>
     tidytable::filter(
       candidate_adduct_origin == "baseline",

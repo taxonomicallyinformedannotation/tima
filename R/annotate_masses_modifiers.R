@@ -11,6 +11,12 @@ is_plain_monomer_ion <- function(adduct) {
   grepl("^\\[M[+-][A-Z][A-Za-z0-9]*\\][+-]$", as.character(adduct))
 }
 
+#' Whether an adduct carries a single charge
+#' @keywords internal
+is_singly_charged <- function(adduct) {
+  grepl("\\][+-]$", as.character(adduct))
+}
+
 .ADDUCT_MODIFIER_CARRIERS <- c(
   "H",
   "H2",
