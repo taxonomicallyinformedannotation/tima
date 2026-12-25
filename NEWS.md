@@ -298,6 +298,11 @@
   - A match to a library spectrum without adduct takes the adduct of the feature
     only if the mass of the structure agrees. A 478.40 Da structure at `m/z`
     443.39 was reported as `[M-C12H20O10]+`; the adduct is now missing
+  - MS2 denoising (`adaptive_noise`) keeps every peak from 1% of the base peak.
+    It took the weaker fragments of clean spectra for noise, up to 44% of the
+    base peak: 5 of the 279 positive spectra of the example library were lost,
+    and 10 to 15 no longer found their own structure. Prepare spectral libraries
+    again
   - Parameters that nothing read are gone: `tools$metadata`, `tools$networks`,
     `tools$taxonomies` and the merged organism and structure `names` files
   - mzTab-M import: every feature (SMF row) is read with its own m/z, adduct and

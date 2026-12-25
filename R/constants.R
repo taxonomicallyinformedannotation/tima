@@ -171,6 +171,10 @@ DEFAULT_HE_RT_OFFSET_CORRECTION <- FALSE
 #' @noRd
 DEFAULT_MS2_RELATIVE_INTENSITY <- 0.0001
 
+#' Intensity relative to the base peak from which MS2 denoising keeps every peak
+#' @noRd
+MS2_MAJOR_PEAK_INTENSITY <- 0.01
+
 #' Default flag enabling adaptive m/z-aware MS2 noise-floor denoising during
 #'     sanitization
 #' @noRd

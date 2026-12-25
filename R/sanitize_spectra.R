@@ -24,6 +24,9 @@
 #' @param adaptive_noise [logical] Whether to apply post-precursor,
 #'   post-FT-artifact adaptive m/z-aware noise-floor denoising and the local
 #'   minor-peak density cap (default: `DEFAULT_MS2_ADAPTIVE_NOISE`, `TRUE`).
+#'   Both only remove peaks below 1% of the base peak, the noise threshold of
+#'   \code{msentropy::clean_spectrum()}: above it, the fragments of a clean
+#'   spectrum cannot be told apart from a noise floor.
 #' @param artifact_min_prevalence [numeric] Minimum precursor prevalence fraction
 #'   in `(0, 1]` required to flag a tight flat-intensity m/z spike as a
 #'   recurring artifact (default: `DEFAULT_MS2_ARTIFACT_MIN_PREVALENCE`, `0.25`),
@@ -446,7 +449,7 @@ sanitize_spectra <- function(
   max_int,
   window_da = 50,
   max_minor_per_window = 10L,
-  protect_rel = 0.01
+  protect_rel = MS2_MAJOR_PEAK_INTENSITY
 ) {
   is_major <- ints >= (protect_rel * max_int)
   minor_idx <- which(!is_major)
@@ -502,7 +505,7 @@ sanitize_spectra <- function(
     if (isTRUE(adaptive_noise)) {
       ada_mask <- .estimate_adaptive_noise_mask(mz, ints, max_int)
       if (!is.null(ada_mask)) {
-        keep <- keep & ada_mask
+        keep <- ada_mask | ints >= MS2_MAJOR_PEAK_INTENSITY * max_int
       }
     }
     if (relative_intensity > 0) {

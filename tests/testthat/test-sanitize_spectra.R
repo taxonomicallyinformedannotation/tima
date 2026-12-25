@@ -645,7 +645,8 @@ test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real p
   expect_true(all(mz_sig %in% kept_decay))
   expect_lte(length(kept_decay), length(mz_sig) + 5L)
 
-  # 3. Orbitrap low-SNR (base 5e4, 400 grass peaks around 1e3)
+  # 3. Orbitrap low-SNR (base 5e4, 400 grass peaks around 1e3): the grass above
+  #    1% of the base peak could as well be fragments
   mz_lo <- c(100.05, 150.08, 220.12, 310.18)
   int_lo <- c(1.2e4, 5e4, 8e3, 6e3)
   ord_lo <- order(c(mz_lo, mz_noise))
@@ -656,7 +657,14 @@ test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real p
     intensity = I(list(c(int_lo, int_noise)[ord_lo]))
   ))
   out_lo <- sanitize_spectra(sp_lo, cutoff = 0.0)
-  expect_identical(length(Spectra::mz(out_lo)[[1L]]), length(mz_lo))
+  all_lo <- sanitize_spectra(sp_lo, cutoff = 0.0, adaptive_noise = FALSE)
+  is_major <- Spectra::intensity(all_lo)[[1L]] >=
+    0.01 * max(Spectra::intensity(all_lo)[[1L]])
+  expect_false(all(is_major))
+  expect_identical(
+    Spectra::mz(out_lo)[[1L]],
+    Spectra::mz(all_lo)[[1L]][is_major]
+  )
 
   # 4. Weak Q-TOF grass (0.1%-1% of base peak)
   mz_q <- c(70.06, 95.08, 120.08, 165.05, 210.12, 280.15)
@@ -699,6 +707,20 @@ test_that("adaptive m/z-aware MS2 denoiser removes grass while protecting real p
   ))
   out_flav <- sanitize_spectra(sp_flav, cutoff = 0.0)
   expect_identical(length(Spectra::mz(out_flav)[[1L]]), 60L)
+
+  # Many weak fragments right above the detection limit are not grass either
+  int_weak <- 10^qexp(ppoints(60L), rate = 2)
+  sp_weak <- Spectra::Spectra(data.frame(
+    msLevel = 2L,
+    precursorMz = 500.0,
+    mz = I(list(mz_flav)),
+    intensity = I(list(int_weak))
+  ))
+  out_weak <- sanitize_spectra(sp_weak, cutoff = 0.0)
+  expect_identical(
+    length(Spectra::mz(out_weak)[[1L]]),
+    sum(int_weak >= 0.01 * max(int_weak))
+  )
 
   # 7. Bimodal grass + local +/-50 Da density cap protects >= 1% major peaks
   mz_cap <- c(100, 150, 200, seq(110, 190, length.out = 60L))
