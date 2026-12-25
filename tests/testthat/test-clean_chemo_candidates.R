@@ -416,6 +416,32 @@ test_that("prepare_ranked_candidates: no consensus table → percentile filter d
   )
 })
 
+test_that("prepare_ranked_candidates counts the candidates before sampling", {
+  iks <- sprintf("IK%02d", seq_len(20L))
+  result <- prepare_ranked_candidates(
+    annot_table_wei_chemo = tidytable::tidytable(
+      feature_id = "A",
+      candidate_adduct = "[M+H]+",
+      candidate_structure_inchikey_connectivity_layer = iks,
+      candidate_structure_exact_mass = 200,
+      score_biological = 0.5,
+      score_chemical = 0.5,
+      score_weighted_chemo = rep(c(0.9, 0.1), c(15L, 5L)),
+      candidate_score_pseudo_initial = 0.5,
+      candidate_score_similarity = NA_real_,
+      candidate_score_sirius_csi = NA_real_
+    ),
+    minimal_ms1_bio = 0,
+    minimal_ms1_chemo = 0,
+    minimal_ms1_condition = "OR",
+    best_percentile = 0.9,
+    max_per_score = 7L
+  )
+  expect_identical(nrow(result$df_ranked), 12L)
+  expect_identical(result$results_candidates$candidates_evaluated, 20L)
+  expect_identical(result$results_candidates$candidates_best, 15L)
+})
+
 test_that("enforce_cluster_entity_consensus does not promote across mixed exact masses", {
   # Same component, but the best-supported rank-1 rows resolve to different
   # exact masses. That must prevent any cross-feature consensus promotion.
