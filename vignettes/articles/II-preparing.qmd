@@ -157,9 +157,9 @@ Three similarity methods are available:
 - `entropy`: spectral entropy similarity
   (<https://doi.org/10.1038/s41592-021-01331-z>)
 - `cosine`: unshifted direct fragment cosine similarity
-- `gnps`: precursor-shifted modified cosine similarity, solved via exact
-  connected-component bipartite matching on the direct + precursor-shifted peak
-  graph (preventing greedy chain-stealing when peaks compete within tolerance)
+- `gnps`: precursor-shifted modified cosine similarity. Each peak is paired with
+  its closest direct and its closest precursor-shifted counterpart; when both
+  compete for a peak, the assignment with the highest score is kept
 
 #### GNPS
 

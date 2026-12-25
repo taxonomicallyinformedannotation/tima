@@ -148,7 +148,7 @@ DEFAULT_HE_SCORE_DIRECTIONAL_MIN <- 0.8
 #' @noRd
 DEFAULT_HE_SCORE_MIN_PEAKS <- 2L
 
-#' Default minimum normalized query spectral entropy for high-evidence filter
+#' Default minimum query spectral entropy (nats) for high-evidence filter
 #' @noRd
 DEFAULT_HE_SPECTRAL_ENTROPY_MIN <- 0.1
 

@@ -15,8 +15,7 @@
 #' @include export_output.R
 #' @include annotate_spectra.R
 #'
-#' @param input [character] Path or list of paths to query MGF file(s)
-#'     containing spectra
+#' @param input [character] Path to the query MGF file containing spectra
 #' @param output [character] Path for output edges file
 #' @param name_source [character] Name of source feature column
 #' @param name_target [character] Name of target feature column
@@ -26,8 +25,7 @@
 #' @param ppm [numeric] Relative mass tolerance in ppm
 #' @param dalton [numeric] Absolute mass tolerance in Daltons
 #' @param cutoff [numeric] Intensity cutoff below which MS2 fragments are
-#'     removed.
-#'     Non-negative numeric or NULL for dynamic thresholding.
+#'     removed. Non-negative numeric.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained
 #' @param relative_intensity [numeric] Relative base-peak intensity cutoff in

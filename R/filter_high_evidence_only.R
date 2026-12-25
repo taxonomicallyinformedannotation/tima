@@ -35,8 +35,9 @@
 #'   disable.
 #' @param matched_peaks_min Numeric minimum count of matched MS2 fragment peaks
 #'   (default: `DEFAULT_HE_SCORE_MIN_PEAKS`, `2L`). Must be >= 0, or `NULL`.
-#' @param spectral_entropy_min Numeric minimum normalized query spectral entropy
-#'   (default: `DEFAULT_HE_SPECTRAL_ENTROPY_MIN`, `0.1`). Applied when
+#' @param spectral_entropy_min Numeric minimum query spectral entropy, computed
+#'   with the natural logarithm and not normalized (default:
+#'   `DEFAULT_HE_SPECTRAL_ENTROPY_MIN`, `0.1`). Applied when
 #'   `feature_spectrum_entropy` is non-NA on MS2 candidates. Must be >= 0, or
 #'   `NULL` to disable.
 #' @param allow_ms1_only Logical flag controlling whether MS1-only candidates

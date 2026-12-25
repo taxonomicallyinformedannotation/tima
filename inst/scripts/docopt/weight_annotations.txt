@@ -21,7 +21,7 @@ Arguments:
   ann-thr-he-spe             High-evidence minimum spectral similarity score. FLOAT
   ann-thr-he-dir             High-evidence minimum directional spectral similarity. FLOAT
   ann-thr-he-pks             High-evidence minimum matched MS2 peaks. INTEGER
-  ann-thr-he-ent             High-evidence minimum normalized query spectral entropy. FLOAT
+  ann-thr-he-ent             High-evidence minimum query spectral entropy, in nats. FLOAT
   ann-thr-he-ms1             Allow MS1-only hits without MS2/SIRIUS evidence in high-evidence filter. BOOLEAN
 
   fil-ann-fil                Filtered annotation file. STRING

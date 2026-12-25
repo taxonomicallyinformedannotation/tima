@@ -27,8 +27,7 @@ create_edges_spectra(
 )
 }
 \arguments{
-\item{input}{\link{character} Path or list of paths to query MGF file(s)
-containing spectra}
+\item{input}{\link{character} Path to the query MGF file containing spectra}
 
 \item{output}{\link{character} Path for output edges file}
 
@@ -47,8 +46,7 @@ containing spectra}
 \item{dalton}{\link{numeric} Absolute mass tolerance in Daltons}
 
 \item{cutoff}{\link{numeric} Intensity cutoff below which MS2 fragments are
-removed.
-Non-negative numeric or NULL for dynamic thresholding.}
+removed. Non-negative numeric.}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained}

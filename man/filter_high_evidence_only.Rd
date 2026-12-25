@@ -55,8 +55,9 @@ disable.}
 \item{matched_peaks_min}{Numeric minimum count of matched MS2 fragment peaks
 (default: \code{DEFAULT_HE_SCORE_MIN_PEAKS}, \code{2L}). Must be >= 0, or \code{NULL}.}
 
-\item{spectral_entropy_min}{Numeric minimum normalized query spectral entropy
-(default: \code{DEFAULT_HE_SPECTRAL_ENTROPY_MIN}, \code{0.1}). Applied when
+\item{spectral_entropy_min}{Numeric minimum query spectral entropy, computed
+with the natural logarithm and not normalized (default:
+\code{DEFAULT_HE_SPECTRAL_ENTROPY_MIN}, \code{0.1}). Applied when
 \code{feature_spectrum_entropy} is non-NA on MS2 candidates. Must be >= 0, or
 \code{NULL} to disable.}
 

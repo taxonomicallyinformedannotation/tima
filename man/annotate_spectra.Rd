@@ -25,7 +25,7 @@ annotate_spectra(
 )
 }
 \arguments{
-\item{input}{\link{character} Vector or list of query spectral file paths (.mgf).}
+\item{input}{\link{character} Path to the query spectral file (.mgf).}
 
 \item{libraries}{\link{character} Vector or list of library spectral file paths
 (.mgf / Spectra-supported). Must contain at least one path.}
@@ -48,7 +48,7 @@ file here).}
 
 \item{cutoff}{\link{numeric} Intensity cutoff under which MS2 fragments are
 removed.
-Non-negative numeric or NULL for dynamic thresholding.}
+Non-negative numeric, or NULL for no absolute threshold.}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained (default: 2).}

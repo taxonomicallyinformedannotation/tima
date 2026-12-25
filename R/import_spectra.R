@@ -81,7 +81,7 @@ import_spectra <- function(
     "Parameters: cutoff=%s, dalton=%.2f, ppm=%.2f, polarity=%s",
     ifelse(
       test = is.null(cutoff),
-      yes = "dynamic",
+      yes = "none",
       no = sprintf("%.2f", cutoff)
     ),
     dalton,
@@ -134,7 +134,7 @@ import_spectra <- function(
     n_before <- length(spectra)
     log_debug(
       "Sanitizing spectra (cutoff=%s, adaptive_noise=%s, relative_intensity=%.4f)",
-      ifelse(is.null(cutoff), "adaptive", as.character(cutoff)),
+      ifelse(is.null(cutoff), "none", as.character(cutoff)),
       as.character(adaptive_noise),
       relative_intensity
     )

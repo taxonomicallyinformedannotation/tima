@@ -57,7 +57,7 @@
 #' @include annotate_spectra_matching.R
 #' @include annotate_spectra_ms1_tracker.R
 #'
-#' @param input [character] Vector or list of query spectral file paths (.mgf).
+#' @param input [character] Path to the query spectral file (.mgf).
 #' @param libraries [character] Vector or list of library spectral file paths
 #'   (.mgf / Spectra-supported). Must contain at least one path.
 #' @param polarity [character] MS polarity; one of `VALID_MS_MODES` ("pos",
@@ -72,7 +72,7 @@
 #' @param dalton [numeric] Absolute mass tolerance (Daltons) for MS/MS matching.
 #' @param cutoff [numeric] Intensity cutoff under which MS2 fragments are
 #'     removed.
-#'     Non-negative numeric or NULL for dynamic thresholding.
+#'     Non-negative numeric, or NULL for no absolute threshold.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained (default: 2).
 #' @param relative_intensity [numeric] Relative base-peak intensity cutoff in

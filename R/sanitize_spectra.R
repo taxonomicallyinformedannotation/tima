@@ -95,7 +95,7 @@ sanitize_spectra <- function(
   log_info(
     "Sanitizing %d spectra (cutoff: %s, adaptive_noise: %s, relative_intensity: %.4f)",
     n_initial,
-    ifelse(is.null(cutoff), "adaptive", as.character(cutoff)),
+    ifelse(is.null(cutoff), "none", as.character(cutoff)),
     as.character(adaptive_noise),
     relative_intensity
   )
