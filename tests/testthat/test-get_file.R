@@ -326,10 +326,11 @@ test_that("get_file fails gracefully with invalid URL", {
 })
 
 test_that("get_file explains a permanent HTTP error without retrying it", {
-  n_requests <- 0L
+  requests <- new.env()
+  requests$n <- 0L
   count <- function(status) {
     function(req) {
-      n_requests <<- n_requests + 1L
+      requests$n <- requests$n + 1L
       httr2::response(status_code = status)
     }
   }
@@ -341,15 +342,15 @@ test_that("get_file explains a permanent HTTP error without retrying it", {
     get_file(url = "https://example.org/missing.txt", export = export),
     "Resource not found"
   )
-  expect_identical(n_requests, 1L)
+  expect_identical(requests$n, 1L)
 
-  n_requests <- 0L
+  requests$n <- 0L
   httr2::local_mocked_responses(count(503L))
   expect_error(
     get_file(url = "https://example.org/missing.txt", export = export),
     "failed after retries"
   )
-  expect_identical(n_requests, 3L)
+  expect_identical(requests$n, 3L)
   expect_false(file.exists(export))
 })
 
