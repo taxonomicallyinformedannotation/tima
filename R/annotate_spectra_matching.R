@@ -41,7 +41,11 @@ import_and_clean_library_collection <- function(
           dalton = dalton,
           polarity = polarity,
           ppm = ppm,
-          sanitize = FALSE,
+          sanitize = TRUE,
+          relative_intensity = 0,
+          adaptive_noise = FALSE,
+          artifact_min_prevalence = NULL,
+          min_fragments = 1L,
           combine = FALSE
         )
       }

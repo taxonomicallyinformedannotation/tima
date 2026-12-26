@@ -1249,3 +1249,46 @@ test_that("structure masses count all electrons and isotopologues keep their key
     c("QTBSBXVTEAMEQO-M", "VNWKTOKETHGBQD-OUBTZVSYSA-N")
   )
 })
+
+test_that("process_smiles keeps on-disk cache keyed by structure_smiles_initial", {
+  tmp_dir <- withr::local_tempdir()
+  cache_path <- file.path(tmp_dir, "smiles_cache.tsv")
+  seed_df <- tidytable::tidytable(
+    structure_smiles_initial = "SEED_SMI",
+    structure_smiles = "SEED_CAN",
+    structure_inchikey = "SEEDINKKEY0001-UHFFFAOYSA-N",
+    structure_molecular_formula = "CH4",
+    structure_exact_mass = 16.0313,
+    structure_smiles_no_stereo = "C",
+    structure_xlogp = 0.5
+  )
+  tidytable::fwrite(seed_df, cache_path, sep = "\t")
+  .smiles_cache_store$invalidate()
+
+  res <- with_mocked_bindings(
+    .process_smiles_run_rdkit = function(tbl, col) {
+      out <- tidytable::tidytable(
+        tmp__ = tbl[[col]],
+        structure_smiles = "NEW_CAN",
+        structure_inchikey = "NEWINKKEY00001-UHFFFAOYSA-N",
+        structure_molecular_formula = "C2H6",
+        structure_exact_mass = 30.04695,
+        structure_smiles_no_stereo = "CC",
+        structure_xlogp = 1.0
+      )
+      names(out)[1L] <- col
+      out
+    },
+    process_smiles(
+      tidytable::tidytable(my_smiles = c("SEED_SMI", "NEW_SMI")),
+      smiles_colname = "my_smiles",
+      cache = cache_path
+    )
+  )
+  expect_identical(nrow(res), 2L)
+  expect_true(all(c("SEED_SMI", "NEW_SMI") %in% res$my_smiles))
+  disk <- safe_fread(cache_path)
+  expect_true("structure_smiles_initial" %in% names(disk))
+  expect_false("my_smiles" %in% names(disk))
+  expect_true(all(c("SEED_SMI", "NEW_SMI") %in% disk$structure_smiles_initial))
+})

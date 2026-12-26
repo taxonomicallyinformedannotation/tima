@@ -108,7 +108,7 @@ process_smiles <- function(
   keep_cp <- which(!is.na(cp_sc) & !duplicated(cp_sc))
   combined_processed <- combined_processed[keep_cp, ]
 
-  .process_smiles_write_cache(combined_processed, cache)
+  .process_smiles_write_cache(combined_processed, cache, smiles_colname)
 
   keep_final <- which(
     !is.na(fastmatch::fmatch(
@@ -426,7 +426,11 @@ formula_charge <- function(formula) {
 #'     directory, and invalidates the in-memory cache. Write failures are
 #'     logged as warnings, not raised.
 #' @noRd
-.process_smiles_write_cache <- function(combined_processed, cache) {
+.process_smiles_write_cache <- function(
+  combined_processed,
+  cache,
+  smiles_colname = "structure_smiles_initial"
+) {
   # Persist updated SMILES cache to disk when a valid cache path is provided
   if (
     !is.null(cache) &&
@@ -437,13 +441,23 @@ formula_charge <- function(formula) {
   ) {
     tryCatch(
       {
+        to_write <- combined_processed
+        if (
+          !identical(smiles_colname, "structure_smiles_initial") &&
+            smiles_colname %in% names(to_write) &&
+            !"structure_smiles_initial" %in% names(to_write)
+        ) {
+          to_write <- data.table::copy(to_write)
+          names(to_write)[names(to_write) == smiles_colname] <-
+            "structure_smiles_initial"
+        }
         compress_method <- if (grepl("\\.gz$", cache, ignore.case = TRUE)) {
           "gzip"
         } else {
           "none"
         }
         tidytable::fwrite(
-          x = combined_processed,
+          x = to_write,
           file = cache,
           compress = compress_method,
           showProgress = FALSE
@@ -849,6 +863,15 @@ load_smiles_cache <- function(cache, smiles_colname) {
         file = cache,
         file_type = "SMILES cache"
       )
+      if (
+        !identical(smiles_colname, "structure_smiles_initial") &&
+          "structure_smiles_initial" %in% names(cached) &&
+          !smiles_colname %in% names(cached)
+      ) {
+        cached <- data.table::copy(cached)
+        names(cached)[names(cached) == "structure_smiles_initial"] <-
+          smiles_colname
+      }
       log_debug("Loaded %d cached SMILES", nrow(cached))
       if (!is.null(cache_key)) {
         .smiles_cache_store$set(cache_key, cached)

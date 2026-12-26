@@ -16,6 +16,16 @@ validate_sop_merged_inputs <- function(
   output_str_tax_cla,
   output_str_tax_npc
 ) {
+  if (is.list(files)) {
+    if (!all(vapply(files, is.character, logical(1L)))) {
+      cli::cli_abort(
+        "files must be a non-empty character vector",
+        class = c("tima_validation_error", "tima_error"),
+        call = NULL
+      )
+    }
+    files <- unlist(files, use.names = FALSE)
+  }
   if (
     !is.character(files) ||
       length(files) < 1L ||

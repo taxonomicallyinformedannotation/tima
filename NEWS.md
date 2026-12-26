@@ -118,6 +118,16 @@
   - Library prefilter keeps its ppm gate when `tolerance_dalton` is `NULL`
   - Spectra: no polarity filtering of spectra without a charge, character
     `spectrum_id`, strictly positive peaks, unbalanced MGF blocks abort
+  - `parse_cli_params()` parses `names.extension` as logical
+  - `prepare_libraries_sop_merged()` accepts character lists for `files`
+  - `process_smiles()` keeps the on-disk cache keyed by
+    `structure_smiles_initial` when called with a custom `smiles_colname`
+  - `prepare_params_advanced()` propagates `names.adduct` to
+    `prepare_features_tables`
+  - Benchmark mass-precision filter preserves fractional parts with leading
+    zeros (such as `300.05` or `300.005`)
+  - `import_and_clean_library_collection()` sanitizes raw `.mgf`/`.msp`
+    libraries without intensity filtering before spectral scoring
   - Networks: entropy edges report matched peaks, Leiden is seeded and honors
     `resolution` (default `1`), edges with similarity `<= 0` are ignored, and
     edge score / matched-peak thresholds are configurable

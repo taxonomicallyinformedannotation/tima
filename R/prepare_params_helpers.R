@@ -302,6 +302,7 @@
   ft$annotations$candidates$samples <- adv$annotations$candidates$samples
   ft$files$features$raw <- small$files$features$raw
   ft$files$features$prepared <- adv$files$features$prepared
+  ft$names$adduct <- adv$names$adduct
   ft$names$features <- adv$names$features
   ft$names$precursor <- adv$names$precursor
   ft$names$rt$features <- adv$names$rt$features

@@ -1326,3 +1326,32 @@ test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
 })
+
+test_that("import_and_clean_library_collection sanitizes raw mgf libraries", {
+  tmp_mgf <- tempfile(fileext = ".mgf")
+  on.exit(unlink(tmp_mgf), add = TRUE)
+  writeLines(
+    c(
+      "BEGIN IONS",
+      "TITLE=unsorted_zero",
+      "PEPMASS=200.0",
+      "CHARGE=1+",
+      "150.0 100.0",
+      "50.0 0.0",
+      "100.0 0.0001",
+      "END IONS"
+    ),
+    tmp_mgf
+  )
+  res <- import_and_clean_library_collection(
+    paths = tmp_mgf,
+    dalton = 0.01,
+    polarity = "pos",
+    ppm = 10
+  )
+  mzs <- Spectra::mz(res)[[1L]]
+  ints <- Spectra::intensity(res)[[1L]]
+  expect_false(is.unsorted(mzs))
+  expect_true(all(is.finite(mzs) & is.finite(ints) & ints > 0))
+  expect_equal(mzs, c(100.0, 150.0))
+})

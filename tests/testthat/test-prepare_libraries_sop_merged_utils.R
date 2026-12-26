@@ -36,6 +36,11 @@ call_validate_sop_merged <- function(
 
 test_that("validate_sop_merged_inputs passes with valid minimal inputs", {
   expect_invisible(call_validate_sop_merged())
+  expect_invisible(call_validate_sop_merged(files = list("a.tsv", "b.tsv")))
+  expect_error(
+    call_validate_sop_merged(files = list("a.tsv", 1L)),
+    class = "tima_validation_error"
+  )
 })
 
 test_that("validate_sop_merged_inputs errors on empty files vector", {
