@@ -529,3 +529,50 @@ test_that(".prepare_params_export_yamls pairs steps and files by position", {
     yamls$weight_annotations
   )
 })
+
+test_that(".apply_annotation_prep_overrides propagates names.adduct", {
+  cfg <- ppp_cfg()
+  cfg$adv$names$adduct <- "my_adduct_col"
+  yamls <- list(
+    prepare_annotations_gnps = list(
+      files = list(
+        annotations = list(
+          raw = list(spectral = list()),
+          prepared = list(structural = list())
+        )
+      ),
+      annotations = list(candidates = list())
+    ),
+    prepare_annotations_sirius = list(
+      files = list(
+        annotations = list(raw = list(), prepared = list(structural = list()))
+      ),
+      tools = list(sirius = list())
+    ),
+    prepare_annotations_spectra = list(
+      files = list(
+        annotations = list(
+          raw = list(spectral = list()),
+          prepared = list(structural = list())
+        )
+      )
+    ),
+    prepare_features_components = list(
+      files = list(networks = list(spectral = list(components = list())))
+    ),
+    prepare_features_edges = list(
+      files = list(
+        networks = list(spectral = list(edges = list(raw = list())))
+      ),
+      names = list()
+    ),
+    prepare_features_tables = list(
+      annotations = list(candidates = list()),
+      files = list(features = list()),
+      names = list(rt = list()),
+      options = list()
+    )
+  )
+  out <- .apply_annotation_prep_overrides(yamls, cfg, ppp_structures)
+  expect_identical(out$prepare_features_tables$names$adduct, "my_adduct_col")
+})

@@ -87,7 +87,7 @@
   ms_tol_rt_lib = "ms.tolerances.rt.library:numeric",
   names_adduct = "names.adduct:character",
   names_compound_name = "names.compound_name:character",
-  names_extension = "names.extension:character",
+  names_extension = "names.extension:logical",
   names_features = "names.features:character",
   names_filename = "names.filename:character",
   names_inchikey = "names.inchikey:character",

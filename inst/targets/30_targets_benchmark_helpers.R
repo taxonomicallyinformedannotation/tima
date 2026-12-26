@@ -50,7 +50,7 @@
     tidytable::mutate(mass = precursorMz) |>
     tidytable::separate(col = mass, sep = "\\.", into = c("a", "b")) |>
     tidytable::filter(!is.na(b)) |>
-    tidytable::filter(nchar(as.character(as.numeric(b))) > 1L) |>
+    tidytable::filter(nchar(b) > 1L) |>
     tidytable::select(-a, -b) |>
     tidytable::mutate(inchikey_connectivity_layer = .ik_short(inchikey)) |>
     tidytable::distinct(

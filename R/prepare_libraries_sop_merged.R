@@ -182,6 +182,9 @@ prepare_libraries_sop_merged <- function(
       )
     )
   )
+  if (is.list(files) && all(vapply(files, is.character, logical(1L)))) {
+    files <- unlist(files, use.names = FALSE)
+  }
   ctx <- log_operation(
     "prepare_libraries_sop_merged",
     n_libraries = length(files),

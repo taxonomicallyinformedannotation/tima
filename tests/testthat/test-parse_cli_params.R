@@ -184,3 +184,16 @@ test_that("pipeline step scripts refuse flags they would ignore", {
   )
   expect_true(length(guarded) > 0L && all(guarded))
 })
+
+test_that("names_extension CLI flag parses as logical", {
+  res_false <- parse_cli_params(
+    arguments = list(names_extension = "FALSE"),
+    parameters = list(names = list(extension = TRUE))
+  )
+  expect_identical(res_false$names$extension, FALSE)
+  res_true <- parse_cli_params(
+    arguments = list(names_extension = "TRUE"),
+    parameters = list(names = list(extension = FALSE))
+  )
+  expect_identical(res_true$names$extension, TRUE)
+})
