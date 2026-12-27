@@ -421,8 +421,8 @@ test_that("the empty file of a failed query is not fresh", {
     .package = "jsonlite"
   )
   get_compounds_xrefs(props = "P683", output = output_file)
-  expect_identical(nrow(tidytable::fread(output_file)), 0L)
+  expect_identical(nrow(safe_fread(output_file)), 0L)
   .mock_xrefs_network(paste(.qlever_header, .qlever_row, sep = "\n"))
   get_compounds_xrefs(props = "P683", output = output_file)
-  expect_gt(nrow(tidytable::fread(output_file)), 0L)
+  expect_gt(nrow(safe_fread(output_file)), 0L)
 })
