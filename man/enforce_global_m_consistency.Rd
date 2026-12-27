@@ -9,7 +9,8 @@ enforce_global_m_consistency(
   features_table,
   tolerance_ppm,
   tolerance_dalton,
-  adduct_lookup = NULL
+  adduct_lookup = NULL,
+  preassigned = NULL
 )
 }
 \description{
@@ -21,11 +22,13 @@ which may split connected components into smaller consistent subcomponents.
 \details{
 Algorithm:
 \enumerate{
-\item For each feature in each component, collect all implied M values from incident edges
-\item Check if all M values for that feature agree within tolerance
-\item If not, identify edges whose M conflicts with the consensus M
-\item Remove conflicting edges and rebuild components
-\item Repeat until global consistency is achieved
+\item For each feature, group its edges by the M they imply (within tolerance)
+\item Join co-eluting ions that agree on M to groups
+\item For each feature, keep the M of the group with the most ions, then with the
+most adducts stated by the input, then with the simplest (shortest)
+adducts, then with the smallest mass error. The pair \verb{[M+H]+}/\verb{[M+Na]+}
+also fits \verb{[2M+H]+}/\verb{[2M+Na]+} of half the mass
+\item Remove the other edges and repeat until global consistency is achieved
 }
 }
 \keyword{internal}

@@ -19,7 +19,8 @@ Character string path to the exported file (invisibly)
 \description{
 Exports a data frame to a tab-delimited file with automatic
 directory creation and optional gzip compression. Provides progress
-logging for large datasets.
+logging for large datasets. The file gets its name only once it is
+complete: several steps reuse the outputs they find.
 }
 \examples{
 \dontrun{

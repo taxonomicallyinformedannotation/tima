@@ -17,7 +17,7 @@ implied_neutral_mass(
 }
 \description{
 Formula:
-M = (|z| * (mz - iso_shift) - adduct_mass) / n_mer - adduct_mass_per_monomer
+M = (|z| * mz - iso_shift - adduct_mass) / n_mer - adduct_mass_per_monomer
 }
 \details{
 For the historical outside-only universe rows \code{adduct_mass_per_monomer == 0}

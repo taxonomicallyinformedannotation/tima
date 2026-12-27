@@ -25,11 +25,12 @@ write_mztab(
 )
 }
 \arguments{
-\item{input}{\code{character} Path to TIMA results file produced by
-\code{weight_annotations()}.}
+\item{input}{\code{character} Path to the full or filtered TIMA results file
+produced by \code{weight_annotations()}. The mini file cannot be exported.}
 
-\item{output}{\code{character} Destination path for the mzTab-M file
-(\code{.mztab} extension recommended).}
+\item{output}{\code{character} File name of the mzTab-M file (\code{.mztab} extension
+recommended).  The file is written next to \code{input}: a directory in
+\code{output} is ignored.}
 
 \item{ms_run_location}{\code{character} URI/path to the originating raw data
 file (used in \verb{MTD ms_run[1]-location}).  Defaults to \code{"null"}.}
@@ -57,7 +58,8 @@ the \code{instrument[1]} block is omitted.}
 is used.}
 
 \item{publication}{\code{character | NULL} Bibliographic reference for the study
-(PubMed URL or DOI).  When provided, emitted as \verb{MTD publication[1]}.}
+(DOI, PubMed identifier, or the URL of either).  When provided, emitted as
+\verb{MTD publication[1]}.}
 
 \item{title}{\code{character} Free-text study title written to \verb{MTD title}.}
 
@@ -85,14 +87,15 @@ information lives in the same artifact.}
 \item{base_mztab}{\code{character | NULL} Optional existing mzTab-M file to
 complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are
 appended without duplication. Non-managed lines/sections are passed through
-unchanged.}
+unchanged. Annotations that only a previous TIMA run gave stay in the file:
+start again from the original file to replace them.}
 }
 \value{
 Character path to the written mzTab-M file (invisibly).
 }
 \description{
 Exports TIMA weighted-annotation results to mzTab-M 2.1.0
-plain-text format.  The output is a compliant mzTab-M file containing:
+plain-text format.  The output contains:
 \itemize{
 \item \strong{MTD} – metadata (software, database, instrument, evidence measures,
 ms_run, sample, assay, study_variable).
@@ -103,10 +106,12 @@ associated SMF and SME rows. Features of the same compound are not merged.
 }
 }
 \details{
-The function intentionally writes in \strong{Summary} mode because TIMA
-is an annotation/prioritization tool and does not guarantee complete
-quantification matrices.  Fields that have no TIMA equivalent (e.g.
-full InChI, spectra_ref) are written as \code{null}.
+The profile follows from the sections written: \code{M+S+F+E} for annotated
+features.  TIMA does not quantify, so the abundances it adds are \code{null}, and
+so are the fields without TIMA equivalent. The specification does not allow
+\code{null} for \code{charge}, but it is written for features, as their candidates can
+have different adducts, and for evidence rows of unknown adduct (a match to a
+library spectrum without adduct).
 
 TIMA columns are mapped to canonical mzTab fields where a direct
 equivalent exists; only truly unmapped columns fall back to
@@ -143,7 +148,7 @@ columns in the SME section.  All use mzTab-M user parameters (\verb{[, , name, ]
 because no PSI-MS accession or external OBO/OWL CV exists for these
 composite scores:
 \itemize{
-\item \verb{[1]} – \code{score_final} (\verb{TIMA combined annotation score})
+\item \verb{[1]} – \code{score_weighted_chemo} (\verb{TIMA combined annotation score})
 \item \verb{[2]} – \code{score_biological} (\verb{TIMA biological (taxonomic context) score})
 \item \verb{[3]} – \code{score_chemical} (\verb{TIMA chemical (structural consistency) score})
 \item \verb{[4]} – \code{candidate_score_similarity} (\verb{TIMA spectral similarity score};
@@ -173,7 +178,8 @@ PSI-MS CV Param when provided.
 untargeted metabolomics (per PSI-MS ontology).
 \item \code{sample[1]} defaults to \code{"TIMA_sample_1"}; description can be overridden
 via the \code{sample_name} parameter.
-\item \code{publication} emits a formatted citation when \code{publication} is supplied.
+\item \code{publication[1]} is written when \code{publication} is supplied, with the
+qualifier of the mzTab-M specification (\verb{doi:}, \verb{pubmed:} or \verb{uri:}).
 \item The software entry includes the TIMA repository URL as a
 \code{software[1]-setting} for machine-readable provenance.
 }

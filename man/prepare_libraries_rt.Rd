@@ -48,7 +48,8 @@ MGF}
 \item{col_rt}{\link{character} Name of retention time column in
 MGF}
 
-\item{col_sm}{\link{character} Name of SMILES column in MGF}
+\item{col_sm}{\link{character} Name of SMILES column in MGF. Entries without
+SMILES are ignored}
 
 \item{name_inchikey}{\link{character} Name of InChIKey column in
 CSV}
@@ -59,7 +60,8 @@ CSV}
 \item{name_rt}{\link{character} Name of retention time column in
 CSV}
 
-\item{name_smiles}{\link{character} Name of SMILES column in CSV}
+\item{name_smiles}{\link{character} Name of SMILES column in CSV. Entries without
+SMILES are ignored}
 
 \item{unit_rt}{\link{character} RT unit: "seconds" or "minutes"}
 }

@@ -16,7 +16,9 @@ Character string path to prepared SOP file
 }
 \description{
 This function prepares the PubChem Lite CCSbase export for
-exposomics as a xenobiotic structure-organism pairs library.
+exposomics as a xenobiotic structure-organism pairs library. The
+\code{xenobiotic} tag marks this source only: it also lists natural
+metabolites, such as sucrose and arginine.
 }
 \examples{
 \dontrun{

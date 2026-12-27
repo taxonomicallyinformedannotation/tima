@@ -2,11 +2,12 @@
 % Please edit documentation in R/write_mztab_comments.R
 \name{.mztab_build_ambiguity_comments}
 \alias{.mztab_build_ambiguity_comments}
-\title{Build COM lines summarizing ambiguity cardinalities in SML output}
+\title{Build COM lines summarizing the number of candidates per feature}
 \usage{
 .mztab_build_ambiguity_comments(results)
 }
 \description{
-Build COM lines summarizing ambiguity cardinalities in SML output
+Candidates are the rows of the SME section. The second line names
+the SML columns whose \code{|}-separated values correspond to one another.
 }
 \keyword{internal}

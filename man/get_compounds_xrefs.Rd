@@ -40,7 +40,9 @@ Fetches mappings from the Bioregistry for a set of Wikidata property IDs,
 queries QLever for compound identifiers, and returns a tidy long data.frame
 with one row per InChIKey × database combination, including Wikidata QIDs.
 Results are cached to disk; the query is only re-run when the cached file
-is older than \code{max_age_hours} (default 24 h) or does not exist.
+is older than \code{max_age_hours} (default 24 h), is empty after a failed
+query, or does not exist. The pipeline runs this step once, and again only
+while the file is empty.
 }
 \examples{
 \dontrun{

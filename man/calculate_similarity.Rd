@@ -29,7 +29,8 @@ intensity}
 
 \item{target_precursor}{\link{numeric} Precursor m/z value for target}
 
-\item{dalton}{\link{numeric} Dalton tolerance for peak matching}
+\item{dalton}{\link{numeric} Dalton tolerance for peak matching. Peaks match
+within the sum of the dalton and the ppm tolerance.}
 
 \item{ppm}{\link{numeric} PPM tolerance for peak matching}
 

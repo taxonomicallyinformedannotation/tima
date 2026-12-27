@@ -34,7 +34,8 @@ taxon)}
 
 \item{fil_ann_mzm}{Character. Path to mzmine annotations file}
 
-\item{fil_mzt_raw}{Character. Path to an mzTab-M file to import/merge}
+\item{fil_mzt_raw}{Character. Path to an mzTab-M file whose identifications
+are used as annotations. Features and spectra must be given too}
 
 \item{ms_pol}{Character. MS polarity: "pos" or "neg"}
 
@@ -42,7 +43,7 @@ taxon)}
 
 \item{hig_evi}{Logical. Filter for high evidence candidates only}
 
-\item{summarize}{Logical. Summarize all candidates per feature to single row}
+\item{summarize}{Logical. Keep only the best candidate of each feature}
 
 \item{cache_dir}{Character. Cache directory path (for testing; uses
 go_to_cache() if NULL)}
@@ -65,6 +66,12 @@ This function:
 \item Updates the prepare_params YAML configuration
 \item Handles NA values properly for YAML null representation
 }
+\code{\link[=run_tima]{run_tima()}} uses the new values directly. To run single steps, call
+\code{\link[=prepare_params]{prepare_params()}} first, which writes the parameters that they read.
+
+The paths of SIRIUS, mzmine and mzTab-M annotations and the taxon belong to
+one data set: those not given are cleared. Other parameters not given stay as
+they are.
 }
 \section{Working directory}{
 

@@ -5,6 +5,6 @@
 \title{mzTab app save utilities}
 \description{
 Internal helpers used by \code{inst/app.R} to decide whether an
-uploaded mzTab should be copied, reused, or expanded into TIMA source files.
+uploaded mzTab should be expanded into TIMA source files.
 }
 \keyword{internal}

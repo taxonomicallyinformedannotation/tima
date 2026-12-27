@@ -21,16 +21,25 @@ Updated \code{df_ranked} with cross-RT rank-1 duplicates disambiguated.
 Ensures two peaks eluting at different retention times
 (\verb{> rt_tolerance} min apart) do not keep the same planar structure
 (\code{candidate_structure_inchikey_connectivity_layer}) at \code{rank_final = 1}.
+Stereoisomers share it, so only one of those separated by the column keeps
+its structure.
 
 Co-eluting ions within \code{rt_tolerance} (default \code{0.05} min, e.g. \verb{[M+H]+},
 \verb{[M+Na]+}, and in-source fragments) are grouped into the same RT cluster
-and can share the same top candidate. Across distinct RT clusters, TIMA
-finds the best global assignment of candidates to peaks (via the Hungarian
-algorithm), prioritizing:
+and can share the same top candidate. Co-eluting ions that share none are
+different compounds, which each keep a structure. Across RT clusters, TIMA
+finds the best assignment of the leading candidates to the competing peaks
+(via the Hungarian algorithm). A peak that ranks an assigned structure
+first always competes for it. In the other peaks, an assigned structure is
+ranked after the remaining candidates, whatever its score. A feature
+without any other candidate keeps its rank 1 here, and
+\code{drop_cross_rt_duplicate_final_candidates()} removes it from the filtered
+tier. The assignment prioritizes:
 \enumerate{
 \item Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 over weak MS2 matches over MS1-only matches (lower tiers never displace
-higher tiers),
+higher tiers). A peak still gives up the structure it ranks first only
+to another peak, not for a lower-ranked candidate of a higher tier,
 \item Higher convex quality-weighted score (\code{s_eff^2}, combining
 \code{score_weighted_chemo}, spectral similarity, and
 \code{candidate_score_pseudo_initial}, without an arbitrary cardinality
@@ -45,6 +54,8 @@ Exact ties are never broken at random:
 \code{rank_final = 1}.
 \item If two RT clusters have 100\% identical scores and errors across all
 metrics, all tied optimal candidates are kept at \code{rank_final = 1}.
+\item Candidates tied within a peak, such as isomers known by their mass only,
+share its rank 1, also when another peak ranks one of them first.
 }
 
 Every promoted candidate receives an \code{annotation_note} (and \code{note} in

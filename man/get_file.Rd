@@ -11,7 +11,8 @@ get_file(url, export, limit = 3600L)
 
 \item{export}{\link{character} File path where the file should be saved}
 
-\item{limit}{\link{integer} Timeout limit in seconds (default: 3600 = 1 hour)}
+\item{limit}{\link{integer} Timeout of one attempt in seconds (default: 3600 =
+1 hour)}
 }
 \value{
 Path to the downloaded file (invisibly)
@@ -20,6 +21,7 @@ Path to the downloaded file (invisibly)
 Downloads a file from a URL with structured error handling,
 retry logic, and validation. Automatically creates necessary directories
 and validates downloaded content. Skips download if file already exists.
+The file gets its name only once it is complete.
 }
 \examples{
 \dontrun{
