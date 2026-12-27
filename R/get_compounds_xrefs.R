@@ -66,7 +66,7 @@ get_compounds_xrefs <- function(
     age_hours <- as.numeric(
       difftime(Sys.time(), file.mtime(output), units = "hours")
     )
-    is_empty <- nrow(tidytable::fread(output, nrows = 1L)) == 0L
+    is_empty <- .is_empty_xrefs_file(output)
     if (age_hours < max_age_hours && !is_empty) {
       log_debug(
         "Cached cross-references are %.1f h old (< %d h), skipping refresh: %s",
@@ -294,4 +294,16 @@ SELECT ?item ?inchikey ?db ?id WHERE {
   log_complete(ctx, n_rows = n_rows)
 
   invisible(output)
+}
+
+#' Check whether a cached cross-references table has no data rows
+#'
+#' Reads at most two lines via `gzfile()` so both gzipped and plain files work
+#' without requiring `R.utils`.
+#' @noRd
+.is_empty_xrefs_file <- function(path) {
+  con <- gzfile(path, open = "rt")
+  on.exit(close(con), add = TRUE)
+  lines <- readLines(con, n = 2L, warn = FALSE)
+  length(lines) < 2L || !nzchar(trimws(lines[[2L]]))
 }

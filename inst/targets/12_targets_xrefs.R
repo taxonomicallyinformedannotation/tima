@@ -5,7 +5,7 @@
     "tima"
   )()$data$interim$xrefs$compounds
   failed <- file.exists(file) &&
-    nrow(tidytable::fread(file, nrows = 1L)) == 0L
+    getFromNamespace(".is_empty_xrefs_file", "tima")(file)
   targets::tar_cue(mode = if (failed) "always" else "thorough")
 }
 
