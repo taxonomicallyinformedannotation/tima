@@ -327,8 +327,7 @@ prepare_libraries_sop_merged <- function(
   )
 
   export_params(
-    parameters = step_params %||%
-      get_params(step = "prepare_libraries_sop_merged"),
+    parameters = step_params,
     step = "prepare_libraries_sop_merged"
   )
 

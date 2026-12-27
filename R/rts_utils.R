@@ -58,7 +58,7 @@ normalize_rt_to_minutes <- function(
   if (unit == "auto") {
     q95 <- stats::quantile(x = rts_finite, probs = 0.95, na.rm = TRUE, type = 7)
     if (q95 > 60 && q95 <= 240) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "cannot tell whether retention times are in seconds or minutes",
           "x" = paste0(

@@ -331,11 +331,65 @@ test_that(".harmonize_header_columns maps, fills and orders the header fields", 
   expect_false("rtime" %in% names(out))
 })
 
+test_that("a library without polarity is reported as such", {
+  local_mocked_bindings(
+    log_warn = function(msg, ...) warning(sprintf(msg, ...), call. = FALSE)
+  )
+  expect_warning(
+    harmonize_spectra(
+      spectra = data.frame(name = "A", precursorMz = 100, smiles = "C"),
+      metad = "LIB",
+      mode = "pos",
+      cols = .spectra_column_spec(col_po = "IONMODE")
+    ),
+    "polarity (field 'IONMODE')",
+    fixed = TRUE
+  )
+})
+
+test_that("harmonize_spectra reads MSP files with the default column names", {
+  spec <- c("Name: Caffeine", "SMILES: CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
+  peaks <- c("Num Peaks: 3", "100.1 100", "138.1 500", "195.1 1000", "")
+  files <- list(
+    msdial = c(
+      toupper(spec[[1L]]),
+      spec[[2L]],
+      "PRECURSORMZ: 195.0877",
+      "PRECURSORTYPE: [M+H]+",
+      "IONMODE: Positive",
+      peaks
+    ),
+    nist = c(
+      spec,
+      "PrecursorMZ: 195.0877",
+      "Precursor_type: [M+H]+",
+      "Ion_mode: P",
+      peaks
+    )
+  )
+  for (lines in files) {
+    file <- withr::local_tempfile(fileext = ".msp")
+    writeLines(lines, file)
+    out <- call_harmonize_spectra(
+      spectra = extract_spectra(import_spectra(file, combine = FALSE)),
+      mode = "pos",
+      .null_cols = TRUE,
+      col_na = "NAME",
+      col_po = "IONMODE",
+      col_sm = "SMILES"
+    )
+    expect_identical(tolower(out$name), "caffeine")
+    expect_identical(out$adduct, "[M+H]+")
+    expect_equal(out$precursorMz, 195.0877)
+  }
+})
+
 test_that("harmonize_spectra keeps the negative spectra of an MSP library", {
   # readMsp() stores IONMODE as integer polarity: 1 positive, 0 negative
   msp_spectra <- tidytable::tidytable(
     polarity = c(1L, 0L),
     precursorMz = c(195.088, 191.019),
+    SMILES = c("CN1C=NC2=C1C(=O)N(C(=O)N2C)C", "OC(=O)CC(O)(CC(O)=O)C(O)=O"),
     mz = I(list(c(100, 150, 195), c(87, 111, 191))),
     intensity = I(list(c(100, 500, 1000), c(100, 500, 1000)))
   )
@@ -343,7 +397,30 @@ test_that("harmonize_spectra keeps the negative spectra of an MSP library", {
     spectra = msp_spectra,
     mode = "neg",
     .null_cols = TRUE,
-    col_po = "IONMODE"
+    col_po = "IONMODE",
+    col_sm = "SMILES"
   )
   expect_identical(negative$precursorMz, 191.019)
+})
+
+test_that("harmonize_spectra drops the spectra without SMILES", {
+  spectra <- tidytable::tidytable(
+    polarity = "Positive",
+    name_col = c("s1", "s2", "s3"),
+    smiles_col = c("CCO", NA, NA),
+    precursorMz = c(47.05, 245.03, 345.03),
+    mz = list(c(20, 30), c(100, 110), c(200, 210)),
+    intensity = list(c(50, 100), c(20, 80), c(40, 90))
+  )
+  harmonized <- function(spectra) {
+    call_harmonize_spectra(
+      spectra = spectra,
+      col_na = "name_col",
+      col_sm = "smiles_col",
+      .null_cols = TRUE
+    )
+  }
+  expect_identical(harmonized(spectra)$name, "s1")
+  # Without any SMILES, too
+  expect_identical(nrow(harmonized(spectra[2:3, ])), 0L)
 })

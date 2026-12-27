@@ -21,7 +21,7 @@ compute_weighted_components <- function(
   values <- list(...)
 
   if (length(values) != length(weights)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "number of value vectors must equal number of weights",
         "x" = paste0("values=", length(values), "; weights=", length(weights))

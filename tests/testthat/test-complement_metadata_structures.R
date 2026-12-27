@@ -913,6 +913,20 @@ test_that(".normalize_enrichment_text handles sentinels and preserves valid n/e 
   )
   expect_equal(enr_df$candidate_structure_molecular_formula, "C2H6O")
 
+  # Two structures without no-stereo InChIKey are not the same one
+  without_key <- .apply_structure_enrichment_fast(
+    data.frame(candidate_structure_inchikey_connectivity_layer = c("A", "B")),
+    tidytable::tidytable(
+      .structure_key = NA_character_,
+      .enr_candidate_structure_tax_npc_03cla = c("Cholines", "Flavonols")
+    ),
+    row_to_sk = 1:2
+  )
+  expect_identical(
+    without_key$candidate_structure_tax_npc_03cla,
+    c("Cholines", "Flavonols")
+  )
+
   df_plain <- data.frame(x = "1", stringsAsFactors = FALSE)
   df_ens <- .ensure_structure_placeholders(df_plain)
   expect_identical(.ensure_structure_placeholders(df_ens), df_ens)
@@ -1269,10 +1283,15 @@ test_that(".build_stereo_bridge borrows classes from the stereoisomer that has s
       structure_inchikey_connectivity_layer = "FTVWIRXFELQLPI",
       structure_inchikey_no_stereo = "FTVWIRXFELQLPI-N"
     ),
+    # A row without class, or one saying so, is not a classification
     tax_cla = tidytable::tidytable(
-      candidate_structure_inchikey = inchikeys[2L]
+      candidate_structure_inchikey = inchikeys,
+      candidate_structure_tax_cla_01kin_i = c(NA, "Organic compounds")
     ),
-    tax_npc = tidytable::tidytable(candidate_structure_smiles = "stereo")
+    tax_npc = tidytable::tidytable(
+      candidate_structure_smiles = c("flat", "stereo"),
+      candidate_structure_tax_npc_01pat_s = c("notClassified", "Terpenoids")
+    )
   )
   expect_identical(bridge$by_no_stereo$.bridge_inchikey, inchikeys[2L])
   expect_identical(bridge$by_connectivity$.bridge_smiles, "stereo")

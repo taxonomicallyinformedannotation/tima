@@ -32,7 +32,7 @@ NULL
     str_vec <- unlist(str_files)
     missing <- str_vec[!file.exists(str_vec)]
     if (length(missing) > 0L) {
-      cli::cli_abort(
+      .abort_text(
         c(missing_header, "x" = paste(missing, collapse = ", ")),
         class = c("tima_validation_error", "tima_error"),
         call = NULL
@@ -56,7 +56,14 @@ NULL
   if (anyNA(paths) || !all(nzchar(paths))) {
     return(FALSE)
   }
-  all(file.exists(paths))
+  missing <- paths[!file.exists(paths)]
+  if (length(missing) > 0L && length(missing) < length(paths)) {
+    log_warn(
+      "Annotation file(s) not found, the others are not used either: %s",
+      paste(missing, collapse = ", ")
+    )
+  }
+  length(missing) == 0L
 }
 
 #' Read one or more tabular annotation files as character columns and bind rows
@@ -114,9 +121,9 @@ NULL
 
 #' Persist step parameters and write prepared annotations
 #' @keywords internal
-.export_prepared_annotations <- function(table, output, step, params = NULL) {
+.export_prepared_annotations <- function(table, output, step, params) {
   export_params(
-    parameters = params %||% get_params(step = step),
+    parameters = params,
     step = step
   )
   export_output(x = table, file = output[[1L]])

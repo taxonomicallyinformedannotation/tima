@@ -233,6 +233,9 @@ test_that(".mztabm_df_to_tidytable renames empty and NA column names", {
   )
   expect_identical(out$opt_global_unnamed_col_2, "2")
   expect_identical(out$opt_global_unnamed_col_3, "3")
+  # What mztabm returns for the trailing tabs of a table
+  names(df) <- c("SML_ID", 'c("", "")', 'c("", "")')
+  expect_identical(names(.mztabm_df_to_tidytable(df)), names(out))
 })
 
 test_that("read_mztab_tables repairs glued confidence headers and falls back when mztabm fails", {

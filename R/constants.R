@@ -148,7 +148,7 @@ DEFAULT_HE_SCORE_DIRECTIONAL_MIN <- 0.8
 #' @noRd
 DEFAULT_HE_SCORE_MIN_PEAKS <- 2L
 
-#' Default minimum normalized query spectral entropy for high-evidence filter
+#' Default minimum query spectral entropy (nats) for high-evidence filter
 #' @noRd
 DEFAULT_HE_SPECTRAL_ENTROPY_MIN <- 0.1
 
@@ -170,6 +170,10 @@ DEFAULT_HE_RT_OFFSET_CORRECTION <- FALSE
 #' Default relative base-peak intensity cutoff for MS2 spectrum sanitization
 #' @noRd
 DEFAULT_MS2_RELATIVE_INTENSITY <- 0.0001
+
+#' Intensity relative to the base peak from which MS2 denoising keeps every peak
+#' @noRd
+MS2_MAJOR_PEAK_INTENSITY <- 0.01
 
 #' Default flag enabling adaptive m/z-aware MS2 noise-floor denoising during
 #'     sanitization

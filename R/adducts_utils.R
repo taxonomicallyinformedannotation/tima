@@ -74,7 +74,7 @@ adducts_translations <-
     "+ACN" = "+C2H3N",
     # mzmine
     "+CH3COO" = "+C2H3O2",
-    # GNPS (formate; see .expand_formic_acid() for formic acid)
+    # GNPS (formate; see .expand_acid_aliases() for the acids)
     "+FA" = "+CHO2",
     # GNPS
     "+HAc" = "+C2H4O2",

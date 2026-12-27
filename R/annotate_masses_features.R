@@ -36,6 +36,9 @@ prepare_features_table <- function(features_table, tolerance_rt) {
 }
 
 #' Extract any non-NA pre-assigned adducts as explicit hypotheses
+#'
+#' Labels that name no ion (`unknown`, `[M+?]+`) are left out, so their features
+#' are treated as features without label.
 #' @keywords internal
 extract_preassigned_adducts <- function(features_table) {
   if (
@@ -73,10 +76,21 @@ extract_preassigned_adducts <- function(features_table) {
     adduct = trimws(unlist(parts, use.names = FALSE))
   )
 
-  expanded |>
+  expanded <- expanded |>
     tidytable::filter(!is.na(adduct) & nzchar(adduct)) |>
     tidytable::distinct(feature_id, adduct) |>
     harmonize_adducts(adducts_translations = adducts_translations)
+
+  u_add <- unique(expanded$adduct)
+  unreadable <- u_add[is.na(calculate_mass_of_m_batch(u_add, mzs = 1000))]
+  if (length(unreadable) > 0L) {
+    log_warn(
+      "Ignoring upstream adduct labels that cannot be read: %s",
+      paste(unreadable, collapse = ", ")
+    )
+  }
+  expanded |>
+    tidytable::filter(!adduct %in% unreadable)
 }
 
 #' Propagate pre-assigned adduct labels through adduct edges in both directions

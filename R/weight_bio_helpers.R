@@ -191,20 +191,11 @@
     }
   }
 
-  m_s <- fastmatch::fmatch(
-    df2_keys$sample_organism_name,
-    sample_tax_distinct$sample_organism_name
-  )
-  m_c <- fastmatch::fmatch(
-    df2_keys$candidate_organism_name,
-    cand_tax_distinct$candidate_organism_name
-  )
-  keep_jc <- which(!is.na(m_s) & !is.na(m_c))
-  df2_list <- c(
-    lapply(as.list(sample_tax_distinct), `[`, m_s[keep_jc]),
-    lapply(as.list(cand_tax_distinct), `[`, m_c[keep_jc])
-  )
-  list(df1 = df1, df2 = tidytable::as_tidytable(df2_list))
+  # A name shared by several organisms has one lineage for each
+  df2 <- df2_keys |>
+    tidytable::inner_join(sample_tax_distinct, by = "sample_organism_name") |>
+    tidytable::inner_join(cand_tax_distinct, by = "candidate_organism_name")
+  list(df1 = df1, df2 = df2)
 }
 
 .weight_bio_prepare_taxonomy <- function(
@@ -412,6 +403,97 @@
     pat_chr <- gsub("|", " $ ", pat_chr, fixed = TRUE)
   }
   stri_detect_token(str = str_chr, pattern = pat_chr, separator = " $ ")
+}
+
+#' Whether a genus only shares its name with the one of the sample
+#'
+#' @description Names of genera are unique among plants, animals or bacteria,
+#'     not between them: `Pieris` is a shrub and a butterfly. The genus and the
+#'     ranks below it are the same only if a rank from kingdom to tribe is, when
+#'     any of these is known for both organisms.
+#'
+#' @param sample_values Values of `specs` of the sample: one, or one per
+#'     candidate.
+#' @param candidate_values Values of `specs` of the candidate organisms.
+#' @param specs Specifications of the ranks.
+#' @noRd
+.weight_bio_is_homonym <- function(sample_values, candidate_values, specs) {
+  unknown <- c(NA_character_, "", "ND", "notClassified")
+  n <- length(candidate_values[[1L]])
+  known <- logical(n)
+  shared <- logical(n)
+  for (i in seq_along(specs)) {
+    if (specs[[i]]$ord < 2 || specs[[i]]$ord >= 8) {
+      next
+    }
+    samp <- rep_len(as.character(sample_values[[i]]), n)
+    cand <- as.character(candidate_values[[i]])
+    both <- which(!samp %in% unknown & !cand %in% unknown)
+    known[both] <- TRUE
+    shared[both] <- shared[both] |
+      .weight_bio_detect_token(str = samp[both], pattern = cand[both])
+  }
+  known & !shared
+}
+
+#' Blank the genus and lower ranks of organisms that no sample shares
+#'
+#' @description The pairs that cover a rank and the references of the closest
+#'     organism are looked up by name, so the names must not include those of
+#'     `.weight_bio_is_homonym()`.
+#' @noRd
+.weight_bio_blank_homonyms <- function(
+  structure_organism_pairs_table,
+  annotation_table_taxed
+) {
+  specs <- Filter(
+    function(sp) {
+      sp$sop_col %in%
+        names(structure_organism_pairs_table) &&
+        sp$samp_col %in% names(annotation_table_taxed)
+    },
+    .BIO_TAXONOMY_RANK_SPECS
+  )
+  genus <- "organism_taxonomy_08genus"
+  sop_cols <- vapply(specs, `[[`, character(1L), "sop_col")
+  samp_cols <- vapply(specs, `[[`, character(1L), "samp_col")
+  if (!genus %in% sop_cols) {
+    return(structure_organism_pairs_table)
+  }
+  samples <- unique(as.data.frame(as.list(annotation_table_taxed)[samp_cols]))
+  sample_genera <- unlist(strsplit(
+    as.character(samples$sample_organism_08_genus),
+    " $ ",
+    fixed = TRUE
+  ))
+  sample_genera <- sample_genera[!is.na(sample_genera) & nzchar(sample_genera)]
+  if (length(sample_genera) == 0L) {
+    return(structure_organism_pairs_table)
+  }
+  same_genus <- which(
+    structure_organism_pairs_table[[genus]] %in% sample_genera
+  )
+  if (length(same_genus) == 0L) {
+    return(structure_organism_pairs_table)
+  }
+  lineages <- lapply(
+    as.list(structure_organism_pairs_table)[sop_cols],
+    `[`,
+    same_genus
+  )
+  homonym <- rep.int(TRUE, length(same_genus))
+  for (i in seq_len(nrow(samples))) {
+    homonym <- homonym &
+      .weight_bio_is_homonym(as.list(samples[i, ]), lineages, specs)
+  }
+  below_family <- vapply(specs, `[[`, numeric(1L), "ord") >= 8
+  tidytable::mutate(
+    structure_organism_pairs_table,
+    tidytable::across(
+      tidyselect::all_of(sop_cols[below_family]),
+      function(x) replace(x, same_genus[homonym], NA)
+    )
+  )
 }
 
 .weight_bio_backoff_spec <- function(active_subranks) {
@@ -694,9 +776,19 @@
       best_occ = rep.int(NA_character_, n_so)
     )
 
+    cand_so <- lapply(cand_cols, function(cn) df2[[cn]][rows_so])
+    without_homonyms <- function(idx, homonym) {
+      cand_vec <- cand_so[[idx]]
+      if (rank_ords[[idx]] >= 8) {
+        cand_vec[homonym] <- NA_character_
+      }
+      cand_vec
+    }
+
     for (m in seq_along(members)) {
       mem <- members[[m]]
       ew <- eff_list[[m]]
+      homonym <- .weight_bio_is_homonym(mem[rank_names], cand_so, specs)
       for (idx in seq_len(n_specs)) {
         nm <- rank_names[[idx]]
         state <- .weight_bio_apply_rank_match(
@@ -704,7 +796,7 @@
           s_val = mem[[nm]],
           w_val = ew[[nm]],
           ord_val = rank_ords[[idx]],
-          cand_vec = df2[[cand_cols[[idx]]]][rows_so]
+          cand_vec = without_homonyms(idx, homonym)
         )
       }
     }
@@ -712,6 +804,7 @@
     # Ambiguous collapsed ranks (1 < ln < n_members): evaluate tokens
     # independently at their conservative base weight (no summed counts,
     # no cross-member backed-off weight inflation).
+    homonym <- .weight_bio_is_homonym(s_row[samp_cols], cand_so, specs)
     for (idx in seq_len(n_specs)) {
       nm <- rank_names[[idx]]
       tk_amb <- ambiguous[[nm]]
@@ -724,7 +817,7 @@
         s_val = paste(tk_amb, collapse = " $ "),
         w_val = as.numeric(w_val),
         ord_val = rank_ords[[idx]],
-        cand_vec = df2[[cand_cols[[idx]]]][rows_so]
+        cand_vec = without_homonyms(idx, homonym)
       )
     }
     sc_bio[rows_so] <- state$best_sc
@@ -783,7 +876,21 @@
     !is.na(df2$candidate_organism_name) &
     df2$candidate_organism_name != "notClassified"
 
-  score_level <- function(cand_col, samp_col, w_val) {
+  specs <- .weight_bio_backoff_spec(active_subranks)
+  homonym <- .weight_bio_is_homonym(
+    sample_values = lapply(specs, function(sp) df2[[sp$samp_col]]),
+    candidate_values = lapply(specs, function(sp) df2[[sp$cand_col]]),
+    specs = specs
+  )
+  within_genus <- vapply(specs, function(sp) sp$ord >= 8, logical(1L))
+  within_genus <- vapply(specs[within_genus], `[[`, character(1L), "cand_col")
+
+  score_level <- function(sp) {
+    cand_col <- df2[[sp$cand_col]]
+    samp_col <- df2[[sp$samp_col]]
+    if (sp$cand_col %in% within_genus) {
+      cand_col[homonym] <- NA_character_
+    }
     res <- rep(NA_real_, n_df2)
     res[valid_pair] <- 0
     mask <- which(
@@ -798,7 +905,7 @@
         str = samp_col[mask],
         pattern = cand_col[mask]
       )) *
-        w_val
+        sp$score
     }
     res
   }
@@ -856,12 +963,8 @@
     )
   )
 
-  core_scores <- lapply(core_specs, function(sp) {
-    score_level(df2[[sp$cand_col]], df2[[sp$samp_col]], sp$score)
-  })
-  sr_scores <- lapply(active_subranks, function(sp) {
-    score_level(df2[[sp$cand_col]], df2[[sp$samp_col]], sp$score)
-  })
+  core_scores <- lapply(core_specs, score_level)
+  sr_scores <- lapply(active_subranks, score_level)
   sc_bio <- do.call(pmax, c(core_scores, sr_scores, list(na.rm = TRUE)))
 
   # Biota is taxonomic evidence only relative to a known sample organism
@@ -1170,20 +1273,40 @@
     annot_table_wei_bio$candidate_score_sirius_confidence
   )
   if (!all(is.na(conf_num))) {
-    # COSMIC confidence is the probability that the best CSI:FingerID hit of
-    # a feature is correct: it sets that hit's score, and the feature's other
-    # candidates keep their CSI score relative to it.
+    # COSMIC confidence is the probability that the best CSI:FingerID hit of a
+    # feature in the structure database is correct: it sets that hit's score,
+    # and the CSI scores of the other candidates are scaled around it, linearly
+    # to 0 below and to 1 above, which keeps their order. Only de novo structures
+    # can be above: they have no confidence. SIRIUS repeats the confidence on all
+    # candidates from the database; it is only kept for the best, as evidence for
+    # that one.
     feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
-    feature_max <- function(x) {
+    best_hit <- function(x) {
+      x[is.na(conf_num)] <- NA_real_
       stats::ave(x, feature, FUN = function(v) {
         if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
       })
     }
-    conf_feature <- feature_max(conf_num)
-    rel <- sirius_tmp / feature_max(sirius_tmp)
-    rel[!is.finite(rel)] <- 1
-    scored <- !is.na(conf_feature) & !(is.na(sirius_tmp) & is.na(conf_num))
-    sirius_tmp[scored] <- conf_feature[scored] * rel[scored]
+    best_csi <- best_hit(sirius_tmp)
+    conf_num[which(sirius_tmp < best_csi)] <- NA_real_
+    conf_hit <- best_hit(conf_num)
+    below <- which(sirius_tmp < best_csi)
+    above <- which(sirius_tmp >= best_csi)
+    denom <- 1 - best_csi
+    scaled_below <- conf_hit * sirius_tmp / best_csi
+    scaled_above <- ifelse(
+      denom > 0,
+      1 - (1 - conf_hit) * (1 - sirius_tmp) / denom,
+      1
+    )
+    sirius_tmp[below] <- scaled_below[below]
+    sirius_tmp[above] <- scaled_above[above]
+    sirius_tmp <- tidytable::coalesce(conf_num, sirius_tmp)
+    data.table::set(
+      annot_table_wei_bio,
+      j = "candidate_score_sirius_confidence",
+      value = conf_num
+    )
   }
   if (
     isTRUE(use_zodiac) &&

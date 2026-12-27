@@ -103,6 +103,20 @@
       "best_id_confidence_value"
   }
 
+  # Each declared assay and study variable has its abundance columns
+  abundance_cols <- .mztab_declared_abundance_cols(base$metadata$key)
+  sml_base <- .mztab_ensure_cols(
+    sml_base,
+    union(colnames(sml_base), abundance_cols)
+  )
+  smf_base <- .mztab_ensure_cols(
+    smf_base,
+    union(
+      colnames(smf_base),
+      grep("^abundance_assay\\[", abundance_cols, value = TRUE)
+    )
+  )
+
   # Drop placeholder single-assay abundance column from new tables when base
   # already carries quantitative columns (otherwise MZT-T025/missing assay).
   if (any(grepl("^abundance_assay\\[", colnames(smf_base)))) {
@@ -111,19 +125,17 @@
       drop = FALSE
     ]
   }
-  if (any(grepl("^abundance_", colnames(sml_base)))) {
-    drop_abund <- intersect(
-      c(
-        "abundance_assay[1]",
-        "abundance_study_variable[1]",
-        "abundance_variation_study_variable[1]"
-      ),
-      setdiff(colnames(sml_new), colnames(sml_base))
-    )
-    if (length(drop_abund) > 0L) {
-      sml_new <- sml_new[, setdiff(colnames(sml_new), drop_abund), drop = FALSE]
-    }
-  }
+  drop_abund <- setdiff(
+    c(
+      "abundance_assay[1]",
+      "abundance_study_variable[1]",
+      "abundance_variation_study_variable[1]"
+    ),
+    colnames(sml_base)
+  )
+  kinds <- sub("\\[.*", "", colnames(sml_base))
+  drop_abund <- drop_abund[sub("\\[.*", "", drop_abund) %in% kinds]
+  sml_new <- sml_new[, setdiff(colnames(sml_new), drop_abund), drop = FALSE]
 
   # Ensure canonical 2.1 columns exist in base tables before merging.
   smf_base <- .mztab_ensure_cols(
@@ -143,7 +155,7 @@
   )
   sme_icm_cols <- grep(
     "^id_confidence_measure\\[\\d+\\]$",
-    unique(c(colnames(sme_base), colnames(sme_new))),
+    unique(c(base$metadata$key, colnames(sme_base), colnames(sme_new))),
     value = TRUE,
     perl = TRUE
   )
@@ -211,7 +223,13 @@
   )))
 
   smf_base <- .mztab_ensure_cols(smf_base, smf_all_cols)
-  smf_new <- .mztab_ensure_cols(smf_new, smf_all_cols)
+  smf_new <- .mztab_ensure_cols(
+    smf_new,
+    union(
+      grep("^opt_", smf_all_cols, value = TRUE, invert = TRUE),
+      names(smf_new)
+    )
+  )
   sme_base <- .mztab_ensure_cols(sme_base, sme_all_cols)
   sme_new <- .mztab_ensure_cols(sme_new, sme_all_cols)
   sml_base <- .mztab_ensure_cols(sml_base, sml_all_cols)
@@ -231,6 +249,24 @@
     sml = sml_all,
     smf = smf_all,
     sme = sme_all
+  )
+}
+
+#' Abundance columns of the assays and study variables in metadata keys
+#' @noRd
+.mztab_declared_abundance_cols <- function(keys) {
+  declared <- function(element) {
+    unique(regmatches(
+      keys,
+      regexpr(paste0("^", element, "\\[\\d+\\]"), keys, perl = TRUE)
+    ))
+  }
+  assays <- declared("assay")
+  variables <- declared("study_variable")
+  c(
+    sprintf("abundance_%s", assays),
+    sprintf("abundance_%s", variables),
+    sprintf("abundance_variation_%s", variables)
   )
 }
 
@@ -524,7 +560,7 @@
     mapped_ids <- as.character(base_df$SMF_ID[match_idx[dup_idx]])
     id_map <- stats::setNames(as.list(mapped_ids), old_ids)
 
-    # Carry feature_id and non-null opt_* enrichment onto matched base rows.
+    # The TIMA columns of a matched feature are those of the new results
     b_rows <- match_idx[dup_idx]
     if (
       "feature_id" %in% colnames(base_df) && "feature_id" %in% colnames(new_df)
@@ -536,17 +572,7 @@
       intersect(colnames(base_df), colnames(new_df)),
       value = TRUE
     )
-    for (oc in opt_cols) {
-      cur_v <- as.character(base_df[[oc]][b_rows])
-      new_v <- as.character(new_df[[oc]][dup_idx])
-      fill <- (is.na(cur_v) | !nzchar(cur_v) | cur_v == "null") &
-        !is.na(new_v) &
-        nzchar(new_v) &
-        new_v != "null"
-      if (any(fill)) {
-        base_df[[oc]][b_rows[fill]] <- new_v[fill]
-      }
-    }
+    base_df[b_rows, opt_cols] <- new_df[dup_idx, opt_cols]
   }
 
   if (length(new_row_indices) > 0L) {
@@ -645,13 +671,25 @@
     }
   }
 
-  # 2. Match remaining new rows against already-annotated base rows via compound key.
+  # 2. Match remaining new rows against already-annotated base rows via compound
+  # key. Of several rows of one compound, that of the same features is meant.
   rem_idx <- which(!enriched_new)
   if (length(rem_idx) > 0L) {
     rem_df <- new_df[rem_idx, , drop = FALSE]
     base_keys <- if (nrow(sml_df) > 0L) .mztab_sml_key(sml_df) else character(0)
     new_keys <- .mztab_sml_key(rem_df)
     match_idx <- match(new_keys, base_keys)
+    repeated <- unique(base_keys[duplicated(base_keys)])
+    for (i in which(new_keys %in% repeated)) {
+      rows <- which(base_keys == new_keys[[i]])
+      refs <- .mztab_split_ref_ids(rem_df$SMF_ID_REFS[[i]])
+      shares <- vapply(
+        sml_df$SMF_ID_REFS[rows],
+        function(x) any(.mztab_split_ref_ids(x) %in% refs),
+        logical(1L)
+      )
+      match_idx[[i]] <- c(rows[shares], match_idx[[i]])[[1L]]
+    }
 
     add_idx <- which(is.na(match_idx))
     if (length(add_idx) > 0L) {

@@ -14,10 +14,8 @@
       ticks = FALSE
     ) |>
       .with_help(c(
-        "Percentile threshold for selecting top candidates within each feature.",
-        "Keeps candidates with scores >= percentile * max_score.",
-        "0.9 keeps candidates with scores >= 90% of the maximum score (top 10%).",
-        "This ensures mini and filtered outputs have the same row counts.",
+        "Fraction of the best score of the feature a candidate must reach.",
+        "0.9 keeps candidates with scores >= 90% of the best score.",
         "Lower values (e.g., 0.8) = more candidates, higher values (e.g., 0.95) = fewer candidates."
       )),
     shiny::sliderInput(
@@ -32,7 +30,8 @@
       .with_help(c(
         "Number of final candidates to consider.",
         "For 12 candidates, with 10, only the first 10 will be kept.",
-        "This can end to more than n candidates, if some are ex aequo."
+        "Candidates of the same rank are taken in the order of their InChIKey.",
+        "The full results list the others, unless ties are removed."
       )),
     shiny::sliderInput(
       inputId = "ann_can_nei",
@@ -58,10 +57,10 @@
       ticks = FALSE
     ) |>
       .with_help(c(
-        "Only has impact if you provided a metadata file in the `Files` panel.",
-        "In this case, it will take the intensity matrix of your features",
-        "and attribute the n samples where the highest intensity",
-        "was observed as source to your features.",
+        "The n samples where the highest intensity was observed are kept.",
+        "Adducts and losses are only searched between ions that share one of",
+        "them. If you provided a metadata file in the `Files` panel, they are",
+        "also attributed as source to your features.",
         "Useful when your experiment contains different biological sources.",
         "As the samples where the measured intensity is the highest are also the ones",
         "with higher likelihood of the corresponding compounds being isolated,",
@@ -87,7 +86,8 @@
     ) |>
       .with_help(c(
         "Minimal consistency score (chemical) to consider a class.",
-        "Everything below will be considered as not consistent."
+        "Classes voted by the network neighbors with a lower score will be",
+        "considered as not consistent. CANOPUS classes are not affected."
       )),
     shiny::sliderInput(
       inputId = "ann_thr_ms1_bio",
@@ -145,10 +145,7 @@
       choices = c("entropy", "gnps"),
       selected = "gnps"
     ) |>
-      .with_help(c(
-        "Similarity method to be used.",
-        "Entropy is faster."
-      )),
+      .with_help("Similarity method to be used."),
     shiny::sliderInput(
       inputId = "sim_thr_ann",
       label = "Minimal similarity score (annotation)",
@@ -168,10 +165,7 @@
       choices = c("entropy", "gnps"),
       selected = "gnps"
     ) |>
-      .with_help(c(
-        "Similarity method to be used.",
-        "Entropy is faster."
-      )),
+      .with_help("Similarity method to be used."),
     shiny::sliderInput(
       inputId = "sim_thr_edg",
       label = "Minimal similarity score (edges)",
@@ -445,7 +439,7 @@
       label = "Name of `compound name` variable in the input",
       value = "structure_name"
     ) |>
-      .with_help("Name of the `inchikey` column in your file."),
+      .with_help("Name of the `compound name` column in your file."),
     shiny::textInput(
       inputId = "names_inchikey",
       label = "Name of `inchikey` variable in the input",
@@ -471,7 +465,7 @@
         "Name of the `retention time` column in your features file.",
         "The default corresponds to the default in mzmine.",
         "If using SLAW, please input 'rt'",
-        "Assumed to be in minutes."
+        "Its unit is given by `Features retention time unit`."
       )),
     shiny::textInput(
       inputId = "names_rt_2",
@@ -511,7 +505,7 @@
       value = "ATTRIBUTE_species"
     ) |>
       .with_help(c(
-        "Name of the `taxon name` column in your edges file.",
+        "Name of the `taxon name` column in your metadata file.",
         "The default corresponds to the default in GNPS."
       )),
     shiny::h3("MGF names parameters"),
@@ -612,7 +606,7 @@
       value = FALSE
     ) |>
       .with_help(c(
-        "If checked, only one of the candidates with the exact same score will be kept randomly.",
+        "If checked, only one of the candidates with the exact same score will be kept, whichever InChIKey sorts first.",
         "Not advised, but here for convenience."
       )),
     shiny::selectInput(
@@ -632,7 +626,7 @@
     ) |>
       .with_help(c(
         "If checked, the output will be a Cytoscape-ready table,",
-        "with multiple candidates per line, separated by pipes (|).",
+        "with only the best candidate of each feature.",
         "If unchecked, will output multiple lines per features (one per candidate)."
       )),
     shiny::checkboxInput(

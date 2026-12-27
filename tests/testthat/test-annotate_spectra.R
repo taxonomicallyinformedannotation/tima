@@ -85,6 +85,47 @@ test_that("annotate_spectra produces output file and columns", {
   ))
 })
 
+test_that("library spectra keep their own adduct whatever the order of the matches", {
+  withr::local_dir(new = temp_test_dir("ann_spe_adducts"))
+  paths <- get_default_paths()
+  precursors <- c(195.0877, 203.0526, 219.0265)
+  adducts <- c("[M+H]+", "[M+Na]+", "[M+K]+")
+  spectrum <- function(i, headers) {
+    format_mgf_block(
+      pepmass = precursors[[i]],
+      peaks = paste(precursors[[i]] - c(80, 50, 0), "100"),
+      charge = "1+",
+      mslevel = "2",
+      extra_headers = headers,
+      trailing_blank = TRUE
+    )
+  }
+  lib_path <- file.path("data", "interim", "libraries", "lib_pos.mgf")
+  write_test_mgf(
+    lapply(1:3, function(i) {
+      spectrum(
+        i,
+        c(
+          paste0("ADDUCT=", adducts[[i]]),
+          paste0("SPECTRUM_ID=S", i),
+          "SMILES=CCC"
+        )
+      )
+    }),
+    lib_path
+  )
+  write_test_mgf(
+    lapply(3:1, function(i) spectrum(i, paste0("FEATURE_ID=", i))),
+    paths$data$source$spectra
+  )
+  out <- safe_fread(annotate_spectra(
+    libraries = list(pos = lib_path),
+    polarity = "pos"
+  ))
+  expect_identical(nrow(out), 3L)
+  expect_identical(out$candidate_adduct, adducts[as.integer(out$feature_id)])
+})
+
 # Threshold filtering ----
 
 test_that("threshold filtering removes low similarity candidates", {
@@ -1230,4 +1271,28 @@ test_that(".adduct_simplicity_rank handles empty input and orders adduct tiers",
     )),
     c(1L, 1L, 2L, 3L, 4L)
   )
+})
+
+test_that("annotate_spectra() searches the prepared library of the user by default", {
+  withr::local_dir(new = temp_test_dir("ann_spe_own"))
+  expect_identical(
+    .add_own_spectral_library(list(pos = "a_pos.rds", neg = "a_neg.rds")),
+    c("a_pos.rds", "a_neg.rds")
+  )
+  own <- file.path(
+    get_default_paths()$data$interim$libraries$spectra$exp$path,
+    paste0(
+      get_params("prepare_libraries_spectra")$names$libraries,
+      "_pos.rds"
+    )
+  )
+  dir.create(dirname(own), recursive = TRUE)
+  file.create(own)
+  local_mocked_bindings(
+    .validate_annotate_spectra_inputs = function(libraries, ...) {
+      stop(paste(basename(libraries), collapse = " "))
+    }
+  )
+  expect_error(annotate_spectra(), basename(own), fixed = TRUE)
+  expect_error(annotate_spectra(libraries = "b.rds"), "^b.rds$")
 })

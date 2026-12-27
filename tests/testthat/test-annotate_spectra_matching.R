@@ -104,13 +104,22 @@ test_that("filter_library_paths_by_polarity filters correctly", {
     "neutral.mgf"
   )
 
-  result_pos <- filter_library_paths_by_polarity(paths, "pos")
-  expect_true(all(grepl("pos", result_pos)))
-  expect_equal(length(result_pos), 2)
-
-  result_neg <- filter_library_paths_by_polarity(paths, "neg")
-  expect_true(all(grepl("neg", result_neg)))
-  expect_equal(length(result_neg), 1)
+  # A library whose name marks no polarity is searched in both
+  expect_identical(
+    filter_library_paths_by_polarity(paths, "pos"),
+    c("lib_pos.mgf", "lib_pos_2.mgf", "neutral.mgf")
+  )
+  expect_identical(
+    filter_library_paths_by_polarity(paths, "neg"),
+    c("lib_neg.mgf", "neutral.mgf")
+  )
+  expect_identical(
+    filter_library_paths_by_polarity(
+      c("composite_neg.mgf", "libPos.mgf"),
+      "pos"
+    ),
+    "libPos.mgf"
+  )
 
   # Single path unchanged
   result <- filter_library_paths_by_polarity("lib.mgf", "pos")
@@ -1319,12 +1328,186 @@ test_that("finalize_results keeps library adduct and precursor mass error for pr
   out <- finalize_results(df_sim = df_sim, meta = meta, query_meta = query_meta)
   expect_identical(out$candidate_adduct, "[M-H]-")
   expect_identical(out$candidate_adduct_match_mode, "precursor_mz")
-  expect_equal(out$candidate_structure_error_mz, -0.0001, tolerance = 1e-6)
+  expect_equal(out$candidate_structure_error_mz, 0.0001, tolerance = 1e-6)
+})
+
+.annotate_mgf_blocks <- function(query, library, ...) {
+  dir <- withr::local_tempdir()
+  annotate_spectra(
+    input = write_test_mgf(query, file.path(dir, "query.mgf")),
+    libraries = write_test_mgf(library, file.path(dir, "library.mgf")),
+    polarity = "pos",
+    output = file.path(dir, "annotations.tsv"),
+    method = "cosine",
+    threshold = 0,
+    ppm = 10,
+    dalton = 0.01,
+    cutoff = 0,
+    min_fragments = 2L,
+    ...
+  ) |>
+    tidytable::fread()
+}
+.caffeine_block <- function(adduct, headers, offset = 0) {
+  format_mgf_block(
+    pepmass = calculate_mz_from_mass(194.0804, adduct) + offset,
+    peaks = c("83.0604 40", "110.0713 100", "138.0662 80", "163.039 60"),
+    extra_headers = c(paste0("ADDUCT=", adduct), headers)
+  )
+}
+.library_headers <- c(
+  "SPECTRUMID=A",
+  "NAME=caffeine",
+  "SMILES=CN1C=NC2=C1C(=O)N(C(=O)N2C)C"
+)
+
+test_that("the spectral mass error is measured minus theoretical m/z", {
+  error_mz <- function(query_adduct, library_adduct) {
+    .annotate_mgf_blocks(
+      query = .caffeine_block(query_adduct, "FEATURE_ID=1", offset = 0.001),
+      library = .caffeine_block(library_adduct, .library_headers),
+      approx = FALSE
+    )$candidate_structure_error_mz
+  }
+  expect_equal(error_mz("[M+H]+", "[M+H]+"), 0.001, tolerance = 1e-3)
+  # Matched by neutral mass: still the error of the measured ion
+  expect_equal(error_mz("[2M+H]+", "[M+H]+"), 0.001, tolerance = 1e-3)
+})
+
+test_that("approx mode rescues no spectrum of another neutral mass", {
+  hexose <- format_mgf_block(
+    pepmass = 198.0972,
+    peaks = c("60.02 40", "83.0604 40", "110.0713 100", "138.0662 80"),
+    extra_headers = c(
+      "SPECTRUMID=B",
+      "NAME=hexose",
+      "ADDUCT=[M+NH4]+",
+      "SMILES=OCC1OC(O)C(O)C(O)C1O"
+    )
+  )
+  out <- .annotate_mgf_blocks(
+    query = c(
+      .caffeine_block("[M+H]+", "FEATURE_ID=1"),
+      format_mgf_block(
+        pepmass = 203.0526,
+        peaks = c("60.02 100", "90.03 80"),
+        extra_headers = c("FEATURE_ID=2", "ADDUCT=[M+Na]+")
+      )
+    ),
+    library = c(.caffeine_block("[M+Na]+", .library_headers), hexose),
+    approx = TRUE
+  )
+  rescued <- out[out$candidate_adduct_match_mode == "m_delta_rescued", ]
+  expect_identical(
+    paste(rescued$feature_id, rescued$candidate_structure_name),
+    c("1 caffeine", "2 hexose")
+  )
+  expect_true("precursor_mz" %in% out$candidate_adduct_match_mode)
+})
+
+test_that("a raw spectral library is sanitized like the query", {
+  # Two peaks within tolerance and a precursor peak
+  block <- function(headers) {
+    format_mgf_block(
+      pepmass = 301,
+      peaks = c(
+        "100.0001 50",
+        "100.005 50",
+        "150.1 60",
+        "200.2 80",
+        "300.999 10",
+        "301.0 300"
+      ),
+      extra_headers = headers
+    )
+  }
+  out <- .annotate_mgf_blocks(
+    query = block("FEATURE_ID=1"),
+    library = block(.library_headers),
+    approx = FALSE
+  )
+  expect_equal(out$candidate_score_similarity, 1, tolerance = 1e-6)
+})
+
+test_that("a similarity of zero keeps the entropy of the library spectrum", {
+  query <- .caffeine_block("[M+H]+", "FEATURE_ID=1")
+  query <- sub("^(83|110|138|163)[.]", "\\1.5", query)
+  out <- .annotate_mgf_blocks(
+    query = query,
+    library = .caffeine_block("[M+H]+", .library_headers),
+    approx = FALSE,
+    ms1_annotations = tidytable::tidytable(
+      feature_id = "1",
+      candidate_structure_smiles_no_stereo = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+      candidate_adduct = "[M+H]+",
+      candidate_structure_error_mz = 0,
+      candidate_structure_name = "caffeine"
+    )
+  )
+  expect_identical(as.numeric(out$candidate_score_similarity), 0)
+  expect_equal(
+    out$candidate_spectrum_entropy,
+    msentropy::calculate_spectral_entropy(cbind(1:4, c(40, 100, 80, 60))),
+    tolerance = 1e-5
+  )
 })
 
 test_that("filter_library_paths_by_polarity ignores directory names", {
   paths <- c("/repository/a_pos.rds", "/repository/a_neg.rds")
   expect_identical(filter_library_paths_by_polarity(paths, "pos"), paths[[1L]])
+})
+
+test_that("a match without library adduct has none that is not verified", {
+  exact_mass <- 478.40221
+  precursor <- calculate_mz_from_mass(exact_mass, "[M-H4O2+H]+")
+  adduct_with <- function(
+    query_adduct,
+    target_adduct = NA_character_,
+    mass_field = "exact_mass"
+  ) {
+    library <- data.frame(
+      msLevel = 2L,
+      precursorMz = precursor,
+      exact_mass = exact_mass,
+      spectrum_id = "S1",
+      library = "lib",
+      smiles = "C"
+    )
+    names(library)[names(library) == "exact_mass"] <- mass_field
+    meta <- Spectra::Spectra(library) |>
+      build_library_metadata(precursor, target_ids = 1L)
+    meta$target_adduct <- target_adduct
+    finalize_results(
+      df_sim = tidytable::tidytable(
+        feature_id = "F1",
+        target_id = 1L,
+        precursorMz = precursor + 0.001,
+        candidate_spectrum_entropy = 1,
+        candidate_score_similarity = 0.7,
+        candidate_count_similarity_peaks_matched = 3L,
+        query_adduct = query_adduct,
+        query_neutral_mass = calculate_mass_of_m(precursor, query_adduct)
+      ),
+      meta = meta
+    )$candidate_adduct
+  }
+
+  expect_identical(adduct_with("[M-C12H20O10]+"), NA_character_)
+  expect_identical(adduct_with("[M-H4O2+H]+"), "[M-H4O2+H]+")
+  # Raw libraries
+  expect_identical(
+    adduct_with("[M-C12H20O10]+", mass_field = "EXACTMASS"),
+    NA_character_
+  )
+  expect_identical(
+    adduct_with("[M-H4O2+H]+", mass_field = "EXACTMASS"),
+    "[M-H4O2+H]+"
+  )
+  expect_identical(
+    adduct_with("[M-H4O2+H]+", mass_field = "comment"),
+    NA_character_
+  )
+  expect_identical(adduct_with("[M+H]+", "[M-H4O2+H]+"), "[M-H4O2+H]+")
 })
 
 test_that("import_and_clean_library_collection sanitizes raw mgf libraries", {

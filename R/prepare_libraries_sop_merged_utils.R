@@ -62,7 +62,7 @@ validate_sop_merged_inputs <- function(
     valid_levels <- names(.OTT_RANK_COL_MAP)
 
     if (!level %in% valid_levels) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "level must be one of the supported taxonomic ranks",
           "x" = paste(valid_levels, collapse = ", "),
@@ -179,7 +179,7 @@ apply_taxonomic_filter <- function(
   }
 
   if (length(level_col) == 0) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "no column found matching requested taxonomic level",
         "x" = level
@@ -208,7 +208,7 @@ apply_taxonomic_filter <- function(
   }
 
   abort_empty_filter <- function() {
-    cli::cli_abort(
+    .abort_text(
       c(
         "filter led to no entries",
         "x" = paste0("level: ", level),

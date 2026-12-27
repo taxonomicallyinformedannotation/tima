@@ -500,7 +500,7 @@ complement_metadata_structures <- function(
       (!"structure_smiles_no_stereo" %in% colnames(stereo_full) ||
         all(is.na(stereo_full$structure_smiles_no_stereo)))
   ) {
-    cli::cli_abort(
+    .abort_text(
       paste(
         "stereochemistry data must contain",
         "structure_inchikey_connectivity_layer and structure_smiles_no_stereo"
@@ -556,7 +556,10 @@ complement_metadata_structures <- function(
       length(row_to_sk) == nrow(df) &&
       nrow(key_lookup) > 0L
   ) {
+    # Structures without key are not the same one
     sk_canon <- match(key_lookup$.structure_key, key_lookup$.structure_key)
+    no_key <- which(is.na(key_lookup$.structure_key))
+    sk_canon[no_key] <- no_key
     idx <- if (identical(sk_canon, seq_len(nrow(key_lookup)))) {
       row_to_sk
     } else {
@@ -567,7 +570,7 @@ complement_metadata_structures <- function(
       df$candidate_structure_inchikey_no_stereo,
       df$candidate_structure_inchikey_connectivity_layer
     )
-    idx <- match(row_keys, key_lookup$.structure_key)
+    idx <- match(row_keys, key_lookup$.structure_key, incomparables = NA)
   }
 
   out <- if (data.table::is.data.table(df)) {

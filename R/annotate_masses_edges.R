@@ -146,12 +146,18 @@ derive_primary_secondary_annotations <- function(
     min_err_fa <- err_s
   }
 
+  # Without evidence, a cation and an isomeric neutral structure tie: the ion
+  # with a charge carrier is the usual one
+  own_ion_fa <- best_src_fa == src_ranks[["baseline"]] &
+    u_a[a_fa] %in% c("[M]+", "[M]-")
+
   ord_fa <- order(
     f_fa,
     !any_str_fa,
     best_sr_fa,
     -max_sp_fa,
     best_src_fa,
+    own_ion_fa,
     min_err_fa,
     a_fa,
     method = "radix"
@@ -173,6 +179,205 @@ derive_primary_secondary_annotations <- function(
     attr(out, "coverage_audit") <- cov_audit
   }
   out
+}
+
+#' Weaken adducts that rest on the mass of a neutral molecule alone
+#'
+#' @description The pairs `[M+H4N]+`/`[M+H]+` and `[M+H]+`/`[M-H3N+H]+` have the
+#'   same `m/z` difference, as have `[M+Cl]-`/`[M-H]-` and `[M-H]-`/`[M-HCl-H]-`.
+#'   Such a pair cannot tell the two readings apart, so ions without any other
+#'   pair become `supported_weak`, unless the input states their adduct.
+#'
+#' @param annotations Annotations with `annotation_level` and `evidence_tier`
+#' @param adduct_edges Edges with the adducts of both ions
+#'
+#' @return `annotations` with an updated `evidence_tier`
+#' @keywords internal
+demote_neutral_difference_evidence <- function(annotations, adduct_edges) {
+  edges <- adduct_edges |>
+    tidytable::filter(!is.na(adduct) & !is.na(adduct_dest))
+  if (nrow(annotations) == 0L || nrow(edges) == 0L) {
+    return(annotations)
+  }
+  pairs <- tidytable::distinct(edges, adduct, adduct_dest)
+  pairs$neutral <- mapply(
+    .differ_by_neutral_molecule,
+    pairs$adduct,
+    pairs$adduct_dest
+  )
+  edges <- tidytable::left_join(
+    edges,
+    pairs,
+    by = c("adduct", "adduct_dest")
+  )
+  states <- build_adduct_state_key_map(c(
+    annotations$adduct,
+    pairs$adduct,
+    pairs$adduct_dest
+  ))
+  key <- function(feature_id, adduct) {
+    paste(feature_id, states$state_key[match(adduct, states$adduct)])
+  }
+  ions <- c(
+    key(edges$feature_id, edges$adduct),
+    key(edges$feature_id_dest, edges$adduct_dest)
+  )
+  neutral <- rep(edges$neutral, 2L)
+  weak <- setdiff(ions[neutral], ions[!neutral])
+
+  tier <- annotations$evidence_tier
+  tier[
+    tier == "supported_strong" &
+      !annotations$is_preassigned &
+      key(annotations$feature_id, annotations$adduct) %in% weak
+  ] <- "supported_weak"
+  tidytable::mutate(annotations, evidence_tier = tier)
+}
+
+#' Weaken adducts that the co-eluting ions do not settle
+#'
+#' @description The ions `[M+H2]2+`, `[M+H]+`, and `[M+Na]+` have the same `m/z`
+#'   as `[M+H]+`, `[2M+H]+`, and `[2M+Na]+` of half the mass. Unless all ions are
+#'   singly charged monomers, or the input states an adduct, such ions and
+#'   those they lost a neutral to or form a cluster with become
+#'   `supported_weak`. So do ions left without any edge, because the ions that
+#'   supported their adduct belong to another mass.
+#'
+#' @param annotations Annotations with `annotation_level` and `evidence_tier`
+#' @param adduct_edges Edges with the adducts of both ions
+#' @param modifier_edges Cluster and loss edges
+#' @param candidate_edges Adduct edges of all readings of the ions
+#' @param features_table Table with `feature_id` and `mz`
+#' @inheritParams enforce_global_m_consistency
+#'
+#' @return `annotations` with an updated `evidence_tier`
+#' @keywords internal
+demote_uncertain_mass_evidence <- function(
+  annotations,
+  adduct_edges,
+  modifier_edges,
+  candidate_edges,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton
+) {
+  if (nrow(annotations) == 0L) {
+    return(annotations)
+  }
+  edges <- adduct_edges |>
+    tidytable::filter(!is.na(adduct) & !is.na(adduct_dest))
+  linked <- as.character(c(edges$feature_id, edges$feature_id_dest))
+  ambiguous <- .ions_of_multiple_masses(
+    edges = edges,
+    candidate_edges = candidate_edges,
+    stated = annotations$feature_id[annotations$is_preassigned],
+    features_table = features_table,
+    adduct_lookup = adduct_lookup,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton
+  )
+  src <- as.character(modifier_edges$feature_id)
+  dest <- as.character(modifier_edges$feature_id_dest)
+  partners <- c(dest[src %in% ambiguous], src[dest %in% ambiguous])
+
+  feature_id <- as.character(annotations$feature_id)
+  weak <- feature_id %in%
+    c(ambiguous, setdiff(partners, linked)) |
+    !feature_id %in% c(linked, src, dest)
+  tier <- annotations$evidence_tier
+  tier[
+    tier == "supported_strong" & !annotations$is_preassigned & weak
+  ] <- "supported_weak"
+  tidytable::mutate(annotations, evidence_tier = tier)
+}
+
+#' Ions of which all co-eluting ones of the same mass also fit half or twice it
+#' @noRd
+.ions_of_multiple_masses <- function(
+  edges,
+  candidate_edges,
+  stated,
+  features_table,
+  adduct_lookup,
+  tolerance_ppm,
+  tolerance_dalton
+) {
+  if (nrow(edges) == 0L) {
+    return(character())
+  }
+  ions_of <- function(edges) {
+    ions <- data.frame(
+      feature_id = as.character(c(edges$feature_id, edges$feature_id_dest)),
+      adduct = c(edges$adduct, edges$adduct_dest)
+    )
+    ions$mass <- calculate_neutral_mass_from_lookup(
+      mzs = features_table$mz[match(
+        ions$feature_id,
+        features_table$feature_id
+      )],
+      adducts = ions$adduct,
+      adduct_lookup = adduct_lookup
+    )
+    ions
+  }
+
+  ions <- ions_of(edges)
+  group_of <- igraph::components(igraph::graph_from_data_frame(
+    matrix(ions$feature_id, ncol = 2L),
+    directed = FALSE
+  ))$membership
+  group <- unname(group_of[ions$feature_id])
+  group_mass <- tapply(ions$mass, group, stats::median)
+  group_size <- tabulate(group_of)
+  simple <- startsWith(ions$adduct, "[M") & is_singly_charged(ions$adduct)
+  possible <- setdiff(group[!simple], group_of[as.character(stated)])
+
+  src <- group_of[as.character(candidate_edges$feature_id)]
+  dest <- group_of[as.character(candidate_edges$feature_id_dest)]
+  readings <- candidate_edges |>
+    tidytable::filter(
+      !is.na(adduct) & !is.na(adduct_dest) & src %in% possible & src == dest
+    ) |>
+    ions_of()
+  reading_group <- unname(group_of[readings$feature_id])
+  fitting <- lapply(c(0.5, 2), function(multiple) {
+    mass <- multiple * group_mass[reading_group]
+    fits <- abs(readings$mass - mass) <=
+      max(1, multiple) *
+        pmax(tolerance_ppm * 1e-6 * mass, tolerance_dalton %||% 0)
+    # Both ions of an edge
+    fits <- which(rep(rowSums(matrix(fits, ncol = 2L)) == 2, 2L))
+    fits <- fits[!duplicated(readings$feature_id[fits])]
+    which(
+      tabulate(reading_group[fits], nbins = length(group_size)) == group_size
+    )
+  })
+  names(group_of)[group_of %in% unlist(fitting)]
+}
+
+#' Whether two ions of the same charge and multimer differ by a whole neutral
+#' molecule: one has all atoms of the other and more, which are non-metals with
+#' an even sum of valences
+#' @noRd
+.differ_by_neutral_molecule <- function(adduct, adduct_dest) {
+  ions <- lapply(c(adduct, adduct_dest), parse_adduct)
+  if (!identical(ions[[1L]][c(1L, 4L, 5L)], ions[[2L]][c(1L, 4L, 5L)])) {
+    return(FALSE)
+  }
+  atoms <- c(
+    .adduct_atoms(adduct, "+"),
+    -.adduct_atoms(adduct, "-"),
+    -.adduct_atoms(adduct_dest, "+"),
+    .adduct_atoms(adduct_dest, "-")
+  )
+  net <- tapply(atoms, names(atoms), sum)
+  net <- net[net != 0L]
+  odd_valence <- c("H", "N", "P", "F", "Cl", "Br", "I")
+  length(net) > 0L &&
+    length(unique(sign(net))) == 1L &&
+    all(names(net) %in% c("C", "O", "S", odd_valence)) &&
+    sum(net[names(net) %in% odd_valence]) %% 2L == 0L
 }
 
 #' Recover weak (component-M coherent) hypotheses for unresolved nodes
@@ -366,7 +571,11 @@ retain_supported_single_m_edges <- function(
       annotations = annotations
     ))
   }
-  adduct_kept <- enforce_graph_adduct_consistency(adduct_edges) |>
+  adduct_kept <- .edges_between_annotated_states(
+    adduct_edges = adduct_edges,
+    annotations = annotations
+  ) |>
+    enforce_graph_adduct_consistency() |>
     tidytable::distinct(feature_id, adduct, feature_id_dest, adduct_dest)
 
   assigned_nodes <- tidytable::bind_rows(
@@ -468,6 +677,8 @@ retain_supported_single_m_edges <- function(
 #' An edge is kept if:
 #' - one or both endpoints lack assigned nodes (insufficient evidence to reject), or
 #' - at least one assigned adduct combination supports the modifier relation.
+#' An m/z difference equals the mass of the cluster or loss for singly charged
+#' ions only, so features assigned to other charges have no such edge.
 #' @keywords internal
 filter_modifier_edges_by_assigned_adducts <- function(
   cluster_edges,
@@ -482,6 +693,24 @@ filter_modifier_edges_by_assigned_adducts <- function(
     ))
     assigned_nodes <- assigned_nodes[which(keep_an), , drop = FALSE]
   }
+  multiply_charged <- !is.na(assigned_nodes$adduct) &
+    !is_singly_charged(assigned_nodes$adduct)
+  only_multiply_charged <- setdiff(
+    assigned_nodes$feature_id[multiply_charged],
+    assigned_nodes$feature_id[!multiply_charged]
+  )
+  assigned_nodes <- assigned_nodes[!multiply_charged, , drop = FALSE]
+  drop_multiply_charged <- function(edges) {
+    edges[
+      !edges$feature_id %in%
+        only_multiply_charged &
+        !edges$feature_id_dest %in% only_multiply_charged,
+      ,
+      drop = FALSE
+    ]
+  }
+  cluster_edges <- drop_multiply_charged(cluster_edges)
+  loss_edges <- drop_multiply_charged(loss_edges)
 
   state_map <- build_adduct_state_key_map(unique(c(
     assigned_nodes$adduct,
@@ -690,7 +919,6 @@ discover_annotate_masses_edge_sets <- function(
   invisible(tolerance_dalton)
   adduct_diffs <- transition_tables$adduct_diffs
   adduct_edges <- match_pairs_to_adduct_diffs(pairs, adduct_diffs)
-  adduct_edges <- apply_adduct_consistency_filter(df_add = adduct_edges)
 
   cluster_edges <- match_pairs_to_mass_diffs(
     pairs = pairs,
@@ -703,6 +931,8 @@ discover_annotate_masses_edge_sets <- function(
     diffs = transition_tables$loss_transitions,
     diff_col = "loss"
   )
+
+  adduct_edges <- apply_adduct_consistency_filter(df_add = adduct_edges)
 
   evidence_candidate_adducts <- unique(stats::na.omit(c(
     evidence_seed_adducts,

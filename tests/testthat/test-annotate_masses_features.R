@@ -114,6 +114,16 @@ test_that("extract_preassigned_adducts filters out NA adducts", {
   expect_equal(result$feature_id, "f1")
 })
 
+test_that("extract_preassigned_adducts leaves out labels that name no ion", {
+  features <- tidytable::tidytable(
+    feature_id = c("f1", "f2", "f3", "f4"),
+    adduct = c("[M+?]+", "M+H", "unknown|[M+Na]+", "[M+H]+")
+  )
+  result <- extract_preassigned_adducts(features)
+  expect_identical(result$feature_id, c("f3", "f4"))
+  expect_identical(result$adduct, c("[M+Na]+", "[M+H]+"))
+})
+
 test_that("extract_preassigned_adducts expands pipe-separated adducts", {
   features <- tidytable::tidytable(
     feature_id = c("f1"),

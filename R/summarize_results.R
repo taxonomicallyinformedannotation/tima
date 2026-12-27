@@ -78,8 +78,6 @@ summarize_results <- function(
     msg <- "Empty results table provided"
     warning(msg, call. = FALSE)
     log_warn(msg)
-
-    return(df[0, , drop = FALSE])
   }
 
   log_info("Summarizing annotation results")
@@ -143,10 +141,8 @@ summarize_results <- function(
     model$rank_columns,
     "score_initial" = "candidate_score_pseudo_initial",
     "score_biological",
-    "score_interim" = "score_weighted_bio",
     "score_chemical",
-    "score_weighted_chemo",
-    "score_final" = "score_weighted_chemo"
+    "score_weighted_chemo"
   )
 
   final_select_cols <- unique(c(
@@ -162,7 +158,6 @@ summarize_results <- function(
     model$rank_columns,
     model$score_columns,
     "score_weighted_chemo",
-    "score_final",
     "annotation_note"
   ))
 
@@ -175,6 +170,9 @@ summarize_results <- function(
     organism_lookup = organism_lookup,
     model = model
   )
+  if (nrow(df_joined) == 0L) {
+    return(df_joined)
+  }
   df_joined <- .summarize_attach_notes(df_joined, annotation_notes_lookup)
   rm(df, organism_lookup)
 
@@ -404,6 +402,15 @@ summarize_results <- function(
 }
 
 .summarize_dedup_and_collapse <- function(df_joined, remove_ties, summarize) {
+  # Among ties the first structure in alphabetical order is kept, so the
+  # choice does not depend on the row order
+  tie_cols <- intersect(
+    c(
+      "candidate_structure_inchikey_connectivity_layer",
+      "candidate_adduct"
+    ),
+    names(df_joined)
+  )
   if (remove_ties) {
     log_info("Removing ties")
     if (nrow(df_joined) > 1L) {
@@ -413,15 +420,6 @@ summarize_results <- function(
       u_r_rt <- unique(r_rt)
       r_id_rt <- match(r_rt, u_r_rt)
       key_rt <- as.double(f_id_rt - 1L) * max(1L, length(u_r_rt)) + r_id_rt
-      # Among ties the first structure in alphabetical order is kept, so the
-      # choice does not depend on the row order
-      tie_cols <- intersect(
-        c(
-          "candidate_structure_inchikey_connectivity_layer",
-          "candidate_adduct"
-        ),
-        names(df_joined)
-      )
       ord_rt <- do.call(
         order,
         c(list(key_rt), unname(as.list(df_joined)[tie_cols]))
@@ -450,13 +448,13 @@ summarize_results <- function(
   fids_sum <- df_joined$feature_id
   u_fids_sum <- sort(unique(fids_sum), na.last = TRUE)
   fid_id_sum <- match(fids_sum, u_fids_sum)
-  ord <- order(
-    fid_id_sum,
-    rank_num,
-    score_final_num,
-    initial_num,
-    na.last = TRUE,
-    method = "radix"
+  ord <- do.call(
+    order,
+    c(
+      list(fid_id_sum, rank_num, score_final_num, initial_num),
+      unname(as.list(df_joined)[tie_cols]),
+      list(na.last = TRUE, method = "radix")
+    )
   )
   keep <- !duplicated(fid_id_sum[ord])
   df_joined[ord[keep], , drop = FALSE]
@@ -555,13 +553,21 @@ summarize_results <- function(
       model = model
     )
   no_str_idx <- which(!has_structure)
-  feat_cols_no_str <- intersect(model$features_columns, names(df_processed))
+  feat_cols_no_str <- intersect(
+    c(model$features_columns, model$components_columns),
+    names(df_processed)
+  )
   no_str_sub <- tidytable::as_tidytable(
     lapply(as.list(df_processed)[feat_cols_no_str], `[`, no_str_idx)
   )
   results_without_structure <- no_str_sub |>
     tidytable::distinct() |>
-    tidytable::left_join(y = feature_consensus_table) |>
+    tidytable::left_join(
+      y = tidytable::select(
+        feature_consensus_table,
+        -tidyselect::any_of(model$components_columns)
+      )
+    ) |>
     tidytable::select(
       tidyselect::any_of(
         x = c(

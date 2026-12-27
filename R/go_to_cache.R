@@ -86,7 +86,7 @@ ensure_cache_exists <- function(cache) {
     },
     error = function(e) {
       log_error("Failed to create cache: %s", conditionMessage(e))
-      cli::cli_abort(
+      .abort_text(
         c(
           "cannot create cache directory",
           "x" = cache,
@@ -109,7 +109,7 @@ change_to_cache <- function(cache) {
     },
     error = function(e) {
       log_error("Failed to change directory: %s", conditionMessage(e))
-      cli::cli_abort(
+      .abort_text(
         c(
           "cannot change to cache directory",
           "x" = cache,

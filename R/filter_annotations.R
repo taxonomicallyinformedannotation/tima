@@ -1,11 +1,15 @@
 #' @title Filter annotations
 #'
-#' @description This function filters initial annotations by removing MS1-only
-#'     annotations that also have quality spectral matches (gated on similarity
-#'     and matched peaks), and joins retention time library data when available.
-#'     RT deltas are computed but no hard cutoff is applied here;
-#'     \code{candidate_structure_error_rt} is evaluated downstream during
-#'     high-evidence filtering, tie-breaking, and cross-RT disambiguation.
+#' @description This function filters initial annotations by setting aside
+#'     MS1-only annotations that also have quality spectral matches (gated on
+#'     similarity and matched peaks), and joins retention time library data when
+#'     available. The annotations set aside are marked in the column
+#'     `candidate_superseded` and only used by [weight_annotations()] when
+#'     restricted to MS1 annotations.
+#'     A finite `tolerance_rt` removes the annotations deviating more from the
+#'     library; otherwise \code{candidate_structure_error_rt} is only evaluated
+#'     downstream during high-evidence filtering, tie-breaking, and cross-RT
+#'     disambiguation.
 #'
 #' @include get_params.R
 #' @include safe_fread.R
@@ -114,31 +118,38 @@ filter_annotations <- function(
   has_rt <- feat_data$has_rt
 
   log_debug("Loading %d annotation file(s)", length(annotations))
-  annotation_table <- filter_ms1_redundancy(
-    Map(
-      function(x, y) {
-        safe_fread(
-          file = x,
-          file_type = paste0("annotation file ", y),
-          na.strings = c("", "NA"),
-          colClasses = "character"
-        ) |>
-          .drop_empty_feature_ids()
-      },
-      annotations,
-      seq_along(annotations)
-    )
-  )
+  annotation_table <- Map(
+    function(x, y) {
+      safe_fread(
+        file = x,
+        file_type = paste0("annotation file ", y),
+        na.strings = c("", "NA"),
+        colClasses = "character"
+      ) |>
+        .drop_empty_feature_ids() |>
+        .drop_annotations_without_structure()
+    },
+    annotations,
+    seq_along(annotations)
+  ) |>
+    .unify_adduct_spelling() |>
+    filter_ms1_redundancy()
   log_info(
     "Total annotations after MS1 deduplication: %d",
     nrow(annotation_table)
   )
 
+  # The superseded rows hold the adduct of their feature too
+  superseded <- attr(annotation_table, "superseded")
+  if (!is.null(superseded)) {
+    superseded$candidate_superseded <- TRUE
+    annotation_table <- tidytable::bind_rows(annotation_table, superseded)
+  }
   features_annotated_table_1 <- .filter_annotations_attach_features(
     annotation_table = annotation_table,
     features_table = features_table
   )
-  rm(annotation_table)
+  rm(annotation_table, superseded)
 
   features_annotated_table_2 <- .filter_annotations_apply_rt(
     features_annotated_table_1 = features_annotated_table_1,
@@ -166,7 +177,7 @@ filter_annotations <- function(
   final_table <- .drop_empty_feature_ids(final_table)
 
   export_params(
-    parameters = step_params %||% get_params(step = "filter_annotations"),
+    parameters = step_params,
     step = "filter_annotations"
   )
   export_output(x = final_table, file = output[[1L]])
@@ -174,6 +185,67 @@ filter_annotations <- function(
   log_complete(ctx, n_filtered = nrow(final_table))
 
   output[[1L]]
+}
+
+#' Drop library and in-silico annotations without a usable structure
+#'
+#' @description A name alone or a SMILES that cannot be read would take a rank
+#'     and hide the other candidates of its feature, but cannot be reported.
+#'     Rows of the exact mass annotation without structure only hold the adduct
+#'     of the feature and stay.
+#' @noRd
+.drop_annotations_without_structure <- function(annotation_table) {
+  columns <- c(
+    "candidate_structure_inchikey_connectivity_layer",
+    "candidate_library"
+  )
+  if (!all(columns %in% names(annotation_table))) {
+    return(annotation_table)
+  }
+  unusable <- is.na(annotation_table[[columns[[1L]]]]) &
+    !annotation_table[[columns[[2L]]]] %in% c(NA, "TIMA MS1")
+  if (any(unusable)) {
+    log_info(
+      "Dropped %d annotation(s) without a usable structure",
+      sum(unusable)
+    )
+    annotation_table <- annotation_table[!unusable, ]
+  }
+  annotation_table
+}
+
+#' Give each ion one spelling across annotation sources
+#'
+#' @description `[M+H]1+` (mzTab-M) is `[M+H]+` and `[M+NH4]+` is `[M+H4N]+`.
+#'     Candidates are grouped by adduct, so two spellings would be two adducts.
+#'     The spelling of the exact mass annotation is preferred.
+#' @noRd
+.unify_adduct_spelling <- function(annotation_tables) {
+  spellings <- unique(unlist(
+    lapply(annotation_tables, `[[`, "candidate_adduct"),
+    use.names = FALSE
+  ))
+  spellings <- spellings[!is.na(spellings)]
+  if (length(spellings) == 0L) {
+    return(annotation_tables)
+  }
+  known <- unique(c(
+    annotation_tables[["ms1"]]$candidate_adduct,
+    harmonize_adduct_vector(spellings)
+  ))
+  ions <- build_adduct_state_key_map(c(known, spellings))
+  ion_of <- function(x) ions$state_key[match(x, ions$adduct)]
+  unified <- known[match(ion_of(spellings), ion_of(known))]
+  # Ions whose notation cannot be read keep it
+  read <- startsWith(ion_of(spellings), "z:")
+  unified[!read] <- spellings[!read]
+  lapply(annotation_tables, function(annotation_table) {
+    adduct <- annotation_table[["candidate_adduct"]]
+    if (!is.null(adduct)) {
+      annotation_table$candidate_adduct <- unified[match(adduct, spellings)]
+    }
+    annotation_table
+  })
 }
 
 .filter_annotations_load_features <- function(features) {
@@ -311,7 +383,7 @@ filter_annotations <- function(
 
   n_dedup_rt <- n_before_rt - nrow(out)
   if (n_dedup_rt > 0L) {
-    log_info("Removed %d duplicate RT library matches during join", n_dedup_rt)
+    log_info("Removed %d identical annotations", n_dedup_rt)
   }
   if (!is.null(rts)) {
     error_rt <- abs(out$candidate_structure_error_rt)
@@ -354,7 +426,7 @@ validate_filter_annotations_inputs <- function(
         is.na(tolerance_rt) ||
         tolerance_rt <= 0)
   ) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "tolerance_rt must be a positive number when RT library is provided",
         "x" = as.character(tolerance_rt)
@@ -368,7 +440,7 @@ validate_filter_annotations_inputs <- function(
   .assert_single_char(features, "features")
 
   if (!file.exists(features)) {
-    cli::cli_abort(
+    .abort_text(
       c("features file not found", "x" = features),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -404,7 +476,7 @@ validate_filter_annotations_inputs <- function(
 
   missing_annotations <- ann_vec[!file.exists(ann_vec)]
   if (length(missing_annotations) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "annotation file(s) not found",
         "x" = paste(missing_annotations, collapse = ", ")
@@ -417,7 +489,7 @@ validate_filter_annotations_inputs <- function(
   if (length(rts) > 0) {
     rts_exist <- file.exists(unlist(rts))
     if (!all(rts_exist)) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "retention time file(s) not found",
           "x" = paste(rts[!rts_exist], collapse = ", ")

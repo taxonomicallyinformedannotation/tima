@@ -211,15 +211,18 @@ test_that("prepare_libraries_sop_pubchemlite validates arguments, handles missin
   expect_identical(nrow(tbl_small), 1L)
   expect_identical(tbl_small$structure_name, "Caffeine")
 
-  # 5. Existing output file >= 100,000 bytes is reused without overwriting
+  # 5. The input replaces an output prepared before, whatever its size
   out_cached <- file.path(tmp_dir, "cached_out.tsv")
   big_content <- paste(rep("x", 100005L), collapse = "")
   writeLines(big_content, out_cached)
-  size_before <- file.size(out_cached)
-  res_cached <- prepare_libraries_sop_pubchemlite(
+  prepare_libraries_sop_pubchemlite(
+    input = file.path(tmp_dir, "missing.csv"),
+    output = out_cached
+  )
+  expect_identical(readLines(out_cached), big_content)
+  prepare_libraries_sop_pubchemlite(
     input = in_no_xlogp,
     output = out_cached
   )
-  expect_identical(res_cached, out_cached)
-  expect_identical(file.size(out_cached), size_before)
+  expect_identical(tidytable::fread(out_cached)$structure_name, "Caffeine")
 })

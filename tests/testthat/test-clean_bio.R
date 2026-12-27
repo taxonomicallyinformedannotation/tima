@@ -563,6 +563,33 @@ test_that("clean_bio breaks ties deterministically and deduplicates neighbor edg
   expect_equal(unique(f1_rows$feature_pred_tax_npc_01pat_score), 0.4)
 })
 
+test_that("the class most neighbors support is chosen when no candidate has a score", {
+  annotations <- make_clean_bio_annot(
+    feature_id = c("F1", "F1", "F2", "F3", "F4"),
+    seed = 202,
+    npc_01pat = c(
+      "Alkaloids",
+      "Terpenoids",
+      "Alkaloids",
+      "Terpenoids",
+      "Terpenoids"
+    ),
+    npc_03cla = rep("Iridoids", 5),
+    score_weighted_bio = 0
+  )
+  res <- clean_bio(
+    annot_table_wei_bio = annotations,
+    edges_table = tidytable::tidytable(
+      feature_source = "F1",
+      feature_target = c("F2", "F3", "F4"),
+      feature_spectrum_entropy = "0.5"
+    ),
+    minimal_consistency = 0
+  )
+  predicted <- res$feature_pred_tax_npc_01pat_val[res$feature_id == "F1"]
+  expect_identical(unique(predicted), "Terpenoids")
+})
+
 test_that("clean_bio handles unique vs duplicate feature-inchikey pairs and does not mutate input", {
   annotations_unique <- make_clean_bio_annot(
     feature_id = c("F1", "F2"),
@@ -912,4 +939,30 @@ test_that(".calculate_consistency_all_levels attributes neighbour taxa to the ri
   expect_identical(cla$feature_pred_tax_cla_03cla_val, c("Y", "Y"))
   expect_equal(cla$consistency_structure_cla_cla, c(0.5, 1))
   expect_equal(cla$feature_pred_tax_cla_03cla_score, c(0.3, 0.8))
+})
+
+test_that("clean_bio counts a neighbor of several classes for each of them", {
+  annotations <- make_clean_bio_annot(
+    feature_id = c("F1", "F1", "F2", "F3"),
+    seed = 22,
+    npc_03cla = c(
+      "Dipeptides",
+      "Aminoacids",
+      "Aminoacids $ Dipeptides",
+      "Aminoacids"
+    ),
+    score_weighted_bio = c(0.8, 0.8, 0.8, 0.8)
+  )
+  edges <- tidytable::tidytable(
+    feature_source = "F1",
+    feature_target = c("F2", "F3"),
+    feature_spectrum_entropy = 1
+  )
+  result <- clean_bio(annotations, edges, minimal_consistency = 0)
+  result <- result[result$feature_id == "F1", ]
+  expect_identical(
+    unique(result$feature_pred_tax_npc_03cla_val),
+    "Aminoacids"
+  )
+  expect_identical(unique(result$consistency_structure_npc_cla), 1)
 })

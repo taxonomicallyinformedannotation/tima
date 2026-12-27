@@ -542,3 +542,39 @@ test_that("harmonize_adducts drops trailing comments instead of fusing them", {
   expect_identical(out$a, c("[M-H]-", "[M+H]+", "[M+K]+"))
   expect_false(any(vapply(out$a, \(x) is_parse_failed(parse_adduct(x)), TRUE)))
 })
+
+test_that("harmonize_adducts gives one name to the spellings of an ion", {
+  harmonized <- function(adducts) {
+    harmonize_adducts(
+      data.frame(adduct = adducts),
+      adducts_translations = adducts_translations
+    )$adduct
+  }
+  expect_identical(harmonized(c("[M+H]1+", "[M+H]+1")), rep("[M+H]+", 2L))
+  expect_identical(harmonized(c("[M-H]1-", "[M-H]-1")), rep("[M-H]-", 2L))
+  expect_identical(harmonized("[M+11H]11+"), "[M+11H]11+")
+  expect_identical(
+    harmonized(c("[M-2H2O+H]+", "[M+H-H2O-H2O]+", "[M-H4O2+H]+")),
+    rep("[M-H4O2+H]+", 3L)
+  )
+  expect_identical(
+    harmonized(c("[M-2NH3+H]+", "[M-NH3-NH3+H]+")),
+    rep("[M-H6N2+H]+", 2L)
+  )
+})
+
+test_that("harmonize_adducts keeps the mass of repeated losses", {
+  adducts <- c(
+    "[M-2H2O2+H]+",
+    "[M-2H2O3S-H]-",
+    "[M-H2O4S-H2O4S-H]-",
+    "[M-2H2O+H]+",
+    "[M+2NH4]2+"
+  )
+  harmonized <- harmonize_adducts(
+    data.frame(adduct = adducts),
+    adducts_translations = adducts_translations
+  )$adduct
+  mz <- function(x) calculate_mz_from_mass_batch(rep(1000, length(x)), x)
+  expect_equal(mz(harmonized), mz(adducts), tolerance = 1e-9)
+})

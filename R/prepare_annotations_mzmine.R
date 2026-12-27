@@ -127,8 +127,23 @@ prepare_annotations_mzmine <- function(
 }
 
 #' Map raw MZmine columns onto TIMA annotation schema
+#'
+#' @description The compound annotation export of mzmine mixes annotation
+#'     methods (column `method`), and only the score of
+#'     `spectral_library_annotation` is a spectral similarity. Rows of other
+#'     methods (compound database, lipids) are dropped.
 #' @keywords internal
 .prepare_mzmine_raw_table <- function(raw_df) {
+  if ("method" %in% names(raw_df)) {
+    is_spectral <- raw_df$method %in% "spectral_library_annotation"
+    if (!all(is_spectral)) {
+      log_warn(
+        "Ignoring %d mzmine annotation(s) that are not spectral library matches",
+        sum(!is_spectral)
+      )
+      raw_df <- raw_df[is_spectral, ]
+    }
+  }
   n_rows <- nrow(raw_df)
   na_chr <- rep.int(NA_character_, n_rows)
 

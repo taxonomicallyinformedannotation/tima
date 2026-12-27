@@ -88,7 +88,7 @@ def find_lib_path(root: Path) -> Path:
     tried = ", ".join(candidates)
     raise FileNotFoundError(
         f"No compiled shared library found in {src_dir} (tried: {tried}). "
-        "Run R CMD SHLIB src/gnps.c or pkgload::load_all(recompile = TRUE) first."
+        "Run R CMD SHLIB -o src/tima.so src/*.c or pkgload::load_all(recompile = TRUE) first."
     )
 
 

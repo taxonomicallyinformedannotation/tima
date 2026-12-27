@@ -1,7 +1,7 @@
 #' @title Write TIMA results as mzTab-M
 #'
 #' @description Exports TIMA weighted-annotation results to mzTab-M 2.1.0
-#' plain-text format.  The output is a compliant mzTab-M file containing:
+#' plain-text format.  The output contains:
 #'
 #' * **MTD** – metadata (software, database, instrument, evidence measures,
 #'   ms_run, sample, assay, study_variable).
@@ -11,10 +11,12 @@
 #'   associated SMF and SME rows. Features of the same compound are not merged.
 #'
 #' @details
-#' The function intentionally writes in **Summary** mode because TIMA
-#' is an annotation/prioritization tool and does not guarantee complete
-#' quantification matrices.  Fields that have no TIMA equivalent (e.g.
-#' full InChI, spectra_ref) are written as `null`.
+#' The profile follows from the sections written: `M+S+F+E` for annotated
+#' features.  TIMA does not quantify, so the abundances it adds are `null`, and
+#' so are the fields without TIMA equivalent. The specification does not allow
+#' `null` for `charge`, but it is written for features, as their candidates can
+#' have different adducts, and for evidence rows of unknown adduct (a match to a
+#' library spectrum without adduct).
 #'
 #' TIMA columns are mapped to canonical mzTab fields where a direct
 #' equivalent exists; only truly unmapped columns fall back to
@@ -49,7 +51,7 @@
 #' because no PSI-MS accession or external OBO/OWL CV exists for these
 #' composite scores:
 #'
-#' * `[1]` – `score_final` (`TIMA combined annotation score`)
+#' * `[1]` – `score_weighted_chemo` (`TIMA combined annotation score`)
 #' * `[2]` – `score_biological` (`TIMA biological (taxonomic context) score`)
 #' * `[3]` – `score_chemical` (`TIMA chemical (structural consistency) score`)
 #' * `[4]` – `candidate_score_similarity` (`TIMA spectral similarity score`;
@@ -77,11 +79,13 @@
 #'   untargeted metabolomics (per PSI-MS ontology).
 #' * `sample[1]` defaults to `"TIMA_sample_1"`; description can be overridden
 #'   via the `sample_name` parameter.
-#' * `publication` emits a formatted citation when `publication` is supplied.
+#' * `publication[1]` is written when `publication` is supplied, with the
+#'   qualifier of the mzTab-M specification (`doi:`, `pubmed:` or `uri:`).
 #' * The software entry includes the TIMA repository URL as a
 #'   `software[1]-setting` for machine-readable provenance.
 #'
 #' @include calculate_mass_of_m.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include mztab_parser.R
 #' @include safe_fread.R
@@ -90,10 +94,11 @@
 #' @include create_dir.R
 #' @include validations_params.R
 #'
-#' @param input `character` Path to TIMA results file produced by
-#'   `weight_annotations()`.
-#' @param output `character` Destination path for the mzTab-M file
-#'   (`.mztab` extension recommended).
+#' @param input `character` Path to the full or filtered TIMA results file
+#'   produced by `weight_annotations()`. The mini file cannot be exported.
+#' @param output `character` File name of the mzTab-M file (`.mztab` extension
+#'   recommended).  The file is written next to `input`: a directory in
+#'   `output` is ignored.
 #' @param ms_run_location `character` URI/path to the originating raw data
 #'   file (used in `MTD ms_run[1]-location`).  Defaults to `"null"`.
 #' @param ms_run_format `character` CV Param string for the raw file format,
@@ -114,7 +119,8 @@
 #'   `sample[1]-description`.  When `NULL`, a generic metabolomics description
 #'   is used.
 #' @param publication `character | NULL` Bibliographic reference for the study
-#'   (PubMed URL or DOI).  When provided, emitted as `MTD publication[1]`.
+#'   (DOI, PubMed identifier, or the URL of either).  When provided, emitted as
+#'   `MTD publication[1]`.
 #' @param title `character` Free-text study title written to `MTD title`.
 #' @param description `character` Free-text experiment description written to
 #'   `MTD description`.
@@ -135,7 +141,8 @@
 #' @param base_mztab `character | NULL` Optional existing mzTab-M file to
 #'   complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are
 #'   appended without duplication. Non-managed lines/sections are passed through
-#'   unchanged.
+#'   unchanged. Annotations that only a previous TIMA run gave stay in the file:
+#'   start again from the original file to replace them.
 #'
 #' @return Character path to the written mzTab-M file (invisibly).
 #'
@@ -206,6 +213,7 @@ write_mztab <- function(
   p["base_mztab"] <- list(
     .write_mztab_resolve_base(p$base_mztab, step_params)
   )
+  export_params(parameters = p, step = "write_mztab")
 
   # Resolve xrefs index (connectivity-layer InChIKey only → list of prefix+id rows)
   xrefs_index <- .mztab_build_xrefs_index(p$xrefs_file)
@@ -382,19 +390,18 @@ write_mztab <- function(
 #' Resolve and validate the base mzTab-M file
 #'
 #' @description When `base_mztab` is `NULL`, falls back to
-#'   `files$mztab$raw` from `step_params` (or from [get_params()] when no
-#'   step parameters are available, `NULL` on error). A non-`NULL` result
-#'   must be an existing file.
+#'   `files$mztab$raw` from `step_params`, or from [get_params()] when it is
+#'   not there (`NULL` on error). A non-`NULL` result must be an existing file.
 #'
 #' @param base_mztab `character | NULL` User-supplied base file.
-#' @param step_params `list | NULL` Resolved step parameters.
+#' @param step_params `list` Resolved step parameters.
 #'
 #' @return `character | NULL` Path to the base mzTab-M file.
 #' @noRd
 .write_mztab_resolve_base <- function(base_mztab, step_params) {
   if (is.null(base_mztab)) {
-    base_mztab <- if (!is.null(step_params)) {
-      .pluck_path(step_params, c("files", "mztab", "raw"))
+    base_mztab <- if ("mztab" %in% names(step_params$files)) {
+      step_params$files$mztab$raw
     } else {
       tryCatch(
         get_params(step = "write_mztab")$files$mztab$raw,
@@ -443,9 +450,18 @@ write_mztab <- function(
     )
   }
 
+  if ("mz" %in% names(results) && !"feature_mz" %in% names(results)) {
+    stop(
+      "The mini results cannot be exported to mzTab-M. ",
+      "Use the full or the filtered results: ",
+      input,
+      call. = FALSE
+    )
+  }
+
   # Each row in `results` is one feature × candidate pair.
   # Detect "summarized" form (pipe-separated multi-values) by checking
-  # whether score_final contains "|" characters – if so, we expand to one
+  # whether score_weighted_chemo contains "|" characters – if so, we expand to one
   # row per candidate so mzTab-M has one SME per evidence item.
   .mztab_expand_summarized(results)
 }
@@ -486,10 +502,23 @@ write_mztab <- function(
   # Keep SMF -> SME evidence links explicit in the exported table.
   smf_table <- .mztab_refresh_smf_sme_refs(smf = smf_table, sme = sme_table)
   # SMF_ID is a running number: the feature identifier is kept beside it
-  smf_table$opt_global_feature_id <- .mztab_smf_feature_ids(
-    smf_table,
-    column = "feature_id"
-  )
+  if ("opt_global_feature_id" %in% names(smf_table)) {
+    from_base <- .mztab_norm_scalar(smf_table$feature_id) == "null"
+    smf_table$feature_id[from_base] <-
+      smf_table$opt_global_feature_id[from_base]
+  }
+  feature_ids <- .mztab_smf_feature_ids(smf_table, column = "feature_id")
+  known <- .mztab_norm_scalar(smf_table$feature_id)
+  if (any(known != "null" & known != feature_ids)) {
+    log_warn(
+      paste(
+        "The base mzTab-M file and the results use the same identifiers for",
+        "different features. All features of the output are identified by SMF_ID,",
+        "except in its edge lines"
+      )
+    )
+  }
+  smf_table$opt_global_feature_id <- feature_ids
   list(sml = sml_table, smf = smf_table, sme = sme_table)
 }
 
@@ -648,7 +677,7 @@ write_mztab <- function(
   passthrough_lines,
   edges_file
 ) {
-  create_dir(output)
+  ensure_directory_exists(dirname(output))
   export_comments <- .mztab_build_export_comments(results)
   ambiguity_comments <- .mztab_build_ambiguity_comments(results)
   rm(results)

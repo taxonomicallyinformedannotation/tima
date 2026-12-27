@@ -702,9 +702,9 @@ print.tima_weight_params <- function(x, ...) {
   }
   if (anyDuplicated(nms) > 0L) {
     dup_keys <- unique(nms[duplicated(nms)])
-    cli::cli_abort(
+    .abort_text(
       c(
-        "Duplicate field(s) in `{section_name}`",
+        paste0("Duplicate field(s) in `", section_name, "`"),
         "x" = paste(dup_keys, collapse = ", ")
       ),
       class = c("tima_validation_error", "tima_error"),
@@ -804,7 +804,7 @@ print.tima_weight_params <- function(x, ...) {
     )
   }
   if (any(weights < 0)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "All weights must be non-negative",
         "x" = paste(names(weights), "=", weights, collapse = ", ")
@@ -815,7 +815,7 @@ print.tima_weight_params <- function(x, ...) {
   }
   weight_sum <- sum(weights)
   if (abs(weight_sum - 1) > WEIGHT_SUM_TOLERANCE) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Weights must sum to 1",
         "x" = paste0(
@@ -1000,7 +1000,7 @@ print.tima_weight_params <- function(x, ...) {
 
   if (anyDuplicated(dot_names) > 0L) {
     dup_args <- unique(dot_names[duplicated(dot_names)])
-    cli::cli_abort(
+    .abort_text(
       c(
         "Duplicate argument(s) passed to `weight_annotations()`",
         "x" = paste(dup_args, collapse = ", ")

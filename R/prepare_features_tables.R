@@ -100,6 +100,15 @@ prepare_features_tables <- function(
     name_adduct = name_adduct
   )
   name_features <- resolved_names$name_features
+  if (resolved_names$name_rt != name_rt) {
+    # The mzTab aliases carry their unit
+    rt_unit <- switch(
+      resolved_names$name_rt,
+      retention_time_in_seconds = "seconds",
+      retention_time_in_minutes = "minutes",
+      rt_unit
+    )
+  }
   name_rt <- resolved_names$name_rt
   name_mz <- resolved_names$name_mz
   name_adduct <- resolved_names$name_adduct
@@ -130,12 +139,26 @@ prepare_features_tables <- function(
     name_adduct = name_adduct
   )
 
+  if (nrow(features_prepared) == 0L && nrow(features_raw) > 0L) {
+    cli::cli_abort(
+      c(
+        "no feature has an intensity above zero",
+        "x" = "file: {.path {features}}",
+        "i" = "features without intensity in any sample cannot be annotated"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
+  }
   log_info("Prepared %d feature-sample pairs", nrow(features_prepared))
 
-  log_complete(ctx, n_features = nrow(features_prepared))
+  log_complete(
+    ctx,
+    n_features = tidytable::n_distinct(features_prepared$feature_id)
+  )
 
   export_params(
-    parameters = step_params %||% get_params(step = "prepare_features_tables"),
+    parameters = step_params,
     step = "prepare_features_tables"
   )
   export_output(x = features_prepared, file = output)
@@ -205,7 +228,7 @@ prepare_features_tables <- function(
       "`%s` must be a single non-empty character string",
       param_name
     )
-    cli::cli_abort(
+    .abort_text(
       msg,
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -224,7 +247,7 @@ prepare_features_tables <- function(
   )
 
   if (nrow(tbl) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "features file is empty",
         "x" = features
@@ -270,7 +293,10 @@ prepare_features_tables <- function(
     selected <- tidytable::as_tidytable(as.list(tbl)[keep_cols])
   } else {
     core_present <- intersect(core_cols, all_cols)
-    candidate_cols <- setdiff(all_cols, core_cols)
+    # Annotations that read_mztab() keeps next to the abundances
+    is_annotation <- startsWith(all_cols, "opt_") |
+      all_cols %in% .MZTAB_SML_ANNOTATION_COLS
+    candidate_cols <- setdiff(all_cols[!is_annotation], core_cols)
 
     is_numeric_like <- function(x) {
       vals <- if (is.character(x)) x else as.character(x)
@@ -338,31 +364,23 @@ prepare_features_tables <- function(
   tbl
 }
 
+#' Name of the sample of each intensity column
+#'
+#' @description Removes the markers of the formats: `<sample> Peak area` or
+#'     `<sample> Peak height`, `datafile:<sample>:area` and `quant_<sample>`.
+#' @noRd
+.sample_names_of_columns <- function(cols) {
+  samples <- sub("( Peak area| Peak height|:area)$", "", cols)
+  marked <- samples != cols
+  samples <- sub("^datafile:", "", samples)
+  samples[!marked] <- sub("^quant_", "", samples[!marked])
+  samples
+}
+
 #' Standardize column names by removing format-specific prefixes/suffixes
 #' @keywords internal
 .standardize_column_names <- function(tbl) {
-  # Pattern replacements: format markers -> clean names
-  replacements <- c(
-    " Peak area" = "",
-    ":area" = "",
-    "datafile:" = "",
-    "quant_" = "",
-    " Peak height" = ""
-  )
-
-  # Sequential replacements
-  col_names_clean <- Reduce(
-    function(names_vec, pattern) {
-      stri_replace_all_fixed(
-        str = names_vec,
-        pattern = pattern,
-        replacement = replacements[[pattern]],
-        vectorize_all = FALSE
-      )
-    },
-    names(replacements),
-    init = colnames(tbl)
-  )
+  col_names_clean <- .sample_names_of_columns(colnames(tbl))
 
   # Safety guard: if stripping suffixes produced duplicate names (e.g. both
 
@@ -730,7 +748,7 @@ prepare_features_tables <- function(
     }
 
     if (required) {
-      cli::cli_abort(
+      .abort_text(
         c(
           sprintf("Required column '%s' is missing", requested),
           i = sprintf("Tried aliases: %s", paste(candidates, collapse = ", ")),

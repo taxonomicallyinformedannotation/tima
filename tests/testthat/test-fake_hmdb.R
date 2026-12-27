@@ -127,25 +127,19 @@ test_that("fake_hmdb writes plain .sdf paths directly without invoking zip", {
 
   expect_identical(res, sdf_path)
   expect_true(file.exists(sdf_path))
-  sdf_txt <- paste(readLines(sdf_path), collapse = "\n")
-  expect_true(grepl("> <DATABASE_ID>", sdf_txt, fixed = TRUE))
-  expect_true(grepl("HMDB0000001", sdf_txt, fixed = TRUE))
-  expect_true(grepl("> <SMILES>", sdf_txt, fixed = TRUE))
-  expect_true(grepl("> <INCHI_KEY>", sdf_txt, fixed = TRUE))
-  expect_true(grepl("BRMWTNUJHUMWMS-LURJTMIESA-N", sdf_txt, fixed = TRUE))
-  expect_true(grepl("> <FORMULA>", sdf_txt, fixed = TRUE))
-  expect_true(grepl("C7H11N3O2", sdf_txt, fixed = TRUE))
-  expect_true(grepl("> <GENERIC_NAME>", sdf_txt, fixed = TRUE))
-  expect_true(grepl("1-Methylhistidine", sdf_txt, fixed = TRUE))
-  expect_true(grepl("$$$$", sdf_txt, fixed = TRUE))
 
+  # The placeholder must not contribute any structure to the libraries
   parsed <- parse_hmdb_like_input(sdf_path)
-  expect_identical(nrow(parsed), 1L)
-  expect_identical(parsed$id[[1L]], "HMDB0000001")
-  expect_false(grepl("\\s", parsed$smiles[[1L]]))
-  expect_identical(parsed$inchikey[[1L]], "BRMWTNUJHUMWMS-LURJTMIESA-N")
-  expect_identical(parsed$formula[[1L]], "C7H11N3O2")
-  expect_identical(parsed$name[[1L]], "1-Methylhistidine")
+  expect_true(all(is.na(parsed$smiles)))
+  expect_true(all(is.na(parsed$inchikey)))
+  output <- file.path(tmp_dir, "prepared.tsv.gz")
+  prepare_libraries_sop_hmdb_like(
+    input = sdf_path,
+    output = output,
+    source_name = "t3db"
+  )
+  prepared <- safe_fread(output, file_type = "placeholder")
+  expect_true(all(is.na(prepared$structure_inchikey)))
 })
 
 test_that("fake_hmdb detects uppercase .ZIP case-insensitively and creates target dirs", {

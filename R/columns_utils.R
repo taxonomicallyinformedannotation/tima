@@ -122,8 +122,7 @@ columns_model <- function() {
     "score_biological",
     "score_weighted_bio",
     "score_chemical",
-    "score_weighted_chemo",
-    "score_final"
+    "score_weighted_chemo"
   )
 
   list(
@@ -255,6 +254,7 @@ select_weight_annotations_working_columns <- function(df) {
     "candidate_adduct",
     "candidate_query_adduct",
     "candidate_adduct_match_mode",
+    "candidate_superseded",
     "annotation_note",
     "score_biological",
     "score_chemical",
@@ -473,7 +473,7 @@ determine_columns_to_process <- function(df, cols) {
 
   missing_cols <- setdiff(cols, names(df))
   if (length(missing_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "column(s) not found",
         "x" = paste(missing_cols, collapse = ", ")

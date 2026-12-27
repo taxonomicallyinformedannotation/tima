@@ -1,9 +1,12 @@
 #' @title Prepare libraries of structure organism pairs PubChem Lite
 #'
 #' @description This function prepares the PubChem Lite CCSbase export for
-#'     exposomics as a xenobiotic structure-organism pairs library.
+#'     exposomics as a xenobiotic structure-organism pairs library. The
+#'     `xenobiotic` tag marks this source only: it also lists natural
+#'     metabolites, such as sucrose and arginine.
 #'
 #' @include columns_utils.R
+#' @include export_params.R
 #' @include get_params.R
 #' @include round_reals.R
 #' @include safe_fread.R
@@ -31,7 +34,7 @@ prepare_libraries_sop_pubchemlite <- function(
   input = NULL,
   output = NULL
 ) {
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "prepare_libraries_sop_pubchemlite",
     paths = list(
       input = c("files", "libraries", "sop", "raw", "pubchemlite"),
@@ -40,10 +43,14 @@ prepare_libraries_sop_pubchemlite <- function(
   )
   .assert_single_char(input, "input")
   .assert_single_char(output, "output")
+  export_params(
+    parameters = step_params,
+    step = "prepare_libraries_sop_pubchemlite"
+  )
 
   ctx <- log_operation("prepare_libraries_sop_pubchemlite", input = input)
 
-  if (!.is_up_to_date(output, input) || file.size(output) < 100000) {
+  if (file.exists(input) || !file.exists(output)) {
     if (!file.exists(input)) {
       log_warn("PubChem Lite file not found: %s", input)
       pubchemlite_prepared <- fake_sop_columns()
@@ -107,7 +114,10 @@ prepare_libraries_sop_pubchemlite <- function(
     rm(pubchemlite_prepared)
     log_complete(ctx, n_pairs = n_pairs)
   } else {
-    log_debug("PubChem Lite library already exists and is valid")
+    log_warn(
+      "PubChem Lite file not found, keeping the library already prepared: %s",
+      input
+    )
     log_complete(ctx, cached = TRUE)
   }
 

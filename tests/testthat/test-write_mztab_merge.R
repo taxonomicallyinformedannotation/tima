@@ -71,7 +71,7 @@ test_that("write_mztab merge unions all SMF/SME refs for repeated compounds", {
           candidate_structure_exact_mass = "72.0211",
           candidate_adduct = "[M+H]+",
           candidate_library = "spectral",
-          score_final = "0.9",
+          score_weighted_chemo = "0.9",
           score_biological = "0.6",
           score_chemical = "0.5",
           rank_final = "1",
@@ -303,7 +303,7 @@ test_that("write_mztab expands summarized pipe-separated candidates into separat
     candidate_structure_exact_mass = "164.0837|178.0994",
     candidate_adduct = "[M+H]+|[M+Na]+",
     candidate_library = "spectral|TIMA MS1",
-    score_final = "0.92|0.41",
+    score_weighted_chemo = "0.92|0.41",
     score_biological = "0.8|0.2",
     score_chemical = "0.7|0.3",
     rank_final = "1|2",
@@ -318,10 +318,10 @@ test_that("write_mztab expands summarized pipe-separated candidates into separat
   expect_length(grep("^SME\\t", lines), 2L)
 })
 
-test_that("write_mztab expands summarized rows even when score_final is absent", {
+test_that("write_mztab expands summarized rows even when score_weighted_chemo is absent", {
   tmpdir <- withr::local_tempdir()
-  in_path <- file.path(tmpdir, "summarized_no_score_final.tsv")
-  out <- file.path(tmpdir, "summarized_no_score_final.mztab")
+  in_path <- file.path(tmpdir, "summarized_no_score_weighted_chemo.tsv")
+  out <- file.path(tmpdir, "summarized_no_score_weighted_chemo.mztab")
 
   df <- data.frame(
     feature_id = "F1",
@@ -378,7 +378,7 @@ test_that("write_mztab merge mode avoids false SMF dedup when only opt columns d
     candidate_structure_molecular_formula = "C5H10O",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -410,7 +410,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     candidate_structure_name = c("A|B", "C"),
     candidate_adduct = c("[M+H]+", "[M+Na]+"),
     rank_final = factor(c("1|2", "1")),
-    score_final = c("0.9|0.8", "0.7")
+    score_weighted_chemo = c("0.9|0.8", "0.7")
   )
   exp_df <- .mztab_expand_summarized(df)
   expect_equal(nrow(exp_df), 3L)
@@ -454,12 +454,10 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
 
   # Metadata builder with non-key/value existing_metadata, empty software_version,
   # NULL catalog default, and xrefs_index when no existing database[n] is present
-  cat_orig <- .mztab_schema_catalog("")
-  cat_null_uri <- cat_orig
-  cat_null_uri$terms$metadata_defaults["uri[1]"] <- list(NULL)
-  cat_null_uri$terms$params$default_database <- NULL
+  cat_no_database <- .mztab_schema_catalog("")
+  cat_no_database$terms$params$default_database <- NULL
   meta_edge <- testthat::with_mocked_bindings(
-    .mztab_schema_catalog = function(...) cat_null_uri,
+    .mztab_schema_catalog = function(...) cat_no_database,
     .mztab_build_metadata_table(
       mztab_id = "id1",
       title = "t1",
@@ -651,7 +649,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
         )
       )
     ),
-    list(uri = "null", database_identifier = "null")
+    list(uri = "null", database_identifier = "LFQSCWFLJHTTHZ")
   )
   expect_identical(
     .mztab_pick_best_database_identifier(
@@ -699,7 +697,7 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
   sme_partial <- .mztab_build_sme(
     data.frame(
       feature_id = c("F1", "F2"),
-      score_final = c(0.8, NA_real_),
+      score_weighted_chemo = c(0.8, NA_real_),
       extra_col = c("", "val"),
       stringsAsFactors = FALSE
     ),
@@ -774,23 +772,6 @@ test_that(".mztab_expand_summarized and .mztab_refresh_smf_sml_refs handle mixed
     .mztab_build_ambiguity_comments(data.frame(feature_id = "null")),
     character(0)
   )
-  df_amb_mv <- data.frame(
-    feature_id = "F1",
-    database_identifier = "D1|D2",
-    chemical_formula = "C1|C2",
-    smiles = "S1|S2",
-    inchi = "|I2",
-    chemical_name = "N1|N2",
-    uri = "U1|U2",
-    adduct_ions = "[M+H]+|[M+Na]+",
-    stringsAsFactors = FALSE
-  )
-  expect_length(.mztab_build_ambiguity_comments(df_amb_mv), 2L)
-  expect_identical(
-    .mztab_build_ambiguity_comments(df_amb_mv[, -1L, drop = FALSE]),
-    character(0)
-  )
-
   expect_match(
     .mztab_build_edges_comments(tf_edges_empty),
     "edges_file present but empty"
@@ -878,7 +859,7 @@ test_that("write_mztab enriches unannotated base_mztab in place preserving abund
     candidate_structure_exact_mass = "180.063388",
     candidate_adduct = "[M-H]-",
     candidate_library = "TIMA MS1",
-    score_final = "0.75",
+    score_weighted_chemo = "0.75",
     score_biological = "0.8",
     score_chemical = "0.5",
     rank_final = "1",
@@ -1082,7 +1063,7 @@ test_that("mztab merge helpers handle legacy SML columns, placeholder abundances
     candidate_structure_name = "isomer",
     candidate_structure_inchikey_connectivity_layer = "AAAAAAAAAAAAAA",
     candidate_library = "MassBank",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1"
   )
   values <- list(...)
@@ -1201,12 +1182,18 @@ test_that("merging keeps the evidence, measures and annotations of the base", {
 
 test_that("merging a new run replaces the scores of the previous one", {
   first <- .write_mztab_build_tables(
-    .merge_results(score_final = c("0.3", "0.2"), rank_final = c("1", "2")),
+    .merge_results(
+      score_weighted_chemo = c("0.3", "0.2"),
+      rank_final = c("1", "2")
+    ),
     NULL,
     NULL
   )
   merged <- .write_mztab_build_tables(
-    .merge_results(score_final = c("0.1", "0.05"), rank_final = c("2", "3")),
+    .merge_results(
+      score_weighted_chemo = c("0.1", "0.05"),
+      rank_final = c("2", "3")
+    ),
     NULL,
     .merge_base(first$sml, first$smf, first$sme)
   )
@@ -1222,11 +1209,116 @@ test_that("merging a new run replaces the scores of the previous one", {
     .merge_results(
       feature_id = "2",
       feature_mz = "471.0897",
-      score_final = "0.05"
+      score_weighted_chemo = "0.05"
     ),
     NULL,
     .merge_base(first$sml, first$smf, first$sme)
   )
   expect_identical(partial$sml$SMF_ID_REFS, "1|2")
   expect_identical(partial$sml$best_id_confidence_value, "0.3")
+})
+
+test_that("merging keeps the identifiers of features without new annotation", {
+  first <- .write_mztab_build_tables(
+    .merge_results(
+      feature_id = c("2", "3", "7"),
+      feature_mz = c("195.0652", "301.1434", "449.1078"),
+      feature_pred_tax_npc_01pat_val = c("Alkaloids", "Alkaloids", "Alkaloids")
+    ),
+    NULL,
+    NULL
+  )
+  # The files do not have this internal column
+  first$smf$feature_id <- NULL
+  first$sme$feature_id <- NULL
+  first$smf$opt_other_tool <- "value"
+  base <- .merge_base(first$sml, first$smf, first$sme)
+  merge <- function(id, mz) {
+    .write_mztab_build_tables(
+      .merge_results(
+        feature_id = id,
+        feature_mz = mz,
+        feature_pred_tax_npc_01pat_val = "Terpenoids"
+      ),
+      NULL,
+      base
+    )
+  }
+  smf <- merge("11", "611.1607")$smf
+  expect_identical(smf$opt_global_feature_id, c("2", "3", "7", "11"))
+
+  # The predicted class is that of the new run, for the features it has
+  smf <- merge("3", "301.1434")$smf
+  expect_identical(smf$opt_global_feature_id, c("2", "3", "7"))
+  expect_identical(
+    smf$opt_global_feature_pred_tax_npc_01pat_val,
+    c("Alkaloids", "Terpenoids", "Alkaloids")
+  )
+  expect_identical(smf$opt_other_tool, rep("value", 3L))
+
+  # The same identifier for another feature: evidence of each stays apart
+  rec <- new.env()
+  local_mocked_bindings(log_warn = function(msg, ...) {
+    rec$warned <- msg
+  })
+  both <- merge("2", "611.1607")
+  expect_match(rec$warned, "identified by SMF_ID")
+  expect_identical(both$smf$opt_global_feature_id, c("1", "2", "3", "4"))
+  expect_identical(both$smf$SME_ID_REFS, c("1", "2", "3", "4"))
+})
+
+test_that("a compound on several rows is updated on the row of its features", {
+  sml <- data.frame(
+    SML_ID = c("1", "2", "3"),
+    SMF_ID_REFS = c("1", "2", "3"),
+    database_identifier = "IK:A",
+    chemical_name = "caffeine",
+    chemical_formula = "C8H10N4O2",
+    smiles = "null",
+    inchi = "null",
+    adduct_ions = "[M+H]1+",
+    reliability = "2",
+    best_id_confidence_measure = "score",
+    best_id_confidence_value = c("0.9", "0.8", "0.7")
+  )
+  new <- sml
+  new$best_id_confidence_value <- c("0.3", "0.6", "0.5")
+  ids <- list(`1` = "1", `2` = "2", `3` = "3")
+  merged <- .mztab_merge_sml_rows(sml, new[3:1, ], ids)$sml
+  expect_identical(merged$SMF_ID_REFS, c("1", "2", "3"))
+  expect_identical(merged$best_id_confidence_value, c("0.3", "0.6", "0.5"))
+})
+
+test_that("tables added to a base have the columns it declares", {
+  base <- .merge_base(
+    sml = data.frame(),
+    smf = data.frame(),
+    sme = data.frame()
+  )
+  base$metadata <- data.frame(
+    key = c(
+      "assay[1]",
+      "assay[2]",
+      "assay[2]-ms_run_ref",
+      "study_variable[1]",
+      "id_confidence_measure[1]"
+    ),
+    value = c("a", "b", "ms_run[1]", "all", "[, , percent match, ]")
+  )
+  merged <- .write_mztab_build_tables(.merge_results(), NULL, base)
+  expect_identical(
+    grep("^abundance", names(merged$sml), value = TRUE),
+    c(
+      "abundance_assay[1]",
+      "abundance_assay[2]",
+      "abundance_study_variable[1]",
+      "abundance_variation_study_variable[1]"
+    )
+  )
+  expect_identical(unique(merged$sml[["abundance_assay[2]"]]), "null")
+  expect_identical(
+    grep("^abundance", names(merged$smf), value = TRUE),
+    c("abundance_assay[1]", "abundance_assay[2]")
+  )
+  expect_identical(merged$sme[["id_confidence_measure[1]"]], "null")
 })

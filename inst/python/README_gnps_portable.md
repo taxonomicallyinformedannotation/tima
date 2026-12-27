@@ -15,7 +15,7 @@ Plus memory helper:
 From the repository root, compile either via R:
 
 ```bash
-R CMD SHLIB -o src/tima.so src/gnps.c src/init.c
+R CMD SHLIB -o src/tima.so src/*.c
 ```
 
 Or standalone without R headers using any C compiler:

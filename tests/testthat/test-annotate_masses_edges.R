@@ -440,7 +440,7 @@ test_that("retain_supported_single_m_edges assigns connected components consiste
   )
   annotations <- tidytable::tidytable(
     feature_id = c("F1", "F2", "F3", "F4", "F5"),
-    adduct = "[M+H]+"
+    adduct = c("[M+H]+", "[M+Na]+", "[M+H]+", "[M+H]+", "[M+H]+")
   )
 
   out <- retain_supported_single_m_edges(
@@ -789,6 +789,45 @@ test_that("filter_modifier_edges_by_assigned_adducts keeps edges when endpoint a
   expect_equal(nrow(out$loss_edges), 1L)
 })
 
+test_that("modifier edges need singly charged ions", {
+  # [M+H2]2+ loses H2O at an m/z difference of 9.005, not 18.011
+  edges <- tidytable::tidytable(
+    feature_id = c("doubly", "either", "singly"),
+    mass = 18.0106,
+    feature_id_dest = "X"
+  )
+  out <- filter_modifier_edges_by_assigned_adducts(
+    cluster_edges = tidytable::mutate(edges, cluster = "H2O"),
+    loss_edges = tidytable::mutate(edges, loss = "H2O"),
+    assigned_nodes = tidytable::tidytable(
+      feature_id = c("doubly", "either", "either", "singly"),
+      adduct = c("[M+H2]2+", "[M+H2]2+", "[M+H]+", "[M+H]+")
+    )
+  )
+  expect_identical(out$cluster_edges$feature_id, c("either", "singly"))
+  expect_identical(out$loss_edges$feature_id, c("either", "singly"))
+
+  propagated <- .collect_modifier_node_hypotheses(
+    base_hyps = tidytable::tidytable(
+      feature_id = c("doubly", "either", "either"),
+      adduct = c("[M+H2]2+", "[M+H2]2+", "[M+H]+"),
+      source = "pair",
+      is_preassigned = FALSE,
+      adduct_support = 1L,
+      candidate_adduct_origin = "supported"
+    ),
+    edges = tidytable::tidytable(
+      feature_id = "fragment",
+      loss = "H2O",
+      mass = 18.0106,
+      feature_id_dest = c("doubly", "either")
+    ),
+    mod_col = "loss",
+    source_label = "loss"
+  )
+  expect_identical(propagated$adduct, "[M-H2O+H]+")
+})
+
 test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos and neg modes and resolves neg-mode modifier ambiguities", {
   M_test <- 200.1
   for (mode in c("pos", "neg")) {
@@ -869,4 +908,243 @@ test_that("discover_annotate_masses_edge_sets evaluates baseline_adduct in pos a
   )
   expect_identical(res_neg$n_loss_dropped, 1L)
   expect_identical(res_neg$n_cluster_dropped, 0L)
+})
+
+primary_tiers <- function(
+  ions,
+  mode,
+  mgf_adducts = NULL,
+  read_as = ions,
+  masses = NULL
+) {
+  env <- prepare_annotation_fixture_env(
+    feature_fixture = "features_small.csv",
+    library_fixture = "library_realistic.csv",
+    dir_root = withr::local_tempdir()
+  )
+  withr::local_dir(env$dirs$root)
+  if (!is.null(masses)) {
+    library <- utils::read.csv(env$library)
+    library$structure_exact_mass[seq_along(masses)] <- masses
+    utils::write.csv(library, env$library, row.names = FALSE)
+  }
+  features <- data.frame(
+    feature_id = names(ions),
+    mz = vapply(ions, calculate_mz_from_mass, 0, neutral_mass = 300.15),
+    rt = 1
+  )
+  features$adduct <- mgf_adducts
+  utils::write.csv(features, env$features, row.names = FALSE)
+  out <- annotate_masses(
+    features = env$features,
+    library = env$library,
+    str_stereo = env$str_stereo,
+    str_met = env$str_met,
+    str_tax_cla = env$str_tax_cla,
+    str_tax_npc = env$str_tax_npc,
+    ms_mode = mode,
+    output_annotations = env$output_annotations,
+    output_edges = env$output_edges
+  )
+  res <- tidytable::fread(out[["annotations"]])
+  res <- res[res$candidate_annotation_level == "primary", ]
+  res <- unique(res[, c(
+    "feature_id",
+    "candidate_adduct",
+    "candidate_evidence_tier"
+  )])
+  expect_identical(sort(res$candidate_adduct), sort(unname(read_as)))
+  unname(res$candidate_evidence_tier[match(names(ions), res$feature_id)])
+}
+
+test_that("ions that differ by a neutral molecule are strong evidence only with another pair", {
+  local_quiet_logging()
+  ammonium <- c(a = "[M+H]+", b = "[M+H4N]+")
+  expect_identical(primary_tiers(ammonium, "pos"), rep("supported_weak", 2L))
+  expect_identical(
+    primary_tiers(c(a = "[M-H]-", b = "[M+Cl]-"), "neg"),
+    rep("supported_weak", 2L)
+  )
+  # Sodium is not lost as a neutral molecule
+  expect_identical(
+    primary_tiers(c(ammonium, c = "[M+Na]+"), "pos"),
+    rep("supported_strong", 3L)
+  )
+  expect_identical(
+    primary_tiers(ammonium, "pos", mgf_adducts = unname(ammonium)),
+    rep("supported_strong", 2L)
+  )
+})
+
+test_that("ions that fit half or twice the mass equally well are weak evidence", {
+  local_quiet_logging()
+  # Of 300.15 Da or, with the same m/z, of 150.075 Da
+  masses <- c(300.15, 150.075)
+  ions <- c(a = "[M+H2]2+", b = "[M+H]+", c = "[M+Na]+")
+  half <- c(a = "[M+H]+", b = "[2M+H]+", c = "[2M+Na]+")
+  expect_identical(
+    primary_tiers(ions, "pos", read_as = half, masses = masses),
+    rep("supported_weak", 3L)
+  )
+  # The fragment is as uncertain as the ion it comes from
+  expect_identical(
+    primary_tiers(
+      c(ions[1:2], d = "[M-H2O+H]+"),
+      "pos",
+      read_as = c(half[1:2], d = "[2M-H2O+H]+"),
+      masses = masses
+    ),
+    rep("supported_weak", 3L)
+  )
+  expect_identical(
+    primary_tiers(ions, "pos", unname(ions), masses = masses),
+    rep("supported_strong", 3L)
+  )
+  # Twice the mass would need two doubly charged ions and none with one charge
+  expect_identical(
+    primary_tiers(ions[2:3], "pos", masses = masses),
+    rep("supported_strong", 2L)
+  )
+})
+
+test_that("edges of another mass than the one kept are no support", {
+  local_quiet_logging()
+  # Formate and trifluoroacetate differ by the mass of sodium formate, so b and
+  # c also fit [M-H]- and [M-H+CHNaO2]- of a compound heavier by formic acid
+  ions <- c(a = "[M-H]-", b = "[M-H+CH2O2]-", c = "[M-H+C2HF3O2]-")
+  expect_identical(
+    primary_tiers(ions, "neg", masses = c(300.15, 346.15548)),
+    c("supported_weak", "supported_weak", "supported_strong")
+  )
+})
+
+test_that("ions whose partners belong to another mass are weak evidence", {
+  # b had only c as support, which belongs to a
+  annotations <- tidytable::tidytable(
+    feature_id = c("a", "b", "c"),
+    adduct = c("[M+H]+", "[M+H]+", "[M+Na]+"),
+    evidence_tier = "supported_strong",
+    is_preassigned = FALSE
+  )
+  edges <- tidytable::tidytable(
+    feature_id = "a",
+    adduct = "[M+H]+",
+    feature_id_dest = "c",
+    adduct_dest = "[M+Na]+"
+  )
+  out <- demote_uncertain_mass_evidence(
+    annotations = annotations,
+    adduct_edges = edges,
+    modifier_edges = edges[0L, ],
+    candidate_edges = edges,
+    features_table = data.frame(
+      feature_id = c("a", "b", "c"),
+      mz = c(301.1573, 310, 323.1392)
+    ),
+    adduct_lookup = NULL,
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025
+  )
+  expect_identical(
+    out$evidence_tier,
+    c("supported_strong", "supported_weak", "supported_strong")
+  )
+})
+
+test_that("13C peaks are no evidence and ions with two carriers are annotated", {
+  local_quiet_logging()
+  adducts <- function(mzs, mode, sample = "S1") {
+    env <- prepare_annotation_fixture_env(
+      feature_fixture = "features_small.csv",
+      library_fixture = "library_realistic.csv",
+      dir_root = withr::local_tempdir()
+    )
+    withr::local_dir(env$dirs$root)
+    library <- utils::read.csv(env$library)
+    library$structure_exact_mass[[1L]] <- 610.15338
+    utils::write.csv(library, env$library, row.names = FALSE)
+    features <- data.frame(
+      feature_id = seq_along(mzs),
+      mz = mzs,
+      rt = 1,
+      sample = sample
+    )
+    utils::write.csv(features, env$features, row.names = FALSE)
+    out <- annotate_masses(
+      features = env$features,
+      library = env$library,
+      str_stereo = env$str_stereo,
+      str_met = env$str_met,
+      str_tax_cla = env$str_tax_cla,
+      str_tax_npc = env$str_tax_npc,
+      ms_mode = mode,
+      output_annotations = env$output_annotations,
+      output_edges = env$output_edges
+    )
+    res <- tidytable::fread(out[["annotations"]])
+    res <- res[res$candidate_annotation_level == "primary", ]
+    edges <- tidytable::fread(out[["edges"]])
+    linked <- edges$CLUSTERID1 != edges$CLUSTERID2
+    list(
+      adducts = res$candidate_adduct[match(seq_along(mzs), res$feature_id)],
+      tiers = res$candidate_evidence_tier[match(
+        seq_along(mzs),
+        res$feature_id
+      )],
+      linked = sort(unique(c(
+        edges$CLUSTERID1[linked],
+        edges$CLUSTERID2[linked]
+      )))
+    )
+  }
+  mz <- function(adduct) calculate_mz_from_mass(610.15338, adduct)
+  isotope <- ISOTOPE_MASS_SHIFT_DALTONS
+
+  alone <- adducts(mz("[M-H]-") + c(0, isotope), "neg")
+  expect_identical(alone$adducts, rep("[M-H]-", 2L))
+  expect_identical(alone$tiers, rep("baseline", 2L))
+  for (partner in c("[M+Cl]-", "[M-H+CH2O2]-")) {
+    ions <- adducts(
+      c(mz("[M-H]-"), mz(partner), mz("[M-H]-") + isotope),
+      "neg"
+    )
+    expect_identical(ions$adducts, c("[M-H]-", partner, "[M-H]-"))
+    expect_identical(
+      ions$tiers,
+      c("supported_weak", "supported_weak", "baseline")
+    )
+    expect_identical(ions$linked, 1:2)
+  }
+  # Also when errors below 2 ppm leave only the isotopologue and the partner
+  # within the tolerance of one mass
+  scattered <- adducts(
+    c(mz("[M-H]-") + 0.0009, mz("[M+Cl]-"), mz("[M-H]-") + isotope - 0.001),
+    "neg"
+  )
+  expect_identical(scattered$adducts, c("[M-H]-", "[M+Cl]-", "[M-H]-"))
+  expect_identical(scattered$tiers[[3L]], "baseline")
+  # Also when the monoisotopic ion of the 13C peak is in another sample
+  sodium <- adducts(
+    c(mz("[M+H]+"), mz("[M+Na]+"), mz("[M+Na]+") + isotope),
+    "pos",
+    sample = c("S1", "S2", "S1")
+  )
+  expect_identical(sodium$adducts[[1L]], "[M+H]+")
+  expect_length(sodium$linked, 0L)
+  # The same three ions with the spacing of hydrogen
+  radical <- c("[M-H]-", "[M+Cl]-", "[M]-")
+  expect_identical(
+    adducts(vapply(radical, mz, 0, USE.NAMES = FALSE), "neg")$adducts,
+    radical
+  )
+
+  for (dication in c("[M+Na2]2+", "[M+K2]2+", "[M+Cu2]2+", "[M+H8N2]2+")) {
+    expected <- c("[M+H]+", "[M+Na]+", dication)
+    expect_identical(
+      adducts(vapply(expected, mz, 0, USE.NAMES = FALSE), "pos")$adducts,
+      expected
+    )
+  }
+  expect_true(evidence_adduct_requires_pairwise_support("[M+C2H3N+H]+"))
+  expect_true(evidence_adduct_requires_pairwise_support("[M+NaCl+H]+"))
 })

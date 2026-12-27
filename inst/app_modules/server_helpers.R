@@ -6,6 +6,8 @@
 .get_params <- getFromNamespace("get_params", "tima")
 .plan_mztab_app_outputs <- getFromNamespace("plan_mztab_app_outputs", "tima")
 .log_trace <- getFromNamespace("log_trace", "tima")
+.log_warn <- getFromNamespace("log_warn", "tima")
+.replace_gnps_table_id <- getFromNamespace("replace_gnps_table_id", "tima")
 .replace_id <- getFromNamespace("replace_id", "tima")
 
 .RESULT_AND_STATUS_IDS <- c(

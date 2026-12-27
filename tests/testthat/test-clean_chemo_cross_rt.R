@@ -178,9 +178,9 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
   ))
 
   # 2. Supermodular quality coupling on 2x2 isomer conflict:
-  # F1 (|error_mz| = 0.2 ppm) and F2 (|error_mz| = 4.5 ppm) share the exact same
-  # candidate scores IK_A (0.85, rank 1) and IK_B (0.75, rank 2).
-  # F1 (smaller mass error) must strictly win IK_A (0.85) and F2 gets IK_B (0.75),
+  # F1 (|error_mz| = 0.1 mDa) and F2 (|error_mz| = 0.4 mDa) share the exact same
+  # candidate scores IK_A (0.85, rank 1) and IK_B (0.84, rank 2).
+  # F1 (smaller mass error) must strictly win IK_A (0.85) and F2 gets IK_B (0.84),
   # regardless of input row permutation.
   df_qual <- tidytable::tidytable(
     feature_id = c("F2", "F2", "F1", "F1"),
@@ -192,8 +192,8 @@ test_that("resolve_cross_rt_duplicate_candidates handles exact ties without rand
       "IK_B",
       "IK_A"
     ),
-    score_weighted_chemo = c(0.75, 0.85, 0.75, 0.85),
-    candidate_structure_error_mz = c(4.5, 4.5, 0.2, 0.2)
+    score_weighted_chemo = c(0.84, 0.85, 0.84, 0.85),
+    candidate_structure_error_mz = c(4e-4, 4e-4, 1e-4, 1e-4)
   )
   out_q <- resolve_cross_rt_duplicate_candidates(df_qual, 0.05)
   expect_identical(
@@ -920,5 +920,292 @@ test_that("clean_chemo avoids percentile starvation and promotes surviving runne
       res$filtered$feature_id == "F3"
     ],
     "IK_RUNNER"
+  )
+})
+
+test_that("drop_cross_rt_duplicate_final_candidates keeps the ranks of features without duplicate", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F2", "F2", "F3", "F3", "F3"),
+    rt = c(2, 8, 8, 8, 20, 20, 20),
+    rank_final = c(1L, 1L, 2L, 2L, 2L, 2L, 7L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_B",
+      "IK_C",
+      "IK_D",
+      "IK_E",
+      "IK_F"
+    ),
+    score_weighted_chemo = c(0.95, 0.9, 0.5, 0.5, 0.8, 0.8, 0.7)
+  )
+  out <- drop_cross_rt_duplicate_final_candidates(df)
+  expect_identical(
+    out$rank_final[out$feature_id == "F3"],
+    c(2L, 2L, 7L)
+  )
+  expect_identical(out$rank_final[out$feature_id == "F2"], c(1L, 1L))
+})
+
+test_that("resolve_cross_rt_duplicate_candidates never assigns another feature's rank 1", {
+  ms2_candidates <- function(feature_id, iks, similarities) {
+    tidytable::tidytable(
+      feature_id = feature_id,
+      rt = as.numeric(sub("F", "", feature_id, fixed = TRUE)),
+      candidate_structure_inchikey_connectivity_layer = iks,
+      rank_final = seq_along(iks),
+      score_weighted_chemo = 0.36 + 0.4 * similarities,
+      candidate_score_similarity = similarities,
+      candidate_count_similarity_peaks_matched = 10
+    )
+  }
+  # F2 and F4 compete for IK_F. IK_B, the third choice of F4, is the rank 1 of
+  # F1, which takes no part in that conflict
+  df <- tidytable::bind_rows(
+    ms2_candidates("F1", "IK_B", 0.88),
+    ms2_candidates("F2", "IK_F", 0.87),
+    ms2_candidates("F3", "IK_D", 0.96),
+    ms2_candidates("F4", c("IK_F", "IK_D", "IK_B"), c(0.97, 0.83, 0.77))
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  r1 <- out[out$rank_final == 1L, ]
+  expect_identical(
+    r1$candidate_structure_inchikey_connectivity_layer[match(
+      c("F1", "F3", "F4"),
+      r1$feature_id
+    )],
+    c("IK_B", "IK_D", "IK_F")
+  )
+
+  # Without equal scores, which stay tied, no structure is left at two
+  # retention times after the filtered-tier gate
+  set.seed(1L)
+  n_dup <- vapply(
+    seq_len(300L),
+    function(i) {
+      similarities <- matrix(sample(750:990, 20L) / 1000, nrow = 4L)
+      d <- tidytable::bind_rows(lapply(seq_len(5L), function(f) {
+        k <- sample(4L, 1L)
+        ms2_candidates(
+          paste0("F", f),
+          paste0("IK_", sample(LETTERS[1:7], k)),
+          sort(similarities[seq_len(k), f], decreasing = TRUE)
+        )
+      }))
+      kept <- drop_cross_rt_duplicate_final_candidates(
+        resolve_cross_rt_duplicate_candidates(d)
+      )
+      anyDuplicated(
+        kept$candidate_structure_inchikey_connectivity_layer[
+          kept$rank_final == 1L
+        ]
+      )
+    },
+    integer(1L)
+  )
+  expect_identical(sum(n_dup > 0L), 0L)
+})
+
+test_that("a candidate that moves up is not the first one of another peak", {
+  # F1 and F4 are ions of one peak that F6 wins IK_C from. The next candidate
+  # of F1 is the first one of F3.
+  similarities <- c(NA, 0.3, NA, 0.8, 0.3, 0.73, 0.56, 0.5)
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F3", "F3", "F4", "F4", "F6"),
+    rt = c(2.02, 2.02, 2.02, 0.67, 0.67, 2.04, 2.04, 1.68),
+    candidate_structure_inchikey_connectivity_layer = paste0(
+      "IK_",
+      c("C", "A", "G", "A", "G", "C", "I", "C")
+    ),
+    rank_final = c(1L, 2L, 3L, 1L, 2L, 1L, 2L, 1L),
+    score_weighted_chemo = c(0.53, 0.3, 0.23, 0.8, 0.3, 0.73, 0.56, 0.5),
+    candidate_score_similarity = similarities
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  r1 <- out[out$rank_final == 1L, ]
+  expect_identical(
+    r1$candidate_structure_inchikey_connectivity_layer[
+      match(c("F1", "F3", "F4", "F6"), r1$feature_id)
+    ],
+    c("IK_G", "IK_A", "IK_I", "IK_C")
+  )
+  # IK_A was first for F1 in between, and IK_C of F4 came from the consensus
+  df$annotation_note <- NA_character_
+  df$annotation_note[[6L]] <- "Promoted to rank 1: cluster entity consensus"
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  promoted <- startsWith(out$annotation_note, "Promoted to rank 1")
+  expect_identical(
+    paste(
+      out$feature_id,
+      out$candidate_structure_inchikey_connectivity_layer
+    )[which(promoted)],
+    c("F1 IK_G", "F4 IK_I")
+  )
+})
+
+test_that("resolve_cross_rt_duplicate_candidates ranks taken structures last without any promotion", {
+  # F1 keeps IK_A although F3 only has that one, and IK_B belongs to F4
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F3", "F4"),
+    rt = c(2, 2, 2, 8, 14),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_C",
+      "IK_A",
+      "IK_B"
+    ),
+    rank_final = c(1L, 2L, 3L, 1L, 1L),
+    score_weighted_chemo = c(0.95, 0.6, 0.5, 0.4, 0.9)
+  )
+  rank_in_f1 <- function(x) {
+    out <- resolve_cross_rt_duplicate_candidates(x)
+    f1 <- out[out$feature_id == "F1", ]
+    f1$rank_final[match(
+      c("IK_A", "IK_B", "IK_C"),
+      f1$candidate_structure_inchikey_connectivity_layer
+    )]
+  }
+  expect_identical(rank_in_f1(df), c(1L, 3L, 2L))
+  # The same with an unrelated feature that gets a promotion
+  unrelated <- tidytable::tidytable(
+    feature_id = c("F5", "F6", "F6"),
+    rt = c(20, 26, 26),
+    candidate_structure_inchikey_connectivity_layer = c("IK_X", "IK_X", "IK_Y"),
+    rank_final = c(1L, 1L, 2L),
+    score_weighted_chemo = c(0.9, 0.5, 0.4)
+  )
+  expect_identical(
+    rank_in_f1(tidytable::bind_rows(df, unrelated)),
+    c(1L, 3L, 2L)
+  )
+})
+
+test_that("a structure ranked first by two peaks goes to one of them despite weak MS2 runners-up", {
+  ranked <- function(best_mass_error) {
+    tidytable::tidytable(
+      feature_id = c("1", "1", "2", "2"),
+      rt = c(2, 2, 8, 8),
+      rank_final = c(1L, 2L, 1L, 2L),
+      candidate_structure_inchikey_connectivity_layer = c(
+        "IK_A",
+        "IK_B",
+        "IK_A",
+        "IK_C"
+      ),
+      score_weighted_chemo = c(0.9, 0.3, 0.9, 0.3),
+      candidate_score_similarity = c(NA, 0.2, NA, 0.2),
+      candidate_structure_error_mz = c(0.001, 0.001, best_mass_error, 0.001)
+    )
+  }
+  first <- function(out) {
+    out <- out[out$rank_final == 1L, ]
+    out$candidate_structure_inchikey_connectivity_layer
+  }
+  resolved <- resolve_cross_rt_duplicate_candidates(ranked(0))
+  expect_identical(first(resolved), c("IK_B", "IK_A"))
+  expect_identical(
+    first(drop_cross_rt_duplicate_final_candidates(ranked(0))),
+    c("IK_B", "IK_A")
+  )
+  # An exact tie is not broken
+  tied <- resolve_cross_rt_duplicate_candidates(ranked(0.001))
+  expect_identical(first(tied), c("IK_A", "IK_A"))
+})
+
+test_that("ions of a peak move on when another one holds the assigned structure", {
+  df <- tidytable::tidytable(
+    feature_id = c("1", "1", "2", "2", "3"),
+    rt = c(2, 2, 2.01, 2.01, 8),
+    rank_final = c(1L, 2L, 1L, 2L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_A",
+      "IK_C",
+      "IK_A"
+    ),
+    score_weighted_chemo = c(0.7, 0.6, 0.7, 0.5, 0.9),
+    candidate_score_similarity = c(0.7, 0.6, 0.7, 0.5, 0.9)
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  out <- out[out$rank_final == 1L, ]
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_B", "IK_C", "IK_A")
+  )
+})
+
+test_that("a structure of one ion of a peak is not taken from another one", {
+  # IK_B goes to feature 1, which co-elutes with feature 2
+  df <- tidytable::tidytable(
+    feature_id = c("1", "1", "2", "2", "3", "4"),
+    rt = c(2, 2, 2.01, 2.01, 8, 9),
+    rank_final = c(1L, 2L, 1L, 2L, 1L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_D",
+      "IK_B",
+      "IK_A",
+      "IK_D"
+    ),
+    score_weighted_chemo = c(0.7, 0.6, 0.7, 0.5, 0.9, 0.9),
+    candidate_score_similarity = c(0.7, 0.6, 0.7, 0.5, 0.9, 0.9)
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  out <- out[out$rank_final == 1L, ]
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_B", "IK_B", "IK_A", "IK_D")
+  )
+  # A candidate that moves up can be the first one of another peak
+  colliding <- tidytable::tidytable(
+    feature_id = c("1", "2", "2", "3"),
+    rt = c(2, 5, 5, 8),
+    rank_final = c(1L, 1L, 2L, 1L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_B",
+      "IK_B"
+    ),
+    score_weighted_chemo = c(0.9, 0.8, 0.5, 0.7)
+  )
+  kept <- drop_cross_rt_duplicate_final_candidates(colliding)
+  expect_false(
+    anyDuplicated(
+      kept$candidate_structure_inchikey_connectivity_layer[
+        kept$rank_final == 1L
+      ]
+    ) >
+      0L
+  )
+})
+
+test_that("a compound does not lose its structure because of a co-eluting one", {
+  # Feature 3 has the structures of features 1 and 2, which are two compounds
+  df <- tidytable::tidytable(
+    feature_id = c("1", "1", "2", "2", "3", "3", "3"),
+    rt = c(5, 5, 5.04, 5.04, 8, 8, 8),
+    rank_final = c(1L, 2L, 1L, 2L, 1L, 1L, 3L),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_C",
+      "IK_B",
+      "IK_C",
+      "IK_A",
+      "IK_B",
+      "IK_C"
+    ),
+    score_weighted_chemo = c(0.92, 0.5, 0.9, 0.5, 0.4, 0.4, 0.3),
+    candidate_score_similarity = c(0.92, NA, 0.9, NA, NA, NA, NA)
+  )
+  out <- resolve_cross_rt_duplicate_candidates(df)
+  out <- out[out$rank_final == 1L, ]
+  expect_identical(out$feature_id, c("1", "2", "3"))
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("IK_A", "IK_B", "IK_C")
   )
 })

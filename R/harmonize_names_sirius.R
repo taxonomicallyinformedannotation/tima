@@ -2,7 +2,7 @@
 #' @noRd
 .strip_sirius_name_part <- function(x, pattern, missing_msg) {
   if (missing(x) || is.null(x)) {
-    cli::cli_abort(
+    .abort_text(
       missing_msg,
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -44,10 +44,4 @@
 #' @noRd
 harmonize_names_sirius <- function(x) {
   .strip_sirius_name_part(x, ".*_", "input {.arg x} must be provided")
-}
-
-#' Strip suffixes after the first forward slash from SIRIUS column names
-#' @noRd
-pre_harmonize_names_sirius <- function(x) {
-  .strip_sirius_name_part(x, "/.*", "input 'x' must be provided")
 }

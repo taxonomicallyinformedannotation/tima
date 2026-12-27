@@ -309,6 +309,7 @@
         "score_initial",
         "score_biological",
         "score_chemical",
+        "score_weighted_chemo",
         "score_final",
         "annotation_note"
       ),
@@ -397,8 +398,8 @@
 #' Database identifier and URI per SME row
 #'
 #' @description Resolves InChIKeys through `xrefs_index` when one is given
-#'   (filling "null" URIs from it); otherwise prefixes the InChIKeys with
-#'   "IK:". Returns `list(database_identifier, uri)`.
+#'   (filling "null" URIs from it) and prefixes those without a
+#'   cross-reference with "IK:". Returns `list(database_identifier, uri)`.
 #' @noRd
 .mztab_sme_identifiers <- function(inchikey_col, uri_col, xrefs_index) {
   if (!is.null(xrefs_index) && length(xrefs_index) > 0L) {
@@ -456,6 +457,7 @@
     "candidate_structure_exact_mass",
     "candidate_library",
     "rank_final",
+    "score_weighted_chemo",
     "score_final",
     "score_biological",
     "score_chemical",
@@ -515,6 +517,11 @@
   exact_mass_raw <- .parse_numeric_vector(col("candidate_structure_exact_mass"))
   adduct_raw <- col("candidate_adduct")
   theo_mz <- .mztab_sme_theoretical_mz(exact_mass_raw, adduct_raw)
+  # Without adduct, it is the precursor m/z of the library spectrum
+  library_mz <- .parse_numeric_vector(col("feature_mz")) -
+    .parse_numeric_vector(col("candidate_structure_error_mz"))
+  no_adduct <- adduct_raw == "null" | !nzchar(adduct_raw)
+  theo_mz[no_adduct] <- .mztab_format_decimal(library_mz, 6L)[no_adduct]
 
   lib_col <- col("candidate_library")
   adduct_norm <- .mztab_normalize_adduct(adduct_raw)
@@ -553,7 +560,13 @@
     spectra_ref = rep.int("ms_run[1]", n_ann_rows),
     identification_method = .mztab_library_to_identification_method(lib_col),
     ms_level = ms_level_val,
-    "id_confidence_measure[1]" = .mztab_format_decimal(col("score_final")),
+    "id_confidence_measure[1]" = .mztab_format_decimal(
+      if ("score_weighted_chemo" %in% colnames(ann)) {
+        col("score_weighted_chemo")
+      } else {
+        col("score_final")
+      }
+    ),
     "id_confidence_measure[2]" = .mztab_format_decimal(col("score_biological")),
     "id_confidence_measure[3]" = .mztab_format_decimal(col("score_chemical")),
     "id_confidence_measure[4]" = .mztab_format_decimal(
@@ -608,7 +621,13 @@
     cf = .mztab_norm_scalar(sme_src$chemical_formula),
     sm = .mztab_norm_scalar(sme_src$smiles),
     inchi = .mztab_norm_scalar(sme_src$inchi),
-    cn = .mztab_norm_scalar(sme_src$chemical_name),
+    # In the summary "|" separates the candidates
+    cn = gsub(
+      "|",
+      " / ",
+      .mztab_norm_scalar(sme_src$chemical_name),
+      fixed = TRUE
+    ),
     ur = .mztab_norm_scalar(sme_src$uri),
     ad = .mztab_normalize_adduct(sme_src$adduct_ion),
     method = .mztab_norm_scalar(sme_src$identification_method),

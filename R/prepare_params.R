@@ -31,8 +31,7 @@
 #'   params_advanced = get_params(step = "prepare_params_advanced")
 #' )
 #'
-#' # Parameters are exported to timestamped files
-#' # and can be loaded later for reproducibility
+#' # The parameters of each step are written to `params/user`
 #' }
 prepare_params <- function(
   params_small = NULL,

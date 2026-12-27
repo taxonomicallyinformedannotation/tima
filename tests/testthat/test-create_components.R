@@ -240,6 +240,52 @@ test_that(".resolve_edge_weights divides matched peaks by spectrum peaks", {
   expect_equal(.resolve_edge_weights(edges), c(0.5^2, 0.25^2))
 })
 
+test_that("an edge weighs the same whichever feature is written first", {
+  weight <- function(source, target) {
+    .resolve_edge_weights(tidytable::tidytable(
+      feature_source = c(source, "A", "B"),
+      feature_target = c(target, "A", "B"),
+      similarity = c(1, NA, NA),
+      matched_peaks = c(6, NA, NA),
+      feature_spectrum_peaks = c(if (source == "A") 8 else 28, 8, 28)
+    ))[[1L]]
+  }
+  # 6 of the 8 peaks of the smaller spectrum
+  expect_equal(weight("A", "B"), 0.75^2)
+  expect_equal(weight("B", "A"), 0.75^2)
+})
+
+test_that("create_components reads the target's peak count before dropping its own row", {
+  dir <- withr::local_tempdir()
+  withr::local_dir(dir)
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_source = c("A", "B"),
+      feature_target = c("B", "B"),
+      candidate_score_similarity = c(1, NA),
+      candidate_count_similarity_peaks_matched = c(6, NA),
+      feature_spectrum_peaks = c(28, 8)
+    ),
+    "edges.tsv",
+    sep = "\t"
+  )
+  seen <- NULL
+  local_mocked_bindings(
+    .build_components_from_edges = function(edges, ...) {
+      assign("seen", edges, envir = parent.env(environment()))
+      list(
+        components_table = tidytable::tidytable(
+          `cluster index` = c("A", "B"),
+          componentindex = c("1", "1")
+        ),
+        method_used = "mock"
+      )
+    }
+  )
+  create_components(input = "edges.tsv", output = "components.tsv")
+  expect_equal(.resolve_edge_weights(seen), 0.75^2)
+})
+
 ## Intra-community pruning ----
 
 test_that(".prune_intra_community_edges returns edges unchanged without membership", {

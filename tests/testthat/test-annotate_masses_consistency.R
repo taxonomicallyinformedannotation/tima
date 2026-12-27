@@ -679,3 +679,32 @@ test_that(".enforce_graph_drop_reasons classifies and sorts dropped edges", {
   expect_identical(empty$drop_reason, character())
   expect_identical(empty$n, integer())
 })
+
+test_that("edges and annotations agree on the adduct and no feature is lost", {
+  # [M+H]+, [M+Na]+ and [M-H+2Na]+ of a compound: the last two also differ by the
+  # exchange of H and Na, as [M+H]+ and [M+Na]+ of something else would
+  adduct_edges <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    adduct = c("[M+H]+", "[M+H]+"),
+    feature_id_dest = c("F2", "F3"),
+    adduct_dest = c("[M+Na]+", "[M+Na]+")
+  )
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3"),
+    adduct = c("[M+H]+", "[M+Na]+", "[M+H]+"),
+    source = c("pair", "pair", "baseline"),
+    candidate_structure_error_mz = c(0.001, 0.001, NA)
+  )
+  kept <- enforce_non_conflicting_annotation_states(annotations, adduct_edges)
+  expect_identical(kept$adduct, annotations$adduct)
+  edges <- retain_supported_single_m_edges(
+    adduct_edges = adduct_edges,
+    cluster_edges = tidytable::tidytable(),
+    loss_edges = tidytable::tidytable(),
+    annotations = kept,
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.01
+  )$adduct_edges
+  expect_identical(edges$feature_id, "F1")
+  expect_identical(edges$adduct_dest, "[M+Na]+")
+})

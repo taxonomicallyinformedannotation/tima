@@ -303,3 +303,22 @@ test_that("get_params merges user yaml with valid docopt and aborts on CLI parse
     }
   )
 })
+
+test_that("the merged library has the same sources in every parameters file", {
+  sources <- lapply(
+    file.path(
+      "params",
+      c(
+        "prepare_params_advanced.yaml",
+        "default/prepare_libraries_sop_merged.yaml"
+      )
+    ),
+    function(file) {
+      yaml::read_yaml(system.file(
+        file,
+        package = "tima"
+      ))$files$libraries$sop$prepared
+    }
+  )
+  expect_mapequal(sources[[1L]], sources[[2L]])
+})

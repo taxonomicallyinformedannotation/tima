@@ -88,8 +88,14 @@ test_that("export_spectra_rds filters out NA compound_id entries", {
   )
   spectra <- Spectra::Spectra(object = df)
 
-  expect_silent(export_spectra_rds(file = temp_file, spectra = spectra))
-  expect_true(file.exists(temp_file))
+  local_restore_lgr()
+  log_file <- withr::local_tempfile(fileext = ".log")
+  setup_logger(filename = log_file, threshold = 400)
+  export_spectra_rds(file = temp_file, spectra = spectra)
+  expect_match(
+    paste(readLines(log_file, warn = FALSE), collapse = "\n"),
+    "Dropping 1 spectra"
+  )
 
   # Verify only valid compound_id spectra were exported
   loaded <- readRDS(temp_file)

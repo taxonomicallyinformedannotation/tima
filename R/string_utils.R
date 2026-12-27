@@ -134,8 +134,8 @@ stri_sub <- function(str, from, to = from) {
   str <- as.character(str)
   n <- nchar(str, type = "chars", allowNA = TRUE, keepNA = TRUE)
 
-  start <- ifelse(from < 0L, n + from + 1L, from)
-  end <- ifelse(to < 0L, n + to + 1L, to)
+  start <- if (from < 0L) n + from + 1L else from
+  end <- if (to < 0L) n + to + 1L else to
 
   substring(str, first = start, last = end)
 }
@@ -222,4 +222,20 @@ stri_replace_all_regex <- function(
 
 stri_extract_all_regex <- function(str, pattern) {
   regmatches(str, gregexpr(pattern, str, perl = TRUE))
+}
+
+#' Split `$`-delimited chemical classes
+#'
+#' @param x [character] Classes, without `NA`.
+#'
+#' @return Table of the classes of each element of `x` (`id`, its position),
+#'     without `"notClassified"`.
+#' @noRd
+.split_classes <- function(x) {
+  parts <- strsplit(x, "$", fixed = TRUE)
+  out <- tidytable::tidytable(
+    id = rep.int(seq_along(x), lengths(parts)),
+    class = trimws(as.character(unlist(parts, use.names = FALSE)))
+  )
+  out[!out$class %in% c("", "notClassified"), ]
 }

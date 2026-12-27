@@ -1110,7 +1110,7 @@ test_that("prepare_taxa logs per-taxon SOP counts and warns on zero/low species 
     info_msgs
   )))
   expect_true(any(grepl(
-    "Low SOP taxonomy coverage.*1 with 0 species pairs.*0\\.4 at Class",
+    "Low SOP taxonomy coverage.*1 with 0 species pairs.*Class matches only",
     warn_msgs
   )))
 
@@ -1320,4 +1320,29 @@ test_that("prepare_taxa keeps the requested taxa that OTT does not know", {
     unique(names_for("Homo sapiens|Nomen nudum")),
     "Homo sapiens $ Nomen nudum"
   )
+})
+
+test_that("prepare_taxa warns when no sample is in the metadata", {
+  input <- temp_test_path("features-other-names.tsv")
+  metadata <- temp_test_path("metadata-other-names.tsv")
+  ott <- temp_test_path("ott-other-names.tsv")
+  writeLines("feature_id\trt\tmz\tsample\nFT1\t1\t200\tQC_1.mzML", input)
+  writeLines("filename\torganism\nQC_1\tOrg1", metadata)
+  write_two_org_ott(ott)
+  rec <- new.env()
+  local_mocked_bindings(log_warn = function(msg, ...) {
+    rec$warned <- c(rec$warned, sprintf(msg, ...))
+  })
+  output <- prepare_taxa(
+    input = input,
+    org_tax_ott = ott,
+    taxon = NULL,
+    metadata = metadata,
+    name_filename = "filename",
+    colname = "organism",
+    output = temp_test_path("output-other-names.tsv"),
+    extension = TRUE
+  )
+  expect_match(rec$warned, "samples: QC_1.mzML", fixed = TRUE, all = FALSE)
+  expect_identical(tidytable::fread(output)$sample_organism_name, "ND")
 })

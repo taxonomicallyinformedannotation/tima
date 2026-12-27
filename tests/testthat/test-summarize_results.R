@@ -129,6 +129,9 @@ test_that("summarize_results warns and returns empty df with tag column on empty
   )
   expect_equal(nrow(out), 0L)
   expect_true("candidate_structure_tag" %in% names(out))
+  # The names are those of the other tables
+  expect_identical(setdiff(names(call_sr(d)), names(out)), character(0L))
+  expect_false(any(c("rt", "mz") %in% names(out)))
 })
 
 # ---- basic output ------------------------------------------------------------
@@ -364,6 +367,23 @@ test_that("summarize_results removes ties by (feature_id, rank_final) and sorts 
     res$candidate_structure_inchikey_connectivity_layer,
     c("IK_ONE", "IK_TWO_A", "IK_TEN")
   )
+
+  # Features without structure keep their component
+  df$candidate_structure_inchikey_connectivity_layer[df$feature_id == "10"] <-
+    NA_character_
+  without_structure <- summarize_results(
+    df = df,
+    features_table = features_table,
+    components_table = components_table,
+    structure_organism_pairs_table = sop,
+    annot_table_wei_chemo = df,
+    remove_ties = TRUE,
+    summarize = FALSE
+  )
+  expect_identical(
+    without_structure$component_id[without_structure$feature_id == "10"],
+    "C10"
+  )
 })
 
 test_that(".build_feature_consensus_table handles all-NA scores and note tie-breaking", {
@@ -435,7 +455,7 @@ test_that("summarize_results and helpers cover empty tables, notes lookup branch
     candidate_adduct = factor(c(" [M+H]+ ", "[M+Na]+")),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
     rank_final = c(1L, 1L),
-    score_final = c(0.9, 0.8),
+    score_weighted_chemo = c(0.9, 0.8),
     annotation_note = c(NA_character_, "existing")
   )
   notes_u <- tidytable::tidytable(
@@ -636,13 +656,19 @@ test_that("removing ties keeps the same candidate whatever the row order", {
       "DDDDDDDDDDDDDD"
     )
   )
-  kept <- function(x) {
-    out <- .summarize_dedup_and_collapse(
-      x,
-      remove_ties = TRUE,
-      summarize = FALSE
-    )
+  kept <- function(x, ...) {
+    out <- .summarize_dedup_and_collapse(x, ...)
     sort(out$candidate_structure_inchikey_connectivity_layer)
   }
-  expect_identical(kept(ties), kept(ties[c(2L, 1L, 4L, 3L), ]))
+  other_order <- ties[c(2L, 1L, 4L, 3L), ]
+  expect_identical(
+    kept(ties, remove_ties = TRUE, summarize = FALSE),
+    kept(other_order, remove_ties = TRUE, summarize = FALSE)
+  )
+  for (x in list(ties, other_order)) {
+    expect_identical(
+      kept(x, remove_ties = FALSE, summarize = TRUE),
+      c("AAAAAAAAAAAAAA", "DDDDDDDDDDDDDD")
+    )
+  }
 })

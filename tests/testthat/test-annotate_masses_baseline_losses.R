@@ -22,7 +22,7 @@ test_that("is_plain_monomer_ion keeps single-charge monomers without modifiers",
   )
   expect_identical(
     is_plain_monomer_ion(ions),
-    c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE)
+    c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE)
   )
 })
 

@@ -155,10 +155,7 @@ test_that("write_mztab emits ontology-aligned experiment metadata defaults", {
     mtd
   )))
   expect_true(any(grepl("^MTD\\tmzTab-ID\\tmetadata_defaults$", mtd)))
-  expect_true(any(grepl(
-    "^MTD\\turi\\[1\\]\\thttps://github.com/taxonomicallyinformedannotation/tima$",
-    mtd
-  )))
+  expect_false(any(startsWith(mtd, "MTD\turi[1]")))
 })
 
 test_that("write_mztab writes SMF evidence references and ambiguity code", {
@@ -178,7 +175,7 @@ test_that("write_mztab writes SMF evidence references and ambiguity code", {
     candidate_structure_molecular_formula = c("C5H10O", "C6H12O"),
     candidate_adduct = c("[M+H]+", "[M+H]+"),
     candidate_library = c("spectral", "spectral"),
-    score_final = c("0.8", "0.7"),
+    score_weighted_chemo = c("0.8", "0.7"),
     rank_final = c("1", "2"),
     stringsAsFactors = FALSE
   )
@@ -209,7 +206,7 @@ test_that("write_mztab emits publication and instrument metadata when provided",
   write_mztab(
     input = results,
     output = out,
-    publication = "doi:10.0000/example.1",
+    publication = "https://doi.org/10.0000/example.1",
     instrument = "[MS, MS:1001742, LTQ Orbitrap Velos, ]",
     sample_name = "Liver extract"
   )
@@ -296,7 +293,7 @@ test_that("write_mztab retains TIMA result columns as canonical or opt_global fi
     score_initial = "0.885086322494474",
     score_biological = "1.007276",
     score_chemical = "1",
-    score_final = "0.965337082473133",
+    score_weighted_chemo = "0.965337082473133",
     annotation_note = "ok",
     candidates_evaluated = "618",
     candidates_best = "618",
@@ -335,7 +332,7 @@ test_that("write_mztab retains TIMA result columns as canonical or opt_global fi
     candidate_library = "identification_method",
     candidate_spectrum_id = "spectra_ref",
     rank_final = "rank",
-    score_final = "id_confidence_measure[1]",
+    score_weighted_chemo = "id_confidence_measure[1]",
     score_biological = "id_confidence_measure[2]",
     score_chemical = "id_confidence_measure[3]",
     candidate_score_similarity = "id_confidence_measure[4]"
@@ -446,7 +443,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
     "score_initial",
     "score_biological",
     "score_chemical",
-    "score_final",
+    "score_weighted_chemo",
     "annotation_note",
     "candidates_evaluated",
     "candidates_best"
@@ -465,7 +462,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
   vals$rank_final <- "1"
   vals$score_biological <- "1.0"
   vals$score_chemical <- "1.0"
-  vals$score_final <- "0.9"
+  vals$score_weighted_chemo <- "0.9"
   vals$candidate_score_similarity <- "0.81"
 
   df <- as.data.frame(vals, stringsAsFactors = FALSE, check.names = FALSE)
@@ -504,7 +501,7 @@ test_that("write_mztab covers full final-results schema and emits provenance COM
     candidate_library = "identification_method",
     candidate_spectrum_id = "spectra_ref",
     rank_final = "rank",
-    score_final = "id_confidence_measure[1]",
+    score_weighted_chemo = "id_confidence_measure[1]",
     score_biological = "id_confidence_measure[2]",
     score_chemical = "id_confidence_measure[3]",
     candidate_score_similarity = "id_confidence_measure[4]"
@@ -579,11 +576,14 @@ test_that("write_mztab emits COM ambiguity cardinality summary", {
   expect_true(grepl("1-candidate=0", amb[[1L]], fixed = TRUE))
   expect_true(grepl("2-candidate=2", amb[[1L]], fixed = TRUE))
   expect_true(grepl("3+-candidate=0", amb[[1L]], fixed = TRUE))
-  expect_true(grepl(
-    "aligned_fields=database_identifier|chemical_formula|smiles|inchi|chemical_name|uri|adduct_ions",
+  expect_true(grepl("max-candidate=2", amb[[1L]], fixed = TRUE))
+  expect_identical(
     amb[[2L]],
-    fixed = TRUE
-  ))
+    paste0(
+      "COM\tTIMA ambiguity\taligned_fields=database_identifier|",
+      "chemical_formula|smiles|inchi|chemical_name|uri|theoretical_neutral_mass"
+    )
+  )
 })
 
 test_that("write_mztab embeds optional edges table in JSON exports", {
@@ -608,6 +608,26 @@ test_that("write_mztab embeds optional edges table in JSON exports", {
   expect_equal(payload$tima_edges[[1]]$source, "FT001")
   expect_equal(payload$tima_edges[[1]]$target, "FT002")
   expect_equal(payload$tima_edges[[1]]$score, "0.91")
+})
+
+test_that("read_mztab reads back the intensities of its own JSON exports", {
+  tmpdir <- withr::local_tempdir()
+  results <- .make_tima_results(tmpdir, n_features = 2L, n_candidates = 1L)
+  features <- lapply(c("mztab", "json"), function(format) {
+    out <- file.path(tmpdir, paste0("export.", format))
+    table <- file.path(tmpdir, paste0(format, ".tsv"))
+    write_mztab(
+      input = results,
+      output = out,
+      base_mztab = resolve_fixture_path(
+        "mztab/progenesis_2.4.6505.48857_MTBLS263.json"
+      )
+    )
+    read_mztab(input = out, output_features = table)
+    tidytable::fread(table)
+  })
+  expect_identical(names(features[[2L]]), names(features[[1L]]))
+  expect_identical(features[[2L]], features[[1L]])
 })
 
 test_that("write_mztab produces SMF section with one row per feature", {
@@ -681,7 +701,7 @@ test_that("write_mztab encodes aligned multi-candidate SML identifier fields", {
     candidate_structure_smiles_no_stereo = c("CC1", "CC2"),
     candidate_adduct = c("[M+H]+", "[M+Na]+"),
     candidate_library = c("spectral", "TIMA MS1"),
-    score_final = c("0.92", "0.41"),
+    score_weighted_chemo = c("0.92", "0.41"),
     rank_final = c("1", "2"),
     stringsAsFactors = FALSE
   )
@@ -809,7 +829,7 @@ test_that("write_mztab uses TIMA spectral similarity user param (not PSM-specifi
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_similarity = "0.91",
-    score_final = "0.88",
+    score_weighted_chemo = "0.88",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -852,7 +872,7 @@ test_that("write_mztab keeps the library spectrum out of spectra_ref", {
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_spectrum_id = "CCMSLIB00001234",
-    score_final = "0.75",
+    score_weighted_chemo = "0.75",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -995,7 +1015,7 @@ test_that("write_mztab xrefs enrichment populates uri from Wikidata", {
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1044,7 +1064,7 @@ test_that("write_mztab xrefs adds additional database[n] blocks for ChEBI", {
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1085,7 +1105,7 @@ test_that("write_mztab prefers prefixed database_identifier from xrefs and prese
     candidate_structure_molecular_formula = "C8H10N4O2",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1115,6 +1135,67 @@ test_that("write_mztab prefers prefixed database_identifier from xrefs and prese
   expect_length(ik_pos, 1L)
   expect_identical(sme_vals[[db_pos]], "CHEBI:27732")
   expect_identical(sme_vals[[ik_pos]], "RYYVLZVUVIJVGH")
+})
+
+test_that("write_mztab does not pick the identifier of one of several stereoisomers", {
+  tmpdir <- withr::local_tempdir()
+  in_path <- file.path(tmpdir, "ann.tsv")
+  out <- file.path(tmpdir, "stereo.mztab")
+  xrefs_tsv <- file.path(tmpdir, "xrefs.tsv")
+
+  tidytable::fwrite(
+    data.frame(
+      feature_id = c("F1", "F2"),
+      feature_mz = c("181.071", "195.088"),
+      feature_rt = "1.0",
+      candidate_structure_name = c("D-Galactopyranose", "Caffeine"),
+      candidate_structure_inchikey_connectivity_layer = c(
+        "WQZGKKKJIJFFOK",
+        "RYYVLZVUVIJVGH"
+      ),
+      candidate_adduct = "[M+H]+",
+      candidate_library = "spectral",
+      score_weighted_chemo = "0.9",
+      rank_final = "1"
+    ),
+    in_path,
+    sep = "\t"
+  )
+  # Glucose, then galactose
+  tidytable::fwrite(
+    data.frame(
+      inchikey = c(
+        "WQZGKKKJIJFFOK-GASJEMHNSA-N",
+        "WQZGKKKJIJFFOK-SVZMEOIVSA-N",
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N"
+      ),
+      prefix = c("chebi", "chebi", "chebi", "wikidata"),
+      id = c("4167", "4139", "27732", "Q60235")
+    ),
+    xrefs_tsv,
+    sep = "\t"
+  )
+
+  write_mztab(input = in_path, output = out, xrefs_file = xrefs_tsv)
+  lines <- readLines(out, warn = FALSE)
+  for (section in c("SMH|SML", "SEH|SME")) {
+    rows <- strsplit(
+      grep(paste0("^(", section, ")\t"), lines, value = TRUE),
+      "\t",
+      fixed = TRUE
+    )
+    values <- do.call(rbind, rows[-1L])
+    colnames(values) <- rows[[1L]]
+    expect_identical(
+      unname(values[, "database_identifier"]),
+      c("IK:WQZGKKKJIJFFOK", "CHEBI:27732")
+    )
+    expect_identical(
+      unname(values[, "uri"]),
+      c("null", "https://www.wikidata.org/wiki/Q60235")
+    )
+  }
 })
 
 test_that(".mztab_build_xrefs_index returns NULL for missing file", {
@@ -1177,7 +1258,7 @@ test_that("write_mztab theoretical_neutral_mass is rounded to 6 decimal places w
     candidate_structure_exact_mass = "162.0793",
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
-    score_final = "0.8",
+    score_weighted_chemo = "0.8",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1260,7 +1341,7 @@ test_that("write_mztab exports extra filtered-result columns as opt_global field
     candidate_library = "spectral",
     candidate_score_sirius_tree = "66.4",
     candidate_structure_organism_occurrence_closest = "Biota",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1298,7 +1379,7 @@ test_that("write_mztab maps InChI and derives charge from adduct", {
     candidate_structure_inchi = "InChI=1S/C5H10O/c1-2-3-4-5-6/h2-5H2,1H3",
     candidate_adduct = "[M+2H]2+",
     candidate_library = "spectral",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1337,7 +1418,7 @@ test_that("write_mztab exports id_confidence_measure[4] only when spectral simil
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_similarity = "0.88",
-    score_final = "0.9",
+    score_weighted_chemo = "0.9",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1376,7 +1457,7 @@ test_that("write_mztab keeps feature_* optional columns in SMF, not SME", {
     candidate_adduct = "[M+H]+",
     candidate_library = "spectral",
     candidate_score_custom = "12.3",
-    score_final = "0.95",
+    score_weighted_chemo = "0.95",
     rank_final = "1",
     stringsAsFactors = FALSE
   )
@@ -1495,7 +1576,7 @@ test_that("mztab helpers deduplicate SML tuples, compute ambiguity codes, and pr
   res_df <- tidytable::tidytable(
     feature_id = c("F1", "F1"),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
-    score_final = c("0.6", "0.9"),
+    score_weighted_chemo = c("0.6", "0.9"),
     candidate_structure_exact_mass = c("180.063388", "194.079038")
   )
 
@@ -1581,7 +1662,7 @@ test_that("write_mztab preserves UTF-8 and latin1 text without truncation under 
     ),
     candidate_structure_molecular_formula = c("C6H12O5", "C13H20O"),
     candidate_adduct = c("[M-H]1-", "[M-H]1-"),
-    score_final = c(0.9, 0.8),
+    score_weighted_chemo = c(0.9, 0.8),
     rank_final = c(1L, 1L)
   )
   tidytable::fwrite(results_tbl, in_tsv, sep = "\t")
@@ -1826,6 +1907,19 @@ test_that(".write_mztab_read_results reads rows and builds a skeleton", {
   expect_true(all(c("feature_id", "feature_mz", "feature_rt") %in% names(res0)))
 })
 
+test_that("the mini results are refused instead of written without features", {
+  input <- temp_test_path("results_mini.tsv")
+  tidytable::fwrite(
+    data.frame(feature_id = "1", rt = 5, mz = 181.07, name = "glucose"),
+    input,
+    sep = "\t"
+  )
+  expect_error(
+    write_mztab(input = input, output = "mini.mztab"),
+    "mini results"
+  )
+})
+
 test_that(".write_mztab_build_tables builds linked SML/SMF/SME tables", {
   tmpdir <- .make_mztab_test_dir()
   results <- .write_mztab_read_results(
@@ -1914,4 +2008,28 @@ test_that(".mztab_mark_utf8, .mztab_prepare_df_for_write, and .write_mztab_write
     edges_file = NULL
   ))
   expect_true(file.exists(out_empty_meta))
+})
+
+test_that("write_mztab falls back to legacy score_final column", {
+  in_path <- withr::local_tempfile(fileext = ".tsv")
+  out_path <- withr::local_tempfile(fileext = ".mztab")
+  data.table::fwrite(
+    data.table::data.table(
+      feature_id = "1",
+      feature_mz = 195.088,
+      feature_rt = 1.0,
+      candidate_structure_inchikey_connectivity_layer = "RYYVLZVUVIJVGH",
+      candidate_structure_molecular_formula = "C8H10N4O2",
+      candidate_adduct = "[M+H]+",
+      rank_final = 1L,
+      score_final = 0.875
+    ),
+    in_path,
+    sep = "\t"
+  )
+  write_mztab(input = in_path, output = out_path, polarity = "pos")
+  lines <- readLines(out_path, warn = FALSE)
+  seh <- strsplit(grep("^SEH\t", lines, value = TRUE), "\t", fixed = TRUE)[[1L]]
+  sme <- strsplit(grep("^SME\t", lines, value = TRUE), "\t", fixed = TRUE)[[1L]]
+  expect_identical(sme[[which(seh == "id_confidence_measure[1]")]], "0.875")
 })

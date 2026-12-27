@@ -134,6 +134,11 @@ prepare_annotations_gnps <- function(
         candidate_structure_tax_cla_chemontid = NA,
         candidate_structure_tax_cla_01kin = NA
       ) |>
+      ## GNPS joins several classes of one level with "|"
+      tidytable::mutate(tidytable::across(
+        .cols = tidyselect::starts_with("candidate_structure_tax_npc_"),
+        .fns = ~ gsub("|", " $ ", .x, fixed = TRUE)
+      )) |>
       .bracket_gnps_adducts() |>
       select_annotations_columns(
         str_stereo = str_stereo,
@@ -160,9 +165,11 @@ prepare_annotations_gnps <- function(
 
 #' Compute the GNPS precursor m/z error in Da
 #'
-#' @description `MZErrorPPM * 1e-6 * Precursor_MZ`, in Da. GNPS `MassDiff` is
-#'     not used: it is the unsigned query - library precursor difference and
-#'     includes adduct differences. `NA` when either column is absent.
+#' @description `MZErrorPPM * 1e-6 * Precursor_MZ`, in Da, measured minus
+#'     theoretical: with `SpecMZ` (query) and `LibMZ` (library), the sign is that
+#'     of their difference. GNPS `MassDiff` is not used: it is the unsigned
+#'     query - library precursor difference and includes adduct differences. `NA`
+#'     when `MZErrorPPM` or `Precursor_MZ` is absent.
 #'
 #' @param df GNPS library-hit table read as character columns.
 #'
@@ -173,10 +180,16 @@ prepare_annotations_gnps <- function(
     df$candidate_structure_error_mz <- rep.int(NA_real_, nrow(df))
     return(df)
   }
-  df$candidate_structure_error_mz <-
-    .parse_numeric_vector(df$MZErrorPPM) *
+  error_mz <- .parse_numeric_vector(df$MZErrorPPM) *
     1E-6 *
     .parse_numeric_vector(df$Precursor_MZ)
+  if (all(c("SpecMZ", "LibMZ") %in% names(df))) {
+    direction <- sign(
+      .parse_numeric_vector(df$SpecMZ) - .parse_numeric_vector(df$LibMZ)
+    )
+    error_mz <- tidytable::coalesce(direction * abs(error_mz), error_mz)
+  }
+  df$candidate_structure_error_mz <- error_mz
   df
 }
 

@@ -239,18 +239,29 @@ NULL
     ord <- order(!(value %in% classified))
     value[ord][match(unique(key[!is.na(key)]), key[ord])]
   }
+  classified_keys <- function(tax, key) {
+    classes <- as.data.frame(tax)[setdiff(names(tax), key)]
+    has_class <- vapply(
+      classes,
+      function(x) !is.na(x) & !x %in% c("", "notClassified"),
+      logical(nrow(tax))
+    )
+    tax[[key]][rowSums(matrix(has_class, nrow = nrow(tax))) > 0L]
+  }
+  keys_cla <- classified_keys(tax_cla, "candidate_structure_inchikey")
+  keys_npc <- classified_keys(tax_npc, "candidate_structure_smiles")
   bridge <- function(key) {
     tidytable::tidytable(
       key = unique(key[!is.na(key)]),
       .bridge_inchikey = prefer_classified(
         key,
         stereo_k$structure_inchikey,
-        tax_cla$candidate_structure_inchikey
+        keys_cla
       ),
       .bridge_smiles = prefer_classified(
         key,
         stereo_k$structure_smiles,
-        tax_npc$candidate_structure_smiles
+        keys_npc
       )
     )
   }

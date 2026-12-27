@@ -1005,47 +1005,6 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
     0L
   )
 
-  # propagate_annotations_across_m_cliques when structure_exact_mass is NA or target_mass incompatible
-  nh_incompat <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    mz = c(mz_h, 500.0),
-    rt = c(1.0, 1.0),
-    adduct = c("[M+H]+", "[M+H]+"),
-    mass = c(M_true, 500.0)
-  )
-  attr(nh_incompat, "component_membership") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1")
-  )
-  attr(nh_incompat, "feature_m_map") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1"),
-    neutral_mass = c(M_true, M_true)
-  )
-  ann_na_sem <- tidytable::tidytable(
-    feature_id = "F1",
-    rt = 1.0,
-    mz = mz_h,
-    adduct = "[M+H]+",
-    mass = M_true,
-    structure_exact_mass = NA_real_
-  )
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(ann_na_sem, nh_incompat)),
-    1L
-  )
-  ann_valid_sem <- ann_na_sem
-  ann_valid_sem$structure_exact_mass <- M_true
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(
-      ann_valid_sem,
-      nh_incompat,
-      tolerance_ppm = 5,
-      tolerance_dalton = NULL
-    )),
-    1L
-  )
-
   # append_component_weak_hypotheses when u_mz is NA or no template hits
   expect_identical(
     nrow(append_component_weak_hypotheses(
@@ -1378,13 +1337,7 @@ test_that("annotate_masses internal helpers cover primary/secondary, weak hypoth
   )
   testthat::with_mocked_bindings(
     parse_atomic_formula = function(...) stop("parse boom"),
-    {
-      expect_identical(loss_term_atom_requirements("H2O"), integer())
-      expect_true(is.na(formula_satisfies_loss_requirements(
-        "C6H12O6",
-        c(H = 2L)
-      )))
-    }
+    expect_identical(loss_term_atom_requirements("H2O"), integer())
   )
   testthat::with_mocked_bindings(
     normalize_adduct_string = function(...) stop("norm error"),
@@ -1661,7 +1614,8 @@ test_that(".annotate_masses_build_ions pairs features and aligns adducts", {
       neutral_losses_list = "H2O",
       ms_mode = "pos",
       tolerance_ppm = 10,
-      tolerance_dalton = 0.0025
+      tolerance_dalton = 0.0025,
+      tolerance_rt = 0.02
     )
   }
 

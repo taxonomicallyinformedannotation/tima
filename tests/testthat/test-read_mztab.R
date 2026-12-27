@@ -96,6 +96,54 @@ test_that(".mztab_sample_species_map supports sample-organism plain-text fields"
   expect_identical(unname(species_map[["sample[1]"]]), "Homo sapiens")
 })
 
+test_that("the species is found without sample and assay names", {
+  metadata <- tidytable::tidytable(
+    key = c(
+      "contact[1]-email",
+      "sample[1]-species[1]",
+      "assay[1]-sample_ref",
+      "assay[2]-ms_run_ref"
+    ),
+    value = c(
+      "someone@example.org",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]",
+      "sample[1]",
+      "ms_run[2]"
+    )
+  )
+  # As in the feature table, which keeps the names of these columns
+  expect_identical(
+    as.list(.mztab_metadata_table(metadata)),
+    list(
+      filename = c("abundance_assay[1]", "abundance_assay[2]"),
+      ATTRIBUTE_species = c("Homo sapiens", NA)
+    )
+  )
+})
+
+test_that("the metadata of a sample hold all its species", {
+  metadata <- .mztab_metadata_table(tidytable::tidytable(
+    key = c(
+      "sample[1]",
+      "sample[1]-species[1]",
+      "sample[1]-species[2]",
+      "sample[2]",
+      "sample[2]-species[1]"
+    ),
+    value = c(
+      "infected",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]",
+      "[NCBITaxon, NCBITaxon:12130, Human rhinovirus 11, ]",
+      "healthy",
+      "[NCBITaxon, NCBITaxon:9606, Homo sapiens, ]"
+    )
+  ))
+  expect_identical(
+    metadata$ATTRIBUTE_species,
+    c("Homo sapiens|Human rhinovirus 11", "Homo sapiens")
+  )
+})
+
 test_that("read_mztab_tables preserves literal NA strings", {
   f <- temp_test_path("literal_na_value.mztab")
   writeLines(
@@ -133,6 +181,46 @@ test_that("read_mztab preserves opt_* and SML annotation columns in feature outp
   expect_true("opt_global_lipid_class" %in% names(feat))
   expect_identical(feat$chemical_name[[1]], "TestCompound")
   expect_identical(feat$opt_global_lipid_class[[1]], "Sphingolipid")
+})
+
+test_that("numeric annotations of a mzTab are not taken as samples", {
+  dir <- withr::local_tempdir()
+  input <- file.path(dir, "numeric.mztab")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.0.0-M",
+      paste(
+        "SMH\tSML_ID\tSMF_ID_REFS\treliability\tbest_id_confidence_value",
+        "opt_global_cluster\tabundance_assay[1]\tabundance_assay[2]",
+        sep = "\t"
+      ),
+      "SML\t1\t1\t2\t0.9\t7\t0.1\t0.2",
+      paste(
+        "SFH\tSMF_ID\texp_mass_to_charge\tretention_time_in_seconds",
+        "abundance_assay[1]\tabundance_assay[2]",
+        sep = "\t"
+      ),
+      "SMF\t1\t123.45\t60\t0.1\t0.2"
+    ),
+    input
+  )
+  features <- file.path(dir, "features.tsv")
+  output <- file.path(dir, "prepared.tsv")
+  read_mztab(input = input, output_features = features)
+  local_mocked_bindings(export_params = function(...) NULL)
+  prepare_features_tables(
+    features = features,
+    output = output,
+    candidates = 5L,
+    name_adduct = "adduct",
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz"
+  )
+  expect_setequal(
+    tidytable::fread(output)$sample,
+    c("abundance_assay[1]", "abundance_assay[2]")
+  )
 })
 
 test_that("read_mztab exports TIMA-compatible metadata with ATTRIBUTE_species for lipidcompass", {
@@ -498,7 +586,7 @@ test_that("prepare_annotations_mztab splits spectral similarity from overall con
   # MS1 evidence carries no spectral match -> similarity must be NA.
   expect_true(is.na(ms1_row$candidate_score_similarity))
   # Spectral evidence: id_confidence_measure[4] (0.92) is used, not the
-  # combined score_final (0.958).
+  # combined score_weighted_chemo (0.958).
   expect_equal(spec_row$candidate_score_similarity, 0.92)
 })
 
@@ -518,6 +606,47 @@ test_that("read_mztab_tables parses mzTab-M JSON fixtures in both naming flavors
       info = basename(f)
     )
   }
+})
+
+test_that("read_mztab() keeps features, intensities and samples of MetaboScape", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  source <- resolve_fixture_path(
+    "mztab/MetaboScape-2025b-QJZ-2025-02-20-source-comparison.json"
+  )
+  read_mztab(
+    input = source,
+    output_features = file.path(directory, "features.tsv"),
+    output_metadata = file.path(directory, "metadata.tsv")
+  )
+  json <- jsonlite::fromJSON(source, simplifyVector = FALSE)
+  expected <- json$small_molecule_feature
+  samples <- vapply(json$metadata$assay, `[[`, character(1L), "name")
+
+  features <- as.data.frame(
+    tidytable::fread(file.path(directory, "features.tsv"))
+  )
+  expect_identical(
+    features$feature_id,
+    vapply(expected, `[[`, character(1L), "smf_id")
+  )
+  expect_false(anyNA(features$mz))
+  expect_identical(
+    features$adduct,
+    vapply(json$small_molecule_summary, `[[`, character(1L), "adduct_ions")
+  )
+  expect_equal(
+    unname(as.matrix(features[samples])),
+    t(vapply(
+      expected,
+      function(x) as.numeric(unlist(x$abundance_assay)),
+      numeric(length(samples))
+    ))
+  )
+  expect_identical(
+    tidytable::fread(file.path(directory, "metadata.tsv"))$filename,
+    samples
+  )
 })
 
 test_that("read_mztab_tables supports rmzTabM-style JSON object layout", {
@@ -822,10 +951,13 @@ test_that("mztab_parser and read_mztab helper edge cases are covered", {
     nrow(.mztab_metadata_table(tidytable::tidytable(other = "x"))),
     0L
   )
-  raw_meta <- .mztab_metadata_table(
-    tidytable::tidytable(key = "title", value = "Study")
+  # Other metadata are neither samples nor organisms
+  expect_equal(
+    nrow(.mztab_metadata_table(
+      tidytable::tidytable(key = "title", value = "Study")
+    )),
+    0L
   )
-  expect_equal(raw_meta$filename, "title")
 
   tf_proxy <- withr::local_tempfile(fileext = ".mgf")
   .write_proxy_mgf(
@@ -1061,7 +1193,7 @@ test_that("feature identifiers survive write_mztab() then read_mztab()", {
     candidate_structure_exact_mass = c("180.063388", "180.063388", NA),
     candidate_adduct = c("[M+H]+", "[M-H]-", NA),
     candidate_library = c("MassBank", "TIMA MS1", NA),
-    score_final = c("0.8", "0.4", NA),
+    score_weighted_chemo = c("0.8", "0.4", NA),
     rank_final = c("1", "1", NA)
   )
   input <- temp_test_path("roundtrip_annotations.tsv")

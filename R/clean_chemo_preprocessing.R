@@ -397,7 +397,7 @@ apply_percentile_filter <- function(df, best_percentile) {
 #' Count Evaluated and Best Candidates
 #'
 #' @description Internal helper to count candidates before and after
-#'     percentile filtering.
+#'     percentile filtering. Rows without structure are not candidates.
 #'
 #' @param df_ranked Data frame with all ranked candidates
 #' @param df_percentile Data frame with percentile-filtered candidates
@@ -405,7 +405,14 @@ apply_percentile_filter <- function(df, best_percentile) {
 #' @return Data frame with feature_id, candidates_evaluated, candidates_best
 #' @keywords internal
 count_candidates <- function(df_ranked, df_percentile) {
-  fids_eval <- df_ranked$feature_id
+  fids_of_candidates <- function(df) {
+    structures <- df$candidate_structure_inchikey_connectivity_layer
+    if (is.null(structures)) {
+      return(df$feature_id)
+    }
+    df$feature_id[!is.na(structures)]
+  }
+  fids_eval <- fids_of_candidates(df_ranked)
   u_fids <- unique(fids_eval)
   if (length(u_fids) == 0L) {
     return(tidytable::tidytable(
@@ -418,7 +425,7 @@ count_candidates <- function(df_ranked, df_percentile) {
     fastmatch::fmatch(fids_eval, u_fids),
     nbins = length(u_fids)
   )
-  fids_best <- df_percentile$feature_id
+  fids_best <- fids_of_candidates(df_percentile)
   idx_best <- fastmatch::fmatch(fids_best, u_fids, nomatch = 0L)
   n_best <- tabulate(idx_best[idx_best > 0L], nbins = length(u_fids))
   n_best[n_best == 0L] <- NA_integer_
@@ -468,14 +475,15 @@ compute_classyfire_taxonomy <- function(df_pred_tax, weights) {
     df_pred_tax$feature_pred_tax_cla_04dirpar_score
   )
 
+  no_class <- c(NA_character_, "notClassified", "notConsistent")
   ws_kin <- s_kin * w_cla_kin
-  ws_kin[is.na(v_kin) | v_kin == "notClassified"] <- NA_real_
+  ws_kin[v_kin %in% no_class] <- NA_real_
   ws_sup <- s_sup * w_cla_sup
-  ws_sup[is.na(v_sup) | v_sup == "notClassified"] <- NA_real_
+  ws_sup[v_sup %in% no_class] <- NA_real_
   ws_cla <- s_cla * w_cla_cla
-  ws_cla[is.na(v_cla) | v_cla == "notClassified"] <- NA_real_
+  ws_cla[v_cla %in% no_class] <- NA_real_
   ws_par <- s_par * w_cla_par
-  ws_par[is.na(v_par) | v_par == "notClassified"] <- NA_real_
+  ws_par[v_par %in% no_class] <- NA_real_
 
   max_ws <- pmax(ws_kin, ws_sup, ws_cla, ws_par, na.rm = TRUE)
 
@@ -498,7 +506,7 @@ compute_classyfire_taxonomy <- function(df_pred_tax, weights) {
   label[m_par] <- v_par[m_par]
   score[m_par] <- s_par[m_par]
 
-  keep <- !is.na(label) & label != "notClassified"
+  keep <- !is.na(label)
   tidytable::tidytable(
     feature_id = df_pred_tax$feature_id[keep],
     label_classyfire_predicted = label[keep],
@@ -540,12 +548,13 @@ compute_npclassifier_taxonomy <- function(df_pred_tax, weights) {
   s_sup <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_npc_02sup_score)
   s_cla <- .parse_numeric_vector(df_pred_tax$feature_pred_tax_npc_03cla_score)
 
+  no_class <- c(NA_character_, "notClassified", "notConsistent")
   ws_pat <- s_pat * w_npc_pat
-  ws_pat[is.na(v_pat) | v_pat == "notClassified"] <- NA_real_
+  ws_pat[v_pat %in% no_class] <- NA_real_
   ws_sup <- s_sup * w_npc_sup
-  ws_sup[is.na(v_sup) | v_sup == "notClassified"] <- NA_real_
+  ws_sup[v_sup %in% no_class] <- NA_real_
   ws_cla <- s_cla * w_npc_cla
-  ws_cla[is.na(v_cla) | v_cla == "notClassified"] <- NA_real_
+  ws_cla[v_cla %in% no_class] <- NA_real_
 
   max_ws <- pmax(ws_pat, ws_sup, ws_cla, na.rm = TRUE)
 
@@ -564,7 +573,7 @@ compute_npclassifier_taxonomy <- function(df_pred_tax, weights) {
   label[m_cla] <- v_cla[m_cla]
   score[m_cla] <- s_cla[m_cla]
 
-  keep <- !is.na(label) & label != "notClassified"
+  keep <- !is.na(label)
   tidytable::tidytable(
     feature_id = df_pred_tax$feature_id[keep],
     label_npclassifier_predicted = label[keep],

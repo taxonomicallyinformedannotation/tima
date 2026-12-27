@@ -6,6 +6,8 @@
 #'
 #' @details The function extracts the ID portion (everything before the first
 #'     underscore) and replaces it with either a GNPS job ID or custom pattern.
+#'     A file name without underscore has no ID and is returned as is, like
+#'     one that already starts with the new ID.
 #'     Example files are automatically detected and normalized.
 #'
 #' @include get_default_paths.R
@@ -84,10 +86,15 @@ replace_id <- function(
   dir_path <- dirname(x)
   file_name <- basename(x)
 
-  old_id <- sub("^([^_]+)_.*$", "\\1", file_name)
-
   # GNPS ID takes precedence over filename pattern
   new_id <- user_gnps %||% user_filename
+
+  if (
+    !grepl("^[^_]+_", file_name) || startsWith(file_name, paste0(new_id, "_"))
+  ) {
+    return(x)
+  }
+  old_id <- sub("^([^_]+)_.*$", "\\1", file_name)
 
   new_file_name <- sub(
     pattern = paste0("^", old_id),
@@ -100,4 +107,24 @@ replace_id <- function(
   } else {
     file.path(dir_path, new_file_name)
   }
+}
+
+#' Replace the ID of the GNPS table that `get_gnps_tables()` writes
+#'
+#' @description Any other GNPS results file is an input named by the user and
+#'     keeps its path.
+#'
+#' @param x [character] Path of the GNPS results
+#' @param ... Arguments of [replace_id()]
+#'
+#' @return Path of the GNPS results
+#' @noRd
+replace_gnps_table_id <- function(x, ...) {
+  written_by_tima <- !is.null(x) &&
+    dirname(x) == get_default_paths()$data$interim$annotations$path &&
+    endsWith(x, "_gnps.tsv")
+  if (!written_by_tima) {
+    return(x)
+  }
+  replace_id(x, ...)
 }

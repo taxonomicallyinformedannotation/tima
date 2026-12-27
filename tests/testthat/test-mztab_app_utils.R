@@ -1,6 +1,6 @@
 library(testthat)
 
-test_that("plan_mztab_app_outputs prefers cached mzTab-derived files", {
+test_that("plan_mztab_app_outputs derives again the files of an earlier upload", {
   tmpdir <- tempfile("mztab_app_utils_cached_")
   dir.create(tmpdir)
   data_source <- file.path(tmpdir, "data", "source")
@@ -21,44 +21,14 @@ test_that("plan_mztab_app_outputs prefers cached mzTab-derived files", {
     data_source_path = data_source
   )
 
-  expect_false(plan$needs_read)
-  expect_identical(plan$resolved$features, features)
-  expect_identical(plan$resolved$spectra, spectra)
-  expect_identical(plan$resolved$metadata, metadata)
-  expect_null(plan$write$features)
-  expect_null(plan$write$spectra)
-  expect_null(plan$write$metadata)
-})
-
-test_that("plan_mztab_app_outputs requests only missing mzTab-derived files", {
-  tmpdir <- tempfile("mztab_app_utils_partial_")
-  dir.create(tmpdir)
-  data_source <- file.path(tmpdir, "data", "source")
-  dir.create(data_source, recursive = TRUE, showWarnings = FALSE)
-
-  mztab <- file.path(data_source, "study.mztab")
-  file.create(mztab)
-
-  features <- file.path(data_source, "study_features.tsv")
-  file.create(features)
-
-  plan <- plan_mztab_app_outputs(
-    mztab_path = mztab,
-    data_source_path = data_source
-  )
-
   expect_true(plan$needs_read)
-  expect_identical(plan$resolved$features, features)
-  expect_null(plan$resolved$spectra)
-  expect_null(plan$resolved$metadata)
-  expect_null(plan$write$features)
   expect_identical(
-    plan$write$spectra,
-    file.path(data_source, "study_spectra.mgf")
+    plan$resolved,
+    list(features = NULL, spectra = NULL, metadata = NULL)
   )
   expect_identical(
-    plan$write$metadata,
-    file.path(data_source, "study_metadata.tsv")
+    plan$write,
+    list(features = features, spectra = spectra, metadata = metadata)
   )
 })
 
@@ -105,19 +75,15 @@ test_that("plan_mztab_app_outputs returns existing files unchanged when mztab is
   )
 
   expect_false(plan$needs_read)
-  expect_false(plan$all_cached)
   expect_identical(plan$resolved$features, "features.tsv")
   expect_identical(plan$resolved$spectra, "spectra.mgf")
   expect_identical(plan$resolved$metadata, "metadata.tsv")
   expect_null(plan$write$features)
   expect_null(plan$write$spectra)
   expect_null(plan$write$metadata)
-  expect_null(plan$outputs$features)
-  expect_null(plan$outputs$spectra)
-  expect_null(plan$outputs$metadata)
 })
 
-test_that("plan_mztab_app_outputs requests all outputs when nothing is cached", {
+test_that("plan_mztab_app_outputs requests all outputs when nothing is given", {
   tmpdir <- tempfile("mztab_app_utils_missing_")
   dir.create(tmpdir)
   data_source <- file.path(tmpdir, "data", "source")
@@ -132,7 +98,6 @@ test_that("plan_mztab_app_outputs requests all outputs when nothing is cached", 
   )
 
   expect_true(plan$needs_read)
-  expect_false(plan$all_cached)
   expect_null(plan$resolved$features)
   expect_null(plan$resolved$spectra)
   expect_null(plan$resolved$metadata)

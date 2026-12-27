@@ -242,7 +242,8 @@ test_that("sanitize_metadata reports partial filename matches against features",
     data.frame(
       feature_id = c("f1", "f2"),
       sample1 = c("10", "20"),
-      sample2_peak = c("30", "40")
+      `sample2.mzML Peak area` = c("30", "40"),
+      check.names = FALSE
     ),
     features,
     sep = "\t",
@@ -254,7 +255,7 @@ test_that("sanitize_metadata reports partial filename matches against features",
   expect_true(result$filenames_match)
   expect_equal(result$n_matched, 2L)
   expect_equal(result$n_unmatched, 1L)
-  expect_identical(result$unmatched_files, "sample3")
+  expect_identical(result$unmatched_files, "sample3.mzML")
 })
 
 test_that("sanitize_metadata fails when no metadata filenames match features", {
@@ -331,12 +332,15 @@ test_that("sanitize_sirius validates a complete SIRIUS v5 directory", {
   # Write minimal v5 files
   writeLines(
     "id\tformula\n1\tC6H12O6",
-    file.path(d, "formula_identifications.tsv")
+    file.path(d, "formula_identifications_all.tsv")
   )
-  writeLines("id\tclass\n1\tFlavonoids", file.path(d, "canopus_summary.tsv"))
+  writeLines(
+    "id\tclass\n1\tFlavonoids",
+    file.path(d, "canopus_compound_summary.tsv")
+  )
   writeLines(
     "id\tInChIKey\n1\tABCDE",
-    file.path(d, "compound_identifications.tsv")
+    file.path(d, "compound_identifications_all.tsv")
   )
 
   result <- sanitize_sirius(d)
@@ -367,6 +371,59 @@ test_that("sanitize_sirius detects SIRIUS v6 naming convention", {
   result <- sanitize_sirius(d)
   expect_true(result$valid)
   expect_equal(result$sirius_version, "6")
+})
+
+test_that("sanitize_sirius expects the files the importer reads", {
+  write_files <- function(d, files) {
+    dir.create(d, recursive = TRUE)
+    for (f in files) {
+      writeLines("id\n1", file.path(d, f))
+    }
+  }
+  root <- withr::local_tempdir()
+
+  # A complete v5 workspace also holds files named as in v6
+  v5 <- file.path(root, "v5", "workspace")
+  write_files(
+    v5,
+    c(
+      "formula_identifications_all.tsv",
+      "canopus_compound_summary.tsv",
+      "compound_identifications_all.tsv",
+      "canopus_formula_summary_all.tsv"
+    )
+  )
+  # Files are searched below the given directory, as by the importer
+  for (d in c(v5, dirname(v5))) {
+    result <- sanitize_sirius(d)
+    expect_true(result$valid)
+    expect_identical(result$sirius_version, "5")
+  }
+
+  v6 <- file.path(root, "v6")
+  write_files(
+    v6,
+    c(
+      "formula_identifications_top-15.tsv",
+      "canopus_formula_summary_top-15.tsv",
+      "structure_identifications_top-15.tsv"
+    )
+  )
+  result <- sanitize_sirius(v6)
+  expect_true(result$valid)
+  expect_identical(result$sirius_version, "6")
+
+  # Summaries that the importer does not read
+  other <- file.path(root, "other")
+  write_files(
+    other,
+    c(
+      "formula_identifications.tsv",
+      "canopus_summary.tsv",
+      "compound_identifications.tsv"
+    )
+  )
+  expect_false(sanitize_sirius(other)$valid)
 })
 
 test_that("sanitize_sirius reports ZIP extraction failures", {
@@ -421,11 +478,8 @@ test_that("sanitize_sirius invalidates result when structure count read fails", 
   )
 
   testthat::with_mocked_bindings(
-    safe_fread = function(file, ...) {
-      if (identical(file, structure_file)) {
-        stop("forced structure read failure")
-      }
-      tidytable::tidytable(id = "1")
+    read_from_sirius_zip = function(...) {
+      stop("forced structure read failure")
     },
     {
       result <- sanitize_sirius(d)
@@ -526,14 +580,14 @@ test_that("sanitize_sirius invalidates result when structure count read fails", 
 
   # ZIP SIRIUS v5 and unknown version edge cases
   td_zip <- withr::local_tempdir()
-  f_v5 <- file.path(td_zip, "formula_identifications.tsv")
-  s_v5 <- file.path(td_zip, "compound_identifications.tsv")
+  f_v5 <- file.path(td_zip, "formula_identifications_all.tsv")
+  s_v5 <- file.path(td_zip, "compound_identifications_all.tsv")
   writeLines("id\n1", f_v5)
   writeLines("id\n1", s_v5)
   zip_v5 <- file.path(td_zip, "sirius_v5.zip")
   utils::zip(zip_v5, files = c(f_v5, s_v5), flags = "-q")
   testthat::with_mocked_bindings(
-    safe_fread = function(...) stop("zip struct error"),
+    read_from_sirius_zip = function(...) stop("zip struct error"),
     {
       res_zv5 <- sanitize_sirius(zip_v5)
       expect_false(res_zv5$valid)
@@ -638,30 +692,13 @@ test_that(".sanitize_metadata_organism counts and flags organisms", {
   expect_identical(res_none$issues, character(0))
 })
 
-test_that(".sanitize_metadata_match_basenames uses stripped and substring matches", {
-  cols <- c(
-    "row ID",
-    "datafile:s1.mzML Peak area",
-    "quant_s2",
-    "prefix_s3_suffix"
-  )
-  expect_identical(
-    unname(.sanitize_metadata_match_basenames(c("s1", "s2", "s3", "s4"), cols)),
-    c(TRUE, TRUE, TRUE, FALSE)
-  )
-  expect_identical(
-    .sanitize_metadata_match_basenames(character(0), cols),
-    logical(0)
-  )
-})
-
 test_that(".sanitize_metadata_report_matches classifies outcomes", {
   none <- .sanitize_metadata_report_matches(c("a", "b"), 2L, 0L)
   expect_false(none$filenames_match)
   expect_identical(
     none$issues,
     paste(
-      "No metadata filenames (without extension)",
+      "No metadata filenames",
       "found in features columns (checked 2 filenames)"
     )
   )
@@ -686,7 +723,7 @@ test_that(".sanitize_metadata_features matches files and reports read errors", {
   expect_true(res$filenames_match)
   expect_identical(res$n_matched, 1L)
   expect_identical(res$n_unmatched, 1L)
-  expect_identical(res$unmatched_files, "s2")
+  expect_identical(res$unmatched_files, "s2.mzML")
   expect_identical(res$issues, character(0))
 
   local_mocked_bindings(safe_fread = function(...) stop("no header"))

@@ -63,6 +63,7 @@ targets_section_features <- function() {
           features = input_features,
           output = par_pre_fea_tab$files$features$prepared,
           candidates = par_pre_fea_tab$annotations$candidates$samples,
+          name_adduct = par_pre_fea_tab$names$adduct,
           name_features = par_pre_fea_tab$names$features,
           name_rt = par_pre_fea_tab$names$rt$features,
           name_mz = par_pre_fea_tab$names$precursor,
