@@ -24,7 +24,7 @@ validate_zenodo_inputs <- function(doi, pattern, path, timeout_s) {
   ))
 
   if (!grepl("^10\\.[0-9]+/zenodo\\.[0-9]+$", doi_val, perl = TRUE)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "invalid Zenodo DOI format",
         "x" = doi_val,
@@ -98,7 +98,7 @@ fetch_zenodo_record <- function(record, doi, timeout_s) {
     )
 
     if (inherits(response, "httr2_http_404")) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "Zenodo record not found",
           "x" = doi,
@@ -125,7 +125,7 @@ fetch_zenodo_record <- function(record, doi, timeout_s) {
       return(fetch_attempt(attempt + 1L, last_error = last_error))
     }
 
-    cli::cli_abort(
+    .abort_text(
       c(
         "failed to retrieve Zenodo record",
         "i" = "Failed to retrieve Zenodo record after retries",
@@ -156,7 +156,7 @@ fetch_zenodo_record <- function(record, doi, timeout_s) {
 #' @keywords internal
 find_matching_file <- function(filenames, pattern, doi) {
   if (length(filenames) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "no files found in Zenodo record",
         "x" = doi,
@@ -170,7 +170,7 @@ find_matching_file <- function(filenames, pattern, doi) {
   indices <- grepl(pattern = pattern, x = filenames, fixed = TRUE)
 
   if (!any(indices)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "no files matching pattern found in Zenodo record",
         "x" = pattern,
@@ -258,14 +258,14 @@ is_download_needed <- function(path, zenodo_size) {
 #' # Download LOTUS database from Zenodo
 #' get_last_version_from_zenodo(
 #'   doi = "10.5281/zenodo.5794106",
-#'   pattern = "lotus.csv.gz",
+#'   pattern = "frozen_metadata.csv.gz",
 #'   path = "data/source/libraries/sop/lotus.csv.gz"
 #' )
 #'
 #' # The function will skip download if file exists with correct size
 #' get_last_version_from_zenodo(
 #'   doi = "10.5281/zenodo.5794106",
-#'   pattern = "lotus.csv.gz",
+#'   pattern = "frozen_metadata.csv.gz",
 #'   path = "data/source/libraries/sop/lotus.csv.gz"
 #' )
 #' }
@@ -291,7 +291,7 @@ get_last_version_from_zenodo <- function(doi, pattern, path, timeout_s = 90) {
   content <- tryCatch(
     httr2::resp_body_json(record_response),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to parse Zenodo API response",
           "x" = conditionMessage(e),

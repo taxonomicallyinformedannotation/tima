@@ -29,7 +29,7 @@ get_default_paths <- function(
   yaml = system.file("paths.yaml", package = "tima")
 ) {
   if (!file.exists(yaml)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "paths configuration file not found",
         "x" = yaml,
@@ -65,7 +65,7 @@ get_default_paths <- function(
       },
       error = function(e) {
         log_error("Failed to parse paths YAML: %s", e$message)
-        cli::cli_abort(
+        .abort_text(
           c(
             "failed to parse paths YAML file",
             "x" = conditionMessage(e)

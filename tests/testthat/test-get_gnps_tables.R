@@ -609,3 +609,22 @@ test_that("validate_gnps_job_id rejects NA and non-scalar inputs cleanly", {
     class = "tima_validation_error"
   )
 })
+
+test_that("get_gnps_tables without a job keeps the files of the user", {
+  withr::local_dir(new = temp_test_dir("get_gnps_tables_own_files"))
+  own <- c(features = "features.csv", metadata = "meta.tsv", spectra = "s.mgf")
+  for (file in own) {
+    writeLines("my data", file)
+  }
+  get_gnps_tables(
+    gnps_job_id = NULL,
+    path_features = own[["features"]],
+    path_metadata = own[["metadata"]],
+    path_spectra = own[["spectra"]],
+    path_interim_a = ".",
+    path_interim_f = "."
+  )
+  for (file in own) {
+    expect_identical(readLines(file), "my data")
+  }
+})

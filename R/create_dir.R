@@ -82,7 +82,7 @@ ensure_directory_exists <- function(dir_path) {
   )
 
   if (!created) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "could not create directory",
         "x" = dir_path,
@@ -94,6 +94,19 @@ ensure_directory_exists <- function(dir_path) {
   }
 
   invisible(TRUE)
+}
+
+#' Rename a file, replacing an existing one
+#' @noRd
+move_file <- function(from, to) {
+  if (!suppressWarnings(file.rename(from, to))) {
+    .abort_text(
+      c("could not write file", "x" = to),
+      class = c("tima_runtime_error", "tima_error"),
+      call = NULL
+    )
+  }
+  invisible(to)
 }
 
 #' Verify that a directory is writable
