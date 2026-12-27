@@ -1,6 +1,7 @@
 #' Create Fake GNPS Output Files
 #'
-#' @description Internal helper to create empty GNPS files for testing.
+#' @description Internal helper to create empty GNPS files for testing. Files
+#'     that exist are kept.
 #'
 #' @keywords internal
 create_fake_gnps_files <- function(
@@ -66,6 +67,9 @@ create_fake_gnps_files <- function(
   )
 
   safe_write <- function(data, file) {
+    if (file.exists(file)) {
+      return(invisible(NULL))
+    }
     tryCatch(
       export_output(x = data, file = file),
       error = function(e) {
@@ -91,12 +95,20 @@ create_fake_gnps_files <- function(
 
   # Create minimal placeholder files for features and spectra if paths are
   # provided
-  if (!is.null(path_features) && nzchar(path_features)) {
+  if (
+    !is.null(path_features) &&
+      nzchar(path_features) &&
+      !file.exists(path_features)
+  ) {
     create_dir(export = path_features)
     # Write a minimal TSV header to avoid empty file warnings
     writeLines("feature_id\n", con = path_features)
   }
-  if (!is.null(path_spectra) && nzchar(path_spectra)) {
+  if (
+    !is.null(path_spectra) &&
+      nzchar(path_spectra) &&
+      !file.exists(path_spectra)
+  ) {
     create_dir(export = path_spectra)
     # Write a minimal valid MGF block
     mgf_stub <- c("BEGIN IONS", "TITLE=placeholder", "END IONS")
@@ -132,7 +144,7 @@ validate_gnps_job_id <- function(gnps_job_id, gnps_job_example) {
     } else {
       paste(as.character(gnps_job_id), collapse = ", ")
     }
-    cli::cli_abort(
+    .abort_text(
       c(
         "invalid GNPS job ID",
         "x" = received,
@@ -175,8 +187,9 @@ download_gnps_file <- function(url, file_path, file_type) {
 #'     Products
 #' Social Molecular Networking) result tables from a completed job. It fetches
 #' features, metadata, spectra, and annotation files from GNPS servers. When a
-#' job ID is not provided or GNPS resources are missing, small fake files are
-#'     written so downstream steps do not fail during testing.
+#' job ID is not provided, small fake files are written so downstream steps do
+#'     not fail during testing. A file that cannot be downloaded is reported in
+#'     the log and not written. Files that exist are kept.
 #'
 #' @include get_default_paths.R
 #' @include get_file.R
@@ -200,7 +213,8 @@ download_gnps_file <- function(url, file_path, file_type) {
 #' @param path_interim_a Character string path to store interim annotations
 #' @param path_interim_f Character string path to store interim features
 #'
-#' @return A named character vector with paths to the written/available files.
+#' @return A named character vector with the paths of the files, which do not
+#'     exist where the download failed.
 #'
 #' @family data-retrieval
 #'
@@ -253,7 +267,7 @@ get_gnps_tables <- function(
   validate_gnps_job_id(gnps_job_id, gnps_job_example)
 
   if (!workflow %in% c("fbmn", "classical")) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "unsupported workflow",
         "x" = workflow,

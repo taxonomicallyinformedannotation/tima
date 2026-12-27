@@ -7,21 +7,21 @@ test_that("{shinytest2} recording: inst", {
     identical(tolower(Sys.getenv("TIMA_TESTS_OFFLINE")), "true"),
     "TIMA_TESTS_OFFLINE=true"
   )
-  skip_if_offline("github.com")
+  skip_if_offline("raw.githubusercontent.com")
   td <- withr::local_tempdir()
   spectra_path <- file.path(td, "example_spectra.mgf")
   features_path <- file.path(td, "example_features.csv")
   metadata_path <- file.path(td, "example_metadata.tsv")
   tima::get_file(
-    url = "https://github.com/taxonomicallyinformedannotation/tima-example-files/raw/main/example_spectra_mini.mgf",
+    url = "https://raw.githubusercontent.com/taxonomicallyinformedannotation/tima-example-files/main/example_spectra_mini.mgf",
     export = spectra_path
   )
   tima::get_file(
-    url = "https://github.com/taxonomicallyinformedannotation/tima-example-files/raw/main/example_features.csv",
+    url = "https://raw.githubusercontent.com/taxonomicallyinformedannotation/tima-example-files/main/example_features.csv",
     export = features_path
   )
   tima::get_file(
-    url = "https://github.com/taxonomicallyinformedannotation/tima-example-files/raw/main/example_metadata.tsv",
+    url = "https://raw.githubusercontent.com/taxonomicallyinformedannotation/tima-example-files/main/example_metadata.tsv",
     export = metadata_path
   )
   app <- AppDriver$new(
