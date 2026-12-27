@@ -7,6 +7,7 @@
 .mztab_build_xrefs_index(xrefs_file)
 }
 \description{
-Build a named list (InChIKey -> data.frame) for fast xrefs look-up.
+Candidates have no stereochemistry, so a database with entries
+for several stereoisomers of a candidate has no identifier for it.
 }
 \keyword{internal}

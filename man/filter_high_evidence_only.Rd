@@ -40,7 +40,11 @@ corroborated hits (default: \code{DEFAULT_HE_SCORE_FINAL_MIN}, \code{0.75}). Ran
 
 \item{confidence_sirius_min}{Numeric minimum SIRIUS confidence score
 threshold (default: \code{DEFAULT_HE_SCORE_SIRIUS_MIN}, \code{0.4}). Range: 0-1, or
-\code{NULL} to disable.}
+\code{NULL} to disable. A candidate must reach the SIRIUS or a spectral
+threshold. The confidence belongs to the best CSI:FingerID hit of a
+feature: other candidates from SIRIUS alone, or without confidence, only
+pass when the SIRIUS threshold is \code{NULL} and their initial score reaches
+\code{similarity_spectral_min}.}
 
 \item{similarity_spectral_min}{Numeric minimum spectral similarity threshold
 (default: \code{DEFAULT_HE_SCORE_SPECTRAL_MIN}, \code{0.4}). Range: 0-1, or \code{NULL}
@@ -55,8 +59,9 @@ disable.}
 \item{matched_peaks_min}{Numeric minimum count of matched MS2 fragment peaks
 (default: \code{DEFAULT_HE_SCORE_MIN_PEAKS}, \code{2L}). Must be >= 0, or \code{NULL}.}
 
-\item{spectral_entropy_min}{Numeric minimum normalized query spectral entropy
-(default: \code{DEFAULT_HE_SPECTRAL_ENTROPY_MIN}, \code{0.1}). Applied when
+\item{spectral_entropy_min}{Numeric minimum query spectral entropy, computed
+with the natural logarithm and not normalized (default:
+\code{DEFAULT_HE_SPECTRAL_ENTROPY_MIN}, \code{0.1}). Applied when
 \code{feature_spectrum_entropy} is non-NA on MS2 candidates. Must be >= 0, or
 \code{NULL} to disable.}
 

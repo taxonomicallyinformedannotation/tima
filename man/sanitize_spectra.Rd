@@ -41,7 +41,10 @@ filtering.}
 
 \item{adaptive_noise}{\link{logical} Whether to apply post-precursor,
 post-FT-artifact adaptive m/z-aware noise-floor denoising and the local
-minor-peak density cap (default: \code{DEFAULT_MS2_ADAPTIVE_NOISE}, \code{TRUE}).}
+minor-peak density cap (default: \code{DEFAULT_MS2_ADAPTIVE_NOISE}, \code{TRUE}).
+Both only remove peaks below 1\% of the base peak, the noise threshold of
+\code{msentropy::clean_spectrum()}: above it, the fragments of a clean
+spectrum cannot be told apart from a noise floor.}
 
 \item{artifact_min_prevalence}{\link{numeric} Minimum precursor prevalence fraction
 in \verb{(0, 1]} required to flag a tight flat-intensity m/z spike as a
@@ -73,7 +76,8 @@ Sanitizes MS spectra by removing noise, precursor peaks,
 electronic artifacts, and empty spectra. Applies optional absolute
 thresholding, adaptive m/z-aware noise-floor denoising, an ultra-low
 relative base-peak floor, optional corpus-level recurring artifact
-detection/masking, intensity scaling, and normalization.
+detection/masking, intensity scaling, and normalization. Peaks above the
+precursor m/z are removed too, unless the precursor is multiply charged.
 }
 \examples{
 \dontrun{

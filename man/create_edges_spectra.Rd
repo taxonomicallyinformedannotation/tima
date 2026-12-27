@@ -27,8 +27,7 @@ create_edges_spectra(
 )
 }
 \arguments{
-\item{input}{\link{character} Path or list of paths to query MGF file(s)
-containing spectra}
+\item{input}{\link{character} Path to the query MGF file containing spectra}
 
 \item{output}{\link{character} Path for output edges file}
 
@@ -47,8 +46,7 @@ containing spectra}
 \item{dalton}{\link{numeric} Absolute mass tolerance in Daltons}
 
 \item{cutoff}{\link{numeric} Intensity cutoff below which MS2 fragments are
-removed.
-Non-negative numeric or NULL for dynamic thresholding.}
+removed. Non-negative numeric.}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained}
@@ -71,14 +69,16 @@ optimized by Leiden community detection; 1 is standard modularity,
 higher values give more, smaller communities. Default: 1.}
 
 \item{n_iterations}{\link{integer} Number of iterations for the Leiden algorithm.
-Ignored for Louvain. Default: 2.}
+Default: 2.}
 
 \item{seed}{\link{integer} Random seed for the community detection. \code{NULL}
 uses the session RNG state, so results vary between runs. Default: 42.}
 
 \item{symmetric}{\link{logical} If \code{TRUE}, computes symmetric GNPS/cosine
 pairwise scores by averaging both directions. Default \code{FALSE} preserves
-exact \code{MsCoreUtils::join_gnps()} parity.}
+exact \code{MsCoreUtils::join_gnps()} parity: when a peak has several partners
+within tolerance, the score depends on which spectrum comes first, so
+another order of the spectra can give other edges and components.}
 }
 \value{
 Character string path to the created spectral edges file.
@@ -87,9 +87,8 @@ Character string path to the created spectral edges file.
 This function creates molecular network edges based on MS2
 fragmentation spectra similarity. Compares all spectra against each
 other using spectral similarity metrics to identify related features.
-It annotates the resulting edges with community labels derived from
-the similarity network and retains only intra-community edges, so the
-edge file itself carries the community structure.
+It detects communities in the similarity network and retains only the
+edges within a community.
 }
 \examples{
 \dontrun{

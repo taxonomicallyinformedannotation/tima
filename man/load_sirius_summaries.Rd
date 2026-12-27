@@ -14,6 +14,7 @@ Data frame with structure summaries (bound rows), or empty tidytable.
 }
 \description{
 Internal helper to load per-feature structure candidate
-summaries.
+summaries. The feature is the one of the folder that holds the file
+(\verb{7_name_FEATURE_7/structure_candidates.tsv}).
 }
 \keyword{internal}

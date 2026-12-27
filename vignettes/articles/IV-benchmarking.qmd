@@ -55,7 +55,8 @@ separately per polarity (`pos` via `]+` adducts, `neg` via `]-` adducts):
 - **Anti-leakage & spectral quality filters:** retains spectra with a valid
   `inchikey`, between `5` and `250` peaks, and excludes library-leak names
   matching `"ReSpect"`, `"Spectral Match to"`, or `"putative"`, as well as
-  low-precision precursor masses (`<= 1` decimal digit in `precursorMz`).
+  low-precision precursor masses (one significant decimal digit in
+  `precursorMz`, such as `301.1` or `301.07`).
 - **No query that is also a reference spectrum:** a query is dropped when an
   experimental reference library (`enveda180`, `merlin_16984129`,
   `massbank_202510`, `multims2_17417089`, `internal`) holds a spectrum with the

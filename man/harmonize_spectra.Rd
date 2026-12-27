@@ -14,7 +14,8 @@ harmonize_spectra(spectra, metad, mode, cols)
 \item{mode}{MS ionization mode (must contain 'pos' or 'neg')}
 
 \item{cols}{Column spec built by \code{.spectra_column_spec()}: a named list
-mapping each standard field to its source column name (or \code{NULL})}
+mapping each standard field to its source column name (or \code{NULL}, for
+the column with the name of the field, if any)}
 }
 \value{
 Data frame with harmonized column names and standardized fields

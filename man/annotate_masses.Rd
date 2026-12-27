@@ -60,8 +60,9 @@ annotate_masses(
 
 \item{ms_mode}{Ionization mode. Must be 'pos' or 'neg'}
 
-\item{tolerance_ppm}{Relative mass tolerance (ppm) to perform annotation.
-Should be <= 20 ppm. A match within either \code{tolerance_ppm} or
+\item{tolerance_ppm}{Relative mass tolerance (ppm) to perform annotation,
+applied to the neutral mass and not to the m/z of the ion. Should be
+<= 20 ppm. A match within either \code{tolerance_ppm} or
 \code{tolerance_dalton} is accepted, so the effective window is the larger of
 the two.}
 
@@ -80,7 +81,9 @@ that co-varies counts twice in \code{adduct_support}. Pairs that fail the test
 are not rejected.}
 }
 \value{
-Named character of paths to the annotations and edges files.
+Named character of paths to the annotations and edges files. In the
+annotations, \code{candidate_structure_error_mz} is the measured minus the
+theoretical \code{m/z} of the ion.
 }
 \description{
 Mass-based MS1 annotation:

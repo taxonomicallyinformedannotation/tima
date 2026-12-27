@@ -5,11 +5,18 @@
 \title{Build adduct co-occurrence edges from an evidence-supported hypothesis
 table.}
 \usage{
-build_evidence_edges(hyps, tolerance_ppm = 5, tolerance_dalton = NULL)
+build_evidence_edges(
+  hyps,
+  tolerance_ppm = 5,
+  tolerance_dalton = NULL,
+  tolerance_rt = Inf
+)
 }
 \description{
 To remain scalable, each (evidence_cluster, feature) is reduced to one
 representative adduct (the highest-scoring), then features are linked as
 an m/z chain inside the cluster — O(n) edges per cluster instead of O(n^2).
+Clusters longer than \code{tolerance_rt} are linked in the order of elution, so
+that only co-eluting features are.
 }
 \keyword{internal}

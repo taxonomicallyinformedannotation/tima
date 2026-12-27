@@ -7,6 +7,7 @@
 .mztab_resolve_xref_fields(inchikeys, xrefs_index, fallback = NULL)
 }
 \description{
-Resolve xref-derived URI and database identifier values for a vector of InChIKeys.
+InChIKeys without a cross-reference keep their \code{fallback}
+identifier.
 }
 \keyword{internal}

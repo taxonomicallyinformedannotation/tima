@@ -12,7 +12,8 @@ build_mini_taxonomy_table(
   score_chemical_cla_parent,
   score_chemical_npc_pathway,
   score_chemical_npc_superclass,
-  score_chemical_npc_class
+  score_chemical_npc_class,
+  df_reported = df_percentile
 )
 }
 \arguments{
@@ -31,6 +32,10 @@ build_mini_taxonomy_table(
 \item{score_chemical_npc_superclass}{NPClassifier superclass weight}
 
 \item{score_chemical_npc_class}{NPClassifier class weight}
+
+\item{df_reported}{Structures reported in the mini tier. The class of a
+feature is the one of its reported structure or the predicted one, never
+that of a candidate that is not reported.}
 }
 \value{
 Mini-tier taxonomy table keyed by feature_id

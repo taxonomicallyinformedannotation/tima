@@ -14,6 +14,7 @@ create_fake_gnps_files(
 )
 }
 \description{
-Internal helper to create empty GNPS files for testing.
+Internal helper to create empty GNPS files for testing. Files
+that exist are kept.
 }
 \keyword{internal}

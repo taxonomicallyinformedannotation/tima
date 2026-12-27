@@ -27,14 +27,13 @@ plan_mztab_app_outputs(
 \value{
 A list with:
 \itemize{
-\item \code{resolved}: final paths to use, preferring explicit files, then cached
-mzTab-derived files if present.
-\item \code{write}: paths that still need to be generated from the mzTab.
+\item \code{resolved}: explicit files.
+\item \code{write}: paths of the other files, to be generated from the mzTab.
 \item \code{needs_read}: whether \code{read_mztab()} must run.
-\item \code{all_cached}: whether all missing outputs already exist on disk.
 }
 }
 \description{
-Plan mzTab-derived save outputs for the app.
+Files derived from an earlier upload are written again: they are
+named after the mzTab, and another one can have the same name.
 }
 \keyword{internal}

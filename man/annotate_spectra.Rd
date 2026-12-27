@@ -25,10 +25,14 @@ annotate_spectra(
 )
 }
 \arguments{
-\item{input}{\link{character} Vector or list of query spectral file paths (.mgf).}
+\item{input}{\link{character} Path to the query spectral file (.mgf).}
 
-\item{libraries}{\link{character} Vector or list of library spectral file paths
-(.mgf / Spectra-supported). Must contain at least one path.}
+\item{libraries}{\link{character} Vector or list of library spectral file paths.
+If there are several, those whose file name marks the other polarity
+(\code{neg} or \code{pos}) are left out
+(.mgf / Spectra-supported). Must contain at least one path. If not given,
+those of the parameters and your own one, when
+\code{\link[=prepare_libraries_spectra]{prepare_libraries_spectra()}} prepared it.}
 
 \item{polarity}{\link{character} MS polarity; one of \code{VALID_MS_MODES} ("pos",
 "neg").}
@@ -48,7 +52,7 @@ file here).}
 
 \item{cutoff}{\link{numeric} Intensity cutoff under which MS2 fragments are
 removed.
-Non-negative numeric or NULL for dynamic thresholding.}
+Non-negative numeric, or NULL for no absolute threshold.}
 
 \item{min_fragments}{\link{integer} Minimum number of fragment peaks a spectrum
 must have after cleaning to be retained (default: 2).}
@@ -79,7 +83,12 @@ the MS1 primary assignment (preferably \code{primary} + \code{supported_strong})
 }
 \value{
 Character scalar: the output file path (invisible). Side effect:
-writes the annotations table to \code{output}.
+writes the annotations table to \code{output}. In it,
+\code{candidate_structure_error_mz} is the precursor \code{m/z} of the query minus
+the one of the library spectrum, which can itself be a measured value. If
+the library spectrum has no adduct, \code{candidate_adduct} is the one of the
+feature if it agrees with the exact mass given by the library (\code{EXACTMASS}
+in raw files), and missing otherwise.
 }
 \description{
 Annotates MS/MS query spectra against one or more spectral
@@ -98,8 +107,8 @@ stays bounded by a single library instead of the full library set.
 \item Similarity computation via \code{calculate_entropy_and_similarity()}.
 \item Candidate metadata extraction (formula, name, etc.).
 \item Result shaping: derive error (mz), select canonical output columns,
-threshold filtering, keep best per (feature_id, library,
-connectivity layer).
+threshold filtering, keep best per feature, library, structure
+(without stereochemistry) and adduct.
 \item Export of parameters & results to the configured output path.
 }
 
@@ -110,8 +119,8 @@ to ensure downstream code receives expected columns.
 \section{Error handling}{
 
 The function performs strict validation and logs informative messages.
-File existence is checked early; similarity computation is wrapped in a
-\code{tryCatch} to surface errors without leaving partially allocated objects.
+File existence is checked early. A failure of the similarity computation
+stops the step.
 }
 
 \section{Performance}{

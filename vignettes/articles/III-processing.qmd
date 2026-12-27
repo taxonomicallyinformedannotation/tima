@@ -69,8 +69,14 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      logistic transform `1 / (1 + exp(-(score + K) / scale))` with `K = 100` and
      `scale = 20`.
    - When SIRIUS reports a COSMIC confidence for a feature, its best
-     CSI:FingerID hit takes that confidence as score and the other candidates
-     keep their transformed score relative to that hit.
+     CSI:FingerID hit in the structure database takes that confidence as score
+     and the transformed scores of the other candidates are scaled around it,
+     linearly to 0 below the hit and to 1 above it (de novo structures, which
+     the confidence does not cover), so that their order stays.
+     `candidate_score_sirius_confidence` is only given for the hit. The
+     `filtered` and `mini` tables hold a candidate from SIRIUS alone only when
+     that confidence reaches the `sirius` threshold of the `high_evidence`
+     parameters. Set it to `null` to accept high CSI scores without confidence.
    - When both a library MS^2^ similarity and a SIRIUS score are present,
      `spectral_fusion` defaults to `"mean"` (with `"corroborated"` and
      `"noisy_or"` also supported), and optional `use_zodiac` modulation is
@@ -87,36 +93,56 @@ During `weight_annotations()`, candidate structures are scored in three steps:
      `weights.biological.sop_coverage_pseudocount` (`m`, default `1000`; `0`
      disables backoff) is positive, the sampling reliability
      `rho_i = n_i / (n_i + m)` is computed for each sample organism from the
-     full, unfiltered SOP library counts `n_i` at each present rank between
-     `sop_coverage_min_rank` (default `"class"`) and `species`. Walking down
-     from `species` to `sop_coverage_min_rank`:
+     full, unfiltered SOP library counts `n_i` (a pair counts once per reference
+     reporting it) at each present rank between `sop_coverage_min_rank` (default
+     `"class"`) and `species`. Walking down from `species` to
+     `sop_coverage_min_rank`:
      `w_eff[i-1] = w_eff[i] - max(0, w[i] - w[i-1]) * (eps + (1 - eps) * rho_i)`
      where `eps` (`sop_coverage_residual`, default `0.10`) keeps ranks strictly
      ordered (`w_eff[i-1] < w_eff[i]`). Well-sampled species keep nearly
      unchanged weights, while under-sampled species back off to the nearest
      well-represented rank. Ranks coarser than `sop_coverage_min_rank` keep
      their base scores, and each organism of a multi-organism sample is treated
-     independently.
+     independently. A rank that only some of three or more organisms share
+     cannot be assigned to one of them and keeps its base score too.
    - Network neighbor consistency (`clean_bio`) weights each neighbor's chemical
      class vote by its edge similarity score; edges with similarity `<= 0` are
      ignored.
 3. **Chemical class weighting (`weight_chemo`):**
-   - ClassyFire and NPClassifier agreement with the component's consensus
-     chemical class is combined with the spectral and biological scores as a
-     weighted mean, with weights summing to 1 and missing evidence counted as
-     0.
+   - ClassyFire and NPClassifier agreement with the class most supported by the
+     direct network neighbors (of features with at least two; neighbors without
+     annotation support no class) or predicted by CANOPUS is combined with the
+     spectral and biological scores as a weighted mean, with weights summing to
+     1 and missing evidence counted as 0. The support of a class is multiplied
+     by the best score of the candidates of the feature in that class; if these
+     products are equal, the support alone decides.
+   - The class labels of the `mini` table are those of the reported structure,
+     unless the score of the predicted class itself, without the weight of its
+     level, is higher than the combined score of the structure. They can
+     therefore differ from the class of the structure in the same row.
 
 ## Avoiding duplicate final candidates across retention times
 
-A single compound (2D `InChIKey`) cannot elute at two different retention times
-(`> 0.05` min apart) on the same chromatographic gradient. Co-eluting ions of
+TIMA reports a structure at one retention time only: when several peaks
+(`> 0.05` min apart) rank the same structure first, at most one of them is taken
+to be that compound. Structures are compared by their 2D `InChIKey`, without
+stereochemistry. Stereoisomers that the column separates (such as *E*/*Z*
+isomers) therefore count as one structure: only one of their peaks keeps it,
+even if the spectra of all of them match, and the others get their next
+candidate or none. Look for such peaks in the `full` table. Co-eluting ions of
 the same peak (`[M+H]+`, `[M+Na]+`, or in-source fragments grouped by 1D
 complete-linkage RT clustering so every cluster has diameter `<= 0.05` min) can
 share the same top candidate, but distinct chromatographic peaks cannot.
+Co-eluting ions without any common top candidate are different compounds, which
+each keep a structure.
 
 When two peaks at different retention times initially rank the same structure
 1st---typically isomers sharing an exact mass or a similar MS^2^ spectrum---TIMA
-picks the best overall combination of `(peak, candidate)` pairs across the run:
+picks the best overall combination of `(peak, candidate)` pairs among the
+leading candidates of the competing peaks. A peak left without any other
+candidate loses the structure in the `filtered` and `mini` tables; the `full`
+table still lists it at rank 1. Otherwise, a structure assigned to another peak
+is ranked after the remaining candidates, whatever its score:
 
 - **MS^2^ beats MS^1^-only:** Peak `F1` (2.00 min) matches Quercetin by MS^2^
   (`0.92`), while peak `F2` (8.50 min) only matches Quercetin by MS^1^ (`0.78`)
@@ -134,6 +160,9 @@ picks the best overall combination of `(peak, candidate)` pairs across the run:
     rank 1 together.
   - If two peaks have 100% identical scores and errors across all metrics, both
     candidates are kept tied at rank 1 on both peaks.
+  - Candidates tied within a peak, such as isomers known by their mass only,
+    share its rank 1, even if another peak ranks one of them first. Such a
+    structure is therefore listed at several retention times.
 - **Reported in the output tables:** Every promotion is noted in
   `annotation_note` (`full` and `filtered` tables) and `note` (`mini` table),
   for example:

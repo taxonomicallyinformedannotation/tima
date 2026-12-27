@@ -15,7 +15,8 @@ select_sirius_columns_formulas(df, sirius_version)
 Data frame with standardized formula columns.
 }
 \description{
-Standardize SIRIUS formula-level columns.
+Standardize SIRIUS formula-level columns. The m/z error is the
+one of the ion, also for adducts with an in-source loss.
 }
 \examples{
 \dontrun{
