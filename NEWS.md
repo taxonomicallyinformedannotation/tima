@@ -177,9 +177,10 @@
   - `get_file()` and the default URLs in `inst/paths.yaml` now target
     `raw.githubusercontent.com` and `media.githubusercontent.com/media` directly
     instead of `github.com/.../raw/...` redirects (fixing HTTP 503 failures on
-    GitHub Actions), retry transient failures up to 5 times with exponential
-    backoff, enforce per-attempt timeouts with `httr2::req_timeout()`, and write
-    via `.part` temporary files
+    GitHub Actions), retry transient failures up to 8 times with exponential
+    backoff capped at 30 seconds (`with_retry(..., max_backoff = 30)`), include
+    the failing URL in error messages, enforce per-attempt timeouts with
+    `httr2::req_timeout()`, and write via `.part` temporary files
   - `import_and_clean_library_collection()` sanitizes raw `.mgf`/`.msp`
     libraries without intensity filtering before spectral scoring
   - Networks: entropy edges report matched peaks, Leiden is seeded and honors
