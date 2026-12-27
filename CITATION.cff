@@ -72,13 +72,14 @@ keywords:
 - taxonomicDistance
 - specializedMetabolome
 - lc-msms
+- mass-spectrometry
 - metabolite-annotation
 - metabolomics
 - natural-products
 - r
-- scoring-system
-- specialized-metabolome
+- r-package
 - taxonomy
+- tima
 references:
 - type: article
   title: Taxonomically Informed Scoring Enhances Confidence in Natural Products Annotation
@@ -281,7 +282,7 @@ references:
     given-names: Jeroen
     email: jeroenooms@gmail.com
     orcid: https://orcid.org/0000-0002-4035-0289
-  year: '2025'
+  year: '2026'
   doi: 10.32614/CRAN.package.jsonlite
   version: '>= 2.0.0'
 - type: software
@@ -337,6 +338,16 @@ references:
   year: '2023'
   doi: 10.32614/CRAN.package.msentropy
   version: '>= 0.1.4'
+- type: software
+  title: 'mztabm: Read, Validate, Convert and Inspect ''mzTab-M'' Files'
+  notes: Imports
+  url: https://github.com/zamboni-lab/mztab-m-rs
+  authors:
+  - family-names: Rutz
+    given-names: Adriano
+    email: adafede@gmail.com
+  year: '2026'
+  version: '>= 0.1.0'
 - type: software
   title: 'reticulate: Interface to ''Python'''
   notes: Imports
