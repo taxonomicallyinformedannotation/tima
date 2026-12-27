@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-4f30b5cb68d65993f15a2f9c080fdc2d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -810,7 +810,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>process_smiles()</code> keeps the on-disk cache keyed by <code>structure_smiles_initial</code> when called with a custom <code>smiles_colname</code></li>
 <li><code>prepare_params_advanced()</code> propagates <code>names.adduct</code> to <code>prepare_features_tables</code></li>
 <li>Benchmark mass-precision filter preserves fractional parts with leading zeros (such as <code>300.05</code> or <code>300.005</code>)</li>
-<li><code>get_file()</code> and the default URLs in <code>inst/paths.yaml</code> now target <code>raw.githubusercontent.com</code> and <code>media.githubusercontent.com/media</code> directly instead of <code>github.com/.../raw/...</code> redirects (fixing HTTP 503 failures on GitHub Actions), retry transient failures up to 5 times with exponential backoff, enforce per-attempt timeouts with <code>httr2::req_timeout()</code>, and write via <code>.part</code> temporary files</li>
+<li><code>get_file()</code> and the default URLs in <code>inst/paths.yaml</code> now target <code>raw.githubusercontent.com</code> and <code>media.githubusercontent.com/media</code> directly instead of <code>github.com/.../raw/...</code> redirects (fixing HTTP 503 failures on GitHub Actions), retry transient failures up to 8 times with exponential backoff capped at 30 seconds (<code>with_retry(..., max_backoff = 30)</code>), include the failing URL in error messages, enforce per-attempt timeouts with <code>httr2::req_timeout()</code>, and write via <code>.part</code> temporary files</li>
 <li><code>import_and_clean_library_collection()</code> sanitizes raw <code>.mgf</code>/<code>.msp</code> libraries without intensity filtering before spectral scoring</li>
 <li>Networks: entropy edges report matched peaks, Leiden is seeded and honors <code>resolution</code> (default <code>1</code>), edges with similarity <code>&lt;= 0</code> are ignored, and edge score / matched-peak thresholds are configurable</li>
 <li>Cross-RT duplicate resolution uses the documented <code>0.05</code> min co-elution window; ties at <code>candidates_final</code> are broken by InChIKey, not row order</li>
