@@ -110,6 +110,47 @@ test_that("select_annotations_columns cleans text sentinels and keeps expected c
   ))
 })
 
+test_that("ions of permanently charged structures are named after the structure", {
+  paths <- make_fake_struct_files()
+  # Adducts of the neutral formula other tools make of the structure
+  given <- c("[M + H]+", "[M+K]+", "[M+H-H2O]+", "[M]+", "[M+H]+", "[M]-")
+  df <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_adduct = given,
+    candidate_structure_molecular_formula = c(
+      rep("C20H18NO4+", 4L),
+      "C20H17NO4",
+      "C2H3O2-"
+    )
+  )
+
+  result <- select_annotations_columns(
+    df = df,
+    str_stereo = paths$stereo,
+    str_met = paths$met,
+    str_tax_cla = paths$cla,
+    str_tax_npc = paths$npc,
+    recompute_smiles = FALSE
+  )
+
+  expect_identical(
+    result$candidate_adduct,
+    c("[M]+", "[M-H+K]+", "[M-H2O]+", "[M]+", "[M+H]+", "[M]-")
+  )
+  # Same ion as [M+H]+ of C20H17NO4
+  expect_equal(
+    calculate_mz_from_mass(
+      formula_mass(parse_atomic_formula("C20H18NO4")),
+      result$candidate_adduct[[1L]]
+    ),
+    calculate_mz_from_mass(
+      formula_mass(parse_atomic_formula("C20H17NO4")),
+      "[M+H]+"
+    ),
+    tolerance = 1e-8
+  )
+})
+
 test_that("select_annotations_columns converts numeric outputs to character once standardized", {
   paths <- make_fake_struct_files()
 

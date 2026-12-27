@@ -89,3 +89,11 @@ test_that("merge_lists_recursive handles non-list user and nested overrides", {
   expect_equal(merged$a$z, 10)
   expect_equal(merged$b, 3)
 })
+
+test_that("merge_lists_recursive keeps the explicit null of the user", {
+  merged <- merge_lists_recursive(
+    default = list(a = list(sirius = "example.zip", x = 1)),
+    user = list(a = list(sirius = NULL))
+  )
+  expect_identical(merged, list(a = list(sirius = NULL, x = 1)))
+})

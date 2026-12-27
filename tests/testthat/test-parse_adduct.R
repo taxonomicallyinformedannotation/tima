@@ -931,6 +931,12 @@ test_that("parse_adduct distinguishes isotope mass numbers from counts", {
     m[["13C"]] + m[["H"]],
     tolerance = 1e-9
   )
+  for (main in list(c("35Cl", "Cl"), c("79Br", "Br"), c("23Na", "Na"))) {
+    expect_equal(
+      parse_adduct(paste0("[M+", main[[1L]], "]+")),
+      parse_adduct(paste0("[M+", main[[2L]], "]+"))
+    )
+  }
   ten_h <- parse_adduct("[M+10H]10+")
   expect_equal(ten_h[["los_add_clu"]], 10 * m[["H"]], tolerance = 1e-9)
   expect_identical(ten_h[["n_charges"]], 10)
@@ -1058,6 +1064,17 @@ test_that("formic acid adducts written with FA and a proton loss add CH2O2", {
   expect_equal(calculate_mz_from_mass(100, "[M-H+FA]-"), formate)
   expect_equal(calculate_mz_from_mass(100, "[M+FA]-"), formate)
   expect_equal(calculate_mz_from_mass(100, "[2M+FA-H]-") - 100, formate)
+})
+
+test_that("acetic and trifluoroacetic acid are anions when they carry the charge", {
+  mz <- function(adduct) calculate_mz_from_mass(300, adduct)
+  expect_equal(mz("[M+HAc]-"), mz("[M+CH3COO]-"))
+  expect_equal(mz("[M+HAc]-"), mz("[M+HAc-H]-"))
+  expect_equal(mz("[M+TFA]-"), mz("[M+TFA-H]-"))
+  expect_equal(mz("[2M+TFA]-"), mz("[2M+TFA-H]-"))
+  expect_equal(mz("[M+TFA+Cl]-"), mz("[M+C2HF3O2+Cl]-"))
+  expect_equal(mz("[M+FA+Cl]-"), mz("[M+CH2O2+Cl]-"))
+  expect_equal(mz("[M+HAc+H]+"), mz("[M+C2H4O2+H]+"))
 })
 
 test_that("FA is formic acid next to any charge carrier, formate otherwise", {

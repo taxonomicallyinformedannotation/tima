@@ -116,7 +116,8 @@ corroborate_spectral_scores <- function(
 #'     `m > 0`, for each sample organism lineage
 #'     \eqn{S_m} and ordered present ranks \eqn{r_0 < \dots < r_L} in
 #'     `[sop_coverage_min_rank, "species"]`, each rank-step penalty is scaled
-#'     by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)} with residual
+#'     by rank sampling reliability \eqn{\rho_i = n_i / (n_i + m)}, where
+#'     \eqn{n_i} counts a pair once per reference reporting it, with residual
 #'     \eqn{\epsilon = \text{sop\_coverage\_residual}}:
 #'     \deqn{w^{\text{eff}}_{i-1} = w^{\text{eff}}_i - \max(0, w_i - w_{i-1}) \cdot (\epsilon + (1 - \epsilon)\rho_i).}
 #'     Ranks coarser than `sop_coverage_min_rank`, finer than `"species"`, and

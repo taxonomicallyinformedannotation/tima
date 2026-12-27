@@ -174,11 +174,11 @@ ms:
     - "C18H34O (oleoyl)" # ~266.261
     - "C18H36O (stearoyl)" # ~268.277
     - "C20H32O (arachidonyl)" # ~288.245
-    - "C20H34O (eicosadienoyl)" # ~290.261
+    - "C20H34O (eicosatrienoyl)" # ~290.261
     - "C12H20O8 (2xmethylpentose/desoxyhexose-H2O)" # ~292.116
     - "C22H32O (DHA acyl)" # ~312.245
-    - "C22H34O (EPA acyl)" # ~314.261
-    - "C22H36O (docosadienoyl)" # ~316.277
+    - "C22H34O (DPA acyl)" # ~314.261
+    - "C22H36O (docosatetraenoyl)" # ~316.277
     - "C12H20O10 (2xhexose-H2O)" # ~324.106
     - "C18H30O15 (3xhexose-H2O)" # ~486.158
     # less common ones
@@ -214,7 +214,7 @@ ms:
     - "C6H13NO5 (hexose-H2N)" # ~179.079
     - "C7H12O6 (quinoyl)" # ~192.063
     - "C6H15NO6 (hexose-H2N-H2O)" # ~197.090
-    - "C6H14O7 (hexose-H2O)" # ~198.074
+    - "C6H14O7 (hexose+H2O)" # ~198.074
     - "C8H12O6 (acetylhexose-H2O)" # ~204.063
     - "C9H12O8 (malonylhexose)" # ~248.053
     - "C13H14O6 (benzoylhexose)" # ~266.079
@@ -257,7 +257,8 @@ ms:
       #' A MS1 match within EITHER the ppm OR the Dalton tolerance is
       #' accepted: the effective window is the larger of the two. The Dalton
       #' value thus acts as a floor for low masses. The default equals 10 ppm
-      #' at m/z 250, so it only widens the window below m/z 250.
+      #' at a mass of 250 Da, so it only widens the window below. For MS1, the
+      #' mass is that of the neutral molecule.
       dalton:
         #' Absolute mass tolerance for MS1 in Dalton. FLOAT
         ms1: 0.0025

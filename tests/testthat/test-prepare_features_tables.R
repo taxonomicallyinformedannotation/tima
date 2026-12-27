@@ -218,11 +218,11 @@ test_that("prepare_features_tables skips rows without usable intensities", {
   paths <- get_default_paths()
 
   features_data <- tidytable::tidytable(
-    "row ID" = 1:2,
-    "row m/z" = c(123.456, 234.567),
-    "row retention time" = c(1.5, 2.0),
-    "sample1.mzML Peak area" = c(0, NA),
-    "sample2.mzML Peak area" = c(NA, 0)
+    "row ID" = 1:3,
+    "row m/z" = c(123.456, 234.567, 345.678),
+    "row retention time" = c(1.5, 2.0, 2.5),
+    "sample1.mzML Peak area" = c(0, NA, 1),
+    "sample2.mzML Peak area" = c(NA, 0, 0)
   )
 
   dir.create("data/source", recursive = TRUE, showWarnings = FALSE)
@@ -239,7 +239,7 @@ test_that("prepare_features_tables skips rows without usable intensities", {
   )
 
   prepared <- safe_fread(output_file)
-  expect_equal(nrow(prepared), 0L)
+  expect_equal(prepared$feature_id, 3L)
 })
 
 ## Edge Cases ----
@@ -844,4 +844,103 @@ test_that(".filter_top_intensity_wide and _long agree on a simple table", {
   )
   expect_identical(names(res_empty), c("feature_id", "sample", "rt"))
   expect_identical(nrow(res_empty), 0L)
+})
+
+test_that("retention times under a mzTab alias are read in its unit", {
+  dir <- withr::local_tempdir()
+  local_mocked_bindings(export_params = function(...) NULL)
+  prepared_rt <- function(alias, rts) {
+    input <- file.path(dir, "features.csv")
+    writeLines(
+      c(
+        paste("feature_id", alias, "mz,a Peak area", sep = ","),
+        paste(1:2, rts, "100,10", sep = ",")
+      ),
+      input
+    )
+    output <- file.path(dir, "out.tsv")
+    prepare_features_tables(
+      features = input,
+      output = output,
+      candidates = 1L,
+      name_adduct = "adduct",
+      name_features = "feature_id",
+      name_rt = "rt",
+      name_mz = "mz"
+    )
+    tidytable::fread(output)$rt
+  }
+  # The detected unit would be minutes below 60 and unknown at 90
+  expect_equal(prepared_rt("retention_time_in_seconds", c(12, 30)), c(0.2, 0.5))
+  expect_equal(prepared_rt("retention_time_in_minutes", c(12, 90)), c(12, 90))
+})
+
+test_that("a table without any intensity is refused", {
+  withr::local_dir(withr::local_tempdir())
+  features <- data.frame(feature_id = 1:2, rt = 1:2, mz = c(100.5, 200.5))
+  prepare <- function(tbl) {
+    write.table(tbl, "f.tsv", sep = "\t", row.names = FALSE, quote = FALSE)
+    prepare_features_tables(
+      features = "f.tsv",
+      output = "prepared.tsv",
+      candidates = 1L,
+      name_features = "feature_id",
+      name_rt = "rt",
+      name_mz = "mz",
+      name_adduct = "adduct",
+      rt_unit = "minutes"
+    )
+  }
+  features[["abundance_assay[1]"]] <- c(1, NA)
+  expect_no_error(prepare(features))
+  features[["abundance_assay[1]"]] <- NA
+  expect_error(prepare(features), "no feature has an intensity")
+  expect_error(prepare(features[1:3]), class = "tima_validation_error")
+})
+
+test_that("the number of features is logged, not that of the pairs", {
+  dir <- withr::local_tempdir()
+  input <- file.path(dir, "features.csv")
+  writeLines(
+    c(
+      "feature_id,rt,mz,adduct,a Peak area,b Peak area",
+      "1,1,100,,10,20",
+      "2,2,200,,30,40"
+    ),
+    input
+  )
+  logged <- new.env()
+  local_mocked_bindings(
+    log_complete = function(ctx, ...) list2env(list(...), logged),
+    export_params = function(...) NULL
+  )
+  prepare_features_tables(
+    features = input,
+    output = file.path(dir, "out.tsv"),
+    candidates = 2L,
+    name_adduct = "adduct",
+    name_features = "feature_id",
+    name_rt = "rt",
+    name_mz = "mz"
+  )
+  expect_identical(logged$n_features, 2L)
+})
+
+test_that("markers of the formats are not removed within sample names", {
+  expect_identical(
+    .sample_names_of_columns(c(
+      "abs_quant_01.mzML Peak area",
+      "quant_02.mzML Peak height",
+      "datafile:quant_03.mzML:area",
+      "quant_abs_quant_04.mzML",
+      "05.mzML"
+    )),
+    c(
+      "abs_quant_01.mzML",
+      "quant_02.mzML",
+      "quant_03.mzML",
+      "abs_quant_04.mzML",
+      "05.mzML"
+    )
+  )
 })

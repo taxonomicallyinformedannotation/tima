@@ -96,6 +96,10 @@
 
 #' @noRd
 .prepare_params_apply_step_overrides <- function(yamls_params, cfg) {
+  yamls_params$prepare_params <- .prepare_params_update_advanced_yaml(
+    yamls_params$prepare_params,
+    cfg$small
+  )
   yamls_params$prepare_params_advanced <- .prepare_params_update_advanced_yaml(
     yamls_params$prepare_params_advanced,
     cfg$small
@@ -132,11 +136,12 @@
   )
   am$files$networks$spectral$edges$raw$ms1 <-
     adv$files$networks$spectral$edges$raw$ms1
-  am$ms$adducts$neg <- adv$ms$adducts$neg
-  am$ms$adducts$pos <- adv$ms$adducts$pos
+  # An emptied list means none: `NULL` would bring the defaults back
+  am$ms$adducts$neg <- as.character(adv$ms$adducts$neg)
+  am$ms$adducts$pos <- as.character(adv$ms$adducts$pos)
   am$ms$clusters <- cfg$ms_clu
   am$ms$solvents <- cfg$ms_sol
-  am$ms$neutral_losses <- adv$ms$neutral_losses
+  am$ms$neutral_losses <- as.character(adv$ms$neutral_losses)
   am$ms$polarity <- ms_pol
   am$ms$tolerances$mass$ppm$ms1 <- adv$ms$tolerances$mass$ppm$ms1
   am$ms$tolerances$mass$dalton$ms1 <- adv$ms$tolerances$mass$dalton$ms1
@@ -322,6 +327,7 @@
   rt$names$compound_name <- adv$names$compound_name
   rt$names$inchikey <- adv$names$inchikey
   rt$names$mgf$inchikey <- adv$names$mgf$inchikey
+  rt$names$mgf$name <- adv$names$mgf$name
   rt$names$mgf$retention_time <- adv$names$mgf$retention_time
   rt$names$mgf$smiles <- adv$names$mgf$smiles
   rt$names$rt$library <- adv$names$rt$library
@@ -419,13 +425,21 @@
     "raw",
     small$files$mztab$raw
   )
+  yamls_params$write_mztab$ms <- .set_yaml_field(
+    yamls_params$write_mztab$ms,
+    "polarity",
+    small$ms$polarity
+  )
   yamls_params$write_mztab$files$annotations$processed <-
     wa$files$annotations$processed
-  yamls_params$write_mztab$files$output$mztab <- sub(
-    "\\.[ct]sv(\\.gz)?$",
-    ".mztab",
-    wa$files$annotations$processed[[1L]],
-    ignore.case = TRUE
+  yamls_params$write_mztab$files$output$mztab <- paste0(
+    sub(
+      "\\.[ct]sv(\\.gz)?$",
+      "",
+      wa$files$annotations$processed[[1L]],
+      ignore.case = TRUE
+    ),
+    ".mztab"
   )
 
   yamls_params
@@ -444,8 +458,8 @@
   user_gnps_for_id <- prep_params_for_id$gnps$id %||%
     adv_params_for_id$gnps$id
   example_gnps_for_id <- get_default_paths()$gnps$example
-  replace_id_cached <- function(x) {
-    replace_id(
+  replace_id_cached <- function(x, replace = replace_id) {
+    replace(
       x = x,
       user_filename = user_filename_for_id,
       user_gnps = user_gnps_for_id,
@@ -586,14 +600,6 @@
       "prepare_annotations_gnps",
       "files",
       "annotations",
-      "raw",
-      "spectral",
-      "gnps"
-    ),
-    c(
-      "prepare_annotations_gnps",
-      "files",
-      "annotations",
       "prepared",
       "structural",
       "gnps"
@@ -692,6 +698,14 @@
   }
 
   res <- Reduce(apply_at, id_targets, init = yamls_params)
+  gnps_results <- .pluck_path(
+    res,
+    c("prepare_annotations_gnps", "files", "annotations", "raw", "spectral")
+  )$gnps
+  if (!is.null(gnps_results)) {
+    res$prepare_annotations_gnps$files$annotations$raw$spectral$gnps <-
+      replace_id_cached(gnps_results, replace = replace_gnps_table_id)
+  }
 
   resolve_preserve <- function(val) {
     if (is.null(val)) {

@@ -75,8 +75,9 @@
 #' @param solvents_list List of solvents to be used
 #' @param neutral_losses_list List of neutral losses to be used
 #' @param ms_mode Ionization mode. Must be 'pos' or 'neg'
-#' @param tolerance_ppm Relative mass tolerance (ppm) to perform annotation.
-#'   Should be <= 20 ppm. A match within either `tolerance_ppm` or
+#' @param tolerance_ppm Relative mass tolerance (ppm) to perform annotation,
+#'   applied to the neutral mass and not to the m/z of the ion. Should be
+#'   <= 20 ppm. A match within either `tolerance_ppm` or
 #'   `tolerance_dalton` is accepted, so the effective window is the larger of
 #'   the two.
 #' @param tolerance_dalton Absolute mass tolerance (Da) to perform annotation.
@@ -91,7 +92,9 @@
 #'   that co-varies counts twice in `adduct_support`. Pairs that fail the test
 #'   are not rejected.
 #'
-#' @return Named character of paths to the annotations and edges files.
+#' @return Named character of paths to the annotations and edges files. In the
+#'   annotations, `candidate_structure_error_mz` is the measured minus the
+#'   theoretical `m/z` of the ion.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3629 Deisotoping
@@ -362,11 +365,24 @@ annotate_masses <- function(
   neutral_losses_list,
   ms_mode,
   tolerance_ppm,
-  tolerance_dalton
+  tolerance_dalton,
+  tolerance_rt
 ) {
+  # An isotopologue is only paired with ions of the same number of 13C
+  n_isotopes <- .count_isotopes(
+    mzs = as.numeric(features_table$mz),
+    rts = as.numeric(features_table$rt),
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
+  )
+  comparable <- tidytable::mutate(
+    features_table,
+    sample = ifelse(is.na(sample), NA, paste(sample, n_isotopes))
+  )
   pairs <- build_feature_pairs_within_rt(
-    df_rt_tol = features_table,
-    df_fea_min = features_table,
+    df_rt_tol = comparable,
+    df_fea_min = comparable,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   )
@@ -458,7 +474,8 @@ annotate_masses <- function(
     neutral_losses_list = neutral_losses_list,
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
+    tolerance_dalton = tolerance_dalton,
+    tolerance_rt = tolerance_rt
   )
   ion_tables <- ions$ion_tables
 
@@ -525,8 +542,8 @@ annotate_masses <- function(
 #' Refine the annotate_masses hypotheses and match them to the library
 #'
 #' @description Builds the node hypotheses, matches them against the
-#'   structure library, ranks and propagates the annotations, keeps only the
-#'   supported single-M edges and logs the summary.
+#'   structure library, ranks the annotations, keeps only the supported
+#'   single-M edges and logs the summary.
 #'
 #' @return List with `annotations`, `adduct_edges_combined`, `cluster_edges`,
 #'   `loss_edges` and `covariance_edges`.
@@ -539,8 +556,18 @@ annotate_masses <- function(
   tolerance_ppm,
   tolerance_dalton
 ) {
+  # Edges of another mass than the one kept for their ions support nothing
+  adduct_edges <- solve_consistent_adduct_assignments(
+    adduct_edges = network$adduct_edges_combined,
+    features_table = inputs$features_table,
+    tolerance_ppm = tolerance_ppm,
+    tolerance_dalton = tolerance_dalton,
+    adduct_lookup = network$adduct_lookup,
+    preassigned = network$already_assigned
+  )$consistent_edges
+
   hyp_res <- .refine_annotate_masses_hypotheses(
-    adduct_edges_combined = network$adduct_edges_combined,
+    adduct_edges_combined = adduct_edges,
     cluster_edges = network$cluster_edges,
     loss_edges = network$loss_edges,
     evidence_hypotheses = network$evidence_signal$hypotheses,
@@ -565,7 +592,7 @@ annotate_masses <- function(
     structure_table = inputs$lib$structures,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    adduct_edges = network$adduct_edges_combined,
+    adduct_edges = adduct_edges,
     baseline_adduct = inputs$baseline_adduct
   )
   coverage_audit <- attr(annotations, "coverage_audit")
@@ -580,15 +607,9 @@ annotate_masses <- function(
     annotations = annotations,
     baseline_adducts = network$baseline_adducts
   )
-  annotations <- propagate_annotations_across_m_cliques(
-    annotations = annotations,
-    node_hypotheses = node_hypotheses,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton
-  )
 
   supported_graph <- retain_supported_single_m_edges(
-    adduct_edges = network$adduct_edges_combined,
+    adduct_edges = adduct_edges,
     cluster_edges = hyp_res$cluster_edges,
     loss_edges = hyp_res$loss_edges,
     annotations = annotations,
@@ -596,10 +617,26 @@ annotate_masses <- function(
     tolerance_dalton = tolerance_dalton
   )
 
-  .log_annotate_masses_summary(supported_graph$annotations, coverage_audit)
+  annotations <- demote_neutral_difference_evidence(
+    annotations = supported_graph$annotations,
+    adduct_edges = supported_graph$adduct_edges
+  ) |>
+    demote_uncertain_mass_evidence(
+      adduct_edges = supported_graph$adduct_edges,
+      modifier_edges = tidytable::bind_rows(
+        supported_graph$cluster_edges,
+        supported_graph$loss_edges
+      ),
+      candidate_edges = network$adduct_edges_combined,
+      features_table = inputs$features_table,
+      adduct_lookup = network$adduct_lookup,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton
+    )
+  .log_annotate_masses_summary(annotations, coverage_audit)
 
   list(
-    annotations = supported_graph$annotations,
+    annotations = annotations,
     adduct_edges_combined = supported_graph$adduct_edges,
     cluster_edges = supported_graph$cluster_edges,
     loss_edges = supported_graph$loss_edges,
@@ -837,7 +874,7 @@ annotate_masses <- function(
   str_met,
   str_tax_cla,
   str_tax_npc,
-  step_params = NULL
+  step_params
 ) {
   start_time_export <- Sys.time()
   edges_out <- build_output_edges(
@@ -852,7 +889,7 @@ annotate_masses <- function(
   log_debug("Built edges output with %d edges", nrow(edges_out))
 
   export_params(
-    parameters = step_params %||% get_params(step = "annotate_masses"),
+    parameters = step_params,
     step = "annotate_masses"
   )
   nrows_edges_out <- nrow(edges_out)
@@ -1186,6 +1223,7 @@ build_annotate_masses_annotations <- function(
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton
   ) |>
+    .drop_charge_contradictions(structure_table = structure_table) |>
     prune_candidates_by_network_consensus(
       adduct_edges = adduct_edges,
       baseline_adduct = baseline_adduct
@@ -1238,6 +1276,30 @@ build_annotate_masses_annotations <- function(
   )
 }
 
+#' Adduct edges whose two ions are among the annotations
+#' @noRd
+.edges_between_annotated_states <- function(adduct_edges, annotations) {
+  if (nrow(adduct_edges) == 0L || nrow(annotations) == 0L) {
+    return(adduct_edges)
+  }
+  states <- build_adduct_state_key_map(unique(c(
+    annotations$adduct,
+    adduct_edges$adduct,
+    adduct_edges$adduct_dest
+  )))
+  ion_key <- function(feature_id, adduct) {
+    key <- states$state_key[match(adduct, states$adduct)]
+    paste(feature_id, tidytable::coalesce(key, adduct), sep = "\r")
+  }
+  annotated <- ion_key(annotations$feature_id, annotations$adduct)
+  adduct_edges[
+    ion_key(adduct_edges$feature_id, adduct_edges$adduct) %in%
+      annotated &
+      ion_key(adduct_edges$feature_id_dest, adduct_edges$adduct_dest) %in%
+        annotated,
+  ]
+}
+
 #' Enforce globally non-conflicting annotation states where graph evidence exists
 #'
 #' Strategy:
@@ -1256,7 +1318,7 @@ enforce_non_conflicting_annotation_states <- function(
   coverage_mode = "best_supported_conflict_free"
 ) {
   n_in <- nrow(annotations)
-  if (n_in == 0L || nrow(adduct_edges) == 0L) {
+  if (n_in == 0L) {
     return(annotations)
   }
   required_cols <- c("feature_id", "adduct")
@@ -1264,7 +1326,13 @@ enforce_non_conflicting_annotation_states <- function(
     return(annotations)
   }
 
-  consistent_edges <- enforce_graph_adduct_consistency(adduct_edges)
+  # Only between the states left in the annotations: the graph would otherwise
+  # settle on a state that the feature does not have, and remove all of its rows
+  consistent_edges <- .edges_between_annotated_states(
+    adduct_edges = adduct_edges,
+    annotations = annotations
+  ) |>
+    enforce_graph_adduct_consistency()
 
   assigned_states <- tidytable::bind_rows(
     consistent_edges |>
@@ -1337,8 +1405,11 @@ enforce_non_conflicting_annotation_states <- function(
 
     supp_class_rank <- rep(7L, n_in)
     if (baseline_on) {
+      # `[M]+` is to a permanent cation what `[M+H]+` is to a neutral structure
       supp_class_rank[
-        !is.na(annotations$adduct) & annotations$adduct == baseline_label
+        annotations$adduct %in%
+          baseline_label |
+          (has_err & annotations$adduct %in% c("[M]+", "[M]-"))
       ] <- 6L
     }
     supp_class_rank[!is.na(src_col) & src_col == "evidence"] <- 5L

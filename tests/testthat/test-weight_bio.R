@@ -326,6 +326,16 @@ test_that("weight_bio single_so_fast picks highest score when organism name has 
     out$candidate_structure_organism_occurrence_closest,
     "Gentiana lutea"
   )
+
+  # The score does not depend on the other organisms of the study
+  other <- create_test_annotation(
+    "F2",
+    "IK_MULTI_OTT",
+    sample_organism = "Homo sapiens",
+    species = "Homo sapiens"
+  )
+  with_other <- call_wb(tidytable::bind_rows(ann, other), sop)
+  expect_equal(with_other$score_biological[[1L]], 0.9)
 })
 
 test_that("corroborate_spectral_scores and weight_bio cover subranks, zodiac modulation, and empty organism matches", {
@@ -1337,4 +1347,55 @@ test_that("a formula without ZODIAC score cannot outrank the best scored one", {
   unscored <- init(c(NA, NA))
   expect_identical(unscored[[1L]], unscored[[2L]])
   expect_gt(unscored[[1L]], scores[[1L]])
+})
+
+test_that("a genus of animals and plants with the same name is not shared", {
+  butterfly <- sop_for(
+    "IK1",
+    organism = "Pieris rapae",
+    kingdom = "Metazoa",
+    phylum = "Arthropoda",
+    class_tax = "Insecta",
+    order_tax = "Lepidoptera",
+    family = "Pieridae",
+    genus = "Pieris",
+    species = "Pieris rapae"
+  )
+  shrub <- function(organism, genus) {
+    create_test_annotation(
+      "F1",
+      "IK1",
+      sample_organism = organism,
+      order_tax = "Ericales",
+      family = "Ericaceae",
+      genus = genus,
+      species = organism
+    )
+  }
+  for (pseudocount in c(0, 1000)) {
+    closest <- function(annotations, sop) {
+      out <- call_wb(annotations, sop, sop_coverage_pseudocount = pseudocount)
+      out$candidate_structure_organism_occurrence_closest
+    }
+    expect_identical(
+      closest(shrub("Pieris japonica", "Pieris"), butterfly),
+      "Eukaryota"
+    )
+    # Also when the ranks of several samples cannot be told apart
+    expect_identical(
+      closest(
+        shrub("Pieris japonica $ Pieris floribunda $ Erica", "Pieris $ Erica"),
+        butterfly
+      ),
+      "Eukaryota"
+    )
+    # Ranks above the genus that are unknown do not contradict it
+    unknown <- butterfly
+    ranks <- c("02kingdom", "03phylum", "04class", "05order", "06family")
+    unknown[, paste0("organism_taxonomy_", ranks)] <- NA_character_
+    expect_identical(
+      closest(shrub("Pieris japonica", "Pieris"), unknown),
+      "Pieris"
+    )
+  }
 })

@@ -16,7 +16,7 @@ test_that(".mztab_build_export_comments returns empty for no non-classical cols"
     feature_id = "1",
     feature_mz = 100.0,
     rank_final = 1,
-    score_final = 0.9
+    score_weighted_chemo = 0.9
   )
   result <- build_export_comments(df)
   expect_equal(result, character(0))
@@ -78,44 +78,25 @@ test_that(".mztab_build_ambiguity_comments returns empty when no feature_id col"
   expect_equal(result, character(0))
 })
 
-test_that(".mztab_build_ambiguity_comments produces summary COM lines", {
-  df <- data.frame(
-    feature_id = c("F1", "F1", "F2"),
-    database_identifier = c("CHEBI:1", "CHEBI:2", "CHEBI:3"),
-    chemical_formula = c("C6H12O6", "C6H12O6", "C2H4O2"),
-    smiles = c("OCC", "OCC", "CC(=O)O"),
-    inchi = c("InChI=1/A", "InChI=1/B", "InChI=1/C"),
-    chemical_name = c("Glucose", "Fructose", "AcOH"),
-    uri = c("http://a", "http://b", "http://c"),
-    adduct_ions = c("[M+H]+", "[M+H]+", "[M+H]+"),
-    stringsAsFactors = FALSE
+test_that(".mztab_build_ambiguity_comments counts the candidates of features", {
+  # Features with two, one, three and no candidates
+  results <- data.frame(
+    feature_id = c("F1", "F1", "F2", "F3", "F3", "F3", "F4", NA),
+    candidate_structure_name = c(LETTERS[1:6], NA, "G")
   )
-  result <- build_ambiguity_comments(df)
-  expect_true(length(result) >= 1L)
-  expect_true(any(grepl("TIMA ambiguity", result)))
-})
-
-test_that(".mztab_build_ambiguity_comments handles empty and malformed groups", {
-  expect_equal(build_ambiguity_comments(data.frame()), character(0))
-  expect_equal(build_ambiguity_comments(data.frame(x = 1:3)), character(0))
-
-  df <- data.frame(
-    feature_id = c("F1", "F1", "F2"),
-    database_identifier = c("CHEBI:1", "CHEBI:2", "CHEBI:3"),
-    chemical_formula = c("C6H12O6", "C6H12O6", "C2H4O2"),
-    smiles = c("OCC", "OCC", "CC(=O)O"),
-    inchi = c("InChI=1/A", "InChI=1/B", "InChI=1/C"),
-    chemical_name = c("Glucose", "Fructose", "AcOH"),
-    uri = c("http://a", "http://b", "http://c"),
-    adduct_ions = c("[M+H]+", "[M+H]+", "[M+H]+"),
-    stringsAsFactors = FALSE
+  expect_identical(
+    build_ambiguity_comments(results)[[1L]],
+    paste0(
+      "COM\tTIMA ambiguity\tfeatures=4; candidate_rows=6; 1-candidate=1; ",
+      "2-candidate=1; 3+-candidate=1; max-candidate=3"
+    )
   )
-  result <- build_ambiguity_comments(df)
-  expect_true(any(grepl("TIMA ambiguity", result)))
-
-  df2 <- df
-  df2$feature_id <- NA_character_
-  expect_equal(build_ambiguity_comments(df2), character(0))
+  expect_match(
+    build_ambiguity_comments(results["feature_id"])[[1L]],
+    "features=4; candidate_rows=0;.*max-candidate=0"
+  )
+  results$feature_id <- NA_character_
+  expect_identical(build_ambiguity_comments(results), character(0))
 })
 
 # .mztab_library_to_identification_method ----
@@ -403,23 +384,7 @@ test_that("xref helpers handle empty and priority selection branches", {
   expect_true(grepl("CHEBI", best_id(rows)))
 })
 
-test_that("ambiguity, edges JSON escaping, and xref field resolution handle multivalue and special chars", {
-  mv_df <- data.frame(
-    feature_id = c("F1", "F1", "F2"),
-    database_identifier = c("CHEBI:1", "CHEBI:2", "CHEBI:3"),
-    chemical_formula = c("C6H12O6", "C6H12O6", "C2H4O2"),
-    smiles = c("OCC", "OCC", "CC(=O)O"),
-    inchi = c("InChI=1/A", "InChI=1/B", "InChI=1/C"),
-    chemical_name = c("Glucose", "Fructose", "AcOH"),
-    uri = c("http://a", "http://b", "http://c"),
-    adduct_ions = c("[M+H]+|[M+Na]+", "[M+H]+", "[M+H]+"),
-    score_final = c("0.9", "0.8", "0.95"),
-    stringsAsFactors = FALSE
-  )
-  amb <- build_ambiguity_comments(mv_df)
-  expect_true(any(grepl("features=2; candidate_rows=3", amb, fixed = TRUE)))
-  expect_true(any(grepl("max-candidate=2", amb, fixed = TRUE)))
-
+test_that("edges JSON escaping and xref field resolution handle special chars", {
   tmp_edges <- tempfile(fileext = ".tsv")
   writeLines(
     c("source\tnote", 'F1\tquote"and\\slash', "F2\t"),
@@ -458,5 +423,5 @@ test_that("ambiguity, edges JSON escaping, and xref field resolution handle mult
     res$uri,
     c("https://www.wikidata.org/wiki/Q42", "null", "null")
   )
-  expect_identical(res$database_identifier, c("CHEBI:999", "null", "null"))
+  expect_identical(res$database_identifier, c("CHEBI:999", "FB2", "null"))
 })

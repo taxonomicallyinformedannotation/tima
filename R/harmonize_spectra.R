@@ -15,7 +15,8 @@
 #' @param metad Metadata identifying the library source
 #' @param mode MS ionization mode (must contain 'pos' or 'neg')
 #' @param cols Column spec built by `.spectra_column_spec()`: a named list
-#'     mapping each standard field to its source column name (or `NULL`)
+#'     mapping each standard field to its source column name (or `NULL`, for
+#'     the column with the name of the field, if any)
 #'
 #' @return Data frame with harmonized column names and standardized fields
 #'
@@ -46,7 +47,7 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 
   # Validate mode contains 'pos' or 'neg'
   if (!grepl("pos|neg", mode, ignore.case = TRUE)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "mode must contain 'pos' or 'neg'",
         "x" = as.character(mode)
@@ -56,11 +57,15 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
     )
   }
 
-  # MSP readers store the ion mode as `polarity`, whatever its field name
-  keep_idx <- .harmonize_polarity_rows(
-    spectra[[cols$polarity]] %||% spectra[["polarity"]],
-    mode
-  )
+  cols <- .resolve_spectra_columns(cols, names(spectra))
+  polarities <- if (!is.null(cols$polarity)) spectra[[cols$polarity]]
+  if (nrow(spectra) > 0L && all(is.na(polarities))) {
+    log_warn(
+      "No spectrum of the library states its polarity (field '%s'); none is used",
+      cols$polarity %||% "polarity"
+    )
+  }
+  keep_idx <- .harmonize_polarity_rows(polarities, mode)
   out_cols <- .harmonize_header_columns(
     spectra = spectra,
     cols = cols,
@@ -146,17 +151,44 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
   cols
 }
 
+#' Resolve source columns that are absent under their configured name
+#'
+#' @description The reader of MSP files renames some fields (`SMILES` to
+#'     `smiles`, `IONMODE` to `polarity`) and keeps others (`Precursor_type`).
+#'     A column that is absent or not configured is replaced by the one with
+#'     the standard field name or, for MSP, by its field, whatever the case.
+#' @noRd
+.resolve_spectra_columns <- function(cols, spec_names) {
+  msp_fields <- list(
+    adduct = c("precursor_type", "precursortype"),
+    polarity = c("ion_mode", "ionmode")
+  )
+  for (field in names(cols)) {
+    if (isTRUE(cols[[field]] %in% spec_names)) {
+      next
+    }
+    present <- match(c(field, msp_fields[[field]]), tolower(spec_names))
+    present <- present[!is.na(present)]
+    if (length(present) > 0L) {
+      cols[[field]] <- spec_names[[present[[1L]]]]
+    }
+  }
+  cols
+}
+
 #' Indices of the spectra whose polarity matches the mode
 #'
 #' @description A polarity value matches when it contains `mode`
-#'     (case-insensitive) or parses to `1` (positive) or to `0` or `-1`
+#'     (case-insensitive), is `P` or `N` (NIST) or parses to `1` (positive) or to `0` or `-1`
 #'     (negative; `0` is the code MSP and mzML readers give).
 #'     Matching is done once per unique value.
 #' @noRd
 .harmonize_polarity_rows <- function(po_vec, mode) {
-  target_num_po <- if (grepl("pos", mode, ignore.case = TRUE)) 1 else c(0, -1)
+  is_pos <- grepl("pos", mode, ignore.case = TRUE)
+  target_num_po <- if (is_pos) 1 else c(0, -1)
   u_po <- unique(po_vec)
   u_keep <- grepl(pattern = mode, x = u_po, ignore.case = TRUE) |
+    toupper(u_po) %in% (if (is_pos) "P" else "N") |
     (.parse_numeric_vector(u_po) %in% target_num_po)
   m_po <- fastmatch::fmatch(po_vec, u_po)
   which(u_keep[m_po])
@@ -286,6 +318,14 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 #'     and replaces the raw SMILES columns by the processed ones.
 #' @noRd
 .harmonize_join_smiles <- function(spectra_harmonized) {
+  has_smiles <- !is.na(spectra_harmonized$smiles)
+  if (!all(has_smiles)) {
+    log_warn(
+      "Dropping %d spectra without SMILES from the library",
+      sum(!has_smiles)
+    )
+    spectra_harmonized <- spectra_harmonized[has_smiles, ]
+  }
   smiles_harmonized <- spectra_harmonized |>
     process_smiles(smiles_colname = "smiles")
   colnames(smiles_harmonized) <- c(

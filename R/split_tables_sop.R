@@ -88,8 +88,7 @@ split_tables_sop <- function(table, cache) {
   table_structures_taxonomy_npc <- .split_sop_collapse_taxonomy(
     table_structural = table_structural,
     key_col = "structure_smiles",
-    tax_cols = npc_cols,
-    require_all_non_na = FALSE
+    tax_cols = npc_cols
   )
 
   cla_cols <- c(
@@ -102,8 +101,7 @@ split_tables_sop <- function(table, cache) {
   table_structures_taxonomy_cla <- .split_sop_collapse_taxonomy(
     table_structural = table_structural,
     key_col = "structure_inchikey",
-    tax_cols = cla_cols,
-    require_all_non_na = TRUE
+    tax_cols = cla_cols
   )
   rm(table_structural)
 
@@ -148,6 +146,12 @@ split_tables_sop <- function(table, cache) {
       table_structural_standardized$structure_inchikey
     )
     has_ik <- !is.na(table_structural_standardized$structure_inchikey)
+    if (!all(has_ik)) {
+      log_warn(
+        "Left out %d structure(s) without InChIKey, such as those with R-groups",
+        sum(!has_ik)
+      )
+    }
     for (col in intersect(
       c("structure_smiles", "structure_smiles_no_stereo"),
       names(table_structural_standardized)
@@ -383,21 +387,14 @@ split_tables_sop <- function(table, cache) {
 .split_sop_collapse_taxonomy <- function(
   table_structural,
   key_col,
-  tax_cols,
-  require_all_non_na = FALSE
+  tax_cols
 ) {
   key_vals <- table_structural[[key_col]]
-  if (require_all_non_na) {
-    keep_rows <- which(
-      !is.na(key_vals) & !is.na(table_structural[[tax_cols[[1L]]]])
-    )
-  } else {
-    has_any_tax <- Reduce(
-      `|`,
-      lapply(tax_cols, function(col) !is.na(table_structural[[col]]))
-    )
-    keep_rows <- which(!is.na(key_vals) & has_any_tax)
-  }
+  has_any_tax <- Reduce(
+    `|`,
+    lapply(tax_cols, function(col) !is.na(table_structural[[col]]))
+  )
+  keep_rows <- which(!is.na(key_vals) & has_any_tax)
 
   tax_sub <- tidytable::as_tidytable(
     as.list(table_structural)[c(key_col, tax_cols)]
@@ -457,13 +454,25 @@ split_tables_sop <- function(table, cache) {
   tidytable::bind_rows(tax_single, tidytable::as_tidytable(multi_list))
 }
 
+#' Organisms and their taxonomy
+#' @description Some names have a second identifier without any rank. It is
+#'   only kept when the name has no other.
 #' @noRd
 .split_sop_build_organisms <- function(table_organisms) {
   log_with_count(
     "Unique organisms",
     n = length(unique(table_organisms$organism_name))
   )
-  keep_ott <- which(!is.na(table_organisms$organism_taxonomy_ottid))
+  ranks <- as.list(table_organisms)[intersect(
+    .OTT_RANK_COL_MAP,
+    names(table_organisms)
+  )]
+  ranked <- Reduce(`|`, lapply(ranks, Negate(is.na)), FALSE)
+  organism <- table_organisms$organism_name
+  keep_ott <- which(
+    !is.na(table_organisms$organism_taxonomy_ottid) &
+      (ranked | !organism %in% organism[ranked])
+  )
   tidytable::as_tidytable(
     lapply(
       as.list(table_organisms[keep_ott, ]),

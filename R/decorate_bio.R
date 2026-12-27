@@ -173,7 +173,7 @@ decorate_bio <- function(
   log_info(
     paste(
       c(
-        "Taxonomically informed metabolite annotation reranked:",
+        "Taxonomically informed metabolite annotation reranked, by level score reached:",
         vapply(names(levels), fmt_level, character(1L))
       ),
       collapse = "\n"

@@ -80,7 +80,7 @@ load_yaml_files_from_paths <- function(
       lapply(yaml_files, yaml::read_yaml)
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "failed to parse YAML files",
           "x" = conditionMessage(e)

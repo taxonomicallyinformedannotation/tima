@@ -38,7 +38,7 @@ NULL
 #' multimer" variants such as `[2(M-H2O)+H]+`), and signed charge into account.
 #'
 #' Formula:
-#'   M = (|z| * (mz - iso_shift) - adduct_mass) / n_mer - adduct_mass_per_monomer
+#'   M = (|z| * mz - iso_shift - adduct_mass) / n_mer - adduct_mass_per_monomer
 #'
 #' For the historical outside-only universe rows `adduct_mass_per_monomer == 0`
 #' which reduces to the legacy formula.
@@ -88,51 +88,95 @@ implied_neutral_mass <- function(
   in_bounds & (exact_masses_sorted[next_idx] <= hi)
 }
 
-#' Greedy ppm-tolerance clustering of a sorted numeric vector. NA values
-#' each get their own singleton cluster.
+#' Number of 13C in the isotopologue that each peak is
 #'
-#' Sorted ascending values, single-link clustering at a
-#' relative tolerance reduces to consecutive-pair gap tests + cumsum.
+#' @description A peak is the isotopologue of a co-eluting lighter one when
+#'   their spacing agrees with 13C and is closer to it than to one hydrogen:
+#'   within the mass tolerance, the 13C peak of `[M-H]-` could also be `[M]-`.
+#'   Both can be most intense in different samples, so samples are ignored.
 #'
-#' @keywords internal
-.ppm_cluster_sorted <- function(
-  values,
+#' @return Integer vector, `0` for monoisotopic peaks
+#' @noRd
+.count_isotopes <- function(
+  mzs,
+  rts,
   tolerance_ppm,
-  tolerance_dalton = NULL
+  tolerance_dalton,
+  tolerance_rt
 ) {
-  n <- length(values)
-  if (n == 0L) {
-    return(integer(0L))
-  }
-  if (n == 1L) {
-    return(1L)
-  }
-  tol <- tolerance_ppm * 1e-6
-  tol_da <- if (!is.null(tolerance_dalton) && is.finite(tolerance_dalton)) {
-    as.numeric(tolerance_dalton)
-  } else {
-    0
-  }
-  # New-cluster mask: TRUE wherever the gap to the previous (sorted) value
-  # exceeds max(tol_da, tol * current value), or either side is NA.
-  prev_v <- c(NA_real_, values[-n])
-  gap <- values - prev_v
-  step_tol <- pmax(tol_da, tol * values)
-  boundary <- is.na(values) | is.na(prev_v) | (gap > step_tol)
-  # First element always starts a cluster.
-  boundary[1L] <- TRUE
-  if (any(!boundary[-1L] & !boundary[-n])) {
-    seq_n <- seq_len(n)
-    repeat {
-      run_start <- cummax(ifelse(boundary, seq_n, 0L))
-      idx_over <- which(!boundary & (values - values[run_start]) > step_tol)
-      if (length(idx_over) == 0L) {
-        break
-      }
-      boundary[idx_over[!duplicated(run_start[idx_over])]] <- TRUE
+  n_isotopes <- integer(length(mzs))
+  by_mz <- order(mzs, na.last = NA)
+  sorted_mzs <- mzs[by_mz]
+  tolerance <- pmax(tolerance_dalton %||% 0, tolerance_ppm * 1e-6 * sorted_mzs)
+  halfway <- (ISOTOPE_MASS_SHIFT_DALTONS + ATOMIC_MONOISOTOPIC_MASS[["H"]]) / 2
+  upper <- pmin(halfway, ISOTOPE_MASS_SHIFT_DALTONS + tolerance)
+  below <- findInterval(sorted_mzs - upper, sorted_mzs)
+  n_light <- pmax(
+    0L,
+    findInterval(
+      sorted_mzs - ISOTOPE_MASS_SHIFT_DALTONS + tolerance,
+      sorted_mzs
+    ) -
+      below
+  )
+  heavy <- by_mz[rep.int(seq_along(n_light), n_light)]
+  light <- by_mz[sequence(n_light, from = below + 1L)]
+  coeluting <- which(
+    abs(rts[heavy] - rts[light]) <= tolerance_rt & mzs[light] < mzs[heavy]
+  )
+  heavy <- heavy[coeluting]
+  light <- light[coeluting]
+  repeat {
+    counted <- n_isotopes
+    n_heavy <- n_isotopes[light] + 1L
+    ascending <- order(n_heavy)
+    n_isotopes[heavy[ascending]] <- n_heavy[ascending]
+    if (identical(n_isotopes, counted)) {
+      return(n_isotopes)
     }
   }
-  cumsum(boundary)
+}
+
+#' Cluster the implied masses of co-eluting ions
+#'
+#' Ions are cut at gaps wider than the tolerances, in mass and in retention time
+#' in turn. This never separates two ions that agree in both, whatever else
+#' elutes. Missing values are clustered apart.
+#'
+#' @return Integer mass cluster of each ion
+#' @noRd
+.cluster_coeluting_masses <- function(
+  m_vec,
+  rt_vec,
+  s_id_vec,
+  tolerance_ppm,
+  tolerance_dalton,
+  tolerance_rt
+) {
+  if (length(m_vec) == 0L) {
+    return(integer(0L))
+  }
+  cut_at_gaps <- function(groups, values, tolerances) {
+    ord <- order(groups, values, method = "radix")
+    gap <- diff(values[ord])
+    is_cut <- diff(groups[ord]) != 0L | is.na(gap) | gap > tolerances[ord][-1L]
+    groups[ord] <- cumsum(c(TRUE, is_cut))
+    groups
+  }
+  tolerances_m <- pmax(tolerance_dalton %||% 0, tolerance_ppm * 1e-6 * m_vec)
+  tolerances_rt <- rep(tolerance_rt, length(rt_vec))
+  groups <- s_id_vec
+  n_groups <- 0L
+  repeat {
+    groups <- groups |>
+      cut_at_gaps(m_vec, tolerances_m) |>
+      cut_at_gaps(rt_vec, tolerances_rt)
+    if (max(groups) == n_groups) {
+      break
+    }
+    n_groups <- max(groups)
+  }
+  groups
 }
 
 #' Add chemically informed plausibility metadata to the typed universe.

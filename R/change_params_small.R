@@ -8,7 +8,7 @@
 #' @noRd
 validate_params_small_inputs <- function(ms_pol) {
   if (!is.null(ms_pol) && !ms_pol %in% c("pos", "neg")) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "ms_pol must be either 'pos' or 'neg'",
         "x" = as.character(ms_pol)
@@ -33,7 +33,7 @@ validate_params_small_inputs <- function(ms_pol) {
 #' @noRd
 copy_file_to_target <- function(file_path, target_dir, file_description) {
   if (!file.exists(file_path)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         paste0(file_description, " file does not exist"),
         "x" = file_path
@@ -43,8 +43,20 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
     )
   }
 
-  target_path <- file.path(target_dir, basename(file_path))
+  # Used in place when already there, at any depth
+  source_path <- normalizePath(file_path, winslash = "/")
+  target_root <- paste0(
+    normalizePath(target_dir, winslash = "/", mustWork = FALSE),
+    "/"
+  )
+  if (startsWith(source_path, target_root)) {
+    return(file.path(
+      target_dir,
+      substring(source_path, nchar(target_root) + 1L)
+    ))
+  }
 
+  target_path <- file.path(target_dir, basename(file_path))
   log_debug(
     "Copying %s from %s to %s",
     file_description,
@@ -52,11 +64,23 @@ copy_file_to_target <- function(file_path, target_dir, file_description) {
     target_path
   )
 
-  file.copy(
-    from = file_path,
-    to = target_path,
-    overwrite = TRUE
-  )
+  copied <- if (dir.exists(file_path)) {
+    # file.copy() would keep the files of an earlier directory of this name
+    unlink(target_path, recursive = TRUE)
+    file.copy(from = file_path, to = target_dir, recursive = TRUE)
+  } else {
+    file.copy(from = file_path, to = target_path, overwrite = TRUE)
+  }
+  if (!all(copied)) {
+    .abort_text(
+      c(
+        paste0(file_description, " could not be copied"),
+        "x" = file_path
+      ),
+      class = c("tima_runtime_error", "tima_error"),
+      call = NULL
+    )
+  }
 
   target_path
 }
@@ -100,11 +124,12 @@ create_yaml_null_handler <- function() {
 #' @param fil_sir_raw Character. Path to SIRIUS annotations directory/zip
 #' @param fil_spe_raw Character. Path to spectra file (MGF format with MS1/MS2)
 #' @param fil_ann_mzm Character. Path to mzmine annotations file
-#' @param fil_mzt_raw Character. Path to an mzTab-M file to import/merge
+#' @param fil_mzt_raw Character. Path to an mzTab-M file whose identifications
+#'     are used as annotations. Features and spectra must be given too
 #' @param ms_pol Character. MS polarity: "pos" or "neg"
 #' @param org_tax Character. Scientific name for single-taxon experiments
 #' @param hig_evi Logical. Filter for high evidence candidates only
-#' @param summarize Logical. Summarize all candidates per feature to single row
+#' @param summarize Logical. Keep only the best candidate of each feature
 #' @param cache_dir Character. Cache directory path (for testing; uses
 #'     go_to_cache() if NULL)
 #'
@@ -122,6 +147,12 @@ create_yaml_null_handler <- function() {
 #'   \item Updates the prepare_params YAML configuration
 #'   \item Handles NA values properly for YAML null representation
 #' }
+#' [run_tima()] uses the new values directly. To run single steps, call
+#' [prepare_params()] first, which writes the parameters that they read.
+#'
+#' The paths of SIRIUS, mzmine and mzTab-M annotations and the taxon belong to
+#' one data set: those not given are cleared. Other parameters not given stay as
+#' they are.
 #'
 #' @return Invisible NULL. Modifies prepare_params YAML as side effect.
 #'

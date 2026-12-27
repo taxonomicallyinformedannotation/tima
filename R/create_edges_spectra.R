@@ -3,9 +3,8 @@
 #' @description This function creates molecular network edges based on MS2
 #'     fragmentation spectra similarity. Compares all spectra against each
 #'     other using spectral similarity metrics to identify related features.
-#'     It annotates the resulting edges with community labels derived from
-#'     the similarity network and retains only intra-community edges, so the
-#'     edge file itself carries the community structure.
+#'     It detects communities in the similarity network and retains only the
+#'     edges within a community.
 #'
 #' @include create_edges.R
 #' @include get_params.R
@@ -13,10 +12,10 @@
 #' @include import_spectra.R
 #' @include logs_utils.R
 #' @include export_output.R
+#' @include export_params.R
 #' @include annotate_spectra.R
 #'
-#' @param input [character] Path or list of paths to query MGF file(s)
-#'     containing spectra
+#' @param input [character] Path to the query MGF file containing spectra
 #' @param output [character] Path for output edges file
 #' @param name_source [character] Name of source feature column
 #' @param name_target [character] Name of target feature column
@@ -26,8 +25,7 @@
 #' @param ppm [numeric] Relative mass tolerance in ppm
 #' @param dalton [numeric] Absolute mass tolerance in Daltons
 #' @param cutoff [numeric] Intensity cutoff below which MS2 fragments are
-#'     removed.
-#'     Non-negative numeric or NULL for dynamic thresholding.
+#'     removed. Non-negative numeric.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained
 #' @param relative_intensity [numeric] Relative base-peak intensity cutoff in
@@ -43,12 +41,14 @@
 #'    optimized by Leiden community detection; 1 is standard modularity,
 #'    higher values give more, smaller communities. Default: 1.
 #' @param n_iterations [integer] Number of iterations for the Leiden algorithm.
-#'    Ignored for Louvain. Default: 2.
+#'    Default: 2.
 #' @param seed [integer] Random seed for the community detection. `NULL`
 #'    uses the session RNG state, so results vary between runs. Default: 42.
 #' @param symmetric [logical] If `TRUE`, computes symmetric GNPS/cosine
 #'    pairwise scores by averaging both directions. Default `FALSE` preserves
-#'    exact `MsCoreUtils::join_gnps()` parity.
+#'    exact `MsCoreUtils::join_gnps()` parity: when a peak has several partners
+#'    within tolerance, the score depends on which spectrum comes first, so
+#'    another order of the spectra can give other edges and components.
 #'
 #' @return Character string path to the created spectral edges file.
 #'
@@ -97,7 +97,7 @@ create_edges_spectra <- function(
   missing_amp <- missing(artifact_min_prevalence)
   missing_mask <- missing(mask_recurring_artifacts)
 
-  .resolve_step_defaults(
+  step_params <- .resolve_step_defaults(
     step = "create_edges_spectra",
     paths = list(
       input = c("files", "spectral", "raw"),
@@ -164,6 +164,8 @@ create_edges_spectra <- function(
   source_col <- cols$source_col
   target_col <- cols$target_col
 
+  export_params(parameters = step_params, step = "create_edges_spectra")
+
   log_info("Creating spectral similarity network edges")
   log_debug("Parameters - Method: %s", method)
   log_debug("Tolerances - PPM: %.2f, Dalton: %.2f", ppm, dalton)
@@ -193,6 +195,18 @@ create_edges_spectra <- function(
       source_col = source_col,
       target_col = target_col
     ))
+  }
+
+  idz <- get_spectra_ids(spectra)
+  if (is.null(idz)) {
+    cli::cli_abort(
+      c(
+        "query spectra carry no feature identifier",
+        "i" = "Add a FEATURE_ID= line to each spectrum"
+      ),
+      class = c("tima_validation_error", "tima_error"),
+      call = NULL
+    )
   }
 
   log_info("======================================")
@@ -225,10 +239,6 @@ create_edges_spectra <- function(
   npeaks <- vapply(X = fragz, FUN = nrow, FUN.VALUE = numeric(1))
   rm(nspecz, fragz)
 
-  idz <- get_spectra_ids(spectra)
-  if (is.null(idz) || length(idz) != length(spectra)) {
-    idz <- seq_along(spectra)
-  }
   rm(spectra)
 
   edges <- .normalize_edge_table_ids(
@@ -317,37 +327,15 @@ create_edges_spectra <- function(
 
 #' @noRd
 .validate_create_edges_input_files <- function(input) {
-  if (is.list(input)) {
-    input_vec <- unlist(input)
-    if (!is.character(input_vec)) {
-      cli::cli_abort(
-        "all input elements must be character strings",
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    missing_files <- input_vec[!file.exists(input_vec)]
-    if (length(missing_files) > 0L) {
-      cli::cli_abort(
-        c(
-          "input file(s) not found",
-          "x" = paste(missing_files, collapse = ", ")
-        ),
-        class = c("tima_validation_error", "tima_error"),
-        call = NULL
-      )
-    }
-    return(invisible(NULL))
-  }
   if (!is.character(input) || length(input) != 1L) {
     cli::cli_abort(
-      "input must be a single character string or a list of character strings",
+      "input must be a single character string",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
   }
   if (!file.exists(input)) {
-    cli::cli_abort(
+    .abort_text(
       c("input file not found", "x" = input),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -433,7 +421,7 @@ create_edges_spectra <- function(
   if (length(spectra) == 0L) {
     n_ms1_skipped <- attr(spectra, "tima_ms1_skipped")
     if (isTRUE(n_ms1_skipped > 0L)) {
-      cli::cli_warn(
+      .warn_text(
         paste0(
           "Skipped ",
           n_ms1_skipped,
@@ -444,7 +432,7 @@ create_edges_spectra <- function(
         call = NULL
       )
     } else {
-      cli::cli_warn(
+      .warn_text(
         c(
           "No MS2 spectra were found in the input file(s); ",
           "MS1-only data cannot be annotated by spectral matching.",
@@ -564,11 +552,8 @@ create_edges_spectra <- function(
       edges <- empty_template
     }
 
-    retained_features <- unique(c(
-      unique(edges[[source_col]]),
-      unique(edges[[target_col]])
-    ))
-    isolated_features <- setdiff(pre_cut_features, retained_features)
+    # The attributes of a feature are read from the rows it is the source of
+    isolated_features <- setdiff(pre_cut_features, edges[[source_col]])
 
     if (length(isolated_features) > 0L) {
       ent_vals <- rep.int(NA_character_, length(isolated_features))

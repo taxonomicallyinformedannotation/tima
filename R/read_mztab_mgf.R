@@ -15,7 +15,7 @@
 #' @return `file` (invisibly).
 #' @keywords internal
 .write_proxy_mgf <- function(features, file, id_col, mz_col) {
-  create_dir(file)
+  ensure_directory_exists(dirname(file))
 
   con <- file(file, open = "wb")
   on.exit(close(con), add = TRUE)

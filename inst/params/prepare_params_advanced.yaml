@@ -1,4 +1,7 @@
 ---
+#' `prepare_params.yaml` takes precedence for the pattern, the raw input files, the
+#' polarity, the taxon, `high_evidence` and `summarize`.
+
 #' Annotations related parameters.
 annotations:
   #' Number of candidates to keep per feature.
@@ -16,6 +19,7 @@ annotations:
     neighbors: 16
 
     #' Number of samples to keep per feature. INTEGER
+    #' Adducts and losses are only searched between ions that share one of them.
     samples: 1
 
   #' Erase MS2 results and keep MS1 only. BOOLEAN
@@ -71,7 +75,7 @@ annotations:
       #' Minimum number of matched MS2 fragment peaks. INTEGER
       matched_peaks: 2
 
-      #' Minimum normalized query spectral entropy (applied when available). FLOAT
+      #' Minimum query spectral entropy in nats (applied when available). FLOAT
       spectral_entropy: 0.1
 
       #' Allow MS1-only hits without MS2/SIRIUS evidence when biological prior meets threshold. BOOLEAN
@@ -583,11 +587,11 @@ ms:
     - "C18H34O (oleoyl)" # ~266.261
     - "C18H36O (stearoyl)" # ~268.277
     - "C20H32O (arachidonyl)" # ~288.245
-    - "C20H34O (eicosadienoyl)" # ~290.261
+    - "C20H34O (eicosatrienoyl)" # ~290.261
     - "C12H20O8 (2xmethylpentose/desoxyhexose-H2O)" # ~292.116
     - "C22H32O (DHA acyl)" # ~312.245
-    - "C22H34O (EPA acyl)" # ~314.261
-    - "C22H36O (docosadienoyl)" # ~316.277
+    - "C22H34O (DPA acyl)" # ~314.261
+    - "C22H36O (docosatetraenoyl)" # ~316.277
     - "C12H20O10 (2xhexose-H2O)" # ~324.106
     - "C18H30O15 (3xhexose-H2O)" # ~486.158
     # less common ones
@@ -623,7 +627,7 @@ ms:
     - "C6H13NO5 (hexose-H2N)" # ~179.079
     - "C7H12O6 (quinoyl)" # ~192.063
     - "C6H15NO6 (hexose-H2N-H2O)" # ~197.090
-    - "C6H14O7 (hexose-H2O)" # ~198.074
+    - "C6H14O7 (hexose+H2O)" # ~198.074
     - "C8H12O6 (acetylhexose-H2O)" # ~204.063
     - "C9H12O8 (malonylhexose)" # ~248.053
     - "C13H14O6 (benzoylhexose)" # ~266.079
@@ -686,7 +690,8 @@ ms:
       #' A MS1 match within EITHER the ppm OR the Dalton tolerance is
       #' accepted: the effective window is the larger of the two. The Dalton
       #' value thus acts as a floor for low masses. The default equals 10 ppm
-      #' at m/z 250, so it only widens the window below m/z 250.
+      #' at a mass of 250 Da, so it only widens the window below. For MS1, the
+      #' mass is that of the neutral molecule.
       dalton:
         #' Absolute mass tolerance for MS1 in Dalton. FLOAT
         ms1: 0.0025
@@ -738,6 +743,7 @@ names:
   inchikey: inchikey
 
   #' Name of fields present in the MGF.
+  #' With null, the field of the standard name (adduct, ...) is used, if any.
   mgf:
     #' Name of "adduct" in MGF. STRING
     adduct: null
@@ -891,9 +897,10 @@ tools:
     #' Currently only "npc" or supported. STRING
     chemical: npc
 
-#' Units of the different variables in the input files.
+#' Units of the different variables in the retention time libraries.
 units:
-  #' Unit of the "retention time" variable in the input files. STRING
+  #' Unit of the "retention time" variable in the retention time libraries.
+  #' That of your features is `options.rt_unit`. STRING
   rt: seconds
 
 #' Weights to apply to each part of the final score.
@@ -1018,7 +1025,7 @@ options:
   #' Spectral fusion method combining library similarity and SIRIUS. STRING
   spectral_fusion: mean
 
-  #' Summarize all candidates per feature to a single row. BOOLEAN
+  #' Keep only the best candidate of each feature, on a single row. BOOLEAN
   summarize: false
 
   #' Weight SIRIUS scores by ZODIAC score when available. BOOLEAN

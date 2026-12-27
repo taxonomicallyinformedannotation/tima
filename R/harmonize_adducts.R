@@ -1,14 +1,21 @@
 # Pre-computed formula normalization patterns (avoid re-creating each call)
 .FORMULA_SUBS_PATTERNS <- c(
-  "\\+NH4",
-  "\\+2NH4",
-  "\\+NH3",
-  "\\-NH3",
-  "\\-2NH3",
-  "\\-2H2O",
-  "\\-3H2O",
-  "\\-4H2O",
-  "\\-5H2O",
+  # The formula ends there: "-2H2O" is not the start of "-2H2O2"
+  paste0(
+    c(
+      "\\+NH4",
+      "\\+2NH4",
+      "\\+NH3",
+      "\\-NH3",
+      "\\-2NH3",
+      "\\-2H3N",
+      "\\-2H2O",
+      "\\-3H2O",
+      "\\-4H2O",
+      "\\-5H2O"
+    ),
+    "(?![A-Za-z0-9])"
+  ),
   "\\+H\\-H2O\\]",
   "\\+H\\-H4O2\\]",
   "\\+H\\-H6O3\\]",
@@ -21,6 +28,7 @@
   "+H8N2",
   "+H3N",
   "-H3N",
+  "-H6N2",
   "-H6N2",
   "-H4O2",
   "-H6O3",
@@ -141,6 +149,15 @@ harmonize_adducts <- function(
         remove_comments(unique_non_missing)
       )
 
+      # A single charge is written without its digit ("[M+H]1+" and "[M+H]+1"
+      # are "[M+H]+")
+      unique_non_missing <- sub(
+        "\\](?:1([+-])|([+-])1)$",
+        "]\\1\\2",
+        unique_non_missing,
+        perl = TRUE
+      )
+
       # Fast exact-match lookup via fmatch()
       idx <- fastmatch::fmatch(unique_non_missing, names(adducts_translations))
       matched <- !is.na(idx)
@@ -210,7 +227,7 @@ harmonize_adducts <- function(
 #' @keywords internal
 validate_adduct_translations <- function(translations) {
   if (!is.character(translations)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "adducts_translations must be a character vector",
         "x" = class(translations)[1]
@@ -478,7 +495,17 @@ canonicalize_adduct_notation <- local({
         n_neg <- abs(neg$signed_n)
         rebuild_terms <- c(
           rebuild_terms,
-          paste0("-", ifelse(n_neg > 1L, as.character(n_neg), ""), neg$formula)
+          # Repeated losses take the name of the summed loss ("-2H2O" is "-H4O2")
+          stri_replace_all_regex(
+            str = paste0(
+              "-",
+              ifelse(n_neg > 1L, as.character(n_neg), ""),
+              neg$formula
+            ),
+            pattern = .FORMULA_SUBS_PATTERNS,
+            replacement = .FORMULA_SUBS_REPLACEMENTS,
+            vectorize_all = FALSE
+          )
         )
       }
       if (nrow(pos) > 0L) {

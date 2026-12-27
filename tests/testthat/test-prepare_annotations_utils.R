@@ -62,7 +62,14 @@ test_that(".has_existing_input_files handles NULL, empty, non-character, NA, emp
   expect_false(.has_existing_input_files(c(existing1, "")))
   expect_false(.has_existing_input_files(c(existing1, NA_character_)))
   expect_false(.has_existing_input_files(missing))
-  expect_false(.has_existing_input_files(c(existing1, missing)))
+  local_mocked_bindings(
+    log_warn = function(msg, ...) warning(sprintf(msg, ...), call. = FALSE)
+  )
+  expect_warning(
+    expect_false(.has_existing_input_files(c(existing1, missing))),
+    missing,
+    fixed = TRUE
+  )
 
   expect_true(.has_existing_input_files(list(existing1)))
   expect_true(.has_existing_input_files(existing1))

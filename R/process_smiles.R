@@ -138,7 +138,7 @@ process_smiles <- function(
   )
 
   if (!smiles_colname %in% names(df)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "column not found in data frame",
         "x" = smiles_colname
@@ -285,9 +285,14 @@ process_smiles <- function(
 #' @description Adds `structure_inchikey_connectivity_layer` (first 14
 #'     characters) and `structure_inchikey_no_stereo` (connectivity layer,
 #'     dash, protonation character; NA when the InChIKey is NA), and refers
-#'     `structure_exact_mass` to the uncharged composition.
+#'     `structure_exact_mass` to the uncharged composition. Structures with
+#'     undefined atoms (`*`) have an empty InChIKey, read as missing.
 #' @noRd
 .process_smiles_add_inchikey_layers <- function(tbl) {
+  tbl$structure_inchikey <- tidytable::na_if(
+    as.character(tbl$structure_inchikey),
+    ""
+  )
   ik <- tbl$structure_inchikey
   cl <- stri_sub(str = ik, from = 1L, to = 14L)
   tbl$structure_inchikey_connectivity_layer <- cl
@@ -393,7 +398,7 @@ formula_charge <- function(formula) {
       run_python_smiles_processor(input_smi_file, output_csv_file)
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c(
           "rdkit smiles processing failed",
           "x" = conditionMessage(e)
@@ -493,7 +498,7 @@ load_python_smiles_processor <- function() {
         "Failed to load Python processor: %s",
         conditionMessage(e)
       )
-      cli::cli_abort(
+      .abort_text(
         c(
           "cannot load python smiles processor",
           "x" = conditionMessage(e)

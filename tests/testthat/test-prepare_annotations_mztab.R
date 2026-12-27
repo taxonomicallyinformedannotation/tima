@@ -502,3 +502,90 @@ test_that(".prepare_annotations_mztab_candidates maps source columns", {
   expect_identical(nrow(empty), 0L)
   expect_identical(ncol(empty), 22L)
 })
+
+test_that("the candidates of an ambiguous summary row are split", {
+  tabs <- list(
+    sme = tidytable::tidytable(),
+    sml = tidytable::tidytable(
+      SML_ID = c("1", "2", "3"),
+      SMF_ID_REFS = c("1|2", "3", "3"),
+      database_identifier = c(
+        "RYYVLZVUVIJVGH-UHFFFAOYSA-N|",
+        "CHEBI:1",
+        "CHEBI:2|CHEBI:3"
+      ),
+      chemical_formula = c("C8H10N4O2|C7H8N4O2", "C34H66NO8P", NA),
+      smiles = c(NA, NA, "C|CC|CCC"),
+      chemical_name = c("caffeine|theobromine", "PC 34:1|PC 16:0_18:1", NA),
+      adduct_ions = c("[M+H]1+", "[M+H]1+|[M+Na]1+", NA),
+      best_id_confidence_measure = "[, , spectral similarity, ]",
+      best_id_confidence_value = "0.9"
+    ),
+    smf = tidytable::tidytable(SMF_ID = c("1", "2", "3"))
+  )
+  tabs$sml <- .prepare_annotations_mztab_split_summary(tabs$sml)
+  map <- .prepare_annotations_mztab_feature_ids(tabs, tabs$sml)
+  ann <- .prepare_annotations_mztab_candidates(
+    src = tabs$sml[map$row, ],
+    mapped = map$feature_id,
+    metadata = tidytable::tidytable()
+  )
+  expect_identical(ann$feature_id, c("1", "2", "1", "2", "3", "3"))
+  expect_identical(
+    ann$candidate_structure_molecular_formula,
+    rep(c("C8H10N4O2", "C7H8N4O2", "C34H66NO8P", NA), c(2L, 2L, 1L, 1L))
+  )
+  expect_identical(
+    ann$candidate_structure_inchikey_connectivity_layer,
+    rep(c("RYYVLZVUVIJVGH", NA), c(2L, 4L))
+  )
+  # Values that do not correspond to one another are left as they are
+  expect_identical(
+    ann$candidate_structure_name[c(1L, 3L, 5L)],
+    c("caffeine", "theobromine", "PC 34:1|PC 16:0_18:1")
+  )
+  # Several adducts do not tell that of a feature, nor the best score that of
+  # a candidate
+  expect_identical(ann$candidate_adduct, rep(c("[M+H]1+", NA), c(4L, 2L)))
+  expect_identical(
+    ann$candidate_score_similarity,
+    rep(c(NA, 0.9), c(4L, 2L))
+  )
+})
+
+test_that("prepare_annotations_mztab does not split SML rows when SME exists", {
+  mztab_path <- withr::local_tempfile(fileext = ".mztab")
+  out_path <- withr::local_tempfile(fileext = ".tsv.gz")
+  writeLines(
+    c(
+      "MTD\tmzTab-version\t2.0.0-M",
+      "MTD\tmzTab-ID\tTIMA-SME-SPLIT",
+      "MTD\tsmall_molecule-identification_reliability\t[MS, MS:1002896, compound identification confidence level, ]",
+      "MTD\tid_confidence_measure[1]\t[,, TIMA combined score, ]",
+      "SMH\tSML_ID\tSMF_ID_REFS\tdatabase_identifier\tchemical_formula\tsmiles\tinchi\tchemical_name\turi\ttheoretical_neutral_mass\tadduct_ions\treliability\tbest_id_confidence_measure\tbest_id_confidence_value",
+      "SML\t1\t1\tIK:RYYVLZVUVIJVGH|IK:YAPQBXQYLJRXSA\tC8H10N4O2|C7H8N4O2\tCn1cnc2c1c(=O)n(C)c(=O)n2C|Cn1cnc2c1c(=O)[nH]c(=O)n2C\tnull|null\tcaffeine|theobromine\tnull|null\t194.08|180.06\t[M+H]1+\t3\t[,, TIMA combined score, ]\t0.9",
+      "SFH\tSMF_ID\tSME_ID_REFS\tchemical_formula\tsmiles\tinchi\tadduct_ion\texp_mass_to_charge\tcharge\tretention_time_in_seconds\tspectra_ref",
+      "SFH\t1\t1\tC8H10N4O2\tCn1cnc2c1c(=O)n(C)c(=O)n2C\tnull\t[M+H]1+\t195.088\t1\t60\tms_run[1]",
+      "SEH\tSME_ID\tevidence_input_id\tdatabase_identifier\tchemical_formula\tsmiles\tinchi\tchemical_name\turi\tderivatized_form\tadduct_ion\texp_mass_to_charge\tcharge\ttheoretical_mass_to_charge\tspectra_ref\tidentification_method\tms_level\tid_confidence_measure[1]\trank",
+      "SME\t1\t1\tIK:RYYVLZVUVIJVGH\tC8H10N4O2\tCn1cnc2c1c(=O)n(C)c(=O)n2C\tnull\tcaffeine\tnull\tnull\t[M+H]1+\t195.088\t1\t195.088\tms_run[1]\t[,, TIMA, ]\t[MS, MS:1000580, , ]\t0.9\t1"
+    ),
+    mztab_path
+  )
+  # Replace SFH duplicate line with SMF row
+  lines <- readLines(mztab_path)
+  lines[
+    8L
+  ] <- "SMF\t1\t1\tC8H10N4O2\tCn1cnc2c1c(=O)n(C)c(=O)n2C\tnull\t[M+H]1+\t195.088\t1\t60\tms_run[1]"
+  writeLines(lines, mztab_path)
+  fx <- .create_mztab_lookup_fixtures(withr::local_tempdir())
+  prepare_annotations_mztab(
+    input = mztab_path,
+    output = out_path,
+    str_stereo = fx$stereo,
+    str_met = fx$met,
+    str_tax_cla = fx$cla,
+    str_tax_npc = fx$npc
+  )
+  res <- safe_fread(out_path)
+  expect_identical(nrow(res), 1L)
+})

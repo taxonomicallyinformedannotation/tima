@@ -881,6 +881,59 @@ test_that(".weight_bio_combine_spectral keeps the CSI order below the confident 
   expect_equal(score(c(0.3, 0.3, 0.3, NA, 0.6)), expected)
 })
 
+test_that("a de novo structure does not take the COSMIC confidence of the database hit", {
+  csi <- c(-75, -142, -150, -170, -140)
+  out <- .weight_bio_combine_spectral(
+    tidytable::tidytable(
+      feature_id = "F1",
+      candidate_score_sirius_csi = csi,
+      # Structures without confidence only come from MSNovelist.
+      candidate_score_sirius_confidence = c(NA, 0.3, 0.3, NA, NA),
+      candidate_score_similarity = NA_real_,
+      score_biological = NA_real_
+    ),
+    1,
+    1,
+    "mean",
+    FALSE
+  )
+  score <- transform_score_sirius_csi(csi)
+  expect_equal(
+    out$candidate_score_pseudo_initial,
+    c(
+      0.3 + 0.7 * (score[[1L]] - score[[2L]]) / (1 - score[[2L]]),
+      0.3,
+      0.3 * score[3:4] / score[[2L]],
+      0.3 + 0.7 * (score[[5L]] - score[[2L]]) / (1 - score[[2L]])
+    )
+  )
+  expect_identical(order(out$candidate_score_pseudo_initial), order(csi))
+  expect_identical(
+    out$candidate_score_sirius_confidence,
+    c(NA, 0.3, NA, NA, NA)
+  )
+})
+
+test_that("the COSMIC confidence of the best CSI hit is no evidence for the other candidates", {
+  candidates <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2"),
+    candidate_score_sirius_csi = c(-50, -150, NA),
+    candidate_score_sirius_confidence = c(0.95, 0.95, 0.6),
+    candidate_score_similarity = NA_real_,
+    score_biological = 1
+  )
+  out <- .weight_bio_combine_spectral(candidates, 1, 1, "mean", FALSE)
+  expect_identical(
+    out$candidate_score_sirius_confidence,
+    c(0.95, NA_real_, 0.6)
+  )
+  kept <- filter_high_evidence_only(tidytable::mutate(
+    out,
+    score_weighted_chemo = 0.95
+  ))
+  expect_identical(kept$candidate_score_sirius_csi, c(-50, NA_real_))
+})
+
 test_that(".weight_bio_combine_spectral handles all-NA and empty tables", {
   tbl <- tidytable::tidytable(
     candidate_score_sirius_csi = NA_real_,
@@ -905,5 +958,54 @@ test_that(".weight_bio_combine_spectral handles all-NA and empty tables", {
       ) %in%
         names(empty)
     )
+  )
+})
+
+test_that(".weight_bio_combine_spectral guards best_csi == 1 against NaN", {
+  tbl <- tidytable::tidytable(
+    feature_id = c("F1", "F1"),
+    candidate_score_sirius_csi = c(1000, 1000),
+    candidate_score_sirius_confidence = c(0.6, NA_real_),
+    candidate_score_similarity = c(NA_real_, NA_real_),
+    score_biological = c(0, 0)
+  )
+  out <- .weight_bio_combine_spectral(tbl, 0, 1, "mean", FALSE)
+  expect_false(any(is.nan(out$candidate_score_pseudo_initial)))
+  expect_equal(out$candidate_score_pseudo_initial, c(0.6, 1))
+})
+
+test_that(".weight_bio_blank_homonyms ignores NA sample genera", {
+  sop <- tidytable::tidytable(
+    organism_taxonomy_02kingdom = c("Archaeplastida", "Metazoa", NA_character_),
+    organism_taxonomy_08genus = c("Pieris", "Pieris", NA_character_),
+    organism_taxonomy_09species = c(
+      "Pieris japonica",
+      "Pieris rapae",
+      "Unknown sp."
+    )
+  )
+  taxed_mixed <- tidytable::tidytable(
+    sample_organism_02_kingdom = c("Archaeplastida", "Archaeplastida"),
+    sample_organism_08_genus = c("Pieris", NA_character_),
+    sample_organism_09_species = c("Pieris japonica", NA_character_)
+  )
+  out_mixed <- .weight_bio_blank_homonyms(sop, taxed_mixed)
+  expect_identical(
+    out_mixed$organism_taxonomy_09species[[1L]],
+    "Pieris japonica"
+  )
+  expect_true(is.na(out_mixed$organism_taxonomy_08genus[[2L]]))
+  expect_true(is.na(out_mixed$organism_taxonomy_09species[[2L]]))
+  expect_identical(out_mixed$organism_taxonomy_09species[[3L]], "Unknown sp.")
+
+  taxed_all_na <- tidytable::tidytable(
+    sample_organism_02_kingdom = NA,
+    sample_organism_08_genus = NA,
+    sample_organism_09_species = NA
+  )
+  out_na <- .weight_bio_blank_homonyms(sop, taxed_all_na)
+  expect_identical(
+    out_na$organism_taxonomy_09species,
+    sop$organism_taxonomy_09species
   )
 })

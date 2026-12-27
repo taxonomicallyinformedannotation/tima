@@ -63,7 +63,10 @@
   extract_benchmark_spectra <- function(x, mode) {
     getFromNamespace("extract_spectra", "tima")(x) |>
       tidytable::mutate(acquisitionNum = tidytable::row_number()) |>
-      tidytable::mutate(spectrum_id = acquisitionNum) |>
+      tidytable::mutate(
+        ccmslib = spectrum_id,
+        spectrum_id = acquisitionNum
+      ) |>
       tidytable::mutate(
         precursorCharge = if (mode == "pos") 1L else -1L,
         MS_LEVEL = 2L
@@ -78,8 +81,8 @@
         inchi,
         inchikey,
         reference_adduct = adduct,
-        ccmslib = spectrum_id,
-        spectrum_id = acquisitionNum,
+        ccmslib,
+        spectrum_id,
         mz,
         intensity
       ) |>
@@ -242,7 +245,8 @@
           ms_mode = pol,
           tolerance_ppm = benchmark_def_ann_mas$ms$tolerances$mass$ppm$ms1,
           tolerance_dalton = benchmark_def_ann_mas$ms$tolerances$mass$dalton$ms1,
-          tolerance_rt = benchmark_def_ann_mas$ms$tolerances$rt$adducts
+          tolerance_rt = benchmark_def_ann_mas$ms$tolerances$rt$adducts,
+          correlation_p_threshold = benchmark_def_ann_mas$ms$tolerances$correlation$p_value
         ),
         list(
           pre_meta = pre_meta,
@@ -267,9 +271,17 @@
           output = out_path,
           name_source = benchmark_def_cre_edg_spe$names$source,
           name_target = benchmark_def_cre_edg_spe$names$target,
+          method = benchmark_def_cre_edg_spe$similarities$methods$edges,
+          threshold = benchmark_def_cre_edg_spe$similarities$thresholds$edges,
+          matched_peaks = benchmark_def_cre_edg_spe$similarities$thresholds$matched_peaks,
           ppm = benchmark_def_cre_edg_spe$ms$tolerances$mass$ppm$ms2,
           dalton = benchmark_def_cre_edg_spe$ms$tolerances$mass$dalton$ms2,
-          cutoff = 0
+          cutoff = 0,
+          min_fragments = benchmark_def_cre_edg_spe$ms$thresholds$ms2$min_fragments,
+          relative_intensity = benchmark_def_cre_edg_spe$ms$thresholds$ms2$relative_intensity,
+          adaptive_noise = benchmark_def_cre_edg_spe$ms$thresholds$ms2$adaptive_noise,
+          artifact_min_prevalence = benchmark_def_cre_edg_spe$ms$thresholds$ms2$artifact_min_prevalence,
+          mask_recurring_artifacts = benchmark_def_cre_edg_spe$ms$thresholds$ms2$mask_recurring_artifacts
         ),
         list(
           pre_mgf = pre_mgf,
@@ -342,6 +354,11 @@
           ppm = benchmark_def_ann_spe$ms$tolerances$mass$ppm$ms2,
           dalton = benchmark_def_ann_spe$ms$tolerances$mass$dalton$ms2,
           cutoff = 0,
+          min_fragments = benchmark_def_ann_spe$ms$thresholds$ms2$min_fragments,
+          relative_intensity = benchmark_def_ann_spe$ms$thresholds$ms2$relative_intensity,
+          adaptive_noise = benchmark_def_ann_spe$ms$thresholds$ms2$adaptive_noise,
+          artifact_min_prevalence = benchmark_def_ann_spe$ms$thresholds$ms2$artifact_min_prevalence,
+          mask_recurring_artifacts = benchmark_def_ann_spe$ms$thresholds$ms2$mask_recurring_artifacts,
           approx = benchmark_def_ann_spe$annotations$ms2approx
         ),
         list(

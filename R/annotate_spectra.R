@@ -14,8 +14,8 @@
 #'   4. Similarity computation via `calculate_entropy_and_similarity()`.
 #'   5. Candidate metadata extraction (formula, name, etc.).
 #'   6. Result shaping: derive error (mz), select canonical output columns,
-#'      threshold filtering, keep best per (feature_id, library,
-#'      connectivity layer).
+#'      threshold filtering, keep best per feature, library, structure
+#'      (without stereochemistry) and adduct.
 #'   7. Export of parameters & results to the configured output path.
 #'
 #' If no annotations are produced (empty inputs or below threshold), a
@@ -24,8 +24,8 @@
 #'
 #' @section Error handling:
 #'   The function performs strict validation and logs informative messages.
-#'   File existence is checked early; similarity computation is wrapped in a
-#'   `tryCatch` to surface errors without leaving partially allocated objects.
+#'   File existence is checked early. A failure of the similarity computation
+#'   stops the step.
 #'
 #' @section Performance:
 #'   Library precursor reduction (when `approx = FALSE`) limits similarity
@@ -57,9 +57,13 @@
 #' @include annotate_spectra_matching.R
 #' @include annotate_spectra_ms1_tracker.R
 #'
-#' @param input [character] Vector or list of query spectral file paths (.mgf).
-#' @param libraries [character] Vector or list of library spectral file paths
-#'   (.mgf / Spectra-supported). Must contain at least one path.
+#' @param input [character] Path to the query spectral file (.mgf).
+#' @param libraries [character] Vector or list of library spectral file paths.
+#'     If there are several, those whose file name marks the other polarity
+#'     (`neg` or `pos`) are left out
+#'   (.mgf / Spectra-supported). Must contain at least one path. If not given,
+#'   those of the parameters and your own one, when
+#'   [prepare_libraries_spectra()] prepared it.
 #' @param polarity [character] MS polarity; one of `VALID_MS_MODES` ("pos",
 #'     "neg").
 #' @param output [character] Output file path (the function writes a tabular
@@ -72,7 +76,7 @@
 #' @param dalton [numeric] Absolute mass tolerance (Daltons) for MS/MS matching.
 #' @param cutoff [numeric] Intensity cutoff under which MS2 fragments are
 #'     removed.
-#'     Non-negative numeric or NULL for dynamic thresholding.
+#'     Non-negative numeric, or NULL for no absolute threshold.
 #' @param min_fragments [integer] Minimum number of fragment peaks a spectrum
 #'     must have after cleaning to be retained (default: 2).
 #' @param relative_intensity [numeric] Relative base-peak intensity cutoff in
@@ -94,7 +98,12 @@
 #'   `feature_id`, and MGF adduct metadata is used only as fallback.
 #'
 #' @return Character scalar: the output file path (invisible). Side effect:
-#'     writes the annotations table to `output`.
+#'     writes the annotations table to `output`. In it,
+#'     `candidate_structure_error_mz` is the precursor `m/z` of the query minus
+#'     the one of the library spectrum, which can itself be a measured value. If
+#'     the library spectrum has no adduct, `candidate_adduct` is the one of the
+#'     feature if it agrees with the exact mass given by the library (`EXACTMASS`
+#'     in raw files), and missing otherwise.
 #'
 #' @family annotation
 #' @concept EDAM:operation_3801 Spectral library search
@@ -148,12 +157,13 @@ annotate_spectra <- function(
     cutoff <- qutoff
   }
 
+  missing_libs <- missing(libraries)
   missing_rel <- missing(relative_intensity)
   missing_adapt <- missing(adaptive_noise)
   missing_amp <- missing(artifact_min_prevalence)
   missing_mask <- missing(mask_recurring_artifacts)
 
-  step_params <- .resolve_step_defaults(
+  params <- .resolve_step_defaults(
     step = "annotate_spectra",
     paths = list(
       input = c("files", "spectral", "raw"),
@@ -183,6 +193,9 @@ annotate_spectra <- function(
       approx = c("annotations", "ms2approx")
     )
   )
+  if (missing_libs) {
+    libraries <- .add_own_spectral_library(libraries)
+  }
   if (missing_rel) {
     relative_intensity <- relative_intensity %||% DEFAULT_MS2_RELATIVE_INTENSITY
   }
@@ -210,7 +223,6 @@ annotate_spectra <- function(
     cutoff = cutoff,
     approx = approx
   )
-  params <- step_params %||% get_params(step = "annotate_spectra")
   output_path <- cfg$output_path
   input_vec <- cfg$input_vec
   libs_vec <- cfg$libs_vec
@@ -223,7 +235,7 @@ annotate_spectra <- function(
 
   missing_lib <- libs_vec[!file.exists(libs_vec)]
   if (length(missing_lib) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "library file(s) not found",
         "x" = paste(missing_lib, collapse = ", ")
@@ -270,7 +282,7 @@ annotate_spectra <- function(
 
   n_ms1_skipped <- attr(query_sp, "tima_ms1_skipped")
   if (isTRUE(is.numeric(n_ms1_skipped) && n_ms1_skipped > 0L)) {
-    cli::cli_warn(
+    .warn_text(
       paste0(
         "Skipped ",
         n_ms1_skipped,
@@ -466,7 +478,7 @@ annotate_spectra <- function(
         spectral_library,
         lib_precursors_all,
         target_ids = all_target_ids,
-        target_adduct_raw = lib_adducts_all[all_target_ids]
+        target_adduct_raw = lib_adducts_all
       )
       df_chunk <- finalize_results(
         df_sim = tidytable::as_tidytable(x = sim_chunk),
@@ -583,7 +595,7 @@ normalize_input_files <- function(x, label) {
     x <- unlist(x, use.names = FALSE)
   }
   if (!is.character(x)) {
-    cli::cli_abort(
+    .abort_text(
       paste0(label, " elements must be character strings"),
       class = c("tima_validation_error", "tima_error"),
       call = NULL
@@ -677,7 +689,7 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
     )
   }
 
-  cli::cli_warn(
+  .warn_text(
     c(
       "No MS2 spectra were found in the input file(s); ",
       "MS1-only data cannot be annotated by spectral matching.",
@@ -693,4 +705,17 @@ annotate_spectra_handle_empty_result <- function(path, params, message = NULL) {
     call = NULL
   )
   invisible(NULL)
+}
+
+#' Spectral libraries of the parameters, next to the own one if prepared
+#' @noRd
+.add_own_spectral_library <- function(libraries) {
+  own <- file.path(
+    get_default_paths()$data$interim$libraries$spectra$exp$path,
+    paste0(
+      .get_configured_params("prepare_libraries_spectra")$names$libraries,
+      c("_neg.rds", "_pos.rds")
+    )
+  )
+  unique(c(unlist(libraries, use.names = FALSE), own[file.exists(own)]))
 }

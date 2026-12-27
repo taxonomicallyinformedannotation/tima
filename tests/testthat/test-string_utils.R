@@ -74,6 +74,8 @@ test_that("stri_length and stri_sub handle positive, negative, default bounds, a
   expect_identical(stri_sub("abcdef", -3L, -1L), "def")
   expect_identical(stri_sub("abcdef", -1L), "f")
   expect_identical(stri_sub("abcdef", 2L, -2L), "bcde")
+  # The end is that of each string
+  expect_identical(stri_sub(c("", "abc", NA), -1L), c("", "c", NA))
 })
 
 test_that("stri_match_first_regex handles empty input, no matches, zero and optional capture groups", {

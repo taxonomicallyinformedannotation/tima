@@ -121,7 +121,7 @@ execute_targets_pipeline <- function(target_pattern = "^(ann_wei|exp_mzt)$") {
 }
 
 .abort_run_tima_validation <- function(message) {
-  cli::cli_abort(message, class = "tima_validation_error")
+  .abort_text(message, class = "tima_validation_error")
 }
 
 .parse_run_tima_log_level <- function(log_level) {
@@ -265,7 +265,7 @@ execute_targets_pipeline <- function(target_pattern = "^(ann_wei|exp_mzt)$") {
 #' run_tima(log_level = "warn")
 #'
 #' # Run with custom target pattern
-#' run_tima(target_pattern = "^prepare_")
+#' run_tima(target_pattern = "^lib_")
 #'
 #' # Preserve existing logs
 #' run_tima(clean_old_logs = FALSE)

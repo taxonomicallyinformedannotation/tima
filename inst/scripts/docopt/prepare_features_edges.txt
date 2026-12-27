@@ -1,5 +1,5 @@
 You can use this script with the following example:
-  Rscript inst/scripts/prepare_features_edges.R --fil-net-spe-edg-pre data/interim/features/example_edges.tsv.gz
+  Rscript -e 'tima::prepare_features_edges()' --fil-net-spe-edg-pre data/interim/features/example_edges.tsv.gz
 
 Usage:
   prepare_features_edges.R [--fil-net-spe-edg-raw=<fil-net-spe-edg-raw>] [--fil-net-spe-edg-pre=<fil-net-spe-edg-pre>] [--names-source=<names-source>] [--names-target=<names-target>]

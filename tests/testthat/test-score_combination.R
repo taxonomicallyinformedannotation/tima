@@ -335,3 +335,77 @@ test_that("expand_combined_scores_for_filtering handles non-aligned unique-key t
     comb$score_final[match(expanded_all$feature_id, comb$feature_id)]
   )
 })
+
+test_that("expand_combined_scores_for_filtering keeps the predicted classes of the chemical table", {
+  bio <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B"),
+    score_biological = c(0.8, 0.5),
+    candidate_score_pseudo_initial = c(0.9, 0.4),
+    score_weighted_bio = c(0.85, 0.45),
+    feature_pred_tax_cla_02sup_val = c("Consensus", "Consensus"),
+    feature_pred_tax_cla_02sup_score = c(0.4, 0.4)
+  )
+  chemo <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B"),
+    score_chemical = c(0.6, 0.9),
+    score_weighted_chemo = c(0.7, 0.6),
+    feature_pred_tax_cla_02sup_val = c("CANOPUS", "Consensus"),
+    feature_pred_tax_cla_02sup_score = c(0.97, 0.4)
+  )
+  twice <- c(1L, 1L, 2L)
+  tables <- list(
+    aligned = list(bio, chemo),
+    reordered = list(bio, chemo[2:1, ]),
+    repeated = list(bio[twice, ], chemo)
+  )
+  for (tbl in tables) {
+    combined <- combine_weighted_scores(tbl[[1L]], tbl[[2L]], 0.4, 0.3, 0.3)
+    out <- expand_combined_scores_for_filtering(
+      combined,
+      tbl[[1L]],
+      tbl[[2L]]
+    )
+    is_f1 <- out$feature_id == "F1"
+    expect_identical(
+      out$feature_pred_tax_cla_02sup_val,
+      ifelse(is_f1, "CANOPUS", "Consensus")
+    )
+    expect_equal(
+      out$feature_pred_tax_cla_02sup_score,
+      ifelse(is_f1, 0.97, 0.4)
+    )
+  }
+})
+
+test_that("a cation and a neutral of the same skeleton keep their own scores", {
+  bio <- data.frame(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "NAZZLWVJASSOOC",
+    candidate_structure_inchikey_no_stereo = c(
+      "NAZZLWVJASSOOC-O",
+      "NAZZLWVJASSOOC-N"
+    ),
+    score_biological = c(0.6, 0.2),
+    candidate_score_pseudo_initial = NA_real_,
+    score_weighted_bio = c(0.6, 0.2)
+  )
+  chemo <- bio
+  chemo$score_chemical <- c(0.3, 0.5)
+  chemo$score_weighted_chemo <- c(0.3, 0.5)
+  combined <- combine_weighted_scores(
+    extract_bio_scores(bio),
+    extract_chemo_scores(chemo),
+    weight_biological = 0.5,
+    weight_chemical = 0.5,
+    weight_spectral = 0
+  )
+  out <- expand_combined_scores_for_filtering(combined, bio, chemo)
+  expect_identical(
+    out$candidate_structure_inchikey_no_stereo,
+    bio$candidate_structure_inchikey_no_stereo
+  )
+  expect_identical(out$score_chemical, c(0.3, 0.5))
+  expect_equal(out$score_weighted_chemo, c(0.45, 0.35))
+})

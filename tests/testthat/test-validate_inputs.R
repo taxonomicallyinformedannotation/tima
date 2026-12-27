@@ -51,12 +51,15 @@ test_that("validate_inputs validates SIRIUS directory", {
 
   writeLines(
     "id\tformula\n1\tC6H12O6",
-    file.path(d, "formula_identifications.tsv")
+    file.path(d, "formula_identifications_all.tsv")
   )
-  writeLines("id\tclass\n1\tFlavonoids", file.path(d, "canopus_summary.tsv"))
+  writeLines(
+    "id\tclass\n1\tFlavonoids",
+    file.path(d, "canopus_compound_summary.tsv")
+  )
   writeLines(
     "id\tInChIKey\n1\tABCDE",
-    file.path(d, "compound_identifications.tsv")
+    file.path(d, "compound_identifications_all.tsv")
   )
 
   result <- validate_inputs(sirius = d)

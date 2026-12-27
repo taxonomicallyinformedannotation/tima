@@ -13,14 +13,18 @@
 #' @param min_peaks Minimum matched peaks for a spectral match to suppress
 #'     the corresponding MS1 annotation (default 2)
 #'
-#' @return Data frame with filtered annotations
+#' @return Data frame with filtered annotations. Its attribute `superseded`
+#'     holds the MS1 annotations removed, if any
 #' @keywords internal
 filter_ms1_redundancy <- function(
   annotation_tables_list,
   similarity_threshold = 0.3,
   min_peaks = 2L
 ) {
-  if (!"ms1" %in% names(annotation_tables_list)) {
+  if (
+    all(names(annotation_tables_list) == "ms1") ||
+      !"ms1" %in% names(annotation_tables_list)
+  ) {
     log_debug("No MS1 annotations to filter, combining all annotations")
     return(tidytable::bind_rows(annotation_tables_list))
   }
@@ -75,20 +79,22 @@ filter_ms1_redundancy <- function(
     n_spectral
   )
 
-  n_ms1_before <- nrow(ms1_tbl)
   join_cols <- intersect(
     anti_join_cols,
     intersect(names(ms1_tbl), names(annotations_tables_spectral))
   )
 
-  ms1_tbl <- .suppress_ms1_by_quality_spectral(
+  is_superseded <- .is_superseded_by_spectral(
     ms1_tbl = ms1_tbl,
     spectral_tbl = annotations_tables_spectral,
     qual_idx = qual_idx,
     join_cols = join_cols
   )
 
-  log_info("Removed %d redundant MS1 annotations", n_ms1_before - nrow(ms1_tbl))
+  superseded <- if (any(is_superseded)) ms1_tbl[is_superseded, ]
+  ms1_tbl <- ms1_tbl[!is_superseded, ]
+
+  log_info("Removed %d redundant MS1 annotations", sum(is_superseded))
 
   if (any(zero_mask)) {
     ms1_tbl <- .transfer_zero_sim_to_ms1(
@@ -100,26 +106,27 @@ filter_ms1_redundancy <- function(
     annotations_tables_spectral <- annotations_tables_spectral[!zero_mask, ]
   }
 
-  tidytable::bind_rows(ms1_tbl, annotations_tables_spectral)
+  annotation_table <- tidytable::bind_rows(ms1_tbl, annotations_tables_spectral)
+  attr(annotation_table, "superseded") <- superseded
+  annotation_table
 }
 
-.suppress_ms1_by_quality_spectral <- function(
+.is_superseded_by_spectral <- function(
   ms1_tbl,
   spectral_tbl,
   qual_idx,
   join_cols
 ) {
-  n_ms1_before <- nrow(ms1_tbl)
-  n_quality <- length(qual_idx)
-  if (n_ms1_before == 0L || n_quality == 0L || length(join_cols) == 0L) {
-    return(ms1_tbl)
+  superseded <- logical(nrow(ms1_tbl))
+  if (
+    length(superseded) == 0L ||
+      length(qual_idx) == 0L ||
+      length(join_cols) == 0L
+  ) {
+    return(superseded)
   }
   if (length(join_cols) != 2L) {
-    spectral_keys <- tidytable::as_tidytable(as.list(spectral_tbl)[join_cols])[
-      qual_idx,
-    ] |>
-      tidytable::distinct()
-    return(tidytable::anti_join(ms1_tbl, y = spectral_keys, by = join_cols))
+    return(ms1_tbl[[join_cols]] %in% spectral_tbl[[join_cols]][qual_idx])
   }
 
   c1 <- join_cols[[1L]]
@@ -134,7 +141,7 @@ filter_ms1_redundancy <- function(
   }
   idx_cand <- which(!is.na(m_fid))
   if (length(idx_cand) == 0L) {
-    return(ms1_tbl)
+    return(superseded)
   }
   u_iks <- unique(s2)
   m_ik <- if (anyNA(u_iks)) {
@@ -144,7 +151,7 @@ filter_ms1_redundancy <- function(
   }
   in_both <- which(!is.na(m_ik))
   if (length(in_both) == 0L) {
-    return(ms1_tbl)
+    return(superseded)
   }
   idx_sub <- idx_cand[in_both]
   fid_id_s <- if (anyNA(u_fids)) {
@@ -161,12 +168,8 @@ filter_ms1_redundancy <- function(
   spec_k <- unique(as.double(fid_id_s - 1L) * n_ik + ik_id_s)
   ms1_k <- as.double(m_fid[idx_sub] - 1L) * n_ik + m_ik[in_both]
   matched <- !is.na(fastmatch::fmatch(ms1_k, spec_k))
-  if (!any(matched)) {
-    return(ms1_tbl)
-  }
-  keep_mask <- !logical(n_ms1_before)
-  keep_mask[idx_sub[matched]] <- FALSE
-  ms1_tbl[keep_mask, ]
+  superseded[idx_sub[matched]] <- TRUE
+  superseded
 }
 
 .transfer_zero_sim_to_ms1 <- function(
@@ -251,7 +254,8 @@ filter_ms1_redundancy <- function(
 #' Apply RT Filtering
 #'
 #' @description Internal helper to join RT library information onto
-#'     annotations. Computes the RT error but does NOT apply a hard cutoff;
+#'     annotations. Computes the RT error to the closest standard of each
+#'     structure and keeps every annotation, whatever its error;
 #'     \code{candidate_structure_error_rt} is evaluated downstream during
 #'     high-evidence filtering, tie-breaking, and cross-RT disambiguation.
 #'
@@ -288,190 +292,32 @@ apply_rt_filter <- function(features_annotated_table, rt_table) {
     rt_table <- rt_table[!superseded, ]
   }
 
+  rt_table <- rt_table[!is.na(rt_table[[ik_col]]), ]
   rt_iks <- rt_table[[ik_col]]
-  if (!anyDuplicated(rt_iks)) {
-    rt_idx <- fastmatch::fmatch(features_annotated_table[[ik_col]], rt_iks)
-    err_rt <- if (!all(is.na(rt_idx))) {
-      .parse_numeric_vector(features_annotated_table$rt) -
-        .parse_numeric_vector(rt_table$rt_target)[rt_idx]
-    } else {
-      rep(NA_real_, nrow(features_annotated_table))
-    }
-    features_annotated_table$candidate_structure_error_rt <- err_rt
-    log_info(
-      "RT deltas computed for %d annotations",
-      sum(!is.na(err_rt))
-    )
-    drop_rt_cols <- intersect(
-      c("rt_target", "type"),
-      names(features_annotated_table)
-    )
-    if (length(drop_rt_cols) > 0L) {
-      features_annotated_table <- features_annotated_table |>
-        tidytable::select(-tidyselect::any_of(x = drop_rt_cols))
-    }
-    return(features_annotated_table)
-  }
-
-  extra_rt_cols <- setdiff(names(rt_table), c(ik_col, "rt_target", "type"))
-  if (length(extra_rt_cols) == 0L && !anyNA(rt_iks)) {
-    return(.apply_rt_filter_dup_standards(
-      features_annotated_table,
-      rt_table,
-      ik_col
-    ))
-  }
-
-  joined <- features_annotated_table |>
-    tidytable::left_join(
-      y = rt_table,
-      by = "candidate_structure_inchikey_connectivity_layer"
-    ) |>
-    tidytable::mutate(
-      candidate_structure_error_rt = .parse_numeric_vector(rt) -
-        .parse_numeric_vector(rt_target)
-    )
-
-  n_before_dedup <- nrow(joined)
-  dedup_cols <- intersect(
-    c(
-      "feature_id",
-      "candidate_structure_inchikey_connectivity_layer",
-      "candidate_library"
-    ),
-    names(joined)
-  )
-  if (length(dedup_cols) > 0L) {
-    joined <- joined |>
-      tidytable::arrange(abs(candidate_structure_error_rt)) |>
-      tidytable::distinct(
-        tidyselect::all_of(dedup_cols),
-        .keep_all = TRUE
-      )
-  }
-  n_dedup <- n_before_dedup - nrow(joined)
-  if (n_dedup > 0L) {
-    log_info(
-      "Removed %d duplicate RT library matches (keeping best match per annotation)",
-      n_dedup
-    )
-  }
-  log_info(
-    "RT deltas computed for %d annotations",
-    sum(!is.na(joined$candidate_structure_error_rt))
-  )
-  joined |> tidytable::select(-tidyselect::any_of(x = c("rt_target", "type")))
-}
-
-.apply_rt_filter_dup_standards <- function(
-  features_annotated_table,
-  rt_table,
-  ik_col
-) {
-  rt_iks <- rt_table[[ik_col]]
+  rt_targets <- .parse_numeric_vector(rt_table$rt_target)
   ann_iks <- features_annotated_table[[ik_col]]
-  ann_rt_num <- .parse_numeric_vector(features_annotated_table$rt)
-  rt_target_num <- .parse_numeric_vector(rt_table$rt_target)
+  ann_rts <- .parse_numeric_vector(features_annotated_table$rt)
 
-  dup_iks <- unique(rt_iks[duplicated(rt_iks)])
-  is_dup_rt <- !is.na(fastmatch::fmatch(rt_iks, dup_iks))
-
-  single_iks <- rt_iks[!is_dup_rt]
-  single_targets <- rt_target_num[!is_dup_rt]
-  m_single <- fastmatch::fmatch(ann_iks, single_iks)
-  err_rt <- ann_rt_num - single_targets[m_single]
-
-  m_dup <- fastmatch::fmatch(ann_iks, dup_iks)
-  idx_in_dup <- which(!is.na(m_dup))
-  n_extra_join <- 0L
-  if (length(idx_in_dup) > 0L) {
-    dup_rt_idx <- which(is_dup_rt)
-    dup_grp <- fastmatch::fmatch(rt_iks[dup_rt_idx], dup_iks)
-    targets_by_dup <- split(rt_target_num[dup_rt_idx], dup_grp)
-    counts_by_dup <- lengths(targets_by_dup, use.names = FALSE)
-
-    sub_rt <- ann_rt_num[idx_in_dup]
-    sub_d <- m_dup[idx_in_dup]
-    n_extra_join <- sum(counts_by_dup[sub_d] - 1L)
-
-    u_rt_vals <- unique(sub_rt)
-    pair_key <- as.double(sub_d - 1L) *
-      length(u_rt_vals) +
-      match(sub_rt, u_rt_vals)
-    u_pos <- which(!duplicated(pair_key))
-    u_grp <- fastmatch::fmatch(pair_key, pair_key[u_pos])
-
-    u_rt <- sub_rt[u_pos]
-    u_d <- sub_d[u_pos]
-    u_err <- vapply(
-      seq_along(u_pos),
-      function(i) {
-        r_val <- u_rt[[i]]
-        if (is.na(r_val)) {
-          return(NA_real_)
-        }
-        diffs <- r_val - targets_by_dup[[u_d[[i]]]]
-        adiffs <- abs(diffs)
-        if (all(is.na(adiffs))) {
-          return(NA_real_)
-        }
-        diffs[[which.min(adiffs)]]
-      },
-      numeric(1L)
-    )
-    err_rt[idx_in_dup] <- u_err[u_grp]
-  }
-
-  dedup_cols <- intersect(
-    c(
-      "feature_id",
-      "candidate_structure_inchikey_connectivity_layer",
-      "candidate_library"
-    ),
-    names(features_annotated_table)
+  # Among several standards of a structure, the closest one counts
+  occurrence <- data.table::rowidv(rt_iks)
+  err_rt <- Reduce(
+    function(err, k) {
+      at_k <- which(occurrence == k)
+      err_k <- ann_rts -
+        rt_targets[at_k][fastmatch::fmatch(ann_iks, rt_iks[at_k])]
+      closer <- which(!is.na(err_k) & (is.na(err) | abs(err_k) < abs(err)))
+      err[closer] <- err_k[closer]
+      err
+    },
+    sort(unique(occurrence)),
+    init = rep(NA_real_, length(ann_iks))
   )
-  out <- features_annotated_table
-  out$candidate_structure_error_rt <- err_rt
-  n_pre_dup <- 0L
-  if (length(dedup_cols) > 0L && nrow(out) > 1L) {
-    c1 <- out[[dedup_cols[[1L]]]]
-    u1 <- unique(c1)
-    comp_key <- as.double(.fast_match(c1, u1) - 1L)
-    if (length(dedup_cols) >= 2L) {
-      comp_key <- Reduce(
-        function(cur_k, k_i) {
-          ck <- out[[dedup_cols[[k_i]]]]
-          uk <- unique(ck)
-          idk <- .fast_match(ck, uk)
-          cur_k * (length(uk) + 1L) + (idk - 1L)
-        },
-        2:length(dedup_cols),
-        init = comp_key
-      )
-    }
-    if (anyDuplicated(comp_key) > 0L) {
-      n_before_out <- nrow(out)
-      ord <- order(abs(err_rt), na.last = TRUE, method = "radix")
-      out <- out[ord[!duplicated(comp_key[ord])], ]
-      n_pre_dup <- n_before_out - nrow(out)
-    }
-  }
-  n_dedup <- n_extra_join + n_pre_dup
-  if (n_dedup > 0L) {
-    log_info(
-      "Removed %d duplicate RT library matches (keeping best match per annotation)",
-      n_dedup
-    )
-  }
-  log_info(
-    "RT deltas computed for %d annotations",
-    sum(!is.na(out$candidate_structure_error_rt))
-  )
-  drop_rt_cols <- intersect(c("rt_target", "type"), names(out))
-  if (length(drop_rt_cols) > 0L) {
-    out <- out |> tidytable::select(-tidyselect::any_of(x = drop_rt_cols))
-  }
-  out
+  features_annotated_table$candidate_structure_error_rt <- err_rt
+  log_info("RT deltas computed for %d annotations", sum(!is.na(err_rt)))
+
+  features_annotated_table |>
+    tidytable::select(-tidyselect::any_of(x = c("rt_target", "type"))) |>
+    tidytable::distinct()
 }
 
 #' Enforce strong MS1 adduct semantics on non-MS1 annotations
@@ -647,12 +493,8 @@ enforce_ms1_adduct_semantics <- function(
     adduct_string = as.character(cand_adducts[chosen_strong_idx])
   )
 
-  is_spectral_row <- if ("candidate_library" %in% names(out)) {
-    u_libs <- as.character(unique(out$candidate_library)[
-      !is.na(unique(out$candidate_library))
-    ])
-    spectral_libs <- u_libs[grepl("spectral", tolower(u_libs), fixed = TRUE)]
-    !is.na(fastmatch::fmatch(out$candidate_library, spectral_libs))
+  is_spectral_row <- if ("candidate_score_similarity" %in% names(out)) {
+    !is.na(out$candidate_score_similarity)
   } else {
     !is_ms1_row
   }
@@ -696,7 +538,7 @@ enforce_ms1_adduct_semantics <- function(
 
   if (all(is.na(out$candidate_adduct_match_mode))) {
     mm <- rep.int("incompatible", n_total)
-    mm[!has_strong & !is_ms1_row] <- "unconstrained"
+    mm[(!has_strong | unknown_adduct) & !is_ms1_row] <- "unconstrained"
     mm[is_ms1_row] <- "ms1_reference"
     mm[exact_adduct_match] <- "exact_adduct"
     mm[m_delta_rescued] <- "m_delta_rescued"
@@ -705,8 +547,10 @@ enforce_ms1_adduct_semantics <- function(
     missing_mode_idx <- which(is.na(out$candidate_adduct_match_mode))
     if (length(missing_mode_idx) > 0L) {
       mm <- rep.int("incompatible", length(missing_mode_idx))
-      mm[!has_strong[missing_mode_idx] & !is_ms1_row[missing_mode_idx]] <-
-        "unconstrained"
+      mm[
+        (!has_strong | unknown_adduct)[missing_mode_idx] &
+          !is_ms1_row[missing_mode_idx]
+      ] <- "unconstrained"
       mm[is_ms1_row[missing_mode_idx]] <- "ms1_reference"
       mm[exact_adduct_match[missing_mode_idx]] <- "exact_adduct"
       mm[m_delta_rescued[missing_mode_idx]] <- "m_delta_rescued"

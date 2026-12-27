@@ -174,7 +174,7 @@ benchmark_hold_out_pairs <- function(input, taxed, keys, org_tax_ott, output) {
 
   # A species holds out all its names; an organism without species only itself
   species_or_name <- function(species, name) {
-    ifelse(is.na(species), name, species)
+    ifelse(species %in% c(NA, "notClassified"), name, species)
   }
   origin <- match(features$feature_id, origins$feature_id)
   held_out <- paste(

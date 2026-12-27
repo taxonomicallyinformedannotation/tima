@@ -28,12 +28,15 @@ empty_evidence_table <- function() {
 #' To remain scalable, each (evidence_cluster, feature) is reduced to one
 #' representative adduct (the highest-scoring), then features are linked as
 #' an m/z chain inside the cluster — O(n) edges per cluster instead of O(n^2).
+#' Clusters longer than `tolerance_rt` are linked in the order of elution, so
+#' that only co-eluting features are.
 #'
 #' @keywords internal
 build_evidence_edges <- function(
   hyps,
   tolerance_ppm = 5,
-  tolerance_dalton = NULL
+  tolerance_dalton = NULL,
+  tolerance_rt = Inf
 ) {
   empty_edges <- function() {
     tidytable::tidytable(
@@ -73,6 +76,7 @@ build_evidence_edges <- function(
 
   f_sub <- as.character(hyps$feature_id[idx_cl])
   mz_sub <- as.numeric(hyps$mz[idx_cl])
+  rt_sub <- as.numeric(hyps$rt[idx_cl])
   add_sub <- as.character(hyps$adduct[idx_cl])
   cl_sub <- as.character(ev_cl[idx_cl])
   cnt_sub <- as.integer(hyps$evidence_count[idx_cl])
@@ -90,6 +94,7 @@ build_evidence_edges <- function(
   cl_id <- cl_id[ord1]
   f_id <- f_id[ord1]
   mz_sub <- mz_sub[ord1]
+  rt_sub <- rt_sub[ord1]
   add_id <- add_id[ord1]
   m_sub <- m_sub[ord1]
 
@@ -101,6 +106,7 @@ build_evidence_edges <- function(
   cl_rep <- cl_id[keep_rep]
   f_rep <- f_id[keep_rep]
   mz_rep <- mz_sub[keep_rep]
+  rt_rep <- rt_sub[keep_rep]
   add_rep <- add_id[keep_rep]
   m_rep <- m_sub[keep_rep]
 
@@ -109,7 +115,10 @@ build_evidence_edges <- function(
     return(empty_edges())
   }
 
-  ord2 <- order(cl_rep, mz_rep, f_rep, method = "radix")
+  rt_range <- tapply(rt_rep, cl_rep, function(x) max(x) - min(x))
+  is_long <- names(rt_range)[which(rt_range > tolerance_rt)]
+  rt_rep[!cl_rep %in% is_long] <- 0
+  ord2 <- order(cl_rep, rt_rep, mz_rep, f_rep, method = "radix")
   cl_rep <- cl_rep[ord2]
   f_rep <- f_rep[ord2]
   add_rep <- add_rep[ord2]

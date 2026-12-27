@@ -285,9 +285,10 @@ test_that(".evidence_cluster_mass_fallback splits on ppm and RT tolerance", {
   h <- meh_hyps()
   h$rt_vec <- c(1.0, 1.2, 1.0, 1.2)
   out <- meh_fallback(h)
-  expect_identical(out$m_v, c(1L, 2L, 2L, 3L))
+  # The two ions of 200 Da do not co-elute, so they are clustered apart
+  expect_identical(out$m_v, 1:4)
   expect_identical(out$cid, 1:4)
-  expect_identical(out$rt_cl, c(1L, 1L, 2L, 1L))
+  expect_identical(out$rt_cl, rep(1L, 4L))
 })
 
 test_that(".evidence_cluster_mass_fallback keeps NA masses apart", {
@@ -380,7 +381,7 @@ test_that(".evidence_finalize_hypotheses keeps supported and baseline rows", {
     c("supported", "supported", "enforced")
   )
   expect_identical(out$mass_cluster, c(2L, 2L, 3L))
-  expect_identical(out$evidence_cluster, c("S1|2|1", "S1|2|1", "S1|3|1"))
+  expect_identical(out$evidence_cluster, c("1|2|1", "1|2|1", "1|3|1"))
   expect_identical(out$mz, c(201.007276, 223.0, 223.0))
   expect_false("matched_exact_mass_idx" %in% names(out))
 })
@@ -436,7 +437,7 @@ test_that(".evidence_finalize_hypotheses labels library clusters", {
   expect_identical(out$adduct, c("[M+H]+", "[M+Na]+", "[M+H]+"))
   expect_identical(out$matched_exact_mass_idx, c(1L, 1L, NA))
   # Unmatched rows have no evidence cluster label
-  expect_identical(out$evidence_cluster, c("S1|1|1", "S1|1|1", NA))
+  expect_identical(out$evidence_cluster, c("1|1|1", "1|1|1", NA))
   expect_false("mass_cluster" %in% names(out))
 })
 
@@ -456,4 +457,46 @@ test_that(".evidence_finalize_hypotheses returns zero rows for empty input", {
   out <- meh_finalize(clustered)
   expect_identical(nrow(out), 0L)
   expect_true(all(c("feature_id", "adduct", "evidence_count") %in% names(out)))
+})
+
+test_that("ions eluting elsewhere do not separate two ions of the same mass", {
+  proton <- 1.007276
+  # F1 and F2 are [M-H]- and [2M-H]- of M = 312.1838, the others elute earlier
+  features <- tidytable::tidytable(
+    feature_id = c("F1", "F2", "F3", "F4"),
+    rt = c(5, 5, 1, 1),
+    mz = c(
+      312.18376 - proton,
+      2 * 312.18378 - proton,
+      312.18065 - proton,
+      312.1822 - proton
+    ),
+    sample = "S1"
+  )
+  for (exact_masses in list(c(312.181, 312.184), NULL)) {
+    hyps <- build_evidence_supported_hypotheses(
+      df_fea_min = features,
+      universe = build_adduct_universe(
+        adducts_list = list(neg = c("[M-H]-", "[2M-H]-")),
+        clusters_list = list(neg = character()),
+        neutral_losses_list = character(),
+        polarity = "neg"
+      ),
+      tolerance_ppm = 10,
+      tolerance_dalton = 0.0025,
+      tolerance_rt = 0.02,
+      ms_mode = "neg",
+      exact_masses = exact_masses
+    )
+    edges <- build_evidence_edges(
+      tidytable::filter(hyps, candidate_adduct_origin == "supported"),
+      tolerance_ppm = 10,
+      tolerance_dalton = 0.0025
+    )
+    ions <- paste(
+      c(edges$feature_id, edges$feature_id_dest),
+      c(edges$adduct, edges$adduct_dest)
+    )
+    expect_true(all(c("F1 [M-H]-", "F2 [2M-H]-") %in% ions))
+  }
 })

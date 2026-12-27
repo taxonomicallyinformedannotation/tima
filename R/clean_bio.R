@@ -8,6 +8,7 @@
 #' @include coerce_utils.R
 #' @include validations_utils.R
 #' @include logs_utils.R
+#' @include string_utils.R
 #' @include validations_params.R
 #'
 #' @param annot_table_wei_bio Data frame containing biologically weighted
@@ -576,8 +577,8 @@ clean_bio <- function(
   edge_src <- fastmatch::fmatch(edges_filtered$feature_source, u_fids)
   edge_tgt <- fastmatch::fmatch(edges_filtered$feature_target, u_fids)
 
-  # Only count target features that have at least one annotation, matching the
-  # semantics of the original inner_join with distinct annotated feature_ids.
+  # Only count target features of the annotation table. It also holds the
+  # features without candidate: neighbors that support no class.
   is_annotated_fid <- tabulate(ann_fid, nbins = n_fids) > 0L
   keep_edge <- !is.na(edge_src) & !is.na(edge_tgt) & is_annotated_fid[edge_tgt]
   edge_src_ann <- edge_src[keep_edge]
@@ -646,14 +647,24 @@ clean_bio <- function(
     }
 
     col_vals <- annotations_for_join[[lvl$col]][ord_score]
-    valid_tax <- !is.na(col_vals) & col_vals != "notClassified"
-    if (!any(valid_tax)) {
+    # A structure in several classes ("A $ B") votes for each of them
+    u_vals <- unique(col_vals[!is.na(col_vals)])
+    classes <- .split_classes(u_vals)
+    if (nrow(classes) == 0L) {
       return(empty_result)
     }
+    val_id <- fastmatch::fmatch(col_vals, u_vals)
+    n_classes <- tabulate(classes$id, nbins = length(u_vals))[val_id]
+    n_classes[is.na(n_classes)] <- 0L
+    row_v <- rep.int(seq_along(col_vals), n_classes)
 
-    vals_v <- col_vals[valid_tax]
-    fid_v <- ann_fid_sorted[valid_tax]
-    sc_v <- scores_sorted[valid_tax]
+    first_class <- match(seq_along(u_vals), classes$id)[val_id]
+    voting <- n_classes > 0L
+    vals_v <- classes$class[
+      sequence(n_classes[voting], from = first_class[voting])
+    ]
+    fid_v <- ann_fid_sorted[row_v]
+    sc_v <- scores_sorted[row_v]
 
     u_tax <- sort(unique(vals_v))
     n_tax <- length(u_tax)
@@ -696,7 +707,8 @@ clean_bio <- function(
     score_vec <- cons_vec * src_sc
     score_vec[is.infinite(score_vec) & score_vec < 0] <- NA_real_
 
-    ord_res <- order(-score_vec, na.last = TRUE)
+    # Without score of its own, the neighbors alone decide on the class
+    ord_res <- order(-score_vec, -cons_vec, na.last = TRUE)
     keep_top <- ord_res[!duplicated(c_src[ord_res])]
 
     top_src <- c_src[keep_top]

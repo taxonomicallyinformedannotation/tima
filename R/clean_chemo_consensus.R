@@ -12,8 +12,10 @@ NULL
 #'     For each (component_id, neutral_M) group:
 #'     - Identify the best-ranked feature by score_weighted_chemo
 #'     - Extract its best InChIKey from rank_final == 1
-#'     - All other features in the group reorder their rank=1 candidates
-#'       such that the anchoring InChIKey becomes rank=1 (if present)
+#'     - Every other feature whose rank 1 candidates of that mass are other
+#'       ones, without MS2 evidence, gets the anchoring InChIKey at rank 1 (if
+#'       present). Its other candidates follow in their previous order, ties
+#'       included
 #'
 #' @param df_ranked Data frame with ranked candidates
 #' @param components_table Data frame with feature_id and component_id columns
@@ -76,7 +78,6 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   .reorder_and_promote_consensus(
     df_out = df_out,
     anc = anc,
-    cand_m_key = cand_m_key,
     has_ms2 = has_ms2
   )
 }
@@ -237,164 +238,84 @@ enforce_cluster_entity_consensus <- function(df_ranked, components_table) {
   )
 }
 
+#' Promote the anchor InChIKey of the features that rank another one first
+#'
+#' @description Only the anchor of the neutral mass of the rank-1 candidate is
+#'   promoted. The other candidates of a promoted feature keep their order and
+#'   their ties.
 #' @noRd
-.reorder_and_promote_consensus <- function(df_out, anc, cand_m_key, has_ms2) {
-  n <- nrow(df_out)
+.reorder_and_promote_consensus <- function(df_out, anc, has_ms2) {
   idx_part <- which(anc$in_part)
-  col_applied <- rep.int(FALSE, n)
-  col_promoted <- rep.int(FALSE, n)
-  col_grp_id <- as.character(df_out$cluster_consensus_group_id)
-  col_anc_fid <- as.character(df_out$cluster_consensus_anchor_feature_id)
-  col_anc_ik <- as.character(df_out$cluster_consensus_anchor_inchikey)
-  col_note <- as.character(df_out$annotation_note)
-  col_rk <- as.integer(anc$rks)
-
   if (length(idx_part) == 0L) {
     log_debug(
       "Cluster entity consensus skipped: no multi-feature anchor groups"
     )
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_applied",
-      value = col_applied
-    )
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_promoted_from_anchor",
-      value = col_promoted
-    )
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_group_id",
-      value = col_grp_id
-    )
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_anchor_feature_id",
-      value = col_anc_fid
-    )
-    data.table::set(
-      df_out,
-      j = "cluster_consensus_anchor_inchikey",
-      value = col_anc_ik
-    )
     return(df_out)
   }
 
-  m_anc_p <- anc$m_anc[idx_part]
+  col_rk <- as.integer(anc$rks)
+  is_first <- !is.na(col_rk) & col_rk == 1L
+  is_anchor <- anc$in_part & anc$has_anchor_ik
+  # A rank-1 candidate with MS2 evidence is never displaced
+  displaced <- which(
+    is_first & !anc$fid_id %in% anc$fid_id[which(is_first & has_ms2)]
+  )
+  promoted <- which(
+    is_anchor & !is_first & anc$fm_key %in% anc$fm_key[displaced]
+  )
+
+  if (length(promoted) > 0L) {
+    moved <- which(anc$fid_id %in% anc$fid_id[promoted])
+    fid <- anc$fid_id[moved]
+    new_rk <- data.table::frankv(
+      list(fid, !moved %in% promoted, col_rk[moved]),
+      ties.method = "min"
+    ) -
+      data.table::frankv(fid, ties.method = "min") +
+      1L
+    new_rk[is.na(col_rk[moved])] <- NA_integer_
+    col_rk[moved] <- new_rk
+  }
+
+  n <- nrow(df_out)
+  col_applied <- rep.int(FALSE, n)
   col_applied[idx_part] <- TRUE
+  col_grp_id <- as.character(df_out$cluster_consensus_group_id)
+  col_anc_fid <- as.character(df_out$cluster_consensus_anchor_feature_id)
+  col_anc_ik <- as.character(df_out$cluster_consensus_anchor_inchikey)
+  col_note <- as.character(df_out$annotation_note)
+  m_anc_p <- anc$m_anc[idx_part]
   col_anc_fid[idx_part] <- anc$anchor_fid[m_anc_p]
   col_anc_ik[idx_part] <- anc$anchor_ik[m_anc_p]
   na_grp_p <- is.na(col_grp_id[idx_part])
-  if (any(na_grp_p)) {
-    col_grp_id[idx_part[na_grp_p]] <- anc$anchor_grp_id[m_anc_p[na_grp_p]]
-  }
+  col_grp_id[idx_part[na_grp_p]] <- anc$anchor_grp_id[m_anc_p[na_grp_p]]
+  col_note[
+    promoted
+  ] <- "Promoted to rank 1: cluster entity consensus (same M across component)"
 
-  fid_p <- anc$fid_id[idx_part]
-  rk_p <- col_rk[idx_part]
-  has_anc_p <- anc$has_anchor_ik[idx_part]
-  is_anc_feat_p <- anc$fids[idx_part] == anc$anchor_fid[m_anc_p]
-
-  reorder_fids_id <- unique(fid_p[rk_p == 1L & !has_ms2[idx_part] & !has_anc_p])
-  if (length(reorder_fids_id) > 0L) {
-    in_reord_p <- !is.na(fastmatch::fmatch(fid_p, reorder_fids_id))
-    idx_rp <- which(in_reord_p)
-    idx_nrp <- which(!in_reord_p)
-
-    ord_rp <- idx_rp[order(
-      fid_p[idx_rp],
-      cand_m_key[idx_part[idx_rp]],
-      -as.integer(has_anc_p[idx_rp]),
-      rk_p[idx_rp],
-      na.last = TRUE,
-      method = "radix"
-    )]
-    fm_rp <- anc$fm_key[idx_part[ord_rp]]
-    n_rp <- length(ord_rp)
-    new_g_rp <- c(TRUE, fm_rp[-1L] != fm_rp[-n_rp])
-    rk_p[ord_rp] <- seq_len(n_rp) -
-      cummax(ifelse(new_g_rp, seq_len(n_rp), 1L)) +
-      1L
-
-    comb_p <- c(ord_rp, idx_nrp)
-    ord_p <- comb_p[order(
-      fid_p[comb_p],
-      rk_p[comb_p],
-      na.last = TRUE,
-      method = "radix"
-    )]
-  } else {
-    ord_p <- seq_along(idx_part)
-  }
-
-  idx_part_ord <- idx_part[ord_p]
-  rk_p_ord <- rk_p[ord_p]
-  col_rk[idx_part_ord] <- rk_p_ord
-  prom_p_ord <- has_anc_p[ord_p] & (rk_p_ord == 1L) & !is_anc_feat_p[ord_p]
-  col_promoted[idx_part_ord] <- prom_p_ord
-  if (any(prom_p_ord)) {
-    col_note[idx_part_ord[
-      prom_p_ord
-    ]] <- "Promoted to rank 1: cluster entity consensus (same M across component)"
-  }
-
-  all_idx <- c(idx_part_ord, which(!anc$in_part))
-  affected_fid_ids <- unique(fid_p)
-  in_aff <- !is.na(fastmatch::fmatch(anc$fid_id[all_idx], affected_fid_ids))
-  aff_idx <- all_idx[in_aff]
-  unaff_idx <- all_idx[!in_aff]
-
-  ord_aff <- aff_idx[order(
-    anc$fid_id[aff_idx],
-    -as.integer(col_promoted[aff_idx]),
-    col_rk[aff_idx],
-    na.last = TRUE,
-    method = "radix"
-  )]
-  f_aff <- anc$fid_id[ord_aff]
-  n_aff <- length(ord_aff)
-  new_g_aff <- c(TRUE, f_aff[-1L] != f_aff[-n_aff])
-  col_rk[ord_aff] <- seq_len(n_aff) -
-    cummax(ifelse(new_g_aff, seq_len(n_aff), 1L)) +
-    1L
-  all_idx2 <- c(ord_aff, unaff_idx)
-
-  final_ord <- all_idx2[order(
-    anc$fid_id[all_idx2],
-    col_rk[all_idx2],
-    na.last = TRUE,
-    method = "radix"
-  )]
-
-  n_promoted_fids <- length(unique(fid_p[ord_p][prom_p_ord]))
-  n_groups <- length(unique(col_grp_id[idx_part_ord]))
   log_info(
     "Enforced cluster entity consensus across %d multi-feature group(s): %d participating features (%d promoted to rank 1)",
-    n_groups,
-    length(affected_fid_ids),
-    n_promoted_fids
+    length(unique(col_grp_id[idx_part])),
+    length(unique(anc$fid_id[idx_part])),
+    length(unique(anc$fid_id[promoted]))
   )
 
-  data.table::set(df_out, j = "rank_final", value = col_rk)
-  data.table::set(df_out, j = "annotation_note", value = col_note)
-  data.table::set(df_out, j = "cluster_consensus_applied", value = col_applied)
-  data.table::set(
-    df_out,
-    j = "cluster_consensus_promoted_from_anchor",
-    value = col_promoted
+  new_cols <- list(
+    rank_final = col_rk,
+    annotation_note = col_note,
+    cluster_consensus_applied = col_applied,
+    # Also TRUE when the feature already ranked the anchor InChIKey first
+    cluster_consensus_promoted_from_anchor = is_anchor &
+      !is.na(col_rk) &
+      col_rk == 1L &
+      anc$fids != anc$anchor_fid[anc$m_anc],
+    cluster_consensus_group_id = col_grp_id,
+    cluster_consensus_anchor_feature_id = col_anc_fid,
+    cluster_consensus_anchor_inchikey = col_anc_ik
   )
-  data.table::set(df_out, j = "cluster_consensus_group_id", value = col_grp_id)
-  data.table::set(
-    df_out,
-    j = "cluster_consensus_anchor_feature_id",
-    value = col_anc_fid
-  )
-  data.table::set(
-    df_out,
-    j = "cluster_consensus_anchor_inchikey",
-    value = col_anc_ik
-  )
+  data.table::set(df_out, j = names(new_cols), value = new_cols)
 
+  final_ord <- order(anc$fid_id, col_rk, na.last = TRUE, method = "radix")
   if (is.unsorted(final_ord)) {
     .reorder_tidytable_in_place(df_out, final_ord)
   } else {

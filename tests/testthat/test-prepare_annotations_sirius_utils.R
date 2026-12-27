@@ -534,7 +534,7 @@ test_that("join_sirius_annotation_tables fills de novo error_mz despite adduct f
   )
 })
 
-test_that("load_sirius_tables filters formulaRank and loads denovo/spectral when present", {
+test_that("load_sirius_tables filters CANOPUS formulaRank and loads denovo/spectral when present", {
   tmp <- temp_test_dir("sirius_tables_v6_full")
   zip_path <- file.path(tmp, "sirius.zip")
 
@@ -596,7 +596,7 @@ test_that("load_sirius_tables filters formulaRank and loads denovo/spectral when
   out <- load_sirius_tables(input_directory = zip_path, version = "6")
 
   expect_equal(nrow(out$canopus), 1L)
-  expect_equal(nrow(out$formulas), 1L)
+  expect_equal(nrow(out$formulas), 2L)
   expect_equal(nrow(out$structures), 2L)
   expect_equal(nrow(out$denovo), 2L)
   expect_equal(nrow(out$spectral), 2L)
@@ -683,6 +683,33 @@ test_that("load_sirius_summaries loads and binds discovered summary files", {
   expect_equal(nrow(out), 2L)
 })
 
+test_that("load_sirius_summaries names candidates after the folder that holds them", {
+  # The archive is not named like the folder inside, as after a renaming
+  tmp <- withr::local_tempdir()
+  feature_dirs <- file.path(
+    tmp,
+    "workspace_7",
+    c("1_mini_FEATURE_1", "11_mini_FEATURE_11")
+  )
+  for (i in 1:2) {
+    dir.create(feature_dirs[[i]], recursive = TRUE)
+    write_test_tsv(
+      data.frame(name = c("first", "second")[[i]]),
+      file.path(feature_dirs[[i]], "structure_candidates.tsv")
+    )
+  }
+  zip_path <- file.path(tmp, "results (1).zip")
+  withr::with_dir(
+    tmp,
+    utils::zip(zip_path, files = "workspace_7", flags = "-rq")
+  )
+
+  for (input in c(zip_path, tmp, file.path(tmp, "workspace_7"))) {
+    out <- load_sirius_summaries(input)
+    expect_identical(out$feature_id[order(out$name)], c("1", "11"))
+  }
+})
+
 test_that("load_sirius_summaries returns empty when all discovered summaries are empty", {
   tmp <- temp_test_dir("sirius_summaries_empty")
   dir.create(file.path(tmp, "feat1"), recursive = TRUE, showWarnings = FALSE)
@@ -708,7 +735,7 @@ test_that("load_sirius_summaries returns empty when all discovered summaries are
   expect_equal(nrow(out), 0L)
 })
 
-test_that("load_sirius_tables v6 keeps only formulaRank 1 when ranks are character", {
+test_that("load_sirius_tables v6 keeps CANOPUS formulaRank 1 and every formula", {
   tmp <- temp_test_dir("sirius_formula_rank_char")
   dir.create(tmp, recursive = TRUE, showWarnings = FALSE)
 
@@ -761,9 +788,8 @@ test_that("load_sirius_tables v6 keeps only formulaRank 1 when ranks are charact
   out <- load_sirius_tables(zip_path, version = "6")
 
   expect_equal(nrow(out$canopus), 1L)
-  expect_equal(nrow(out$formulas), 1L)
-  expect_equal(out$canopus$formulaRank[[1L]], "1")
-  expect_equal(out$formulas$formulaRank[[1L]], "1")
+  expect_equal(out$canopus$formulaRank, "1")
+  expect_equal(out$formulas$formulaRank, c("1", "2"))
 })
 
 test_that("read_sirius_internal_file reads from archive stream when available", {
@@ -1122,4 +1148,46 @@ test_that("split_sirius_results handles tables missing feature_id column", {
   expect_identical(nrow(out$canopus), 1L)
   expect_identical(nrow(out$formula), 1L)
   expect_identical(nrow(out$structures), 1L)
+})
+
+test_that("select_sirius_columns_spectral reads the feature of older v6 exports", {
+  out <- select_sirius_columns_spectral(
+    tidytable::tidytable(
+      providedFeatureId = "7",
+      referenceSmiles = "CCO",
+      similarity = "0.9"
+    ),
+    sirius_version = "6"
+  )
+  expect_identical(out$feature_id, "7")
+})
+
+test_that("analog hits are filtered without structure candidates", {
+  spectral <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_library = c("SIRIUS spectral", "SIRIUS spectral (analog)"),
+    candidate_structure_smiles_no_stereo = c("CCO", "CCCO"),
+    candidate_structure_error_mz = c(0.001, 14.0157),
+    candidate_score_similarity = c(0.9, 0.9)
+  )
+  expect_identical(
+    merge_sirius_structures_with_spectral(
+      tidytable::tidytable(),
+      spectral,
+      max_analog_abs_mz_error = 0.01
+    )$feature_id,
+    "F1"
+  )
+  spectral$candidate_structure_smiles_no_stereo <- NA_character_
+  expect_identical(
+    merge_sirius_structures_with_spectral(
+      tidytable::tidytable(
+        feature_id = "F3",
+        candidate_structure_smiles_no_stereo = "C"
+      ),
+      spectral,
+      max_analog_abs_mz_error = 0.01
+    )$feature_id,
+    c("F3", "F1")
+  )
 })

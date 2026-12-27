@@ -402,9 +402,9 @@ normalize_adduct_string <- function(adduct_string) {
     x = adduct_string
   )
 
-  # FA is formate when it carries the charge itself ("[M+FA]-") and formic acid
-  # next to another charge carrier ("[M+FA+H]+", "[M+FA-2H]2-").
-  adduct_string <- .expand_formic_acid(adduct_string)
+  # An acid is its anion when it carries the charge itself ("[M+FA]-") and the
+  # whole acid next to another charge carrier ("[M+FA+H]+", "[M+FA-2H]2-").
+  adduct_string <- .expand_acid_aliases(adduct_string)
 
   # Expand solvent / common-group aliases (+ACN, +IsoProp, +MeOH, +DMSO, ...).
   if (length(.SOLVENT_ALIAS_TABLES$patterns) > 0L) {
@@ -419,14 +419,31 @@ normalize_adduct_string <- function(adduct_string) {
   adduct_string
 }
 
-#' Write the FA alias as formic acid when another term carries the charge
+#' Write the aliases of acids as acid or anion, whichever the charge asks for
 #' @keywords internal
-.expand_formic_acid <- function(adduct_string) {
-  carrier <- "[+-]\\d*(H\\d*|Na\\d*|K\\d*|Li\\d*|NH4|H4N)(?=[+\\]-])"
-  if (!grepl(carrier, adduct_string, perl = TRUE)) {
+.expand_acid_aliases <- function(adduct_string) {
+  carrier <- paste0(
+    "[+-]\\d*(H\\d*|Na\\d*|K\\d*|Li\\d*|NH4|H4N|F|Cl|Br|I)",
+    "(?=[+\\]-])"
+  )
+  if (grepl(carrier, adduct_string, perl = TRUE)) {
+    return(
+      gsub("([+]\\d*)FA(?=[+\\]-])", "\\1CH2O2", adduct_string, perl = TRUE)
+    )
+  }
+  if (!endsWith(adduct_string, "]-")) {
     return(adduct_string)
   }
-  gsub("([+]\\d*)FA(?=[+\\]-])", "\\1CH2O2", adduct_string, perl = TRUE)
+  stri_replace_all_regex(
+    str = adduct_string,
+    pattern = c(
+      "\\+H?FA(?=[+\\]-])",
+      "\\+H[Aa]c(?=[+\\]-])",
+      "\\+TFA(?=[+\\]-])"
+    ),
+    replacement = c("+CHO2", "+C2H3O2", "+C2F3O2"),
+    vectorize_all = FALSE
+  )
 }
 
 #' Extract multimer count from regex match
@@ -618,7 +635,8 @@ parse_modification_components <- function(modifications_clean) {
   # A leading number >= 10 that forms a known isotope with the following
   # element symbol (13C, 15N, 18O, 34S, ...) is a mass number, not a count:
   # "+13C2" is two 13C atoms, "+10H" is ten protons. Numbers < 10 are always
-  # counts, so "+2H" stays two hydrogen atoms rather than deuterium.
+  # counts, so "+2H" stays two hydrogen atoms rather than deuterium. The main
+  # isotope is the element itself ("+35Cl" is "+Cl").
   lead_symbol <- sub("^([A-Z][a-z]?).*$", "\\1", mod_elements, perl = TRUE)
   iso_mask <- mod_multiplicities >= 10L &
     paste0(mod_multiplicities, lead_symbol) %in%
@@ -627,7 +645,11 @@ parse_modification_components <- function(modifications_clean) {
     mod_multiplicities[iso_mask],
     mod_elements[iso_mask]
   )
-  mod_multiplicities[iso_mask] <- 1L
+  main_mass_number <- round(unname(ISOTOPE_MONOISOTOPIC_MASS[lead_symbol]))
+  main_mask <- mod_multiplicities >= 10L &
+    !is.na(main_mass_number) &
+    mod_multiplicities == main_mass_number
+  mod_multiplicities[iso_mask | main_mask] <- 1L
 
   list(
     valid = TRUE,

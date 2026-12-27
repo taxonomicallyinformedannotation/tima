@@ -72,8 +72,8 @@ names:
   #' Name of "SMILES" variable in the input. STRING
   smiles: smiles
 
-#' Units of the different variables in the input files.
+#' Units of the different variables in the retention time libraries.
 units:
-  #' Unit of the "retention time" variable in the input files.
+  #' Unit of the "retention time" variable in the retention time libraries.
   #' Must be "seconds" or "minutes". STRING
   rt: seconds

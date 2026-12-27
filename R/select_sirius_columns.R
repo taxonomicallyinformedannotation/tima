@@ -95,9 +95,51 @@ select_sirius_columns_canopus <- function(df, sirius_version) {
   df
 }
 
+#' Mass of the neutral losses of adducts, deprotonation excluded
+#'
+#' @param adducts [character] Adducts, without whitespace.
+#'
+#' @return Numeric vector, 0 without loss.
+#' @noRd
+.mass_of_adduct_losses <- function(adducts) {
+  u_adducts <- unique(adducts)
+  losses <- regmatches(
+    u_adducts,
+    gregexpr("(?<=-)[0-9]*(?!H[]+-])[A-Z][A-Za-z0-9]*", u_adducts, perl = TRUE)
+  )
+  charges <- vapply(
+    u_adducts,
+    function(ad) {
+      if (is.na(ad) || !nzchar(ad)) {
+        return(1)
+      }
+      m <- regmatches(ad, regexpr("\\]([0-9]+)[+-]|[+-]([0-9]+)$", ad))
+      z <- if (length(m) == 1L && nzchar(m)) {
+        as.integer(gsub("[^0-9]", "", m))
+      } else {
+        1L
+      }
+      if (is.na(z) || z < 1L) 1 else as.numeric(z)
+    },
+    numeric(1L)
+  )
+  masses <- vapply(
+    X = seq_along(losses),
+    FUN = function(i) {
+      terms <- losses[[i]]
+      count <- as.integer(sub("^$", "1", sub("[A-Z].*$", "", terms)))
+      sum(count * calculate_formula_mass(sub("^[0-9]+", "", terms))) /
+        charges[[i]]
+    },
+    FUN.VALUE = numeric(1L)
+  )
+  masses[match(adducts, u_adducts)]
+}
+
 #' @title Select SIRIUS formula columns
 #'
-#' @description Standardize SIRIUS formula-level columns.
+#' @description Standardize SIRIUS formula-level columns. The m/z error is the
+#'     one of the ion, also for adducts with an in-source loss.
 #'
 #' @param df [data.frame] Data frame of SIRIUS formula results.
 #' @param sirius_version [character] SIRIUS version ("5" or "6").
@@ -135,6 +177,9 @@ select_sirius_columns_formulas <- function(df, sirius_version) {
   out_list <- list(feature_id = fid_val)
   if ("adduct" %in% nms) {
     out_list[["candidate_adduct"]] <- .fast_strip_whitespace(df[["adduct"]])
+    # SIRIUS 6 compares the ion to its formula before the in-source loss
+    err_ion <- err_mz + .mass_of_adduct_losses(out_list[["candidate_adduct"]])
+    err_mz <- ifelse(abs(err_ion) < abs(err_mz), err_ion, err_mz)
   }
   if ("molecularFormula" %in% nms) {
     out_list[["candidate_structure_molecular_formula"]] <- df[[
@@ -310,7 +355,10 @@ select_sirius_columns_spectral <- function(df, sirius_version) {
   feature_id <- switch(
     as.character(sirius_version),
     "5" = harmonize_names_sirius(.get_col_or_na(df, "id")),
-    "6" = .get_col_or_na(df, "mappingFeatureId")
+    "6" = tidytable::coalesce(
+      .get_col_or_na(df, "mappingFeatureId"),
+      .get_col_or_na(df, "providedFeatureId")
+    )
   )
 
   analog_vals <- .get_col_or_na(df, "analogHit")

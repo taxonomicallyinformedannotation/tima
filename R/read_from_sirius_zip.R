@@ -58,7 +58,7 @@ read_from_sirius_zip <- function(sirius_zip, file) {
   validate_character(file, param_name = "file", allow_empty = FALSE)
 
   if (!file.exists(sirius_zip)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "SIRIUS zip file not found",
         "x" = sirius_zip
@@ -74,7 +74,7 @@ read_from_sirius_zip <- function(sirius_zip, file) {
       !startsWith(zip_names, "_")
   )
   if (length(keep_idx) == 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "No matching file found in archive",
         "x" = paste0("pattern=", file),

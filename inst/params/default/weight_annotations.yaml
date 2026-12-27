@@ -64,7 +64,7 @@ annotations:
       #' Minimum number of matched MS2 fragment peaks. INTEGER
       matched_peaks: 2
 
-      #' Minimum normalized query spectral entropy (applied when available). FLOAT
+      #' Minimum query spectral entropy in nats (applied when available). FLOAT
       spectral_entropy: 0.1
 
       #' Allow MS1-only hits without MS2/SIRIUS evidence when biological prior meets threshold. BOOLEAN

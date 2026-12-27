@@ -126,14 +126,15 @@ test_that("conflict-resolution filter removes edge-conflicting annotation states
   expect_false(any(out$feature_id == "F2" & out$adduct == "[M+K]+"))
 })
 
-test_that("conflict-resolution filter always keeps preassigned adducts even if not best-supported", {
+test_that("conflict-resolution filter ranks the adducts when there is no adduct edge", {
+  # F1 carries an upstream adduct, F2 only its baseline ions
   annotations <- tidytable::tidytable(
-    feature_id = c("F1", "F1", "F1"),
-    adduct = c("[M+H]+", "[M+Na]+", "[M+K]+"),
-    source = c("pair", "pair", "preassigned"),
-    is_preassigned = c(FALSE, FALSE, TRUE),
-    adduct_support = c(5L, 5L, 0L),
-    candidate_structure_error_mz = c(NA_real_, NA_real_, NA_real_)
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    adduct = c("[M+H]+", "[2M+H]+", "[M+K]+", "[2M+H]+", "[M+H]+"),
+    source = c("baseline", "baseline", "preassigned", "baseline", "baseline"),
+    is_preassigned = c(FALSE, FALSE, TRUE, FALSE, FALSE),
+    adduct_support = rep(0L, 5L),
+    candidate_structure_error_mz = rep(NA_real_, 5L)
   )
   adduct_edges <- tidytable::tidytable(
     feature_id = character(),
@@ -145,11 +146,12 @@ test_that("conflict-resolution filter always keeps preassigned adducts even if n
   out <- enforce_non_conflicting_annotation_states(
     annotations = annotations,
     adduct_edges = adduct_edges,
+    baseline_adduct = "[M+H]+",
     coverage_mode = "best_supported_conflict_free"
   )
 
-  # Preassigned adduct should NOT be dropped even though it has zero support
-  expect_true(any(out$feature_id == "F1" & out$adduct == "[M+K]+"))
+  expect_identical(out$feature_id, c("F1", "F2"))
+  expect_identical(out$adduct, c("[M+K]+", "[M+H]+"))
 })
 
 test_that("best-supported conflict-free mode keeps strongest unconstrained support", {
@@ -794,7 +796,7 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   )
 
   # 7. generate_multi_hypotheses_from_node_masses, match_candidates_to_library,
-  # prune_candidates_by_network_consensus, and propagate_annotations_across_m_cliques
+  # and prune_candidates_by_network_consensus
   expect_identical(
     nrow(generate_multi_hypotheses_from_node_masses(
       node_hypotheses = tidytable::tidytable(
@@ -848,80 +850,31 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
     baseline_adduct = NULL
   )
   expect_identical(nrow(pruned_cand), 1L)
+})
 
-  # propagate_annotations_across_m_cliques edge cases
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(
-      annotations = tidytable::tidytable(),
-      node_hypotheses = tidytable::tidytable()
-    )),
-    0L
+test_that("the reported mass error is measured minus theoretical m/z", {
+  exact_mass <- 500
+  adducts <- c("[M+H]+", "[2M+H]+", "[M+H2]2+")
+  mzs <- calculate_mz_from_mass_batch(rep(exact_mass, 3L), adducts) + 0.001
+  matched <- match_candidates_to_library(
+    candidates = tidytable::tidytable(
+      feature_id = c("F1", "F2", "F3"),
+      rt = 1.0,
+      mz = mzs,
+      adduct = adducts,
+      mass = calculate_mass_of_m_batch(adducts, mzs),
+      source = "pair",
+      adduct_support = 1L
+    ),
+    library_em = tidytable::tidytable(
+      value_min = exact_mass - 0.01,
+      value_max = exact_mass + 0.01,
+      exact_mass = exact_mass
+    ),
+    tolerance_ppm = NULL,
+    tolerance_dalton = 0.0025
   )
-  nh_prop <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    mz = c(mz_h, mz_na),
-    rt = c(1.0, 1.0),
-    adduct = c("[M+H]+", "[M+Na]+"),
-    mass = c(M_true, M_true)
-  )
-  attr(nh_prop, "component_membership") <- tidytable::tidytable(
-    feature_id = "F1",
-    component_id = "C1"
-  )
-  attr(nh_prop, "feature_m_map") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1"),
-    neutral_mass = c(M_true, M_true)
-  )
-  ann_prop <- tidytable::tidytable(
-    feature_id = "F1",
-    rt = 1.0,
-    mz = mz_h,
-    adduct = "[M+H]+",
-    mass = M_true,
-    structure_exact_mass = M_true,
-    error_mz = 0.0,
-    source = "propagated_clique_supported",
-    is_preassigned = FALSE,
-    candidate_adduct_origin = "supported",
-    adduct_support = 0L
-  )
-  # Single-feature component returns unchanged
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(ann_prop, nh_prop)),
-    1L
-  )
-
-  # Multi-feature component with propagation + existing propagated_clique_supported + coverage_audit
-  attr(nh_prop, "component_membership") <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    component_id = c("C1", "C1")
-  )
-  nh_prop_both <- tidytable::tidytable(
-    feature_id = c("F1", "F2"),
-    mz = c(mz_h, mz_h),
-    rt = c(1.0, 1.0),
-    adduct = c("[M+H]+", "[M+H]+"),
-    mass = c(M_true, M_true)
-  )
-  attr(nh_prop_both, "component_membership") <- attr(
-    nh_prop,
-    "component_membership"
-  )
-  attr(nh_prop_both, "feature_m_map") <- attr(nh_prop, "feature_m_map")
-  attr(ann_prop, "coverage_audit") <- list(n_input = 1L)
-  prop_out <- propagate_annotations_across_m_cliques(
-    annotations = ann_prop,
-    node_hypotheses = nh_prop_both,
-    tolerance_ppm = 10,
-    tolerance_dalton = NULL
-  )
-  expect_identical(nrow(prop_out), 2L)
-  # Calling again when F2 already has propagated_clique_supported row returns unchanged
-  expect_identical(
-    nrow(propagate_annotations_across_m_cliques(prop_out, nh_prop_both)),
-    2L
-  )
+  expect_equal(matched$error_mz, rep(0.001, 3L), tolerance = 1e-6)
 })
 
 test_that("a pair that fits the 13C spacing is not matched to an adduct difference", {

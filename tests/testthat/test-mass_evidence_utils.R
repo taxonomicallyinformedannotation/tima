@@ -153,6 +153,24 @@ test_that("implied_neutral_mass applies the per-monomer adduct loss", {
   )
 })
 
+test_that(".count_isotopes counts the 13C of co-eluting isotopologues", {
+  shift <- ISOTOPE_MASS_SHIFT_DALTONS
+  hydrogen <- ATOMIC_MONOISOTOPIC_MASS[["H"]]
+  count <- function(mzs, rts = rep(1, length(mzs))) {
+    .count_isotopes(
+      mzs = mzs,
+      rts = rts,
+      tolerance_ppm = 10,
+      tolerance_dalton = NULL,
+      tolerance_rt = 0.02
+    )
+  }
+  expect_identical(count(600 + shift * c(2, 0, 1)), c(2L, 0L, 1L))
+  expect_identical(count(600 + c(0, hydrogen, NA)), integer(3L))
+  expect_identical(count(600 + c(0, shift), rts = c(1, 1.1)), integer(2L))
+  expect_identical(count(numeric()), integer())
+})
+
 test_that("ISOTOPE_MASS_SHIFT_DALTONS is the 13C - 12C mass difference", {
   # AME2020 (Wang et al. 2021, doi:10.1088/1674-1137/abddaf): 13C = 13.00335483507 u
   expect_equal(ISOTOPE_MASS_SHIFT_DALTONS, 1.00335483507, tolerance = 1e-12)
@@ -161,42 +179,6 @@ test_that("ISOTOPE_MASS_SHIFT_DALTONS is the 13C - 12C mass difference", {
     ISOTOPE_MASS_SHIFT_DALTONS,
     tolerance = 1e-12
   )
-})
-
-test_that(".ppm_cluster_sorted splits on gaps beyond the ppm tolerance", {
-  v <- c(100, 100.0005, 100.002)
-
-  # 10 ppm at ~100 Da is 0.001 Da: the 0.0005 gap joins, the 0.0015 gap splits.
-  expect_equal(.ppm_cluster_sorted(v, 10), c(1L, 1L, 2L))
-  # 1 ppm is 0.0001 Da: every gap exceeds it.
-  expect_equal(.ppm_cluster_sorted(v, 1), c(1L, 2L, 3L))
-  # 2000 ppm swallows both gaps.
-  expect_equal(.ppm_cluster_sorted(v, 2000), c(1L, 1L, 1L))
-  # The comparison is strict: a gap exactly equal to the tolerance joins.
-  expect_equal(.ppm_cluster_sorted(c(100, 100.001), 10), c(1L, 1L))
-  expect_equal(.ppm_cluster_sorted(c(100, 100.0011), 10), c(1L, 2L))
-})
-
-test_that(".ppm_cluster_sorted gives every NA its own singleton cluster", {
-  expect_equal(
-    .ppm_cluster_sorted(c(100, 100.0001, NA_real_, NA_real_), 10),
-    c(1L, 1L, 2L, 3L)
-  )
-  expect_equal(
-    .ppm_cluster_sorted(c(NA_real_, NA_real_), 10),
-    c(1L, 2L)
-  )
-  # A gap across an NA never merges the neighbouring real values.
-  expect_equal(
-    .ppm_cluster_sorted(c(100, 100.0001, NA_real_, 100.0002), 10),
-    c(1L, 1L, 2L, 3L)
-  )
-})
-
-test_that(".ppm_cluster_sorted handles degenerate inputs", {
-  expect_identical(.ppm_cluster_sorted(numeric(0), 10), integer(0))
-  expect_equal(.ppm_cluster_sorted(100, 10), 1L)
-  expect_equal(.ppm_cluster_sorted(NA_real_, 10), 1L)
 })
 
 # --- annotate_adduct_universe_metadata -----------------------------------
@@ -625,27 +607,6 @@ test_that("a factor adduct column is still matched against the baseline", {
   expect_equal(out$adduct_tier[[2L]], 1L)
 })
 
-test_that(".ppm_cluster_sorted keeps a gap equal to the tolerance and splits wider spans", {
-  # Gap of exactly 1 Da stays together, gap of 2 Da starts a new cluster.
-  expect_identical(
-    .ppm_cluster_sorted(
-      c(100, 101, 103),
-      tolerance_ppm = 0,
-      tolerance_dalton = 1
-    ),
-    c(1L, 1L, 2L)
-  )
-  # Each step is within tolerance but 102 is 2 Da from the cluster start.
-  expect_identical(
-    .ppm_cluster_sorted(
-      c(100, 101, 102),
-      tolerance_ppm = 0,
-      tolerance_dalton = 1
-    ),
-    c(1L, 1L, 2L)
-  )
-})
-
 test_that("annotate_adduct_universe_metadata assigns tiers at the rule boundaries", {
   none <- integer()
   universe <- tidytable::tidytable(
@@ -687,4 +648,30 @@ test_that("annotate_adduct_universe_metadata assigns tiers at the rule boundarie
   # charge 2; tetramer; exotic carrier.
   expect_identical(out$adduct_tier, c(0L, 1L, 2L, 3L, 3L, 4L, 4L))
   expect_identical(out$min_cluster_support, c(1L, 1L, 2L, 3L, 3L, 4L, 4L))
+})
+
+test_that(".count_isotopes respects tight upper tolerance and terminates on wide tolerance", {
+  shift <- ISOTOPE_MASS_SHIFT_DALTONS
+  # 5 ppm at m/z 200 is 0.001 Da; +0.0021 Da above 13C must not match
+  expect_identical(
+    .count_isotopes(
+      mzs = c(200.0, 200.0 + shift + 0.0021),
+      rts = c(1.0, 1.0),
+      tolerance_ppm = 5,
+      tolerance_dalton = 0,
+      tolerance_rt = 0.05
+    ),
+    c(0L, 0L)
+  )
+  # tolerance_dalton > 1.003355 must not self-match or infinite-loop
+  expect_identical(
+    .count_isotopes(
+      mzs = c(200.0, 200.0 + shift),
+      rts = c(1.0, 1.0),
+      tolerance_ppm = 5,
+      tolerance_dalton = 2,
+      tolerance_rt = 0.05
+    ),
+    c(0L, 1L)
+  )
 })

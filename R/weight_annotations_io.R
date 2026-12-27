@@ -75,7 +75,7 @@ validate_weight_annotations_inputs <- function(
   )
   missing_required <- Filter(function(x) !file.exists(x), required_files)
   if (length(missing_required) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Required file(s) not found",
         "x" = paste(
@@ -92,7 +92,7 @@ validate_weight_annotations_inputs <- function(
 
   missing_annotations <- annotations[!file.exists(annotations)]
   if (length(missing_annotations) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Annotation file(s) not found",
         "x" = paste(missing_annotations, collapse = ", ")
@@ -152,7 +152,9 @@ validate_weight_annotations_inputs <- function(
 #' @param annotations [character] Vector of file paths to annotation
 #'     files.
 #' @param ms1_only [logical] If TRUE, keep only annotations where both
-#'     `candidate_score_similarity` and `candidate_score_sirius_csi` are NA.
+#'     `candidate_score_similarity` and `candidate_score_sirius_csi` are NA,
+#'     including the MS1 annotations that [filter_annotations()] marked as
+#'     superseded by a spectral match.
 #'
 #' @return Data frame with combined (and optionally filtered) annotations.
 #' @keywords internal
@@ -184,7 +186,7 @@ load_annotation_tables <- function(annotations, ms1_only) {
       ))
     },
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load annotation files", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -193,6 +195,16 @@ load_annotation_tables <- function(annotations, ms1_only) {
   )
 
   annotation_table <- .drop_empty_feature_ids(annotation_table)
+
+  # MS1 annotations superseded by a spectral match only count without the latter
+  if ("candidate_superseded" %in% names(annotation_table)) {
+    if (!ms1_only) {
+      annotation_table <- annotation_table[
+        !annotation_table$candidate_superseded %in% c("TRUE", TRUE),
+      ]
+    }
+    annotation_table$candidate_superseded <- NULL
+  }
 
   if (ms1_only) {
     n_before <- nrow(annotation_table)
@@ -312,7 +324,7 @@ load_structure_organism_pairs <- function(
       selector = select_structure_organism_pair_loading_columns
     ),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load library file", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -422,7 +434,7 @@ load_edges_table <- function(edges, candidates_neighbors) {
       selector = .select_edges_working_columns
     ),
     error = function(e) {
-      cli::cli_abort(
+      .abort_text(
         c("Failed to load edges file", "x" = conditionMessage(e)),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -616,10 +628,11 @@ log_annotation_stats <- function(annotation_table) {
 #' @param results_list [list] List with full, filtered, mini data frames
 #' @param output [character] Base output filename
 #' @param pattern [character] Pattern for directory naming
+#' @param params `tima_weight_params` object used by [weight_annotations()]
 #'
 #' @return Named character vector with output file paths
 #' @keywords internal
-export_results <- function(results_list, output, pattern) {
+export_results <- function(results_list, output, pattern, params) {
   time <- format(Sys.time(), "%Y%m%d_%H%M%S")
   dir_time <- file.path(
     get_default_paths()$data$processed$path,
@@ -627,35 +640,34 @@ export_results <- function(results_list, output, pattern) {
   )
 
   output_name <- basename(output)
+  tier_path <- function(tier) {
+    file.path(
+      dir_time,
+      sub(
+        "((\\.[[:alnum:]]+)(\\.gz)?)?$",
+        paste0("_", tier, "\\1"),
+        output_name
+      )
+    )
+  }
   final_output <- file.path(dir_time, output_name)
-  final_output_filtered <- file.path(
-    dir_time,
-    gsub(
-      output_name,
-      pattern = ".tsv",
-      replacement = "_filtered.tsv",
-      fixed = TRUE
-    )
-  )
-  final_output_mini <- file.path(
-    dir_time,
-    gsub(
-      output_name,
-      pattern = ".tsv",
-      replacement = "_mini.tsv",
-      fixed = TRUE
-    )
-  )
+  final_output_filtered <- tier_path("filtered")
+  final_output_mini <- tier_path("mini")
 
   export_params(
-    parameters = get_params(step = "prepare_params"),
+    parameters = .get_configured_params("prepare_params"),
     directory = dir_time,
     step = "prepare_params"
   )
   export_params(
-    parameters = get_params(step = "prepare_params_advanced"),
+    parameters = .get_configured_params("prepare_params_advanced"),
     directory = dir_time,
     step = "prepare_params_advanced"
+  )
+  export_params(
+    parameters = unclass(params),
+    directory = dir_time,
+    step = "weight_annotations"
   )
 
   export_output(

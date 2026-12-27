@@ -205,7 +205,7 @@
   )
   missing_cols <- setdiff(required_ott_cols, names(ott_table))
   if (length(missing_cols) > 0L) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "OTT (Open Tree of Life) taxonomy file is missing required columns",
         "x" = sprintf(
@@ -259,11 +259,53 @@
       tidytable::filter(!is.na(organism_taxonomy_ottid)) |>
       tidytable::rename(organism_name = organism)
   }
-  bio_meta <- .ensure_ott_subrank_cols(biological_metadata)
+  bio_meta <- .ensure_ott_subrank_cols(biological_metadata) |>
+    .fill_missing_ranks(
+      organism = "organism_taxonomy_ottid",
+      ranks = unname(.OTT_RANK_COL_MAP),
+      value = "notClassified"
+    )
   if (isTRUE(return_ott_lookup)) {
     return(list(biological_metadata = bio_meta, ott_lookup = ott_lookup))
   }
   bio_meta
+}
+
+#' Fill the missing ranks of organisms, unless a rank is missing for all
+#'
+#' @description Collapsing drops missing values, after which the rank of one
+#'     organism of a sample would read as shared by all of them.
+#' @noRd
+.fill_missing_ranks <- function(df, organism, ranks, value) {
+  known <- !is.na(df[[organism]])
+  for (rank in ranks) {
+    gaps <- is.na(df[[rank]])
+    if (any(gaps) && !all(gaps)) {
+      df[[rank]][gaps & known] <- value
+    }
+  }
+  df
+}
+
+#' Collapse the organisms of each feature into one row
+#' @noRd
+.prepare_taxa_collapse_organisms <- function(organisms, collapse_cols) {
+  organisms |>
+    tidytable::mutate(tidytable::across(
+      .cols = tidyselect::everything(),
+      .fns = as.character
+    )) |>
+    .fill_missing_ranks(
+      organism = "sample_organism_name",
+      ranks = names(.SAMPLE_FROM_OTT_COLS),
+      value = "ND"
+    ) |>
+    tidytable::group_by(feature_id) |>
+    clean_collapse(cols = collapse_cols) |>
+    tidytable::mutate(tidytable::across(
+      .cols = tidyselect::where(fn = is.character),
+      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
+    ))
 }
 
 .prepare_taxa_single_taxon_table <- function(
@@ -282,16 +324,7 @@
       sample_organism_name = organism_name,
       tidyselect::all_of(.SAMPLE_FROM_OTT_COLS)
     ) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::everything(),
-      .fns = as.character
-    )) |>
-    tidytable::group_by(feature_id) |>
-    clean_collapse(cols = collapse_cols) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::where(fn = is.character),
-      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
-    ))
+    .prepare_taxa_collapse_organisms(collapse_cols)
 
   n_fid <- length(u_fid)
   out_list <- c(
@@ -359,7 +392,7 @@
   min_rel_intensity
 ) {
   if (!"sample" %in% names(feature_table_0)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Features file does not contain the 'sample' column",
         "i" = sprintf(
@@ -373,7 +406,7 @@
     )
   }
   if (!name_filename %in% names(metadata_table)) {
-    cli::cli_abort(
+    .abort_text(
       c(
         "Metadata file does not contain the filename column",
         "i" = sprintf(
@@ -416,13 +449,15 @@
       organismOriginal = tidyselect::all_of(x = colname),
       tidyselect::everything()
     )
-  meta_expanded <- if (
-    any(grepl("|", meta_selected$organismOriginal, fixed = TRUE))
-  ) {
-    meta_selected |> tidytable::separate_rows(organismOriginal, sep = "\\|")
-  } else {
-    meta_selected
-  }
+  organisms <- strsplit(
+    as.character(meta_selected$organismOriginal),
+    "|",
+    fixed = TRUE
+  )
+  meta_expanded <- meta_selected[
+    rep(seq_along(organisms), lengths(organisms)),
+  ]
+  meta_expanded$organismOriginal <- as.character(unlist(organisms))
 
   if (use_int_filter) {
     w_raw <- ifelse(
@@ -508,16 +543,7 @@
       sample_organism_name = organismOriginal,
       tidyselect::all_of(.SAMPLE_FROM_OTT_COLS)
     ) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::everything(),
-      .fns = as.character
-    )) |>
-    tidytable::group_by(feature_id) |>
-    clean_collapse(cols = collapse_cols) |>
-    tidytable::mutate(tidytable::across(
-      .cols = tidyselect::where(fn = is.character),
-      .fns = ~ tidytable::replace_na(.x = .x, replace = "ND")
-    ))
+    .prepare_taxa_collapse_organisms(collapse_cols)
 }
 
 .prepare_taxa_collapse_unique <- function(
@@ -933,7 +959,7 @@
       paste0(
         "[%s] Low SOP taxonomy coverage for %d/%d configured taxon(a) ",
         "(%d with 0 species pairs, %d below %d species pairs; e.g., %s): ",
-        "biological scores may cap at Family/Order/Class level (0.4 at Class)"
+        "biological scores may come from Family/Order/Class matches only"
       ),
       stage,
       nrow(low_df),

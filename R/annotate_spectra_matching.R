@@ -3,12 +3,23 @@
 #' @include logs_utils.R
 NULL
 
-#' @keywords internal
+#' Drop the libraries whose file name marks the other polarity
+#'
+#' @description A library without mark in its name is kept.
+#' @noRd
 filter_library_paths_by_polarity <- function(paths, polarity) {
   if (length(paths) <= 1L) {
     return(paths)
   }
-  filtered <- paths[grepl(polarity, basename(paths), fixed = TRUE)]
+  # "pos" or "neg" at the start or end of a word: not the one in "composite"
+  is_marked <- function(mark) {
+    grepl(
+      paste0("(^|[^a-z])", mark, "|", mark, "([^a-z]|$)"),
+      tolower(basename(paths))
+    )
+  }
+  other <- if (identical(polarity, "pos")) "neg" else "pos"
+  filtered <- paths[is_marked(polarity) | !is_marked(other)]
   if (length(filtered) < length(paths)) {
     log_debug(
       "Filtered libraries by polarity: %d -> %d",
@@ -156,11 +167,6 @@ build_library_metadata <- function(
       NA_character_,
       subset_idx = target_ids
     )
-  } else if (
-    length(target_adduct_raw) == length(target_ids) &&
-      length(target_ids) != lib_len
-  ) {
-    as.character(target_adduct_raw)
   } else {
     as.character(target_adduct_raw[target_ids])
   }
@@ -212,6 +218,13 @@ build_library_metadata <- function(
     NA_character_,
     subset_idx = target_ids
   )
+  exact_mass_sub <- extract_vector(
+    lib_sp,
+    c("exact_mass", "exactmass"),
+    lib_len,
+    NA_real_,
+    subset_idx = target_ids
+  )
   out <- tidytable::tidytable(
     target_id = target_ids,
     target_adduct = adducts_sub,
@@ -221,6 +234,7 @@ build_library_metadata <- function(
     target_library = library_sub,
     target_name = name_sub,
     target_tag = tag_sub,
+    target_exact_mass = as.numeric(exact_mass_sub),
     target_precursorMz = lib_precursors[target_ids]
   ) |>
     harmonize_adducts(
@@ -483,6 +497,7 @@ compute_similarity_safe <- function(
     query_precursors,
     query_spectra,
     space_label,
+    approx,
     query_window_masses = NULL,
     lib_window_masses = NULL
   ) {
@@ -528,7 +543,8 @@ compute_similarity_safe <- function(
     query_ids = query_ids,
     query_precursors = query_prec_match,
     query_spectra = query_sp@backend@peaksData,
-    space_label = "precursor_mz"
+    space_label = "precursor_mz",
+    approx = approx
   )
 
   query_neutral <- if (
@@ -592,6 +608,8 @@ compute_similarity_safe <- function(
           query_precursors = query_prec_match[neutral_query_indices],
           query_spectra = query_sp@backend@peaksData[neutral_query_indices],
           space_label = "neutral_M",
+          # An equal neutral mass is what this pass is about
+          approx = FALSE,
           query_window_masses = query_neutral[neutral_query_indices],
           lib_window_masses = lib_neutral[neutral_lib_indices]
         )
@@ -613,8 +631,6 @@ finalize_results <- function(
   dalton = 0.01,
   ppm = 10
 ) {
-  invisible(dalton)
-  invisible(ppm)
   n_sim <- nrow(df_sim)
   if (n_sim == 0L) {
     return(tidytable::tidytable())
@@ -721,6 +737,21 @@ finalize_results <- function(
   if (any(use_target_add)) {
     eff_cand_adduct[use_target_add] <- target_adduct[use_target_add]
   }
+  # Without library adduct, the one of the query is only valid if the structure
+  # has the mass it implies
+  if ("target_exact_mass" %in% names(meta)) {
+    mz_error <- abs(
+      prec_mz -
+        calculate_mz_from_mass_batch(
+          meta$target_exact_mass[idx_meta],
+          eff_cand_adduct
+        )
+    )
+    eff_cand_adduct[
+      is.na(target_adduct) &
+        (is.na(mz_error) | mz_error > pmax(dalton, ppm * prec_mz * 1e-6))
+    ] <- NA_character_
+  }
 
   # Deduplicate on (feature_id, query_adduct, candidate_library, smiles_no_stereo)
   # using integer-encoded keys so we avoid sorting 3.5M long SMILES strings and
@@ -800,9 +831,17 @@ finalize_results <- function(
   t_pmz_keep <- as.numeric(meta$target_precursorMz[idx_m_keep])
   q_pmz_keep <- prec_mz[keep_ord]
   use_nm_err <- !is.na(q_nm_keep) & (exact_keep | rescued_keep)
-  err_mz_keep <- t_pmz_keep - q_pmz_keep
+  err_mz_keep <- q_pmz_keep - t_pmz_keep
   if (any(use_nm_err)) {
-    err_mz_keep[use_nm_err] <- t_nm_keep[use_nm_err] - q_nm_keep[use_nm_err]
+    # The library ion may be another adduct: compare both masses as query ions
+    mz_as_query_ion <- function(neutral_masses) {
+      calculate_mz_from_mass_batch(
+        neutral_masses[use_nm_err],
+        q_add_keep[use_nm_err]
+      )
+    }
+    err_mz_keep[use_nm_err] <- mz_as_query_ion(q_nm_keep) -
+      mz_as_query_ion(t_nm_keep)
   }
 
   cols <- list(

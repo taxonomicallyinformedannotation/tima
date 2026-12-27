@@ -24,7 +24,11 @@
 #'   `DEFAULT_HE_MAX_RT_ERROR_MIN`, `0.5`). Must be > 0.
 #' @param confidence_sirius_min Numeric minimum SIRIUS confidence score
 #'   threshold (default: `DEFAULT_HE_SCORE_SIRIUS_MIN`, `0.4`). Range: 0-1, or
-#'   `NULL` to disable.
+#'   `NULL` to disable. A candidate must reach the SIRIUS or a spectral
+#'   threshold. The confidence belongs to the best CSI:FingerID hit of a
+#'   feature: other candidates from SIRIUS alone, or without confidence, only
+#'   pass when the SIRIUS threshold is `NULL` and their initial score reaches
+#'   `similarity_spectral_min`.
 #' @param similarity_spectral_min Numeric minimum spectral similarity threshold
 #'   (default: `DEFAULT_HE_SCORE_SPECTRAL_MIN`, `0.4`). Range: 0-1, or `NULL`
 #'   to disable.
@@ -35,8 +39,9 @@
 #'   disable.
 #' @param matched_peaks_min Numeric minimum count of matched MS2 fragment peaks
 #'   (default: `DEFAULT_HE_SCORE_MIN_PEAKS`, `2L`). Must be >= 0, or `NULL`.
-#' @param spectral_entropy_min Numeric minimum normalized query spectral entropy
-#'   (default: `DEFAULT_HE_SPECTRAL_ENTROPY_MIN`, `0.1`). Applied when
+#' @param spectral_entropy_min Numeric minimum query spectral entropy, computed
+#'   with the natural logarithm and not normalized (default:
+#'   `DEFAULT_HE_SPECTRAL_ENTROPY_MIN`, `0.1`). Applied when
 #'   `feature_spectrum_entropy` is non-NA on MS2 candidates. Must be >= 0, or
 #'   `NULL` to disable.
 #' @param allow_ms1_only Logical flag controlling whether MS1-only candidates
@@ -398,6 +403,19 @@ filter_high_evidence_only <- function(
   validate_logical(rt_offset_correction, param_name = "rt_offset_correction")
 }
 
+#' Peaks of one component and mass share a group but not their anchor feature
+#' @noRd
+.consensus_anchor_key <- function(df_src) {
+  ifelse(
+    is.na(df_src$cluster_consensus_group_id),
+    NA_character_,
+    paste(
+      df_src$cluster_consensus_group_id,
+      df_src$cluster_consensus_anchor_feature_id
+    )
+  )
+}
+
 #' Rows promoted from an anchor feature that share its structure
 #'
 #' Their retention follows the anchor's (`.reconcile_consensus_parent_rows()`);
@@ -417,19 +435,12 @@ filter_high_evidence_only <- function(
     return(integer(0L))
   }
 
-  grp_col <- df_src$cluster_consensus_group_id
+  grp_col <- .consensus_anchor_key(df_src)
   prom_col <- df_src$cluster_consensus_promoted_from_anchor
   is_top <- !is.na(grp_col) &
     !is.na(df_src$rank_final) &
     df_src$rank_final == 1L
-  is_cross_rt_prom <- if ("annotation_note" %in% names(df_src)) {
-    notes_v <- as.character(df_src$annotation_note)
-    !is.na(notes_v) &
-      startsWith(notes_v, "Promoted to rank 1: cross-RT duplicate")
-  } else {
-    rep.int(FALSE, nrow(df_src))
-  }
-  child_idx <- which(is_top & !is.na(prom_col) & prom_col & !is_cross_rt_prom)
+  child_idx <- which(is_top & !is.na(prom_col) & prom_col)
   anchor_idx <- which(
     is_top & df_src$feature_id == df_src$cluster_consensus_anchor_feature_id
   )
@@ -464,49 +475,41 @@ filter_high_evidence_only <- function(
   has_spectral_cfg <- !is.null(similarity_spectral_min) &&
     (!is.null(score_ini) || !is.null(csim1))
 
-  if (has_sirius_cfg && has_spectral_cfg) {
-    dir_floor <- similarity_directional_min %||%
-      min(1, 2 * similarity_spectral_min)
-    spec_pass <- rep.int(FALSE, n)
-    if (!is.null(score_ini)) {
-      spec_pass <- spec_pass |
-        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
+  if (!has_spectral_cfg) {
+    if (!has_sirius_cfg) {
+      return(rep.int(TRUE, n))
     }
-    if (!is.null(csim1)) {
-      spec_pass <- spec_pass |
-        (!is.na(csim1) & csim1 >= similarity_spectral_min)
-    }
-    if (!is.null(fwd_v)) {
-      spec_pass <- spec_pass | (!is.na(fwd_v) & fwd_v >= dir_floor)
-    }
-    if (!is.null(rev_v)) {
-      spec_pass <- spec_pass | (!is.na(rev_v) & rev_v >= dir_floor)
-    }
-    return(
-      (!is.na(sir_v) & sir_v >= confidence_sirius_min) |
-        spec_pass |
-        is_ms1_only
-    )
-  }
-  if (has_sirius_cfg) {
     return(is.na(sir_v) | sir_v >= confidence_sirius_min)
   }
-  if (has_spectral_cfg) {
-    spec_pass <- rep.int(FALSE, n)
-    spec_na <- rep.int(TRUE, n)
-    if (!is.null(score_ini)) {
-      spec_pass <- spec_pass |
-        (!is.na(score_ini) & score_ini >= similarity_spectral_min)
-      spec_na <- spec_na & is.na(score_ini)
-    }
-    if (!is.null(csim1)) {
-      spec_pass <- spec_pass |
-        (!is.na(csim1) & csim1 >= similarity_spectral_min)
-      spec_na <- spec_na & is.na(csim1)
-    }
-    return(spec_pass | spec_na)
+
+  dir_floor <- similarity_directional_min %||%
+    min(1, 2 * similarity_spectral_min)
+  spec_pass <- rep.int(FALSE, n)
+  spec_na <- rep.int(TRUE, n)
+  # The initial score of a candidate without library match is its CSI score,
+  # which is no similarity
+  scores <- if (has_sirius_cfg) {
+    list(csim1 %||% score_ini)
+  } else {
+    list(score_ini, csim1)
   }
-  rep.int(TRUE, n)
+  for (v in scores) {
+    if (!is.null(v)) {
+      spec_pass <- spec_pass | (!is.na(v) & v >= similarity_spectral_min)
+      spec_na <- spec_na & is.na(v)
+    }
+  }
+  for (v in list(fwd_v, rev_v)) {
+    if (!is.null(v)) {
+      spec_pass <- spec_pass | (!is.na(v) & v >= dir_floor)
+    }
+  }
+
+  if (has_sirius_cfg) {
+    (!is.na(sir_v) & sir_v >= confidence_sirius_min) | spec_pass | is_ms1_only
+  } else {
+    spec_pass | spec_na
+  }
 }
 
 #' @noRd
@@ -782,13 +785,9 @@ filter_high_evidence_only <- function(
   }
   spec_floor <- rep.int(TRUE, n)
   if (!is.null(similarity_spectral_min)) {
-    if (!is.null(score_ini) && !is.null(csim1)) {
-      spec_floor <- (is.na(score_ini) | score_ini >= similarity_spectral_min) &
-        (is.na(csim1) | csim1 >= similarity_spectral_min)
-    } else if (!is.null(score_ini)) {
-      spec_floor <- is.na(score_ini) | score_ini >= similarity_spectral_min
-    } else if (!is.null(csim1)) {
-      spec_floor <- is.na(csim1) | csim1 >= similarity_spectral_min
+    similarity <- csim1 %||% score_ini
+    if (!is.null(similarity)) {
+      spec_floor <- is.na(similarity) | similarity >= similarity_spectral_min
     }
   }
   dir_raw & spec_floor
@@ -802,7 +801,7 @@ filter_high_evidence_only <- function(
   prom_idx,
   tier_vec
 ) {
-  grp_col <- df_src$cluster_consensus_group_id
+  grp_col <- .consensus_anchor_key(df_src)
   rk_col <- df_src$rank_final
   anchor_all_idx <- which(
     !is.na(grp_col) &

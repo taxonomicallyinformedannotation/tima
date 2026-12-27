@@ -684,6 +684,41 @@ test_that("filter_high_evidence_only retains promoted MS1 candidates only when a
   expect_setequal(res_ab$feature_id, c("ANCHOR_PASS", "CHILD_PROM"))
 })
 
+test_that("a promoted row follows the anchor of its own peak", {
+  df <- tidytable::tidytable(
+    feature_id = c("EARLY", "EARLY_NA", "LATE", "LATE_NA"),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_A",
+      "IK_B",
+      "IK_B"
+    ),
+    score_biological = c(0.2, 0.2, 0.95, 0.95),
+    candidate_score_pseudo_initial = c(0.2, NA, 0.95, NA),
+    score_weighted_chemo = c(0.2, 0.2, 0.95, 0.2),
+    rank_final = 1L,
+    # Two isomers in one component
+    cluster_consensus_group_id = "C1::232.1463",
+    cluster_consensus_promoted_from_anchor = c(FALSE, TRUE, FALSE, TRUE),
+    cluster_consensus_anchor_feature_id = c("EARLY", "EARLY", "LATE", "LATE")
+  )
+  keep <- function(df) {
+    filter_high_evidence_only(
+      df,
+      score_bio_min = 0.85,
+      score_ini_min = 0.90,
+      score_final_min = 0.75,
+      confidence_sirius_min = NULL,
+      similarity_spectral_min = NULL,
+      matched_peaks_min = NULL
+    )$feature_id
+  }
+  expect_setequal(keep(df), c("LATE", "LATE_NA"))
+  # Also when both peaks report the same structure
+  df$candidate_structure_inchikey_connectivity_layer <- "IK_A"
+  expect_setequal(keep(df), c("LATE", "LATE_NA"))
+})
+
 test_that("filter_high_evidence_only qualifies analytical MS2 hits in taxonomy dead-zone", {
   df <- tidytable::tidytable(
     feature_id = c("ANA_INI", "ANA_DIR", "FAIL_PEAKS", "FAIL_ENTROPY"),
@@ -973,6 +1008,41 @@ test_that(".evaluate_sirius_or_spectral defaults the directional floor to twice 
   expect_identical(evaluate(c(0.59, 0.61, NA), 0.3), c(FALSE, TRUE, FALSE))
   # Floor min(1, 2 * 0.7) = 1
   expect_identical(evaluate(c(0.99, 1), 0.7), c(FALSE, TRUE))
+})
+
+test_that("the directional threshold holds without a SIRIUS threshold", {
+  df <- tidytable::tidytable(
+    feature_id = c("F1", "F2"),
+    candidate_score_similarity = 0.3,
+    candidate_score_similarity_forward = c(0.95, 0.5),
+    candidate_score_sirius_confidence = NA_real_,
+    candidate_count_similarity_peaks_matched = 6L,
+    score_biological = 1,
+    candidate_score_pseudo_initial = 0.3,
+    score_weighted_chemo = 0.9
+  )
+  for (sirius_min in list(0.4, NULL)) {
+    kept <- filter_high_evidence_only(df, confidence_sirius_min = sirius_min)
+    expect_identical(kept$feature_id, "F1")
+  }
+})
+
+test_that("a CSI score is not taken for a spectral similarity", {
+  df <- tidytable::tidytable(
+    feature_id = c("de_novo", "hit", "library"),
+    # `library`: the CSI score of its structure lowers the initial score
+    candidate_score_similarity = c(NA, NA, 0.5),
+    candidate_score_similarity_forward = c(NA, NA, 0.9),
+    candidate_score_sirius_confidence = c(NA, 0.75, NA),
+    candidate_score_pseudo_initial = c(0.77, 0.75, 0.3),
+    score_biological = 0.1,
+    score_weighted_chemo = 0.3
+  )
+  kept <- filter_high_evidence_only(df)
+  expect_identical(kept$feature_id, c("hit", "library"))
+
+  kept <- filter_high_evidence_only(df, confidence_sirius_min = NULL)
+  expect_identical(kept$feature_id, df$feature_id)
 })
 
 test_that(".evaluate_sirius_or_spectral passes scores equal to the thresholds", {

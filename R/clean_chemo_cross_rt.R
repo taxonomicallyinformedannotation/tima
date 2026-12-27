@@ -156,7 +156,8 @@ NULL
     rep.int(Inf, n)
   }
   err_mz[!is.finite(err_mz)] <- Inf
-  q_mz <- ifelse(is.finite(err_mz), 1 / (1 + err_mz), 0)
+  # In mDa: in Da, the differences between peaks are below the solver tolerance
+  q_mz <- ifelse(is.finite(err_mz), 1 / (1 + 1000 * err_mz), 0)
 
   fids <- as.character(df$feature_id)
   iks <- if ("candidate_structure_inchikey_connectivity_layer" %in% names(df)) {
@@ -285,25 +286,68 @@ NULL
     fastmatch::fmatch(r1_iks, conflict_iks, nomatch = 0L) > 0L
   ]))
   valid_rows <- which(valid_ik & !is.na(base_rt_cid) & col_rk <= 8L)
-  closure <- .expand_cross_rt_conflict_closure(
-    active_fids = active_fids,
-    valid_rows = valid_rows,
-    fids = fids,
-    iks = iks,
-    base_rt_cid = base_rt_cid,
-    col_rk = col_rk,
-    row_prio_rank = row_prio_rank,
-    row_weights = row_weights,
-    row_rt = row_rt,
-    has_row_rt = has_row_rt,
-    rt_tolerance = rt_tolerance,
-    r1_iks = r1_iks,
-    r1_fids = r1_fids,
-    r1_cids = r1_cids,
-    r1_rts = r1_rts,
-    row_tiers = row_tiers
-  )
+  max_iter <- 3L
+  repeat {
+    closure <- .expand_cross_rt_conflict_closure(
+      active_fids = active_fids,
+      valid_rows = valid_rows,
+      fids = fids,
+      iks = iks,
+      base_rt_cid = base_rt_cid,
+      col_rk = col_rk,
+      row_prio_rank = row_prio_rank,
+      row_weights = row_weights,
+      row_rt = row_rt,
+      has_row_rt = has_row_rt,
+      rt_tolerance = rt_tolerance,
+      r1_iks = r1_iks,
+      r1_fids = r1_fids,
+      r1_cids = r1_cids,
+      r1_rts = r1_rts,
+      row_tiers = row_tiers,
+      max_iter = max_iter
+    )
+    opt <- .solve_cross_rt_closure(
+      closure = closure,
+      base_rt_cid = base_rt_cid,
+      fids = fids,
+      iks = iks,
+      col_rk = col_rk,
+      row_prio_rank = row_prio_rank,
+      row_weights = row_weights,
+      row_tiers = row_tiers
+    )
 
+    # A structure may have been assigned that a feature outside the closure
+    # ranks first: that feature competes for it too
+    m_opt <- fastmatch::fmatch(r1_iks, opt$act_iks[opt$opt_ik_id])
+    m_holder <- fastmatch::fmatch(opt$opt_holder_fid[m_opt], r1_fids)
+    apart <- if (has_row_rt) {
+      abs(r1_rts - r1_rts[m_holder]) > rt_tolerance + 1e-12
+    } else {
+      r1_cids != r1_cids[m_holder]
+    }
+    left_out <- setdiff(r1_fids[which(apart)], opt$active_fids)
+    if (length(left_out) == 0L) {
+      return(opt)
+    }
+    active_fids <- sort(c(opt$active_fids, left_out))
+    max_iter <- 1L
+  }
+}
+
+#' Assign InChIKeys to the RT clusters of a conflict closure
+#' @noRd
+.solve_cross_rt_closure <- function(
+  closure,
+  base_rt_cid,
+  fids,
+  iks,
+  col_rk,
+  row_prio_rank,
+  row_weights,
+  row_tiers
+) {
   active_fids <- closure$active_fids
   u_orig_cid <- closure$cid_base_map
   max_cid <- max(base_rt_cid, na.rm = TRUE)
@@ -340,6 +384,7 @@ NULL
       fids = fids,
       row_weights = row_weights,
       row_prio_rank = row_prio_rank,
+      col_rk = col_rk,
       row_tiers = row_tiers
     )
   })
@@ -407,7 +452,8 @@ NULL
   r1_fids,
   r1_cids,
   r1_rts,
-  row_tiers = NULL
+  row_tiers = NULL,
+  max_iter = 3L
 ) {
   v_fids <- fids[valid_rows]
   iter <- 0L
@@ -454,6 +500,17 @@ NULL
       af_local_cid <- fastmatch::fmatch(r1_cid_key, u_r1_cid)
       n_cids <- length(u_r1_cid)
     }
+    # Co-eluting features are ions of one peak when they share a structure
+    # ranked first, not when a feature eluting elsewhere has those of both
+    cid_r1_key <- as.double(af_local_cid[r1_af_pos] - 1L) * n_r1_ik + r1_ik_pos
+    u_cid_r1 <- unique(cid_r1_key)
+    af_peak <- igraph::components(igraph::make_graph(
+      edges = rbind(r1_af_pos, n_af + fastmatch::fmatch(cid_r1_key, u_cid_r1)),
+      n = n_af + length(u_cid_r1),
+      directed = FALSE
+    ))$membership[seq_len(n_af)]
+    af_local_cid <- fastmatch::fmatch(af_peak, unique(af_peak))
+    n_cids <- max(af_local_cid)
     v_local_cid <- af_local_cid[af_pos_v]
 
     ord_v <- if (!is.null(row_tiers)) {
@@ -511,7 +568,12 @@ NULL
     comp_sz_top2 <- tabulate(comp_top2, nbins = max(comp_top2))
     k_limit <- pmin(max_rk_by_cid, pmax(2L, pmin(6L, comp_sz_top2[comp_top2])))
 
-    keep_u <- w_rk_u <= k_limit[u_cid]
+    # A structure ranked first competes even after many of a better tier
+    first_u <- !is.na(fastmatch::fmatch(
+      cid_ik_key[u_cid_ik],
+      cid_ik_key[col_rk[v_rows_s] == 1L]
+    ))
+    keep_u <- w_rk_u <= k_limit[u_cid] | first_u
     g_fr <- igraph::make_graph(
       edges = rbind(u_cid[keep_u], n_cids + u_ik_id[keep_u]),
       n = n_cids + m_u_iks,
@@ -553,7 +615,7 @@ NULL
         (min_bcid[r1_m] != r1_cids | max_bcid[r1_m] != r1_cids)
     }
     merged_fids <- sort(unique(c(active_fids, r1_fids[cross_r1])))
-    if (length(merged_fids) == length(active_fids) || iter >= 3L) {
+    if (length(merged_fids) == length(active_fids) || iter >= max_iter) {
       break
     }
     active_fids <- merged_fids
@@ -571,6 +633,37 @@ NULL
   )
 }
 
+#' Assign structures to RT clusters, one evidence tier after the other
+#' @noRd
+.assign_cross_rt_tiers <- function(e_row, e_col, e_w, e_tier, allowed) {
+  used_row <- logical(max(e_row))
+  used_col <- logical(max(e_col))
+  opt_e <- integer(0L)
+  for (t_val in sort(unique(e_tier), decreasing = TRUE)) {
+    avail <- which(
+      allowed & e_tier == t_val & !used_row[e_row] & !used_col[e_col]
+    )
+    if (length(avail) == 0L) {
+      next
+    }
+    u_r <- sort(unique(e_row[avail]))
+    u_c <- sort(unique(e_col[avail]))
+    opt_t <- sparse_bipartite_max_weight_wrapper(
+      k = length(u_r),
+      m = length(u_c),
+      row_idx = fastmatch::fmatch(e_row[avail], u_r),
+      col_idx = fastmatch::fmatch(e_col[avail], u_c),
+      weights = e_w[avail],
+      tol = 1e-11
+    )
+    chosen <- avail[opt_t]
+    opt_e <- c(opt_e, chosen)
+    used_row[e_row[chosen]] <- TRUE
+    used_col[e_col[chosen]] <- TRUE
+  }
+  opt_e
+}
+
 #' @noRd
 .solve_cross_rt_component <- function(
   c_idx,
@@ -581,6 +674,7 @@ NULL
   fids,
   row_weights,
   row_prio_rank,
+  col_rk,
   row_tiers = NULL
 ) {
   c_rows <- act_rows[c_idx]
@@ -588,7 +682,6 @@ NULL
   sub_ci_global <- fastmatch::fmatch(sub_cids, active_cids)
   sub_js <- sort(unique(ik_pos[c_idx]))
   k_sub <- length(sub_cids)
-  m_sub <- length(sub_js)
   sub_cid_pos <- fastmatch::fmatch(rt_cid[c_rows], sub_cids)
   sub_ik_pos <- fastmatch::fmatch(ik_pos[c_idx], sub_js)
 
@@ -616,42 +709,42 @@ NULL
   best_rows <- c_rows_s[best_keep]
   e_w <- row_weights[best_rows]
 
-  if (is.null(row_tiers)) {
-    opt_e <- sparse_bipartite_max_weight_wrapper(
-      k = k_sub,
-      m = m_sub,
-      row_idx = e_row,
-      col_idx = e_col,
-      weights = e_w,
-      tol = 1e-11
-    )
+  e_tier <- if (is.null(row_tiers)) {
+    rep.int(1L, length(best_rows))
   } else {
-    e_tier <- row_tiers[best_rows]
-    used_row <- logical(k_sub)
-    used_col <- logical(m_sub)
-    opt_e <- integer(0L)
-    for (t_val in sort(unique(e_tier), decreasing = TRUE)) {
-      avail <- which(e_tier == t_val & !used_row[e_row] & !used_col[e_col])
-      if (length(avail) == 0L) {
-        next
-      }
-      u_r <- sort(unique(e_row[avail]))
-      u_c <- sort(unique(e_col[avail]))
-      r_loc <- fastmatch::fmatch(e_row[avail], u_r)
-      c_loc <- fastmatch::fmatch(e_col[avail], u_c)
-      opt_t <- sparse_bipartite_max_weight_wrapper(
-        k = length(u_r),
-        m = length(u_c),
-        row_idx = r_loc,
-        col_idx = c_loc,
-        weights = e_w[avail],
-        tol = 1e-11
-      )
-      chosen <- avail[opt_t]
-      opt_e <- c(opt_e, chosen)
-      used_row[e_row[chosen]] <- TRUE
-      used_col[e_col[chosen]] <- TRUE
+    row_tiers[best_rows]
+  }
+  is_first <- !is.na(fastmatch::fmatch(
+    cell_idx[best_keep],
+    cell_idx[col_rk[c_rows_s] == 1L]
+  ))
+
+  allowed <- rep.int(TRUE, length(e_w))
+  repeat {
+    opt_e <- .assign_cross_rt_tiers(
+      e_row = e_row,
+      e_col = e_col,
+      e_w = e_w,
+      e_tier = e_tier,
+      allowed = allowed
+    )
+    # A peak only gives up the structure it ranks first to another peak. Where a
+    # candidate of a better tier left that structure to nobody, take it back
+    demoted <- is_first & e_row %in% e_row[opt_e[!is_first[opt_e]]]
+    open <- setdiff(e_col[demoted], e_col[opt_e])
+    if (length(open) == 0L) {
+      break
     }
+    claims <- which(e_col == open[[1L]] & demoted)
+    claims <- claims[e_tier[claims] == max(e_tier[claims])]
+    gain <- e_w[claims] - e_w[opt_e[match(e_row[claims], e_row[opt_e])]]
+    best <- order(-gain, -e_w[claims])[[1L]]
+    holders <- claims[
+      abs(gain - gain[[best]]) <= 1e-11 &
+        abs(e_w[claims] - e_w[claims[[best]]]) <= 1e-11
+    ]
+    allowed[e_row %in% e_row[holders] | e_col == open[[1L]]] <- FALSE
+    allowed[holders] <- TRUE
   }
 
   list(
@@ -666,15 +759,24 @@ NULL
 #' @description Ensures two peaks eluting at different retention times
 #'   (`> rt_tolerance` min apart) do not keep the same planar structure
 #'   (`candidate_structure_inchikey_connectivity_layer`) at `rank_final = 1`.
+#'   Stereoisomers share it, so only one of those separated by the column keeps
+#'   its structure.
 #'
 #'   Co-eluting ions within `rt_tolerance` (default `0.05` min, e.g. `[M+H]+`,
 #'   `[M+Na]+`, and in-source fragments) are grouped into the same RT cluster
-#'   and can share the same top candidate. Across distinct RT clusters, TIMA
-#'   finds the best global assignment of candidates to peaks (via the Hungarian
-#'   algorithm), prioritizing:
+#'   and can share the same top candidate. Co-eluting ions that share none are
+#'   different compounds, which each keep a structure. Across RT clusters, TIMA
+#'   finds the best assignment of the leading candidates to the competing peaks
+#'   (via the Hungarian algorithm). A peak that ranks an assigned structure
+#'   first always competes for it. In the other peaks, an assigned structure is
+#'   ranked after the remaining candidates, whatever its score. A feature
+#'   without any other candidate keeps its rank 1 here, and
+#'   `drop_cross_rt_duplicate_final_candidates()` removes it from the filtered
+#'   tier. The assignment prioritizes:
 #'   1. Evidence tiers strictly tier by tier: quality MS2/SIRIUS matches
 #'      over weak MS2 matches over MS1-only matches (lower tiers never displace
-#'      higher tiers),
+#'      higher tiers). A peak still gives up the structure it ranks first only
+#'      to another peak, not for a lower-ranked candidate of a higher tier,
 #'   2. Higher convex quality-weighted score (`s_eff^2`, combining
 #'      `score_weighted_chemo`, spectral similarity, and
 #'      `candidate_score_pseudo_initial`, without an arbitrary cardinality
@@ -687,6 +789,8 @@ NULL
 #'     `rank_final = 1`.
 #'   - If two RT clusters have 100% identical scores and errors across all
 #'     metrics, all tied optimal candidates are kept at `rank_final = 1`.
+#'   - Candidates tied within a peak, such as isomers known by their mass only,
+#'     share its rank 1, also when another peak ranks one of them first.
 #'
 #'   Every promoted candidate receives an `annotation_note` (and `note` in
 #'   `mini`):
@@ -722,6 +826,52 @@ resolve_cross_rt_duplicate_candidates <- function(
   df_ranked,
   rt_tolerance = COELUTION_RT_TOLERANCE_MIN
 ) {
+  # A candidate that moved up can be the first one of another peak. Two peaks
+  # can displace each other in turn, hence the limit.
+  for (pass in seq_len(10L)) {
+    before <- df_ranked
+    df_ranked <- .resolve_cross_rt_once(before, rt_tolerance)
+    if (!.cross_rt_promoted_twice(before, df_ranked, rt_tolerance)) {
+      break
+    }
+  }
+  df_ranked
+}
+
+#' Is a newly first structure also the first one of another peak?
+#' @noRd
+.cross_rt_promoted_twice <- function(before, after, rt_tolerance) {
+  first <- function(df) {
+    df <- df[
+      which(
+        df$rank_final == 1L &
+          !is.na(df$candidate_structure_inchikey_connectivity_layer)
+      ),
+    ]
+    tidytable::distinct(tidytable::tidytable(
+      fid = as.character(df$feature_id),
+      ik = df$candidate_structure_inchikey_connectivity_layer,
+      rt = .parse_numeric_vector(df$rt %||% df$feature_rt)
+    ))
+  }
+  if (identical(before, after)) {
+    return(FALSE)
+  }
+  now <- first(after)
+  moved_up <- tidytable::anti_join(now, first(before), by = c("fid", "ik"))
+  pairs <- tidytable::inner_join(
+    moved_up,
+    now,
+    by = "ik",
+    suffix = c("", "_other"),
+    relationship = "many-to-many"
+  )
+  any(abs(pairs$rt - pairs$rt_other) > rt_tolerance + 1e-12, na.rm = TRUE)
+}
+
+#' One pass of the cross-RT resolver
+#' @noRd
+.resolve_cross_rt_once <- function(df_ranked, rt_tolerance) {
   inp <- .resolve_cross_rt_inputs(df_ranked, rt_tolerance)
   if (is.null(inp)) {
     return(df_ranked)
@@ -762,22 +912,13 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   col_rk <- inp$col_rk
   valid_up <- Filter(Negate(is.null), feat_updates)
-  if (length(valid_up) > 0L) {
-    all_f_rows_s <- unlist(
-      lapply(valid_up, `[[`, "f_rows_s"),
-      use.names = FALSE
-    )
-    all_new_rk <- unlist(lapply(valid_up, `[[`, "new_rk_f"), use.names = FALSE)
-    col_rk[all_f_rows_s] <- all_new_rk
-
-    reord_up <- Filter(function(u) isTRUE(u$reordered), valid_up)
-    n_reordered <- length(reord_up)
-  } else {
-    n_reordered <- 0L
-  }
-  if (n_reordered == 0L) {
+  if (length(valid_up) == 0L) {
     return(df_ranked)
   }
+  all_f_rows_s <- unlist(lapply(valid_up, `[[`, "f_rows_s"), use.names = FALSE)
+  all_new_rk <- unlist(lapply(valid_up, `[[`, "new_rk_f"), use.names = FALSE)
+  col_rk[all_f_rows_s] <- all_new_rk
+  reord_up <- Filter(function(u) isTRUE(u$reordered), valid_up)
 
   u_fids <- unique(inp$fids)
   fid_id <- fastmatch::fmatch(inp$fids, u_fids)
@@ -792,7 +933,7 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   log_info(
     "Disambiguated cross-RT duplicate rank-1 candidates across %d feature(s)",
-    n_reordered
+    length(reord_up)
   )
 
   if (is.unsorted(final_ord)) {
@@ -900,7 +1041,15 @@ resolve_cross_rt_duplicate_candidates <- function(
   a_assigned <- !is.na(a_ik_id) & lkp$is_assigned_ik[a_ik_id]
   a_key <- as.double(a_cid_pos - 1L) * lkp$m_all + a_ik_id
   a_is_opt <- !is.na(a_key) & !is.na(fastmatch::fmatch(a_key, lkp$opt_edge_key))
-  a_taken <- a_valid & a_assigned & !a_is_opt
+  a_taken <- a_valid &
+    a_assigned &
+    !a_is_opt &
+    !.coelutes_with_holder(
+      rows = in_act_fid,
+      ik_id = a_ik_id,
+      inp = inp,
+      lkp = lkp
+    )
   a_tied_r1 <- a_valid &
     col_rk[in_act_fid] == 1L &
     a_is_opt &
@@ -922,8 +1071,8 @@ resolve_cross_rt_duplicate_candidates <- function(
 #'
 #' @description Moves the feature's optimally assigned candidates to tier 0,
 #'   candidates taken by another RT cluster to tier 2, and the rest to tier 1,
-#'   then recomputes dense ranks. Returns `NULL` when nothing changes, and a
-#'   promotion note when the rank-1 InChIKeys changed.
+#'   then ranks them again (1, 1, 3 after ties). Returns `NULL` when nothing
+#'   changes, and a promotion note when the rank-1 InChIKeys changed.
 #'
 #' @param loc Positions (into `act$in_act_fid`) of the feature's rows.
 #' @param inp Output of `.resolve_cross_rt_inputs()`.
@@ -950,9 +1099,7 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   in_tgt <- !is.na(orig_ik_ids) &
     !is.na(match(orig_ik_ids, target_ik_ids))
-  disp_idx <- which(
-    !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
-  )
+  disp_idx <- which(orig_iks %in% iks[f_rows[act$a_taken[loc]]])
   tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
 
   taken_by_other <- act$a_taken[loc]
@@ -968,7 +1115,13 @@ resolve_cross_rt_duplicate_candidates <- function(
   }
 
   if (!any(is_target_row)) {
-    return(NULL)
+    # Another ion of the peak holds the assigned structure: the next candidates
+    # of this one move up
+    left <- a_valid[loc] & !taken_by_other
+    if (length(disp_idx) == 0L || !any(left)) {
+      return(NULL)
+    }
+    is_target_row <- left & col_rk[f_rows] == min(col_rk[f_rows][left])
   }
 
   f_target_iks <- unique(f_iks[is_target_row])
@@ -1087,7 +1240,8 @@ resolve_cross_rt_duplicate_candidates <- function(
 #' @description Copies `df_ranked`, adds the
 #'   `cluster_consensus_promoted_from_anchor` and `annotation_note` columns
 #'   when missing, resets the promotion flag of every re-ranked feature, flags
-#'   and annotates the promoted rows, and sets `rank_final` to `col_rk`.
+#'   and annotates the promoted rows, removes the promotion note of rows that are
+#'   no longer first, and sets `rank_final` to `col_rk`.
 #'
 #' @param df_ranked Ranked candidate table.
 #' @param n Number of rows of `df_ranked`.
@@ -1136,6 +1290,7 @@ resolve_cross_rt_duplicate_candidates <- function(
   )
   col_prom[all_reset_rows] <- FALSE
   col_prom[all_prom_rows] <- TRUE
+  col_note[startsWith(col_note, "Promoted to rank 1") & col_rk != 1L] <- NA
   col_note[all_prom_rows] <- prom_notes
 
   data.table::set(df_out, j = "rank_final", value = col_rk)
@@ -1177,6 +1332,22 @@ resolve_cross_rt_duplicate_candidates <- function(
   )
 }
 
+#' Whether features co-elute with one their structure is assigned to
+#'
+#' @description Such ions of one peak can share it.
+#' @noRd
+.coelutes_with_holder <- function(rows, ik_id, inp, lkp) {
+  out <- logical(length(rows))
+  held <- which(!is.na(ik_id) & lkp$is_assigned_ik[ik_id])
+  holders <- lkp$holders_by_ik[ik_id[held]]
+  row_of <- rep.int(held, lengths(holders))
+  holder_cid <- inp$rt_cid[
+    fastmatch::fmatch(unlist(holders, use.names = FALSE), inp$fids)
+  ]
+  out[row_of[inp$rt_cid[rows[row_of]] == holder_cid]] <- TRUE
+  out
+}
+
 #' @noRd
 .pick_other_holder_fid <- function(lkp, ik_id, cid_pos) {
   hs <- lkp$holders_by_ik[[ik_id]]
@@ -1196,7 +1367,8 @@ resolve_cross_rt_duplicate_candidates <- function(
   rk_na <- is.na(rk_key_part)
   rk_diff <- (rk_na[-1L] != rk_na[-m_f]) |
     (!rk_na[-1L] & rk_key_part[-1L] != rk_key_part[-m_f])
-  cumsum(c(TRUE, tier_s[-1L] != tier_s[-m_f] | rk_diff))
+  new_rk <- c(TRUE, tier_s[-1L] != tier_s[-m_f] | rk_diff)
+  cummax(ifelse(new_rk, seq_len(m_f), 1L))
 }
 
 #' Drop cross-RT duplicate rank-1 candidates from filtered-tier results
@@ -1278,6 +1450,10 @@ drop_cross_rt_duplicate_final_candidates <- function(
 
   keep_idx <- which(keep_row)
   out <- tidytable::as_tidytable(lapply(as.list(df_filtered), `[`, keep_idx))
+  # Features without duplicate keep the ranks of the full table
+  ranked_again <- inp$fids %in%
+    inp$fids[!keep_row | col_rk != inp$col_rk]
+  col_rk <- ifelse(ranked_again, col_rk, as.integer(df_filtered$rank_final))
   data.table::set(out, j = "rank_final", value = col_rk[keep_idx])
   if (added_note || "annotation_note" %in% names(out)) {
     data.table::set(out, j = "annotation_note", value = col_note[keep_idx])
@@ -1287,6 +1463,8 @@ drop_cross_rt_duplicate_final_candidates <- function(
       "Filtered-tier cross-RT duplicate gate removed %d duplicate rank-1 row(s)",
       n - length(keep_idx)
     )
+    # A candidate that moved up can be the first one of another peak
+    out <- drop_cross_rt_duplicate_final_candidates(out, rt_tolerance)
   }
   out
 }
@@ -1338,23 +1516,14 @@ drop_cross_rt_duplicate_final_candidates <- function(
   iks <- as.character(
     df_filtered$candidate_structure_inchikey_connectivity_layer
   )
-  col_rk_raw <- as.integer(df_filtered$rank_final)
-  u_fids <- unique(fids)
-  fid_id <- fastmatch::fmatch(fids, u_fids)
-  ord_rk <- order(fid_id, col_rk_raw, na.last = TRUE, method = "radix")
-  f_s <- fid_id[ord_rk]
-  r_s <- col_rk_raw[ord_rk]
-  new_f <- c(TRUE, f_s[-1L] != f_s[-n])
-  r_na <- is.na(r_s)
-  new_r <- c(
-    TRUE,
-    new_f[-1L] |
-      (r_na[-1L] != r_na[-n]) |
-      (!r_na[-1L] & r_s[-1L] != r_s[-n])
-  )
-  rk_dense_s <- cumsum(new_r) - cummax(ifelse(new_f, cumsum(new_r) - 1L, 0L))
-  col_rk_norm <- integer(n)
-  col_rk_norm[ord_rk] <- rk_dense_s
+  fid_id <- fastmatch::fmatch(fids, unique(fids))
+  # The high-evidence filter may have removed the first ranks of a feature
+  col_rk <- data.table::frankv(
+    list(fid_id, as.integer(df_filtered$rank_final)),
+    ties.method = "min"
+  ) -
+    data.table::frankv(fid_id, ties.method = "min") +
+    1L
 
   pw <- .cross_rt_row_priority_and_weights(df_filtered)
   list(
@@ -1363,7 +1532,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
     rt_cid = rt_cid,
     iks = iks,
     valid_ik = !is.na(iks) & nzchar(iks),
-    col_rk = col_rk_norm,
+    col_rk = col_rk,
     row_rt = row_rt,
     row_prio_rank = pw$prio_rank,
     row_weights = pw$weights,
@@ -1390,7 +1559,16 @@ drop_cross_rt_duplicate_final_candidates <- function(
   row_key <- as.double(cid_pos - 1L) * lkp$m_all + ik_id
   row_is_opt <- !is.na(row_key) &
     !is.na(fastmatch::fmatch(row_key, lkp$opt_edge_key))
-  keep_row <- !(inp$valid_ik & !is.na(opt$rt_cid) & row_assigned & !row_is_opt)
+  keep_row <- !(inp$valid_ik &
+    !is.na(opt$rt_cid) &
+    row_assigned &
+    !row_is_opt &
+    !.coelutes_with_holder(
+      rows = seq_along(ik_id),
+      ik_id = ik_id,
+      inp = inp,
+      lkp = lkp
+    ))
 
   act_fids <- unique(fids[keep_row & !is.na(cid_pos)])
   in_act_fid <- which(!is.na(fastmatch::fmatch(fids, act_fids)))
@@ -1407,7 +1585,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
 #' Re-rank the kept filtered-tier rows of one feature
 #'
 #' @description Moves the feature's optimally assigned (or original rank-1)
-#'   kept candidates to tier 0 and the rest to tier 1, recomputes dense ranks,
+#'   kept candidates to tier 0 and the rest to tier 1, ranks them again,
 #'   and prepares a promotion note for newly promoted rank-1 rows without a
 #'   note.
 #'
@@ -1440,9 +1618,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
 
   in_tgt <- !is.na(orig_ik_ids) &
     !is.na(match(orig_ik_ids, target_ik_ids))
-  disp_idx <- which(
-    !is.na(orig_ik_ids) & !in_tgt & lkp$is_assigned_ik[orig_ik_ids]
-  )
+  disp_idx <- which(orig_iks %in% iks[f_all[!kr$keep_row[f_all]]])
   tied_idx <- which(in_tgt & lkp$is_tied_ik[orig_ik_ids])
 
   is_target_rem <- if (length(disp_idx) > 0L || length(tied_idx) > 0L) {

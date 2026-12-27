@@ -94,6 +94,56 @@ test_that("clean_chemo works without candidate taxonomy columns", {
   expect_s3_class(out$mini, "data.frame")
 })
 
+test_that("clean_chemo gives the class of the reported structure in the mini tier", {
+  iks <- c("AAAAAAAAAAAAAA", "BBBBBBBBBBBBBB", "AAAAAAAAAAAAAA")
+  similarities <- c(0.95, 0.93, 0.99)
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2"),
+    rt = c(5, 5, 9),
+    candidate_adduct = "[M+H]+",
+    candidate_library = "library",
+    candidate_structure_name = c("A", "B", "A"),
+    candidate_structure_inchikey_connectivity_layer = iks,
+    candidate_structure_smiles_no_stereo = c("CO", "CCO", "CO"),
+    candidate_structure_tax_cla_03cla = c("Flavones", "Indoles", "Flavones"),
+    candidate_score_similarity = similarities,
+    candidate_count_similarity_peaks_matched = 10,
+    candidate_score_pseudo_initial = similarities,
+    score_biological = 0.5,
+    score_chemical = 0,
+    score_weighted_chemo = similarities
+  )
+  # F2 has the better match for A, so F1 is reported as B
+  out <- clean_chemo(
+    annot_table_wei_chemo = annotations,
+    components_table = tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      component_id = c("1", "2")
+    ),
+    features_table = tidytable::tidytable(
+      feature_id = c("F1", "F2"),
+      rt = c(5, 9),
+      mz = c(300, 300)
+    ),
+    structure_organism_pairs_table = tidytable::tidytable(
+      structure_inchikey_connectivity_layer = unique(iks),
+      reference_doi = NA_character_,
+      organism_name = NA_character_
+    ),
+    candidates_final = 1L,
+    best_percentile = 0.9,
+    minimal_ms1_bio = 0,
+    minimal_ms1_chemo = 0,
+    minimal_ms1_condition = "OR",
+    compounds_names = TRUE,
+    high_evidence = FALSE,
+    remove_ties = FALSE,
+    summarize = FALSE
+  )
+  expect_identical(out$mini$label_compound, c("B", "A"))
+  expect_identical(out$mini$label_classyfire, c("Indoles", "Flavones"))
+})
+
 # Filtering Tests ----
 test_that("filter_ms1_annotations filters with OR condition", {
   ann <- tidytable::tidytable(
@@ -310,6 +360,17 @@ test_that("count_candidates counts correctly", {
   f1 <- result[result$feature_id == "F1", ]
   expect_equal(f1$candidates_evaluated, 3)
   expect_equal(f1$candidates_best, 2)
+
+  # F3 has no structure, F1 has a row without one
+  structures <- c("IK1", "IK2", NA, "IK3", "IK4", NA)
+  df_ranked <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2", "F3"),
+    candidate_structure_inchikey_connectivity_layer = structures
+  )
+  result <- count_candidates(df_ranked, df_ranked[c(1L, 3L, 4L, 6L), ])
+  expect_equal(result$feature_id, c("F1", "F2"), ignore_attr = TRUE)
+  expect_identical(result$candidates_evaluated, c(2L, 2L))
+  expect_identical(result$candidates_best, c(1L, 1L))
 })
 
 test_that("count_candidates handles features not in percentile table", {
@@ -1234,6 +1295,47 @@ test_that("build_mini_taxonomy_table predicted label beats low-scoring structure
   expect_false(is.na(out$score_npclassifier[[1L]]))
 })
 
+test_that("build_mini_taxonomy_table labels the reported structure", {
+  df_percentile <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F2", "F3"),
+    score_weighted_chemo = c(0.74, 0.73, 0.76, 0.5),
+    candidate_structure_inchikey_connectivity_layer = c(
+      "IK_A",
+      "IK_B",
+      "IK_A",
+      "IK_A"
+    ),
+    candidate_structure_tax_cla_03cla = c(
+      "Flavones",
+      "Indoles",
+      "Flavones",
+      "Flavones"
+    ),
+    candidate_structure_tax_npc_03cla = c("NpcA", "NpcB", "NpcA", "NpcA"),
+    feature_pred_tax_cla_03cla_val = c(NA, NA, NA, "Predicted"),
+    feature_pred_tax_cla_03cla_score = c(NA, NA, NA, 0.9)
+  )
+  # Results read back as text; IK_C has no class of its own
+  df_reported <- tidytable::tidytable(
+    feature_id = c("F1", "F3"),
+    score_weighted_chemo = c("0.73", "0.4"),
+    candidate_structure_inchikey_connectivity_layer = c("IK_B", "IK_C"),
+    candidate_structure_tax_cla_03cla = c("Indoles", NA),
+    candidate_structure_tax_npc_03cla = c("NpcB", NA)
+  )
+  out <- call_build_mini_taxonomy(
+    df_percentile,
+    score_chemical_cla_class = 1,
+    df_reported = df_reported
+  )
+  expect_identical(out$feature_id, c("F1", "F2", "F3"))
+  expect_identical(
+    out$label_classyfire,
+    c("Indoles", NA, "Predicted")
+  )
+  expect_identical(out$label_npclassifier, c("NpcB", NA, NA))
+})
+
 test_that("build_mini_taxonomy_table coerces factor taxonomy columns", {
   df_fac <- tidytable::tidytable(
     feature_id = "F1",
@@ -1277,24 +1379,24 @@ test_that("enforce_cluster_entity_consensus handles 1-row partitions and feature
   f2_100 <- out[
     out$feature_id == "F2" & out$candidate_structure_exact_mass == 100,
   ]
-  expect_identical(f2_100$rank_final, 1L)
-  expect_true(f2_100$cluster_consensus_promoted_from_anchor)
+  expect_identical(f2_100$rank_final, 3L)
+  expect_false(f2_100$cluster_consensus_promoted_from_anchor)
 
   f2_win <- out[
     out$feature_id == "F2" &
       out$candidate_structure_inchikey_connectivity_layer == "IK_WIN",
   ]
-  expect_identical(f2_win$rank_final, 2L)
+  expect_identical(f2_win$rank_final, 1L)
   expect_true(f2_win$cluster_consensus_promoted_from_anchor)
 
   f2_lose <- out[
     out$feature_id == "F2" &
       out$candidate_structure_inchikey_connectivity_layer == "IK_LOSE",
   ]
-  expect_identical(f2_lose$rank_final, 3L)
+  expect_identical(f2_lose$rank_final, 2L)
   expect_false(f2_lose$cluster_consensus_promoted_from_anchor)
 
-  # All non-MS2 features already have anchor at rank 1 (reorder_fids_id empty)
+  # All non-MS2 features already have anchor at rank 1
   df_already <- tidytable::tidytable(
     feature_id = c("F0", "F1"),
     rt = c(2.0, 2.0),
@@ -1314,4 +1416,5 @@ test_that("enforce_cluster_entity_consensus handles 1-row partitions and feature
     out_already$cluster_consensus_promoted_from_anchor,
     c(FALSE, TRUE)
   )
+  expect_true(all(is.na(out_already$annotation_note)))
 })

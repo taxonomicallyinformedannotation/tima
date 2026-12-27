@@ -257,6 +257,12 @@ loss_term_atom_requirements <- function(loss_term) {
 #' Backwards-compatible alias for older tests / callers
 #' @keywords internal
 adduct_loss_atom_requirements <- function(adduct) {
+  .adduct_atoms(adduct, sign = "-")
+}
+
+#' Atoms that an adduct removes (`-`) or adds (`+`)
+#' @noRd
+.adduct_atoms <- function(adduct, sign) {
   if (is.null(adduct) || is.na(adduct) || !nzchar(adduct)) {
     return(integer())
   }
@@ -279,8 +285,8 @@ adduct_loss_atom_requirements <- function(adduct) {
   if (length(toks) == 0L) {
     return(integer())
   }
-  neg_toks <- substring(toks[startsWith(toks, "-")], 2L)
-  all_reqs <- unlist(lapply(neg_toks, loss_term_atom_requirements))
+  sign_toks <- substring(toks[startsWith(toks, sign)], 2L)
+  all_reqs <- unlist(lapply(sign_toks, loss_term_atom_requirements))
   if (length(all_reqs) == 0L) {
     return(integer())
   }
@@ -293,6 +299,51 @@ adduct_loss_atom_requirements <- function(adduct) {
   )
 }
 
+#' Atoms a structure needs for the loss that its ion shows
+#'
+#' An ion with a loss needs the atoms of that loss, which are in its adduct. The
+#' ion it comes from needs those that its adduct does not bring: `[M+H4N]+`
+#' losing `H5ON` needs `HO`. The molecules of a multimer share the loss:
+#' `[2M-2H2O+H]+` needs one `H2O` in each.
+#' @noRd
+.ion_loss_requirements <- function(adduct, loss_term) {
+  own <- adduct_loss_atom_requirements(adduct)
+  lost <- loss_term_atom_requirements(loss_term)
+  if (length(lost) == 0L || any(names(own) != "H")) {
+    n_mer <- max(1, parse_adduct(adduct)[["n_mer"]])
+    return(ceiling(own / n_mer))
+  }
+  carrier <- .adduct_atoms(adduct, sign = "+")
+  els <- names(lost)
+  needed <- lost +
+    ifelse(els %in% names(own), own[els], 0L) -
+    ifelse(els %in% names(carrier), carrier[els], 0L)
+  needed[needed > 0L]
+}
+
+#' Which formulas contain the atoms that their adduct removes
+#' @noRd
+.formulas_allow_adducts <- function(formulas, adducts) {
+  pairs <- unique(data.frame(formula = formulas, adduct = adducts))
+  allowed <- vapply(
+    seq_len(nrow(pairs)),
+    function(i) {
+      !isFALSE(formula_satisfies_loss_requirements(
+        formula = pairs$formula[[i]],
+        loss_requirements = .ion_loss_requirements(
+          pairs$adduct[[i]],
+          NA_character_
+        )
+      ))
+    },
+    logical(1L)
+  )
+  allowed[match(
+    paste(formulas, adducts, sep = "\r"),
+    paste(pairs$formula, pairs$adduct, sep = "\r")
+  )]
+}
+
 #' Check whether formula contains all atoms required by adduct losses
 #' @keywords internal
 formula_satisfies_loss_requirements <- function(formula, loss_requirements) {
@@ -302,14 +353,8 @@ formula_satisfies_loss_requirements <- function(formula, loss_requirements) {
   if (is.null(formula) || is.na(formula) || !nzchar(formula)) {
     return(NA)
   }
-  parsed <- tryCatch(
-    parse_atomic_formula(formula),
-    error = function(.err) {
-      invisible(.err)
-      NULL
-    }
-  )
-  if (is.null(parsed) || length(parsed) == 0L) {
+  parsed <- .count_formula_atoms(formula)
+  if (is.null(parsed)) {
     return(NA)
   }
   m_el <- match(names(loss_requirements), names(parsed), nomatch = 0L)
@@ -334,73 +379,36 @@ enforce_loss_formula_compatibility <- function(annotations) {
     return(annotations)
   }
 
-  has_source <- "source" %in% colnames(annotations)
-  has_loss_term <- "loss_term" %in% colnames(annotations)
-
-  # Pre-evaluate loss requirements for all unique adducts and loss_terms (<100 unique strings)
-  u_add <- unique(annotations$adduct[!is.na(annotations$adduct)])
-  add_req_list <- lapply(u_add, adduct_loss_atom_requirements)
-  add_has_req <- lengths(add_req_list) > 0L
-
-  u_lt <- if (has_loss_term) {
-    unique(annotations$loss_term[!is.na(annotations$loss_term)])
-  } else {
-    character(0L)
-  }
-  lt_req_list <- lapply(u_lt, loss_term_atom_requirements)
-  lt_has_req <- lengths(lt_req_list) > 0L
-
-  if (!any(add_has_req) && !any(lt_has_req)) {
-    return(annotations)
-  }
-
-  has_lt_row <- if (has_loss_term) {
-    !is.na(annotations$loss_term)
-  } else {
-    logical(nrow(annotations))
-  }
-  is_loss_src <- if (has_source) {
-    !is.na(annotations$source) & annotations$source == "loss"
-  } else {
-    logical(nrow(annotations))
-  }
   idx_check <- which(
     !is.na(annotations$candidate_structure_error_mz) &
-      !is.na(annotations$adduct) &
-      (is_loss_src | has_lt_row)
+      !is.na(annotations$adduct)
   )
   if (length(idx_check) == 0L) {
     return(annotations)
   }
 
-  use_loss_term <- if (has_loss_term) {
-    !is.na(annotations$loss_term[idx_check])
-  } else {
-    logical(length(idx_check))
-  }
-
-  # Map each row in idx_check to an integer requirement index in combined req_pool
-  # 1..length(u_lt) = loss_term requirements; length(u_lt) + 1..length(u_add) = adduct requirements
-  req_pool <- c(lt_req_list, add_req_list)
-  req_pool_nonempty <- c(lt_has_req, add_has_req)
-  n_lt <- length(u_lt)
-
-  req_id <- integer(length(idx_check))
-  if (any(use_loss_term)) {
-    w_lt <- which(use_loss_term)
-    req_id[w_lt] <- fastmatch::fmatch(
-      annotations$loss_term[idx_check[w_lt]],
-      u_lt
-    )
-  }
-  if (!all(use_loss_term)) {
-    w_ad <- which(!use_loss_term)
-    req_id[w_ad] <- n_lt +
-      fastmatch::fmatch(annotations$adduct[idx_check[w_ad]], u_add)
-  }
+  # Requirements of the unique ions (<1000 combinations)
+  ions <- list(
+    adduct = annotations$adduct[idx_check],
+    loss_term = if ("loss_term" %in% colnames(annotations)) {
+      annotations$loss_term[idx_check]
+    } else {
+      rep.int(NA_character_, length(idx_check))
+    }
+  )
+  ion_key <- paste(ions$adduct, ions$loss_term, sep = "\r")
+  u_ion <- which(!duplicated(ion_key))
+  req_pool <- mapply(
+    .ion_loss_requirements,
+    ions$adduct[u_ion],
+    ions$loss_term[u_ion],
+    SIMPLIFY = FALSE,
+    USE.NAMES = FALSE
+  )
+  req_id <- match(ion_key, ion_key[u_ion])
 
   # Filter idx_check to rows whose requirement is actually non-empty
-  active_mask <- req_pool_nonempty[req_id]
+  active_mask <- lengths(req_pool)[req_id] > 0L
   if (!any(active_mask)) {
     return(annotations)
   }
@@ -441,8 +449,8 @@ enforce_loss_formula_compatibility <- function(annotations) {
 
   log_info(
     paste0(
-      "Loss/formula filter demoted %d structural match row(s) where the actual ",
-      "loss-edge term was not contained in the candidate formula."
+      "Loss/formula filter demoted %d structural match row(s) where the lost ",
+      "atoms were not contained in the candidate formula."
     ),
     length(idx_drop)
   )
@@ -492,16 +500,13 @@ enforce_structure_charge_compatibility <- function(annotations) {
   structure_charge <- formula_charge(
     annotations$candidate_structure_molecular_formula
   )
-  u_add <- unique(annotations$adduct)
-  carried <- vapply(u_add, adduct_charge_from_structure, integer(1L))
-  carried <- carried[match(annotations$adduct, u_add)]
-  contradicts <- ifelse(
-    structure_charge == 0L,
-    carried != 0L & annotations$source %in% "baseline",
-    carried != structure_charge
-  )
   idx_drop <- which(
-    !is.na(annotations$candidate_structure_error_mz) & contradicts
+    !is.na(annotations$candidate_structure_error_mz) &
+      .contradicts_charge(
+        adduct = annotations$adduct,
+        mass_alone = .rests_on_mass_alone(annotations),
+        structure_charge = structure_charge
+      )
   )
   if (length(idx_drop) == 0L) {
     return(annotations)
@@ -511,6 +516,58 @@ enforce_structure_charge_compatibility <- function(annotations) {
     length(idx_drop)
   )
   .demote_structural_matches(annotations, idx_drop)
+}
+
+#' Drop matches to masses whose structures all contradict the adduct by charge
+#'
+#' The rows left compete for the ion of a feature, so an impossible one must not
+#' replace a possible one.
+#' @noRd
+.drop_charge_contradictions <- function(matched, structure_table) {
+  if (
+    nrow(matched) == 0L ||
+      !"structure_molecular_formula" %in% colnames(structure_table)
+  ) {
+    return(matched)
+  }
+  matched_mass <- .fast_num_to_char(matched$structure_exact_mass)
+  mass <- .fast_num_to_char(structure_table$structure_exact_mass)
+  in_use <- mass %in% matched_mass
+  charges <- unique(data.frame(
+    mass = mass[in_use],
+    charge = formula_charge(structure_table$structure_molecular_formula[in_use])
+  ))
+  ambiguous <- charges$mass[duplicated(charges$mass)]
+  charges <- charges[!charges$mass %in% ambiguous, ]
+  contradicts <- .contradicts_charge(
+    adduct = matched$adduct,
+    mass_alone = .rests_on_mass_alone(matched),
+    structure_charge = charges$charge[match(matched_mass, charges$mass)]
+  )
+  matched[!contradicts %in% TRUE, ]
+}
+
+#' Whether the adduct is a baseline ion, or a loss or cluster of one
+#' @noRd
+.rests_on_mass_alone <- function(annotations) {
+  origin <- annotations$source
+  if ("candidate_adduct_origin" %in% colnames(annotations)) {
+    from_baseline <- annotations$candidate_adduct_origin %in% "baseline"
+    origin[from_baseline] <- "baseline"
+  }
+  origin %in% "baseline"
+}
+
+#' @noRd
+.contradicts_charge <- function(adduct, mass_alone, structure_charge) {
+  u_add <- unique(adduct)
+  carried <- vapply(u_add, adduct_charge_from_structure, integer(1L))
+  carried <- carried[match(adduct, u_add)]
+  ifelse(
+    structure_charge == 0L,
+    carried != 0L & mass_alone,
+    carried != structure_charge
+  )
 }
 
 #' Charge an ion takes from M itself rather than from a charge carrier

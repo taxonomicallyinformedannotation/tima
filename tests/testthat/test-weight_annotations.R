@@ -295,6 +295,65 @@ test_that("weight_annotations() runs successfully with minimal inputs", {
   expect_true(length(result) >= 1)
 })
 
+test_that("weight_annotations() gives no references of a homonymous genus", {
+  fixtures <- setup_weight_annotations_env()
+  library <- utils::read.csv(fixtures$library)
+  library <- library[c(1L, 1L, seq_len(nrow(library))[-1L]), ]
+  ranks <- grep("^organism_taxonomy_[0-9]", names(library))
+  shrub <- c(
+    "Eukaryota",
+    "Archaeplastida",
+    "Streptophyta",
+    "Magnoliopsida",
+    "Ericales",
+    "Ericaceae",
+    NA,
+    "Pieris",
+    "Pieris floribunda",
+    NA
+  )
+  butterfly <- c(
+    "Eukaryota",
+    "Metazoa",
+    "Arthropoda",
+    "Insecta",
+    "Lepidoptera",
+    "Pieridae",
+    NA,
+    "Pieris",
+    "Pieris rapae",
+    NA
+  )
+  library[1L, ranks] <- as.list(shrub)
+  library[2L, ranks] <- as.list(butterfly)
+  library$reference_doi[1:2] <- c("10.1000/shrub", "10.1000/butterfly")
+  utils::write.csv(library, fixtures$library, row.names = FALSE)
+
+  annotations <- utils::read.csv(fixtures$annotations)
+  annotations$candidate_structure_organism_occurrence_reference <- NULL
+  utils::write.csv(annotations, fixtures$annotations, row.names = FALSE)
+
+  taxa <- utils::read.csv(fixtures$taxa)
+  sampled <- replace(shrub, 9L, "Pieris japonica")
+  taxa[taxa$feature_id == "F1", -1L] <- as.list(c("Pieris japonica", sampled))
+  utils::write.csv(taxa, fixtures$taxa, row.names = FALSE)
+
+  result <- call_weight_annotations(fixtures, include_scores = TRUE)
+  full <- utils::read.delim(result[["full"]])
+  full <- full[
+    full$feature_id == "F1" &
+      full$candidate_structure_inchikey_connectivity_layer %in% "AAAAAAAAAAAAA",
+  ]
+  expect_identical(
+    full$candidate_structure_organism_occurrence_closest,
+    "Pieris"
+  )
+  expect_identical(
+    full$candidate_structure_organism_occurrence_reference,
+    "10.1000/shrub"
+  )
+})
+
 test_that("weight_annotations() writes the result files it returns", {
   fixtures <- setup_weight_annotations_env()
   result <- call_weight_annotations(fixtures, include_scores = TRUE)
@@ -1145,7 +1204,8 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
     get_default_paths = function() {
       list(data = list(processed = list(path = tmp_dir)))
     },
-    get_params = function(step) list(step = step),
+    # Would read the flags of weight_annotations() as those of another step
+    get_params = function(step) stop("command line arguments of ", step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1156,12 +1216,37 @@ test_that("rearrange_annotations and export_results cover consume_input, join fa
       full = tidytable::tidytable(a = 1L)
     ),
     output = file.path(tmp_dir, "nested", "out.tsv"),
-    pattern = "pat"
+    pattern = "pat",
+    params = list()
   )
   expect_identical(names(exp_res), c("filtered", "full"))
   expect_identical(basename(exp_res[["filtered"]]), "out_filtered.tsv")
   expect_identical(basename(exp_res[["full"]]), "out.tsv")
   expect_true(all(file.exists(exp_res)))
+  # The three tables never share a file, whatever the extension of the output
+  one_row <- tidytable::tidytable(a = 1L)
+  for (output in c("out.csv", "out.tsv.gz", "v1.2_out")) {
+    exp_res <- export_results(
+      results_list = list(
+        mini = one_row,
+        filtered = one_row[c(1L, 1L), ],
+        full = one_row[c(1L, 1L, 1L), ]
+      ),
+      output = output,
+      pattern = sub(".", "_", output, fixed = TRUE),
+      params = list()
+    )
+    written <- dir(dirname(exp_res[["full"]]))
+    expect_setequal(
+      written,
+      switch(
+        output,
+        out.csv = c("out.csv", "out_filtered.csv", "out_mini.csv"),
+        out.tsv.gz = c("out.tsv.gz", "out_filtered.tsv.gz", "out_mini.tsv.gz"),
+        c("v1.2_out", "v1.2_out_filtered", "v1.2_out_mini")
+      )
+    )
+  }
 
   # 4. .dedup_ordered_tuple_indices across 32-bit, 53-bit, and table-fallback regimes
   tup_df <- tidytable::tidytable(
@@ -1426,7 +1511,6 @@ test_that("export_results strips NA and blank feature_id rows before writing TSV
     get_default_paths = function() {
       list(data = list(processed = list(path = td)))
     },
-    get_params = function(step) list(step = step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1438,7 +1522,8 @@ test_that("export_results strips NA and blank feature_id rows before writing TSV
   out_paths <- export_results(
     results_list = list(mini = stub_tbl, filtered = stub_tbl, full = stub_tbl),
     output = file.path(td, "custom_results.tsv"),
-    pattern = "custom"
+    pattern = "custom",
+    params = list()
   )
   mini_path <- sub("\\.tsv$", "_mini.tsv", unname(out_paths[["full"]]))
 
@@ -1572,7 +1657,6 @@ test_that("weight_annotations() accepts a raw YAML parameter list via params", {
         )
       )
     },
-    get_params = function(step) list(step = step),
     export_params = function(...) invisible(NULL),
     .package = "tima"
   )
@@ -1605,4 +1689,51 @@ test_that("weight_annotations() rejects unnamed, unknown, and duplicate legacy a
     "Duplicate argument",
     class = "tima_validation_error"
   )
+})
+
+test_that("load_annotation_tables restores superseded MS1 annotations when restricted to MS1", {
+  annotations <- withr::local_tempfile(fileext = ".tsv")
+  tidytable::fwrite(
+    tidytable::tidytable(
+      feature_id = "F1",
+      candidate_library = c("spectral", "ms1", "ms1"),
+      candidate_structure_inchikey_connectivity_layer = c("A", "B", "A"),
+      candidate_score_similarity = c(0.9, NA, NA),
+      candidate_superseded = c(NA, NA, TRUE)
+    ),
+    annotations,
+    sep = "\t"
+  )
+  structures <- function(ms1_only) {
+    out <- load_annotation_tables(annotations, ms1_only = ms1_only)
+    expect_false("candidate_superseded" %in% names(out))
+    paste(
+      out$candidate_library,
+      out$candidate_structure_inchikey_connectivity_layer
+    )
+  }
+  expect_identical(structures(FALSE), c("spectral A", "ms1 B"))
+  expect_identical(structures(TRUE), c("ms1 B", "ms1 A"))
+})
+
+test_that("export_results saves the parameters used in a form that reads back", {
+  withr::local_dir(new = temp_test_dir("export_results_params"))
+  params <- weight_annotations_params(
+    candidates = list(final = 7L),
+    options = list(remove_ties = TRUE)
+  )
+  one_row <- tidytable::tidytable(feature_id = "1")
+  paths <- export_results(
+    results_list = list(mini = one_row, filtered = one_row, full = one_row),
+    output = "out.tsv",
+    pattern = "pat",
+    params = params
+  )
+  saved <- list.files(
+    dirname(paths[["full"]]),
+    pattern = "_weight_annotations.yaml$",
+    full.names = TRUE
+  )
+  read_back <- do.call(weight_annotations_params, yaml::read_yaml(saved))
+  expect_equal(read_back, params)
 })

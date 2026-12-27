@@ -106,3 +106,21 @@ test_that("replace_id handles length-0, non-scalar inputs, and default get_param
     )
   )
 })
+
+test_that("replace_id only replaces an ID that is there and still to be replaced", {
+  saved <- replace_id(
+    x = "a/example_results.tsv",
+    user_gnps = NULL,
+    user_filename = "my_project"
+  )
+  expect_identical(saved, "a/my_project_results.tsv")
+  # Paths saved by the app are read again by `prepare_params()`
+  expect_identical(
+    replace_id(x = saved, user_gnps = NULL, user_filename = "my_project"),
+    saved
+  )
+  expect_identical(
+    replace_id(x = "a/results.tsv", user_gnps = NULL, user_filename = "Foo"),
+    "a/results.tsv"
+  )
+})

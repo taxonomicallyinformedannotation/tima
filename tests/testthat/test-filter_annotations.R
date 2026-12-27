@@ -47,6 +47,76 @@ library(testthat)
   path
 }
 
+test_that("annotations without a usable structure do not hide the others", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  path <- function(name) file.path(directory, name)
+  write.table(
+    data.frame(
+      feature_id = c("F1", "F1", "F2", "F2"),
+      candidate_library = c("GNPS", "SIRIUS", "SIRIUS", "TIMA MS1"),
+      candidate_structure_name = c("Name only", "Caffeine", NA, NA),
+      candidate_structure_smiles_no_stereo = c(NA, "CN", "[PH](=O)(=O)", NA),
+      candidate_structure_inchikey_connectivity_layer = c(NA, "A", NA, NA),
+      candidate_adduct = "[M+H]+"
+    ),
+    path("annotations.tsv"),
+    sep = "\t",
+    row.names = FALSE
+  )
+  withr::local_dir(directory)
+  out <- filter_annotations(
+    annotations = path("annotations.tsv"),
+    features = .make_feat(path("features.tsv")),
+    rts = character(0),
+    output = path("out.tsv")
+  )
+  kept <- tidytable::fread(out)
+  expect_identical(kept$feature_id, c("F1", "F2"))
+  expect_identical(kept$candidate_library, c("SIRIUS", "TIMA MS1"))
+})
+
+test_that("an ion has the same adduct notation in all annotation sources", {
+  local_quiet_logging()
+  directory <- withr::local_tempdir()
+  withr::local_dir(directory)
+  write_annotations <- function(name, adducts, library) {
+    write.table(
+      data.frame(
+        feature_id = paste0("F", seq_along(adducts)),
+        candidate_library = library,
+        candidate_structure_inchikey_connectivity_layer = paste0(
+          library,
+          seq_along(adducts)
+        ),
+        candidate_adduct = adducts
+      ),
+      name,
+      sep = "\t",
+      row.names = FALSE
+    )
+    name
+  }
+  out <- filter_annotations(
+    annotations = c(
+      mztab = write_annotations(
+        "mztab.tsv",
+        c("[M+H]1+", "[M+2H]2+", "[M+NH4]+", "[M+?]+"),
+        "Other"
+      ),
+      ms1 = write_annotations("ms1.tsv", c("[M+H]+", "[M+H2]2+"), "TIMA MS1")
+    ),
+    features = .make_feat("features.tsv"),
+    rts = character(0),
+    output = "out.tsv"
+  )
+  kept <- tidytable::fread(out, na.strings = "")
+  expect_identical(
+    kept$candidate_adduct[kept$candidate_library %in% "Other"],
+    c("[M+H]+", "[M+H2]2+", "[M+H4N]+", "[M+?]+")
+  )
+})
+
 # Validation through mother function
 
 test_that("filter_annotations() errors on missing annotations file", {
@@ -381,6 +451,14 @@ test_that("filter_ms1_redundancy handles no MS1 annotations", {
   expect_true(all(result$candidate_library == "spectral"))
 })
 
+test_that("filter_ms1_redundancy keeps MS1 annotations that come alone", {
+  ms1 <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_structure_inchikey_connectivity_layer = "IK1"
+  )
+  expect_equal(filter_ms1_redundancy(list(ms1 = ms1)), ms1)
+})
+
 test_that("apply_rt_filter computes RT errors without hard cutoff", {
   features_ann <- tidytable::tidytable(
     feature_id = c("F1", "F2", "F3"),
@@ -633,6 +711,13 @@ test_that("enforce_ms1_adduct_semantics drops incompatible non-MS1 adducts and k
   )
 
   out <- enforce_ms1_adduct_semantics(df)
+
+  # A library match has a similarity, whatever the name of its library
+  named <- df
+  named$candidate_library[2:3] <- "gnps"
+  named$candidate_score_similarity <- c(NA, "0.9", "0.9")
+  audit <- attr(enforce_ms1_adduct_semantics(named), "adduct_semantics_audit")
+  expect_identical(audit$n_removed_spectral, 1L)
 
   # Non-MS1 [M+H]+ is incompatible with strong [M+NH4]+ at same m/z and must drop.
   expect_false(any(
@@ -1054,7 +1139,7 @@ test_that("validate_filter_annotations_inputs, filter_ms1_redundancy, apply_rt_f
   expect_true(file.exists(out_f))
 })
 
-test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handle non-matching guards", {
+test_that(".is_superseded_by_spectral and .transfer_zero_sim_to_ms1 handle non-matching guards", {
   ms1 <- tidytable::tidytable(
     feature_id = c("F1", "F2"),
     candidate_structure_inchikey_connectivity_layer = c("IK1", "IK2"),
@@ -1066,7 +1151,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_no_fid,
       qual_idx = 1L,
@@ -1075,7 +1160,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1096,7 +1181,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_no_ik,
       qual_idx = 1L,
@@ -1105,7 +1190,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1126,7 +1211,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
     candidate_score_similarity = c(0.9, 0.0)
   )
   expect_identical(
-    .suppress_ms1_by_quality_spectral(
+    .is_superseded_by_spectral(
       ms1,
       spec_cross,
       qual_idx = c(1L, 2L),
@@ -1135,7 +1220,7 @@ test_that(".suppress_ms1_by_quality_spectral and .transfer_zero_sim_to_ms1 handl
         "candidate_structure_inchikey_connectivity_layer"
       )
     ),
-    ms1
+    c(FALSE, FALSE)
   )
   expect_identical(
     .transfer_zero_sim_to_ms1(
@@ -1285,8 +1370,116 @@ test_that("an adduct that cannot be read does not contradict the MS1 one", {
     candidate_annotation_level = c("primary", NA, NA),
     candidate_evidence_tier = c("supported_strong", NA, NA)
   )
-  expect_identical(
-    enforce_ms1_adduct_semantics(annotations)$candidate_adduct,
-    c("[M+H]+", "unknown")
+  for (ms1_mode in c(NA, "ms1_reference")) {
+    annotations$candidate_adduct_match_mode <- c(ms1_mode, NA, NA)
+    kept <- enforce_ms1_adduct_semantics(annotations)
+    expect_identical(kept$candidate_adduct, c("[M+H]+", "unknown"))
+    expect_identical(kept$candidate_adduct_match_mode[[2L]], "unconstrained")
+  }
+})
+
+test_that("apply_rt_filter keeps every annotation when a structure has several standards", {
+  annotations <- tidytable::tidytable(
+    feature_id = c("F1", "F1", "F1", "F2", "F2"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "A", "B", NA, NA),
+    candidate_library = "library",
+    candidate_structure_molecular_formula = c("X", "X", "Y", "Z1", "Z2"),
+    candidate_spectrum_id = c("S1", "S2", "S3", NA, NA),
+    candidate_score_similarity = c("0.45", "0.97", "0.6", NA, NA),
+    rt = c("5", "5", "5", "8", "8")
   )
+  errors <- list(
+    unrelated = rep(NA_real_, 5L),
+    own = c(0.1, 0.1, NA, NA, NA)
+  )
+  for (structure in names(errors)) {
+    standards <- tidytable::tidytable(
+      candidate_structure_inchikey_connectivity_layer = c(
+        if (structure == "own") c("A", "A") else c("C", "C"),
+        NA
+      ),
+      rt_target = c("3.0", "4.9", "8.0"),
+      source = c("one", "two", "three")
+    )
+    res <- apply_rt_filter(annotations, standards)
+    expect_identical(
+      res$candidate_spectrum_id,
+      annotations$candidate_spectrum_id
+    )
+    expect_identical(
+      res$candidate_structure_molecular_formula,
+      annotations$candidate_structure_molecular_formula
+    )
+    expect_equal(res$candidate_structure_error_rt, errors[[structure]])
+  }
+})
+
+test_that("filter_annotations keeps superseded MS1 annotations apart", {
+  td <- withr::local_tempdir()
+  write_tsv <- function(x, name) {
+    path <- file.path(td, name)
+    tidytable::fwrite(x, path, sep = "\t")
+    path
+  }
+  local_mocked_bindings(
+    get_params = function(step) list(step = step),
+    export_params = function(...) invisible(NULL),
+    .package = "tima"
+  )
+  ms1 <- tidytable::tidytable(
+    feature_id = "F1",
+    candidate_adduct = "[M+H]+",
+    candidate_library = "ms1",
+    candidate_structure_inchikey_connectivity_layer = c("A", "B")
+  )
+  spectral <- ms1[1L, ]
+  spectral$candidate_library <- "spectral"
+  spectral$candidate_score_similarity <- 0.9
+  run <- function(ms1, spectral) {
+    filter_annotations(
+      annotations = list(
+        ms1 = write_tsv(ms1, "ms1.tsv"),
+        spectral = write_tsv(spectral, "spectral.tsv")
+      ),
+      features = write_tsv(
+        tidytable::tidytable(feature_id = "F1", rt = 5, mz = 101.0073),
+        "features.tsv"
+      ),
+      rts = write_tsv(
+        tidytable::tidytable(
+          candidate_structure_inchikey_connectivity_layer = "A",
+          rt = 4.9
+        ),
+        "rt.tsv"
+      ),
+      output = file.path(td, "out.tsv"),
+      tolerance_rt = Inf
+    ) |>
+      tidytable::fread()
+  }
+  out <- run(ms1, spectral)
+  expect_identical(out$candidate_library, c("ms1", "spectral", "ms1"))
+  expect_identical(
+    out$candidate_structure_inchikey_connectivity_layer,
+    c("B", "A", "A")
+  )
+  expect_identical(out$candidate_superseded, c(NA, NA, TRUE))
+
+  # A spectral match of the structure with the strong adduct confirms it
+  strong <- ms1[1L, ]
+  strong$candidate_annotation_level <- "primary"
+  strong$candidate_evidence_tier <- "supported_strong"
+  other <- spectral
+  other$candidate_structure_inchikey_connectivity_layer <- "C"
+  other$candidate_adduct <- "[M+Na]+"
+  confirmed <- run(strong, tidytable::bind_rows(spectral, other))
+  expect_identical(
+    confirmed$candidate_structure_inchikey_connectivity_layer,
+    c("A", "A")
+  )
+  expect_identical(
+    unique(confirmed$candidate_adduct_match_mode),
+    "exact_adduct"
+  )
+  expect_equal(out$candidate_structure_error_rt, c(NA, 0.1, 0.1))
 })

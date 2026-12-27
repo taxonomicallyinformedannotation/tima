@@ -47,7 +47,7 @@ test_that(".mztab_expand_summarized pads shorter multi-value rows with NA", {
     feature_id = c("f1", "f2"),
     candidate_smiles = c("CC|CCC", "DDD"),
     rank_final = c("1|2", "1"),
-    score_final = c("0.8|0.7", "0.6"),
+    score_weighted_chemo = c("0.8|0.7", "0.6"),
     stringsAsFactors = FALSE
   )
 
@@ -57,7 +57,7 @@ test_that(".mztab_expand_summarized pads shorter multi-value rows with NA", {
   expect_equal(result$feature_id, c("f1", "f1", "f2"))
   expect_equal(result$candidate_smiles, c("CC", "CCC", "DDD"))
   expect_equal(result$rank_final, c("1", "2", "1"))
-  expect_equal(result$score_final, c("0.8", "0.7", "0.6"))
+  expect_equal(result$score_weighted_chemo, c("0.8", "0.7", "0.6"))
 })
 
 test_that(".mztab_expand_summarized returns df unchanged when no candidate/rank/score cols", {
@@ -126,7 +126,7 @@ test_that(".mztab_build_sme handles empty and populated annotation tables", {
     candidate_adduct = c("[M+H]+", "[M+Na]+"),
     candidate_library = c("spectral", "spectral"),
     rank_final = c("1", "2"),
-    score_final = c("0.9", "0.1"),
+    score_weighted_chemo = c("0.9", "0.1"),
     score_biological = c("0.8", "0.05"),
     score_chemical = c("0.7", "0.02"),
     stringsAsFactors = FALSE
@@ -152,6 +152,16 @@ test_that(".mztab_build_sme handles empty and populated annotation tables", {
   expect_equal(sme$chemical_name, c("CmpdA", "CmpdB"))
   expect_equal(sme$adduct_ion, c("[M+H]1+", "[M+Na]1+"))
   expect_false("id_confidence_measure[4]" %in% names(sme))
+
+  # Without adduct, the theoretical m/z is the one of the library spectrum
+  results$candidate_adduct <- c("[M+H]+", NA)
+  results$candidate_structure_error_mz <- c("0.002", "0.002")
+  sme <- mztab_build_sme(results, smf)
+  expect_equal(
+    as.numeric(sme$theoretical_mass_to_charge),
+    c(calculate_mz_from_mass(100.1, "[M+H]+"), 100.098),
+    tolerance = 1e-8
+  )
 })
 
 test_that(".mztab_build_sml emits one row per feature and aligns ambiguity values", {
@@ -203,7 +213,7 @@ test_that(".mztab_build_sml emits one row per feature and aligns ambiguity value
     results = data.frame(
       feature_id = "F1",
       candidate_structure_exact_mass = "100.1",
-      score_final = "0.9",
+      score_weighted_chemo = "0.9",
       stringsAsFactors = FALSE
     ),
     smf_table = smf,
@@ -247,7 +257,7 @@ test_that(".mztab_expand_summarized skips multi-DOI occurrence metadata and sani
     candidate_structure_molecular_formula = "C24H25O13+",
     candidate_structure_organism_occurrence_reference = "10.1021/a | 10.1021/b ",
     rank_final = "1",
-    score_final = "0.7",
+    score_weighted_chemo = "0.7",
     stringsAsFactors = FALSE
   )
   exp_df <- mztab_expand_summarized(df)
@@ -294,7 +304,7 @@ test_that(".mztab_sme_annotated_rows keeps rows with an annotation signal", {
   ann <- data.frame(
     feature_id = c("F1", "F2", "F3"),
     candidate_structure_name = c("A", "NA", ""),
-    score_final = c(NA, NA, 0.4),
+    score_weighted_chemo = c(NA, NA, 0.4),
     stringsAsFactors = FALSE
   )
   out <- annotated_rows(ann)
@@ -351,14 +361,14 @@ test_that(".mztab_sme_identifiers prefixes InChIKeys or resolves via xrefs", {
   )
   expect_identical(no_xrefs$uri, c("u1", "null", "null"))
 
-  # Non-empty index without a hit: identifiers become "null", URIs keep
-  # their own value and "null" URIs take the (null) xref URI.
+  # Non-empty index without a hit: identifiers are written as without index,
+  # URIs keep their own value and "null" URIs take the (null) xref URI.
   unmatched <- identifiers(
     inchikey_col = c("AAAA", "BBBB"),
     uri_col = c("null", "u2"),
     xrefs_index = list(ZZZZ = data.frame())
   )
-  expect_identical(unmatched$database_identifier, c("null", "null"))
+  expect_identical(unmatched$database_identifier, c("IK:AAAA", "IK:BBBB"))
   expect_identical(unmatched$uri, c("null", "u2"))
 })
 
@@ -505,7 +515,7 @@ test_that("each candidate keeps its own neutral mass and its database", {
       NA
     ),
     candidate_structure_exact_mass = c("194.080376", "287.055", NA),
-    score_final = c("0.8", "0.5", "0.1"),
+    score_weighted_chemo = c("0.8", "0.5", "0.1"),
     rank_final = c("1", "2", "3")
   )
   smf <- mztab_build_smf(results)
@@ -523,17 +533,34 @@ test_that("a pipe inside a name makes no candidate", {
   one <- data.frame(
     feature_id = "1",
     candidate_structure_name = name,
-    score_final = "0.8"
+    score_weighted_chemo = "0.8"
   )
   expect_identical(mztab_expand_summarized(one), one)
 
   mixed <- mztab_expand_summarized(data.frame(
     feature_id = c("1", "2", "3"),
     candidate_structure_name = c(name, "A|B", "A|B|C"),
-    score_final = c("0.8", "0.7|0.6", "0.5|0.4")
+    score_weighted_chemo = c("0.8", "0.7|0.6", "0.5|0.4")
   ))
   expect_identical(mixed$feature_id, c("1", "2", "2", "3", "3"))
   expect_identical(mixed$candidate_structure_name, c(name, "A", "B", NA, NA))
+})
+
+test_that("a pipe inside a name keeps the summary aligned", {
+  results <- data.frame(
+    feature_id = c("1", "2", "2"),
+    candidate_structure_name = c("PC 34:1|PC 16:0_18:1", "A|B", "C"),
+    candidate_structure_inchikey_connectivity_layer = c("A", "B", "C")
+  )
+  tables <- .write_mztab_build_tables(results, NULL, NULL)
+  expect_identical(
+    tables$sml$chemical_name,
+    c("PC 34:1 / PC 16:0_18:1", "A / B|C")
+  )
+  expect_identical(
+    tables$sme$chemical_name,
+    results$candidate_structure_name
+  )
 })
 
 test_that("identification methods tell measured, predicted and MS1 evidence", {

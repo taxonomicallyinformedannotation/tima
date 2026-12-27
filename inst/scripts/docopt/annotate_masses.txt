@@ -8,11 +8,11 @@ Arguments:
   fil-ann-pre-str            List of prepared structural annotations. STRING
   fil-fea-pre                Prepared features file. STRING
 
-  ms-add-neg                 List of adducts to be used in negative. STRING
-  ms-add-pos                 List of adducts to be used in positive. STRING
+  ms-add-neg                 List of adducts to be used in negative. Comma-separated STRING
+  ms-add-pos                 List of adducts to be used in positive. Comma-separated STRING
   ms-clu                     List of clusters to be used. Comma-separated STRING
   ms-sol                     List of solvents to be used. Comma-separated STRING
-  ms-neu                     List of neutral losses to be used. STRING
+  ms-neu                     List of neutral losses to be used. Comma-separated STRING
   ms-pol                     Polarity used. Must be "pos" or "neg". STRING
   ms-tol-mas-ppm-ms1         Relative mass tolerance for MS1 in ppm. FLOAT
   ms-tol-mas-dal-ms1         Absolute mass tolerance for MS1 in Dalton. FLOAT

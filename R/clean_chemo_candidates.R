@@ -887,6 +887,12 @@ prepare_ranked_candidates <- function(
   # It only requires rank-1 singleton anchors in the ranked candidates.
   apply_anchor_collapsing <- enforce_cluster_consensus
 
+  # Counted before sampling, which only limits the candidates reported
+  results_candidates <- count_candidates(
+    df_ranked,
+    apply_percentile_filter(df_ranked, best_percentile = best_percentile)
+  )
+
   sampling_result <- sample_candidates_per_group(
     df = df_ranked,
     max_per_score = max_per_score,
@@ -904,7 +910,7 @@ prepare_ranked_candidates <- function(
   list(
     df_ranked = df_ranked,
     df_percentile = df_percentile,
-    results_candidates = count_candidates(df_ranked, df_percentile),
+    results_candidates = results_candidates,
     n_sampled_features = sampling_result$n_sampled_features,
     annotation_notes_lookup = sampling_result$annotation_notes
   )

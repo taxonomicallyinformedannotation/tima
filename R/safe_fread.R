@@ -111,7 +111,7 @@ safe_fread <- function(
         )
       }
 
-      cli::cli_abort(
+      .abort_text(
         msg,
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
@@ -133,7 +133,9 @@ safe_fread <- function(
 # Decompresses .gz/.bgz/.bz2 with Base R connections so data.table::fread does
 # not require the R.utils package at runtime (and avoids full-file decompression
 # when nrows = 0L is used to inspect headers).
-.safe_fread_read <- function(file, ...) {
+# Text is marked as UTF-8: fastmatch::fmatch() does not match the same text with
+# and without the mark, which parts of it get from strsplit() or gsub().
+.safe_fread_read <- function(file, ..., encoding = "UTF-8") {
   if (
     is.character(file) &&
       length(file) == 1L &&
@@ -154,7 +156,14 @@ safe_fread <- function(
       dots$nrows <- NULL
       return(do.call(
         tidytable::fread,
-        c(list(text = paste0(header_line, "\n"), nrows = 0L), dots)
+        c(
+          list(
+            text = paste0(header_line, "\n"),
+            nrows = 0L,
+            encoding = encoding
+          ),
+          dots
+        )
       ))
     }
 
@@ -177,8 +186,26 @@ safe_fread <- function(
         close(out_con)
       }
     )
-    return(tidytable::fread(file = tmp_file, ...))
+    file <- tmp_file
   }
 
-  tidytable::fread(file = file, ...)
+  tidytable::fread(file = file, ..., encoding = encoding) |>
+    .undouble_quotes()
+}
+
+# data.table::fread() keeps the quotes that data.table::fwrite() doubles inside
+# a quoted field (RFC 4180), so each file would double them again.
+.undouble_quotes <- function(df) {
+  for (col in which(vapply(df, is.character, logical(1L)))) {
+    doubled <- grep('""', df[[col]], fixed = TRUE)
+    if (length(doubled) > 0L) {
+      data.table::set(
+        df,
+        i = doubled,
+        j = col,
+        value = gsub('""', '"', df[[col]][doubled], fixed = TRUE)
+      )
+    }
+  }
+  df
 }

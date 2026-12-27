@@ -433,6 +433,47 @@ test_that("copy_file_to_target overwrites existing file", {
   expect_equal(content, "new content")
 })
 
+test_that("copy_file_to_target copies directories and reports failures", {
+  source_dir <- withr::local_tempdir()
+  target_dir <- withr::local_tempdir()
+  workspace <- file.path(source_dir, "sirius")
+  dir.create(file.path(workspace, "1_feature"), recursive = TRUE)
+  writeLines("summary", file.path(workspace, "1_feature", "structures.tsv"))
+
+  result <- copy_file_to_target(workspace, target_dir, "SIRIUS annotations")
+  expect_identical(result, file.path(target_dir, "sirius"))
+  expect_identical(
+    readLines(file.path(result, "1_feature", "structures.tsv")),
+    "summary"
+  )
+
+  # A directory that is already there stays, next to others of its archive
+  extracted <- file.path(target_dir, "job", "job")
+  dir.create(extracted, recursive = TRUE)
+  writeLines("mine", file.path(extracted, "structures.tsv"))
+  expect_identical(
+    copy_file_to_target(extracted, target_dir, "SIRIUS annotations"),
+    extracted
+  )
+  expect_identical(readLines(file.path(extracted, "structures.tsv")), "mine")
+
+  # Another directory of the same name replaces the first one
+  other <- file.path(source_dir, "other", "sirius")
+  dir.create(file.path(other, "2_feature"), recursive = TRUE)
+  copy_file_to_target(other, target_dir, "SIRIUS annotations")
+  expect_identical(list.files(result), "2_feature")
+
+  expect_error(
+    suppressWarnings(copy_file_to_target(
+      file.path(workspace, "1_feature", "structures.tsv"),
+      file.path(target_dir, "missing"),
+      "Features"
+    )),
+    "could not be copied",
+    class = "tima_runtime_error"
+  )
+})
+
 test_that("create_yaml_null_handler creates proper function", {
   handler <- create_yaml_null_handler()
   expect_true(is.function(handler))
@@ -909,4 +950,17 @@ test_that("nested change_params_small calls each restore their own caller direct
     expect_same_dir(getwd(), inner)
   })
   expect_same_dir(getwd(), outer)
+})
+
+test_that("copy_file_to_target keeps what is already in place", {
+  target_dir <- withr::local_tempdir()
+  file <- file.path(target_dir, "features.csv")
+  writeLines("a", file)
+  folder <- file.path(target_dir, "sirius")
+  dir.create(folder)
+  for (path in c(file, folder)) {
+    expect_identical(copy_file_to_target(path, target_dir, "input"), path)
+  }
+  expect_identical(readLines(file), "a")
+  expect_identical(list.files(folder), character(0L))
 })

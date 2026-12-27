@@ -154,7 +154,7 @@ test_that("entropy backend is called with the m/z window, noise and cleaning set
   expect_false(isTRUE(all.equal(dup_clean, dup_raw)))
 })
 
-test_that("entropy backend receives the dalton and ppm tolerances unchanged", {
+test_that("entropy matches peaks within the sum of the dalton and ppm tolerances", {
   q <- make_spec(c(100, 150, 200, 250), c(10, 200, 500, 50))
   t <- make_spec(c(100.001, 150.001, 200.001, 250.001), c(10, 200, 500, 50))
   # 1 mDa offsets: matched at 0.005 Da, not at 0.0001 Da.
@@ -178,6 +178,26 @@ test_that("entropy backend receives the dalton and ppm tolerances unchanged", {
   )
   expect_equal(loose, 1)
   expect_lt(tight, loose)
+
+  # 0.01 Da + 10 ppm is 0.011 Da at m/z 100 and 0.02 Da at m/z 1000
+  score <- function(mz, offset, dalton = 0.01, ppm = 10) {
+    calculate_similarity(
+      "entropy",
+      make_spec(c(mz, 1500), c(100, 100)),
+      make_spec(c(mz + offset, 1500), c(100, 100)),
+      250,
+      250,
+      dalton = dalton,
+      ppm = ppm
+    )
+  }
+  expect_equal(score(100, 0.0108), 1, tolerance = 1e-6)
+  expect_equal(score(100, 0.0112), 0.5, tolerance = 1e-6)
+  expect_equal(score(1000, 0.0198), 1, tolerance = 1e-6)
+  expect_equal(score(1000, 0.0203), 0.5, tolerance = 1e-6)
+  # A null tolerance leaves the other one alone
+  expect_equal(score(1000, 0.0098, dalton = 0), 1, tolerance = 1e-6)
+  expect_equal(score(1000, 0.0102, ppm = 0), 0.5, tolerance = 1e-6)
 })
 
 test_that("gnps returns the full score/matches/forward/reverse vector", {
@@ -248,10 +268,9 @@ test_that("entropy dalton and ppm tolerances are not interchangeable", {
   # Neither alone is enough.
   expect_equal(call(0, 100), 0)
   expect_equal(call(0.01, 0), 0)
-  # Swapping the two arguments would give 500 Da / 0.05 ppm, which still
-  # matches here, so also pin the asymmetric pair where it cannot.
-  expect_equal(call(0.01, 500), 1)
-  expect_equal(call(500, 0.01), 0)
+  # Swapped arguments give another result
+  expect_equal(call(0.04, 1), 0)
+  expect_equal(call(1, 0.04), 1)
 })
 
 test_that("gnps and cosine report distinct backend failure messages", {
@@ -742,7 +761,6 @@ test_that("entropy method normalizes integer matrices and guards matched-peak er
     lib_indices_sub = 1L,
     lib_precursors = 300,
     lib_spectra = list(t_int),
-    lib_mz_sorted_list = new.env(parent = emptyenv()),
     method = "entropy",
     dalton = 0.01,
     ppm = 10,

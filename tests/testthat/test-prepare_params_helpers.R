@@ -160,6 +160,16 @@ test_that(".apply_ms_and_network_overrides sets polarity, adducts and tolerances
   # Clusters and solvents come from cfg, not from the step defaults
   expect_identical(am$ms$clusters, cfg$ms_clu)
   expect_identical(am$ms$solvents, cfg$ms_sol)
+  # An emptied list removes the entries instead of restoring the defaults
+  cfg$adv$ms$neutral_losses <- NULL
+  cfg$adv$ms$adducts$neg <- NULL
+  emptied <- .apply_ms_and_network_overrides(
+    create_fixture_yamls_params()$yamls_params,
+    cfg,
+    "neg"
+  )$annotate_masses
+  expect_identical(emptied$ms$neutral_losses, character(0L))
+  expect_identical(emptied$ms$adducts$neg, character(0L))
   expect_identical(am$ms$tolerances$mass$ppm$ms1, 5)
   expect_identical(am$names$source, "feature_source")
   expect_true(am$options$force)
@@ -193,6 +203,7 @@ test_that(".apply_annotation_prep_overrides sets annotation and feature paths", 
   small <- create_fixture_params_small()
   small$files$mztab$raw <- "run.mztab"
   cfg <- ppp_cfg(small)
+  cfg$adv$names$adduct <- "ion"
   out <- .apply_annotation_prep_overrides(list(), cfg, ppp_structures)
 
   for (step in c(
@@ -227,6 +238,10 @@ test_that(".apply_annotation_prep_overrides sets annotation and feature paths", 
   expect_identical(
     out$prepare_features_tables$annotations$candidates$samples,
     3L
+  )
+  expect_identical(
+    out$prepare_features_tables$names$adduct,
+    "ion"
   )
   expect_identical(out$prepare_features_edges$names$source, "feature_source")
   # No mzmine path anywhere: the key is absent
@@ -306,6 +321,7 @@ test_that(".apply_weighting_and_mztab_overrides sets weights and the mzTab path"
   expect_false(wa$options$use_zodiac)
   expect_true(wa$options$high_evidence)
   expect_false(wa$options$remove_ties)
+  expect_identical(out$write_mztab$ms$polarity, "pos")
   expect_identical(
     out$write_mztab$files$annotations$processed,
     "annotations_processed_TESTID.tsv"
@@ -324,7 +340,7 @@ test_that(".apply_weighting_and_mztab_overrides rewrites compressed outputs", {
     out <- .apply_weighting_and_mztab_overrides(list(), cfg)
     expect_identical(out$write_mztab$files$output$mztab, "out/processed.mztab")
   }
-  # A non-table extension is kept as is
+  # Another extension stays: the name must differ from that of the table
   adv$files$annotations$processed <- "out/processed.parquet"
   cfg <- .prepare_params_extract_inputs(create_fixture_params_small(), adv)
   expect_identical(
@@ -332,7 +348,7 @@ test_that(".apply_weighting_and_mztab_overrides rewrites compressed outputs", {
       list(),
       cfg
     )$write_mztab$files$output$mztab,
-    "out/processed.parquet"
+    "out/processed.parquet.mztab"
   )
 })
 
@@ -429,6 +445,37 @@ test_that(".prepare_params_resolve_ids prefers the GNPS id", {
   expect_identical(
     out$prepare_taxa$files$metadata$prepared,
     list(tsv = "x/abc123_meta.tsv")
+  )
+})
+
+test_that(".prepare_params_resolve_ids keeps the GNPS results of the user", {
+  resolved <- function(path, id = NULL) {
+    .prepare_params_resolve_ids(
+      list(
+        prepare_annotations_gnps = list(
+          files = list(
+            annotations = list(raw = list(spectral = list(gnps = path)))
+          )
+        )
+      ),
+      params_small = list(
+        files = list(pattern = "MYRUN"),
+        gnps = list(id = id)
+      ),
+      params_advanced = list()
+    )$prepare_annotations_gnps$files$annotations$raw$spectral$gnps
+  }
+  own <- c(
+    "data/source/gnps.tsv",
+    "data/source/DB_result.tsv",
+    "data/source/DB_gnps.tsv",
+    "data/interim/annotations/METABOLOMICS-SNETS-V2_view.tsv"
+  )
+  expect_identical(vapply(own, resolved, "", USE.NAMES = FALSE), own)
+  # Written by `get_gnps_tables()`
+  expect_identical(
+    resolved("data/interim/annotations/example_gnps.tsv", id = "abc123"),
+    "data/interim/annotations/abc123_gnps.tsv"
   )
 })
 

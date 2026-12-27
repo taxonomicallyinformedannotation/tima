@@ -349,6 +349,8 @@
 }
 
 #' Build a named list (InChIKey -> data.frame) for fast xrefs look-up.
+#' @description Candidates have no stereochemistry, so a database with entries
+#'   for several stereoisomers of a candidate has no identifier for it.
 #' @keywords internal
 .mztab_build_xrefs_index <- function(xrefs_file) {
   if (
@@ -410,11 +412,17 @@
     ,
     drop = FALSE
   ]
+  database <- paste(xrefs_df$ik14, xrefs_df$prefix, sep = "\r")
+  first <- fastmatch::fmatch(database, database)
+  stereoisomers <- database[xrefs_df$inchikey != xrefs_df$inchikey[first]]
+  xrefs_df <- xrefs_df[!database %in% stereoisomers, , drop = FALSE]
 
   split(xrefs_df, xrefs_df$ik14)
 }
 
 #' Resolve xref-derived URI and database identifier values for a vector of InChIKeys.
+#' @description InChIKeys without a cross-reference keep their `fallback`
+#'   identifier.
 #' @keywords internal
 .mztab_resolve_xref_fields <- function(
   inchikeys,
@@ -477,6 +485,8 @@
   key_match <- fastmatch::fmatch(keys[valid_idx], unique_keys)
   uri_out[valid_idx] <- uri_lookup[key_match]
   db_out[valid_idx] <- db_lookup[key_match]
+  unmatched <- valid_idx & db_out == "null" & !is.na(fallback)
+  db_out[unmatched] <- fallback[unmatched]
   list(uri = uri_out, database_identifier = db_out)
 }
 

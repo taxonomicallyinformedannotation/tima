@@ -681,3 +681,37 @@ test_that("SIRIUS directories keep formulas and classes without structure", {
     c(FALSE, TRUE)
   )
 })
+
+test_that("formula scores of SIRIUS reach permanently charged structures", {
+  formulas <- tidytable::tidytable(
+    feature_id = c("1", "2"),
+    candidate_structure_molecular_formula = c("C20H17NO4", "C6H12O6"),
+    candidate_score_sirius_zodiac = c("0.9", "0.8")
+  )
+  structures <- tidytable::tidytable(
+    feature_id = c("1", "2", "3"),
+    candidate_structure_molecular_formula = c(
+      "C20H18NO4+",
+      "C6H12O6",
+      "C5H14NO+"
+    )
+  )
+  out <- .add_formulas_of_charged_structures(
+    formulas = formulas,
+    structures = structures,
+    sirius_formulas = c("C20H17NO4", "C6H12O6", "C5H13NO")
+  )
+  merged <- .rearrange_merge_formula_scores(structures, out)
+  expect_identical(
+    merged$candidate_score_sirius_zodiac,
+    c("0.9", "0.8", NA_character_)
+  )
+  expect_identical(
+    .add_formulas_of_charged_structures(
+      formulas = formulas[0L, ],
+      structures = structures,
+      sirius_formulas = c("C20H17NO4", "C6H12O6", "C5H13NO")
+    ),
+    formulas[0L, ]
+  )
+})

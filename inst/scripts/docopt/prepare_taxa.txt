@@ -1,5 +1,5 @@
 You can use this script with the following example:
-  Rscript inst/scripts/prepare_taxa.R --fil-fea-pre data/interim/features/example_features.tsv.gz --fil-met-raw data/source/example_metadata.tsv --fil-met-pre data/interim/taxa/example_taxed.tsv.gz --names-extension TRUE --names-filename filename --names-taxon ATTRIBUTE_species
+  Rscript -e 'tima::prepare_taxa()' --fil-fea-pre data/interim/features/example_features.tsv.gz --fil-met-raw data/source/example_metadata.tsv --fil-met-pre data/interim/taxa/example_taxed.tsv.gz --names-extension TRUE --names-filename filename --names-taxon ATTRIBUTE_species
 
 Usage:
   prepare_taxa.R [--fil-fea-pre=<fil-fea-pre>] [--fil-met-raw=<fil-met-raw>] [--fil-met-pre=<fil-met-pre>] [--names-extension=<names-extension>] [--names-filename=<names-filename>] [--names-taxon=<names-taxon>] [--org-tax=<org-tax>]

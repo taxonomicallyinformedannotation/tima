@@ -2,6 +2,7 @@ targets_section_export_mztab <- function() {
   tar_target(
     name = exp_mzt,
     command = {
+      input_mztab
       .scalar_chr_or <- function(x, default = NULL) {
         if (is.null(x) || length(x) == 0L) {
           return(default)

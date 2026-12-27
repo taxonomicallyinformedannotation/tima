@@ -5,7 +5,6 @@ metadata:
 metadata_defaults:
   "mzTab-version": "2.1.0-M"
   "mzTab-profile": "M+S+F+E"
-  "uri[1]": "https://github.com/taxonomicallyinformedannotation/tima"
   "software[1]": "[, , TIMA, {{software_version}}]"
   "software[1]-setting[1]": "https://github.com/taxonomicallyinformedannotation/tima"
   "sample[1]-description": "TIMA metabolomics sample"
