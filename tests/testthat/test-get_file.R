@@ -348,9 +348,9 @@ test_that("get_file explains a permanent HTTP error without retrying it", {
   httr2::local_mocked_responses(count(503L))
   expect_error(
     get_file(url = "https://example.org/missing.txt", export = export),
-    "failed after retries"
+    "failed after retries.*https://example\\.org/missing\\.txt"
   )
-  expect_identical(requests$n, 5L)
+  expect_identical(requests$n, 8L)
   expect_false(file.exists(export))
 })
 

@@ -16,6 +16,8 @@
 #' @param operation_name [character] Name of operation for logging
 #' @param silent [logical] Whether to suppress retry warnings (default:
 #'     FALSE)
+#' @param max_backoff [numeric] Maximum wait time in seconds between retries
+#'     (default: `Inf`)
 #'
 #' @return Result of expr if successful
 #'
@@ -42,10 +44,12 @@ with_retry <- function(
   max_attempts = 3L,
   backoff = 2,
   operation_name = "operation",
-  silent = FALSE
+  silent = FALSE,
+  max_backoff = Inf
 ) {
   assert_positive_integer(max_attempts, "max_attempts")
   assert_scalar_numeric(backoff, "backoff", min = 0)
+  assert_scalar_numeric(max_backoff, "max_backoff", min = 0)
 
   # Capture the expression for repeated evaluation
   expr_captured <- substitute(expr)
@@ -65,7 +69,7 @@ with_retry <- function(
     }
 
     if (attempt < max_attempts) {
-      wait_time <- backoff^(attempt - 1)
+      wait_time <- min(backoff^(attempt - 1), max_backoff)
 
       if (!silent) {
         log_warn(

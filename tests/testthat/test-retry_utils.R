@@ -92,3 +92,26 @@ test_that("with_retry error class is tima_runtime_error", {
     class = "tima_runtime_error"
   )
 })
+
+test_that("with_retry caps wait time at max_backoff", {
+  state <- new.env(parent = emptyenv())
+  state$waits <- numeric()
+  local_mocked_bindings(
+    Sys.sleep = function(secs) {
+      state$waits <- c(state$waits, secs)
+      NULL
+    },
+    .package = "base"
+  )
+  expect_error(
+    with_retry(
+      stop("transient"),
+      max_attempts = 5L,
+      backoff = 2,
+      max_backoff = 3,
+      silent = TRUE
+    ),
+    class = "tima_runtime_error"
+  )
+  expect_equal(state$waits, c(1, 2, 3, 3))
+})

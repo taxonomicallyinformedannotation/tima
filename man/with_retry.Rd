@@ -9,7 +9,8 @@ with_retry(
   max_attempts = 3L,
   backoff = 2,
   operation_name = "operation",
-  silent = FALSE
+  silent = FALSE,
+  max_backoff = Inf
 )
 }
 \arguments{
@@ -24,6 +25,9 @@ with_retry(
 
 \item{silent}{\link{logical} Whether to suppress retry warnings (default:
 FALSE)}
+
+\item{max_backoff}{\link{numeric} Maximum wait time in seconds between retries
+(default: \code{Inf})}
 }
 \value{
 Result of expr if successful

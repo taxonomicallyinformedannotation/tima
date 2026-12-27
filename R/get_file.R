@@ -80,8 +80,9 @@ download_with_error_handling <- function(url, export, limit) {
           httr2::resp_status(resp) %in% c(408L, 429L, 500L, 502L, 503L, 504L)
         }) |>
         httr2::req_perform(path = export),
-      max_attempts = 5L,
+      max_attempts = 8L,
       backoff = 2,
+      max_backoff = 30,
       operation_name = "file download"
     ),
     error = function(e) {
@@ -89,7 +90,8 @@ download_with_error_handling <- function(url, export, limit) {
       .abort_text(
         c(
           "file download failed",
-          "x" = conditionMessage(e)
+          "x" = conditionMessage(e),
+          "i" = paste0("URL: ", url)
         ),
         class = c("tima_runtime_error", "tima_error"),
         call = NULL
