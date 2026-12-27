@@ -727,7 +727,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="unnumbered anchored" data-anchor-id="filter-annotations">Filter annotations</h2>
 <section id="description" class="level3">
 <h3 class="anchored" data-anchor-id="description">Description</h3>
-<p>This function filters initial annotations by removing MS1-only annotations that also have quality spectral matches (gated on similarity and matched peaks), and joins retention time library data when available. RT deltas are computed but no hard cutoff is applied here; <code>candidate_structure_error_rt</code> is evaluated downstream during high-evidence filtering, tie-breaking, and cross-RT disambiguation.</p>
+<p>This function filters initial annotations by setting aside MS1-only annotations that also have quality spectral matches (gated on similarity and matched peaks), and joins retention time library data when available. The annotations set aside are marked in the column <code>candidate_superseded</code> and only used by <code>weight_annotations()</code> when restricted to MS1 annotations. A finite <code>tolerance_rt</code> removes the annotations deviating more from the library; otherwise <code>candidate_structure_error_rt</code> is only evaluated downstream during high-evidence filtering, tie-breaking, and cross-RT disambiguation.</p>
 </section>
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>

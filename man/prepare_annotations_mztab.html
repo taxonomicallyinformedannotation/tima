@@ -812,7 +812,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>SME (evidence) rows — highest specificity; mapped back to SML IDs via <code>evidence_input_id</code> and <code>SML$SMF_ID_REFS</code> (or legacy <code>SML$SME_ID_REFS</code>) when an SML section is present.</p>
 </li>
 <li>
-<p>SML (small molecule summary) rows — used when no SME section exists.</p>
+<p>SML (small molecule summary) rows — used when no SME section exists. A row with several candidates (values separated by <code>|</code> that correspond across columns) gives one annotation per candidate, without the best score of the row, which does not tell to which candidate it belongs.</p>
 </li>
 <li>
 <p>SMF (feature) rows — fallback for feature-only files.</p>

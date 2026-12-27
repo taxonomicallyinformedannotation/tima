@@ -727,7 +727,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="unnumbered anchored" data-anchor-id="retrieve-external-database-identifiers-for-compounds-by-inchikey-via-wikidata">Retrieve external database identifiers for compounds by InChIKey via Wikidata</h2>
 <section id="description" class="level3">
 <h3 class="anchored" data-anchor-id="description">Description</h3>
-<p>Fetches mappings from the Bioregistry for a set of Wikidata property IDs, queries QLever for compound identifiers, and returns a tidy long data.frame with one row per InChIKey × database combination, including Wikidata QIDs. Results are cached to disk; the query is only re-run when the cached file is older than <code>max_age_hours</code> (default 24 h) or does not exist.</p>
+<p>Fetches mappings from the Bioregistry for a set of Wikidata property IDs, queries QLever for compound identifiers, and returns a tidy long data.frame with one row per InChIKey × database combination, including Wikidata QIDs. Results are cached to disk; the query is only re-run when the cached file is older than <code>max_age_hours</code> (default 24 h), is empty after a failed query, or does not exist. The pipeline runs this step once, and again only while the file is empty.</p>
 </section>
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>

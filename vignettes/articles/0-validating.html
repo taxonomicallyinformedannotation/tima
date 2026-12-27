@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Adriano Rutz">
-<meta name="dcterms.date" content="2026-12-24">
+<meta name="dcterms.date" content="2026-12-27">
 
 <title>0 Validating your data – tima</title>
 <style>
@@ -129,10 +129,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <meta name="citation_title" content="0 Validating your data">
 <meta name="citation_author" content="Adriano Rutz">
-<meta name="citation_publication_date" content="2026-12-24">
-<meta name="citation_cover_date" content="2026-12-24">
+<meta name="citation_publication_date" content="2026-12-27">
+<meta name="citation_cover_date" content="2026-12-27">
 <meta name="citation_year" content="2026">
-<meta name="citation_online_date" content="2026-12-24">
+<meta name="citation_online_date" content="2026-12-27">
 <meta name="citation_fulltext_html_url" content="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html">
 <meta name="citation_language" content="en">
 </head>
@@ -753,7 +753,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 24, 2026</p>
+      <p class="date">December 27, 2026</p>
     </div>
   </div>
   
@@ -786,7 +786,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Features table (<code>features</code>):</strong> must be a readable, non-empty CSV/TSV containing your feature ID column (<code>feature_col</code>, default <code>"feature_id"</code>).</li>
 <li><strong>Spectra (<code>spectra</code>):</strong> must be an MGF file with matching numbers of <code>BEGIN IONS</code> and <code>END IONS</code> lines and at least one MS<sup>2</sup> spectrum; the first MS<sup>2</sup> spectrum must have a <code>PEPMASS</code> field.</li>
 <li><strong>Metadata (<code>metadata</code>):</strong> must be a readable CSV/TSV containing <code>filename_col</code> (default <code>"filename"</code>; <code>file</code>, <code>sample</code>, <code>sample_id</code>, and <code>sampleID</code> are tried next). <code>organism_col</code> (default <code>"organism"</code>) is optional, but must not be entirely empty when present. When <code>features</code> is also supplied, the sample filenames are searched among the column names of the features table; validation fails if none is found.</li>
-<li><strong>SIRIUS workspace (<code>sirius</code>):</strong> accepts either a directory or a <code>.zip</code> archive and looks for the summary files: formula identifications (<code>formula_identifications.tsv</code> or <code>formula_identifications_all.tsv</code>), CANOPUS (<code>canopus_summary.tsv</code> or <code>canopus_formula_summary_all.tsv</code>), and structure identifications (<code>compound_identifications.tsv</code> or <code>structure_identifications_all.tsv</code>). They are written with <code>--full-summary</code> in the CLI or with the summary export in the GUI.</li>
+<li><strong>SIRIUS workspace (<code>sirius</code>):</strong> accepts either a directory or a <code>.zip</code> archive and looks for the summary files that TIMA reads. SIRIUS 5: <code>formula_identifications_all.tsv</code>, <code>canopus_compound_summary.tsv</code>, and <code>compound_identifications_all.tsv</code>. SIRIUS 6: <code>formula_identifications*.tsv</code>, <code>canopus_formula_summary*.tsv</code>, and <code>structure_identifications*.tsv</code>. They are written with <code>--full-summary</code> in the CLI or with the summary export in the GUI.</li>
 </ul>
 </section>
 <section id="next-steps" class="level2">
@@ -804,12 +804,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" id="quarto-reuse"><h2 class="anchored quarto-appendix-heading">Reuse</h2><div class="quarto-appendix-contents"><div><a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></section><section class="quarto-appendix-contents" id="quarto-citation"><h2 class="anchored quarto-appendix-heading">Citation</h2><div><div class="quarto-appendix-secondary-label">BibTeX citation:</div><div class="code-copy-outer-scaffold"><pre class="sourceCode quarto-appendix-bibtex code-with-copy"><code class="sourceCode bibtex">@online{rutz2026,
   author = {Rutz, Adriano},
   title = {0 {Validating} Your Data},
-  date = {2026-12-24},
+  date = {2026-12-27},
   url = {https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html},
   langid = {en}
 }
 </code></pre><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div><div class="quarto-appendix-secondary-label">For attribution, please cite this work as:</div><div id="ref-rutz2026" class="csl-entry quarto-appendix-citeas" role="listitem">
-Rutz, Adriano. 2026. <span>“0 Validating Your Data.”</span> December 24.
+Rutz, Adriano. 2026. <span>“0 Validating Your Data.”</span> December 27.
 <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html</a>.
 </div></div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

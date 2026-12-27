@@ -727,7 +727,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="unnumbered anchored" data-anchor-id="download-file-from-url">Download file from URL</h2>
 <section id="description" class="level3">
 <h3 class="anchored" data-anchor-id="description">Description</h3>
-<p>Downloads a file from a URL with structured error handling, retry logic, and validation. Automatically creates necessary directories and validates downloaded content. Skips download if file already exists.</p>
+<p>Downloads a file from a URL with structured error handling, retry logic, and validation. Automatically creates necessary directories and validates downloaded content. Skips download if file already exists. The file gets its name only once it is complete.</p>
 </section>
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
@@ -758,7 +758,7 @@ character File path where the file should be saved
 <code id="limit">limit</code>
 </td>
 <td>
-integer Timeout limit in seconds (default: 3600 = 1 hour)
+integer Timeout of one attempt in seconds (default: 3600 = 1 hour)
 </td>
 </tr>
 </tbody></table>

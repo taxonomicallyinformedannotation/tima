@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Adriano Rutz">
-<meta name="dcterms.date" content="2026-12-24">
+<meta name="dcterms.date" content="2026-12-27">
 
 <title>4 Benchmarking Performance – tima</title>
 <style>
@@ -129,10 +129,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <meta name="citation_title" content="4 Benchmarking Performance">
 <meta name="citation_author" content="Adriano Rutz">
-<meta name="citation_publication_date" content="2026-12-24">
-<meta name="citation_cover_date" content="2026-12-24">
+<meta name="citation_publication_date" content="2026-12-27">
+<meta name="citation_cover_date" content="2026-12-27">
 <meta name="citation_year" content="2026">
-<meta name="citation_online_date" content="2026-12-24">
+<meta name="citation_online_date" content="2026-12-27">
 <meta name="citation_fulltext_html_url" content="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">
 <meta name="citation_language" content="en">
 </head>
@@ -773,7 +773,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 24, 2026</p>
+      <p class="date">December 27, 2026</p>
     </div>
   </div>
   
@@ -791,7 +791,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="query-dataset-reference-library-coverage">Query dataset &amp; reference library coverage</h2>
 <p>Before scoring, <code>benchmark_prepared</code> filters and harmonizes the GNPS collection separately per polarity (<code>pos</code> via <code>]+</code> adducts, <code>neg</code> via <code>]-</code> adducts):</p>
 <ul>
-<li><strong>Anti-leakage &amp; spectral quality filters:</strong> retains spectra with a valid <code>inchikey</code>, between <code>5</code> and <code>250</code> peaks, and excludes library-leak names matching <code>"ReSpect"</code>, <code>"Spectral Match to"</code>, or <code>"putative"</code>, as well as low-precision precursor masses (<code>&lt;= 1</code> decimal digit in <code>precursorMz</code>).</li>
+<li><strong>Anti-leakage &amp; spectral quality filters:</strong> retains spectra with a valid <code>inchikey</code>, between <code>5</code> and <code>250</code> peaks, and excludes library-leak names matching <code>"ReSpect"</code>, <code>"Spectral Match to"</code>, or <code>"putative"</code>, as well as low-precision precursor masses (one significant decimal digit in <code>precursorMz</code>, such as <code>301.1</code> or <code>301.07</code>).</li>
 <li><strong>No query that is also a reference spectrum:</strong> a query is dropped when an experimental reference library (<code>enveda180</code>, <code>merlin_16984129</code>, <code>massbank_202510</code>, <code>multims2_17417089</code>, <code>internal</code>) holds a spectrum with the same five most intense peaks (m/z to <code>0.01</code>, intensity to <code>1</code> % of the base peak). Such a pair is one acquisition deposited twice, and matching it measures nothing.</li>
 <li><strong>One spectrum per 2D structure and adduct:</strong> deduplicates on <code>(inchikey_connectivity_layer, adduct)</code> (<code>distinct(..., .keep_all = TRUE)</code>), leaving <strong>27,468</strong> positive spectra (<strong>17,897</strong> unique 2D structures) and <strong>11,760</strong> negative spectra (<strong>8,883</strong> unique 2D structures).</li>
 <li><strong>Non-GNPS annotation libraries:</strong> spectral matching queries all 7 non-GNPS libraries while keeping <code>gnps_11566051</code> strictly excluded to prevent query-to-library leakage:
@@ -1174,13 +1174,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" id="quarto-reuse"><h2 class="anchored quarto-appendix-heading">Reuse</h2><div class="quarto-appendix-contents"><div><a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></div></div></section><section class="quarto-appendix-contents" id="quarto-citation"><h2 class="anchored quarto-appendix-heading">Citation</h2><div><div class="quarto-appendix-secondary-label">BibTeX citation:</div><div class="code-copy-outer-scaffold"><pre class="sourceCode quarto-appendix-bibtex code-with-copy"><code class="sourceCode bibtex">@online{rutz2026,
   author = {Rutz, Adriano},
   title = {4 {Benchmarking} {Performance}},
-  date = {2026-12-24},
+  date = {2026-12-27},
   url = {https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html},
   langid = {en}
 }
 </code></pre><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div><div class="quarto-appendix-secondary-label">For attribution, please cite this work as:</div><div id="ref-rutz2026" class="csl-entry quarto-appendix-citeas" role="listitem">
 Rutz, Adriano. 2026. <span>“4 Benchmarking Performance.”</span> December
-24. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
+27. <a href="https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html">https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</a>.
 </div></div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {

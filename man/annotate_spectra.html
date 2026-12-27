@@ -763,7 +763,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="input">input</code>
 </td>
 <td>
-character Vector or list of query spectral file paths (.mgf).
+character Path to the query spectral file (.mgf).
 </td>
 </tr>
 <tr>
@@ -771,7 +771,7 @@ character Vector or list of query spectral file paths (.mgf).
 <code id="libraries">libraries</code>
 </td>
 <td>
-character Vector or list of library spectral file paths (.mgf / Spectra-supported). Must contain at least one path.
+character Vector or list of library spectral file paths. If there are several, those whose file name marks the other polarity (<code>neg</code> or <code>pos</code>) are left out (.mgf / Spectra-supported). Must contain at least one path. If not given, those of the parameters and your own one, when <code>prepare_libraries_spectra()</code> prepared it.
 </td>
 </tr>
 <tr>
@@ -827,7 +827,7 @@ numeric Absolute mass tolerance (Daltons) for MS/MS matching.
 <code id="cutoff">cutoff</code>
 </td>
 <td>
-numeric Intensity cutoff under which MS2 fragments are removed. Non-negative numeric or NULL for dynamic thresholding.
+numeric Intensity cutoff under which MS2 fragments are removed. Non-negative numeric, or NULL for no absolute threshold.
 </td>
 </tr>
 <tr>
@@ -916,7 +916,7 @@ Optional path or data frame containing <code>annotate_masses()</code> output. Wh
 <p>Candidate metadata extraction (formula, name, etc.).</p>
 </li>
 <li>
-<p>Result shaping: derive error (mz), select canonical output columns, threshold filtering, keep best per (feature_id, library, connectivity layer).</p>
+<p>Result shaping: derive error (mz), select canonical output columns, threshold filtering, keep best per feature, library, structure (without stereochemistry) and adduct.</p>
 </li>
 <li>
 <p>Export of parameters &amp; results to the configured output path.</p>
@@ -926,11 +926,11 @@ Optional path or data frame containing <code>annotate_masses()</code> output. Wh
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
-<p>Character scalar: the output file path (invisible). Side effect: writes the annotations table to <code>output</code>.</p>
+<p>Character scalar: the output file path (invisible). Side effect: writes the annotations table to <code>output</code>. In it, <code>candidate_structure_error_mz</code> is the precursor <code>m/z</code> of the query minus the one of the library spectrum, which can itself be a measured value. If the library spectrum has no adduct, <code>candidate_adduct</code> is the one of the feature if it agrees with the exact mass given by the library (<code>EXACTMASS</code> in raw files), and missing otherwise.</p>
 </section>
 <section id="error-handling" class="level3">
 <h3 class="anchored" data-anchor-id="error-handling">Error handling</h3>
-<p>The function performs strict validation and logs informative messages. File existence is checked early; similarity computation is wrapped in a <code>tryCatch</code> to surface errors without leaving partially allocated objects.</p>
+<p>The function performs strict validation and logs informative messages. File existence is checked early. A failure of the similarity computation stops the step.</p>
 </section>
 <section id="performance" class="level3">
 <h3 class="anchored" data-anchor-id="performance">Performance</h3>

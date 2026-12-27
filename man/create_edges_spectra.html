@@ -727,7 +727,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="unnumbered anchored" data-anchor-id="create-edges-spectra">Create edges spectra</h2>
 <section id="description" class="level3">
 <h3 class="anchored" data-anchor-id="description">Description</h3>
-<p>This function creates molecular network edges based on MS2 fragmentation spectra similarity. Compares all spectra against each other using spectral similarity metrics to identify related features. It annotates the resulting edges with community labels derived from the similarity network and retains only intra-community edges, so the edge file itself carries the community structure.</p>
+<p>This function creates molecular network edges based on MS2 fragmentation spectra similarity. Compares all spectra against each other using spectral similarity metrics to identify related features. It detects communities in the similarity network and retains only the edges within a community.</p>
 </section>
 <section id="usage" class="level3">
 <h3 class="anchored" data-anchor-id="usage">Usage</h3>
@@ -762,7 +762,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="input">input</code>
 </td>
 <td>
-character Path or list of paths to query MGF file(s) containing spectra
+character Path to the query MGF file containing spectra
 </td>
 </tr>
 <tr>
@@ -834,7 +834,7 @@ numeric Absolute mass tolerance in Daltons
 <code id="cutoff">cutoff</code>
 </td>
 <td>
-numeric Intensity cutoff below which MS2 fragments are removed. Non-negative numeric or NULL for dynamic thresholding.
+numeric Intensity cutoff below which MS2 fragments are removed. Non-negative numeric.
 </td>
 </tr>
 <tr>
@@ -890,7 +890,7 @@ numeric Resolution of the weighted modularity optimized by Leiden community dete
 <code id="n_iterations">n_iterations</code>
 </td>
 <td>
-integer Number of iterations for the Leiden algorithm. Ignored for Louvain. Default: 2.
+integer Number of iterations for the Leiden algorithm. Default: 2.
 </td>
 </tr>
 <tr>
@@ -906,7 +906,7 @@ integer Random seed for the community detection. <code>NULL</code> uses the sess
 <code id="symmetric">symmetric</code>
 </td>
 <td>
-logical If <code>TRUE</code>, computes symmetric GNPS/cosine pairwise scores by averaging both directions. Default <code>FALSE</code> preserves exact <code>MsCoreUtils::join_gnps()</code> parity.
+logical If <code>TRUE</code>, computes symmetric GNPS/cosine pairwise scores by averaging both directions. Default <code>FALSE</code> preserves exact <code>MsCoreUtils::join_gnps()</code> parity: when a peak has several partners within tolerance, the score depends on which spectrum comes first, so another order of the spectra can give other edges and components.
 </td>
 </tr>
 </tbody></table>

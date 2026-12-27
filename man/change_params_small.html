@@ -805,7 +805,7 @@ Character. Path to mzmine annotations file
 <code id="fil_mzt_raw">fil_mzt_raw</code>
 </td>
 <td>
-Character. Path to an mzTab-M file to import/merge
+Character. Path to an mzTab-M file whose identifications are used as annotations. Features and spectra must be given too
 </td>
 </tr>
 <tr>
@@ -837,7 +837,7 @@ Logical. Filter for high evidence candidates only
 <code id="summarize">summarize</code>
 </td>
 <td>
-Logical. Summarize all candidates per feature to single row
+Logical. Keep only the best candidate of each feature
 </td>
 </tr>
 <tr>
@@ -867,6 +867,8 @@ Character. Cache directory path (for testing; uses go_to_cache() if NULL)
 <p>Handles NA values properly for YAML null representation</p>
 </li>
 </ul>
+<p><code>run_tima()</code> uses the new values directly. To run single steps, call <code>prepare_params()</code> first, which writes the parameters that they read.</p>
+<p>The paths of SIRIUS, mzmine and mzTab-M annotations and the taxon belong to one data set: those not given are cleared. Other parameters not given stay as they are.</p>
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>

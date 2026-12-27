@@ -728,7 +728,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="unnumbered anchored" data-anchor-id="write-tima-results-as-mztab-m">Write TIMA results as mzTab-M</h2>
 <section id="description" class="level3">
 <h3 class="anchored" data-anchor-id="description">Description</h3>
-<p>Exports TIMA weighted-annotation results to mzTab-M 2.1.0 plain-text format. The output is a compliant mzTab-M file containing:</p>
+<p>Exports TIMA weighted-annotation results to mzTab-M 2.1.0 plain-text format. The output contains:</p>
 <ul>
 <li>
 <p><strong>MTD</strong> – metadata (software, database, instrument, evidence measures, ms_run, sample, assay, study_variable).</p>
@@ -775,7 +775,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="input">input</code>
 </td>
 <td>
-<code>character</code> Path to TIMA results file produced by <code>weight_annotations()</code>.
+<code>character</code> Path to the full or filtered TIMA results file produced by <code>weight_annotations()</code>. The mini file cannot be exported.
 </td>
 </tr>
 <tr>
@@ -783,7 +783,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="output">output</code>
 </td>
 <td>
-<code>character</code> Destination path for the mzTab-M file (<code>.mztab</code> extension recommended).
+<code>character</code> File name of the mzTab-M file (<code>.mztab</code> extension recommended). The file is written next to <code>input</code>: a directory in <code>output</code> is ignored.
 </td>
 </tr>
 <tr>
@@ -839,7 +839,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="publication">publication</code>
 </td>
 <td>
-<code>character | NULL</code> Bibliographic reference for the study (PubMed URL or DOI). When provided, emitted as <code style="white-space: pre;">MTD publication[1]</code>.
+<code>character | NULL</code> Bibliographic reference for the study (DOI, PubMed identifier, or the URL of either). When provided, emitted as <code style="white-space: pre;">MTD publication[1]</code>.
 </td>
 </tr>
 <tr>
@@ -895,14 +895,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <code id="base_mztab">base_mztab</code>
 </td>
 <td>
-<code>character | NULL</code> Optional existing mzTab-M file to complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are appended without duplication. Non-managed lines/sections are passed through unchanged.
+<code>character | NULL</code> Optional existing mzTab-M file to complement. Existing SML/SMF/SME rows are preserved and new TIMA rows are appended without duplication. Non-managed lines/sections are passed through unchanged. Annotations that only a previous TIMA run gave stay in the file: start again from the original file to replace them.
 </td>
 </tr>
 </tbody></table>
 </section>
 <section id="details" class="level3">
 <h3 class="anchored" data-anchor-id="details">Details</h3>
-<p>The function intentionally writes in <strong>Summary</strong> mode because TIMA is an annotation/prioritization tool and does not guarantee complete quantification matrices. Fields that have no TIMA equivalent (e.g. full InChI, spectra_ref) are written as <code>null</code>.</p>
+<p>The profile follows from the sections written: <code>M+S+F+E</code> for annotated features. TIMA does not quantify, so the abundances it adds are <code>null</code>, and so are the fields without TIMA equivalent. The specification does not allow <code>null</code> for <code>charge</code>, but it is written for features, as their candidates can have different adducts, and for evidence rows of unknown adduct (a match to a library spectrum without adduct).</p>
 <p>TIMA columns are mapped to canonical mzTab fields where a direct equivalent exists; only truly unmapped columns fall back to <code style="white-space: pre;">opt_global_*</code> to keep downstream consumers happy:</p>
 <ul>
 <li>
@@ -933,7 +933,7 @@ id_confidence_measure columns
 <p>Four TIMA-specific evidence measures are exported as <code style="white-space: pre;">id_confidence_measure[1..4]</code> in the MTD section and as additional columns in the SME section. All use mzTab-M user parameters (<code style="white-space: pre;">[, , name, ]</code>) because no PSI-MS accession or external OBO/OWL CV exists for these composite scores:</p>
 <ul>
 <li>
-<p><code style="white-space: pre;">[1]</code> – <code>score_final</code> (<code style="white-space: pre;">TIMA combined annotation score</code>)</p>
+<p><code style="white-space: pre;">[1]</code> – <code>score_weighted_chemo</code> (<code style="white-space: pre;">TIMA combined annotation score</code>)</p>
 </li>
 <li>
 <p><code style="white-space: pre;">[2]</code> – <code>score_biological</code> (<code style="white-space: pre;">TIMA biological (taxonomic context) score</code>)</p>
@@ -975,7 +975,7 @@ Ontology alignment
 <p><code>sample[1]</code> defaults to <code>“TIMA_sample_1”</code>; description can be overridden via the <code>sample_name</code> parameter.</p>
 </li>
 <li>
-<p><code>publication</code> emits a formatted citation when <code>publication</code> is supplied.</p>
+<p><code>publication[1]</code> is written when <code>publication</code> is supplied, with the qualifier of the mzTab-M specification (<code style="white-space: pre;">doi:</code>, <code style="white-space: pre;">pubmed:</code> or <code style="white-space: pre;">uri:</code>).</p>
 </li>
 <li>
 <p>The software entry includes the TIMA repository URL as a <code>software[1]-setting</code> for machine-readable provenance.</p>

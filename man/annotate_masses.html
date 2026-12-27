@@ -919,7 +919,7 @@ Ionization mode. Must be ‘pos’ or ‘neg’
 <code id="tolerance_ppm">tolerance_ppm</code>
 </td>
 <td>
-Relative mass tolerance (ppm) to perform annotation. Should be &lt;= 20 ppm. A match within either <code>tolerance_ppm</code> or <code>tolerance_dalton</code> is accepted, so the effective window is the larger of the two.
+Relative mass tolerance (ppm) to perform annotation, applied to the neutral mass and not to the m/z of the ion. Should be &lt;= 20 ppm. A match within either <code>tolerance_ppm</code> or <code>tolerance_dalton</code> is accepted, so the effective window is the larger of the two.
 </td>
 </tr>
 <tr>
@@ -950,7 +950,7 @@ False discovery rate threshold for the Pearson correlation of feature intensitie
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
-<p>Named character of paths to the annotations and edges files.</p>
+<p>Named character of paths to the annotations and edges files. In the annotations, <code>candidate_structure_error_mz</code> is the measured minus the theoretical <code>m/z</code> of the ion.</p>
 </section>
 <section id="see-also" class="level3">
 <h3 class="anchored" data-anchor-id="see-also">See Also</h3>
