@@ -66,6 +66,9 @@
 
 ## Bug fixes
 
+- Spectrum counts and Shiny ports reject fractional or out-of-range integers.
+  Malformed numeric and logical CLI values raise a validation error. A numeric
+  high-evidence threshold in the configuration retains its full precision.
 - A SMILES cache replaced with a file of the same size and timestamp now
   supplies the new records on the next read.
 - The Python SMILES processor keeps each input record paired with its

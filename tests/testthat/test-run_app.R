@@ -5,6 +5,11 @@ library(testthat)
 test_that("run_app validates parameters", {
   expect_error(run_app(host = ""), "host")
   expect_error(run_app(port = 0), "port")
+  expect_error(
+    run_app(port = 3838.5, reinstall = FALSE),
+    "port",
+    class = "tima_validation_error"
+  )
   expect_error(run_app(port = 70000), "port")
   expect_error(run_app(browser = "yes"), "browser")
 })

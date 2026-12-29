@@ -93,16 +93,13 @@ test_that("sanitize_spectra validates tolerance parameters", {
 test_that("sanitize_spectra validates min_fragments parameter", {
   spectra <- create_test_spectra_object(n_spectra = 1L)
 
-  expect_error(
-    sanitize_spectra(spectra, min_fragments = 0L),
-    "min_fragments",
-    class = "tima_validation_error"
-  )
-  expect_error(
-    sanitize_spectra(spectra, min_fragments = -1L),
-    "min_fragments",
-    class = "tima_validation_error"
-  )
+  for (bad in list(0L, -1L, 1.5, Inf, 2^31, c(1L, 2L))) {
+    expect_error(
+      sanitize_spectra(spectra, min_fragments = bad),
+      "min_fragments",
+      class = "tima_validation_error"
+    )
+  }
 })
 
 ## Basic Functionality Tests ----
@@ -802,7 +799,7 @@ test_that("sanitize_spectra validates artifact parameters and handles boundary r
       class = "tima_validation_error"
     )
   }
-  for (bad_sp in list(0L, NA_integer_)) {
+  for (bad_sp in list(0L, NA_integer_, 1.5, Inf, 2^31, c(1L, 2L))) {
     expect_error(
       sanitize_spectra(sp_min, artifact_min_spectra = bad_sp),
       "artifact_min_spectra",

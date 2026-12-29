@@ -1,7 +1,7 @@
 .CLI_TYPE_CONVERTERS <- list(
   character = as.character,
-  integer = as.integer,
-  numeric = as.numeric,
+  integer = function(x) .parse_integer_vector(.parse_numeric_vector(x)),
+  numeric = .parse_numeric_vector,
   logical = as.logical,
   csv = function(x) {
     unique(trimws(unlist(strsplit(as.character(x), ",", fixed = TRUE))))
@@ -236,7 +236,14 @@ parse_cli_params <- function(arguments, parameters) {
       parts <- strsplit(.CLI_PARAM_SPECS[[arg_name]], ":", fixed = TRUE)[[1L]]
       path <- strsplit(parts[[1L]], ".", fixed = TRUE)[[1L]]
       converter <- .CLI_TYPE_CONVERTERS[[parts[[2L]]]]
-      .modify_nested(cur_params, path, converter(val))
+      value <- converter(val)
+      if (anyNA(value)) {
+        tima_abort(
+          problem = paste0("Invalid ", parts[[2L]], " value for ", arg_name),
+          class = c("tima_validation_error", "tima_error")
+        )
+      }
+      .modify_nested(cur_params, path, value)
     },
     present,
     init = parameters

@@ -72,7 +72,7 @@ sanitize_spectra <- function(
   artifact_min_precursor_span = DEFAULT_MS2_ARTIFACT_MIN_PRECURSOR_SPAN,
   mask_recurring_artifacts = DEFAULT_MS2_MASK_RECURRING_ARTIFACTS
 ) {
-  validated <- .validate_sanitize_spectra_inputs(
+  .validate_sanitize_spectra_inputs(
     spectra = spectra,
     cutoff = cutoff,
     dalton = dalton,
@@ -86,8 +86,6 @@ sanitize_spectra <- function(
     artifact_min_precursor_span = artifact_min_precursor_span,
     mask_recurring_artifacts = mask_recurring_artifacts
   )
-  min_fragments <- validated$min_fragments
-  artifact_min_spectra <- validated$artifact_min_spectra
 
   n_initial <- length(spectra)
   if (n_initial == 0L) {
@@ -103,8 +101,6 @@ sanitize_spectra <- function(
     as.character(adaptive_noise),
     relative_intensity
   )
-
-  n_before <- length(spectra)
 
   log_debug("Pre-filtering NaN/Inf values from peak matrices")
   spectra@backend@peaksData <- lapply(
@@ -181,9 +177,9 @@ sanitize_spectra <- function(
   }
 
   spectra <- .filter_spectra_min_fragments(spectra, min_fragments)
-  n_removed_peaks <- n_before - length(spectra)
+  n_removed_peaks <- n_initial - length(spectra)
   if (n_removed_peaks > 0L) {
-    pct_removed <- round(100 * n_removed_peaks / n_before, 1)
+    pct_removed <- round(100 * n_removed_peaks / n_initial, 1)
     log_debug(
       "Removed %d spectra with < %d fragments (%s%%)",
       n_removed_peaks,
@@ -229,14 +225,7 @@ sanitize_spectra <- function(
       call = NULL
     )
   }
-  artifact_min_spectra <- as.integer(artifact_min_spectra)
-  if (is.na(artifact_min_spectra) || artifact_min_spectra < 1L) {
-    cli::cli_abort(
-      "artifact_min_spectra must be a positive integer, got {.val {artifact_min_spectra}}",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  assert_positive_integer(artifact_min_spectra)
   if (
     !is.numeric(artifact_max_rel_mad) ||
       length(artifact_max_rel_mad) != 1L ||
@@ -265,7 +254,6 @@ sanitize_spectra <- function(
     mask_recurring_artifacts,
     param_name = "mask_recurring_artifacts"
   )
-  list(artifact_min_spectra = artifact_min_spectra)
 }
 
 .validate_sanitize_spectra_inputs <- function(
@@ -306,14 +294,7 @@ sanitize_spectra <- function(
       call = NULL
     )
   }
-  min_fragments <- as.integer(min_fragments)
-  if (is.na(min_fragments) || min_fragments < 1L) {
-    cli::cli_abort(
-      "min_fragments must be a positive integer, got {.val {min_fragments}}",
-      class = c("tima_validation_error", "tima_error"),
-      call = NULL
-    )
-  }
+  assert_positive_integer(min_fragments)
   if (
     !.is_valid_scalar_num(relative_intensity, min_val = 0) ||
       relative_intensity >= 1
@@ -325,16 +306,12 @@ sanitize_spectra <- function(
     )
   }
   validate_logical(adaptive_noise, param_name = "adaptive_noise")
-  art_val <- .validate_artifact_guard_inputs(
+  .validate_artifact_guard_inputs(
     artifact_min_prevalence = artifact_min_prevalence,
     artifact_min_spectra = artifact_min_spectra,
     artifact_max_rel_mad = artifact_max_rel_mad,
     artifact_min_precursor_span = artifact_min_precursor_span,
     mask_recurring_artifacts = mask_recurring_artifacts
-  )
-  list(
-    min_fragments = min_fragments,
-    artifact_min_spectra = art_val$artifact_min_spectra
   )
 }
 

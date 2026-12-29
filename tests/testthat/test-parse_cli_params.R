@@ -14,6 +14,21 @@ test_that("parse_cli_params merges CLI arguments into parameters", {
   expect_identical(result, params)
 })
 
+test_that("malformed CLI values cannot replace valid defaults", {
+  for (args in list(
+    list(ms_thr_ms2_min_fragments = "1.5"),
+    list(ann_can_fin = "2147483648"),
+    list(wei_glo_bio = "bad"),
+    list(names_extension = "maybe")
+  )) {
+    expect_error(
+      parse_cli_params(args, list()),
+      names(args),
+      class = "tima_validation_error"
+    )
+  }
+})
+
 test_that("parse_cli_params handles empty arguments list", {
   params <- get_params(step = "prepare_params_advanced")
 
