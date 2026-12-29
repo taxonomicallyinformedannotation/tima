@@ -7,7 +7,6 @@ import gzip
 import logging
 import os
 import sys
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -210,16 +209,10 @@ def open_output_file(output_file: Path):
     return open(output_file, "w", newline="", encoding="utf-8")
 
 
-def _process_molecule_wrapper(args: tuple[Any, str]) -> list[Any] | None:
-    """Unpack a `(mol, smiles)` tuple for `Executor.map`."""
-    mol, smiles = args
-    return process_molecule(mol, smiles)
-
-
 def process_batch(
     executor: ThreadPoolExecutor,
-    batch: Iterable[Any],
-    original_smiles_list: Iterable[str],
+    batch: list[Any],
+    original_smiles_list: list[str],
     writer: Any,
     current_count: int,
     progress_interval: int,
@@ -228,10 +221,7 @@ def process_batch(
     batch_processed = 0
     batch_failed = 0
 
-    pairs = list(zip(batch, original_smiles_list))
-    results = list(executor.map(_process_molecule_wrapper, pairs))
-
-    for result in results:
+    for result in executor.map(process_molecule, batch, original_smiles_list):
         if result:
             writer.writerow(result)
             batch_processed += 1
@@ -243,7 +233,7 @@ def process_batch(
 
     if batch_failed > 0:
         logger.warning(
-            f"Batch processing: {batch_failed}/{len(pairs)} molecules failed"
+            f"Batch processing: {batch_failed}/{len(batch)} molecules failed"
         )
 
     return batch_processed
