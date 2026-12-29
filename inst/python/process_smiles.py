@@ -316,6 +316,5 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-# Guarded so importing via reticulate::source_python() does not invoke argparse.
-if __name__ == "__main__" and len(sys.argv) > 1:
+if __name__ == "__main__":
     sys.exit(main())

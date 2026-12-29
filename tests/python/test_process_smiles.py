@@ -6,6 +6,7 @@ import csv
 import gzip
 import importlib
 import importlib.util
+import runpy
 import sys
 import types
 from pathlib import Path
@@ -77,6 +78,14 @@ def process_smiles_mod(monkeypatch: pytest.MonkeyPatch):
 
     sys.modules.pop("process_smiles", None)
     return importlib.import_module("process_smiles")
+
+
+def test_cli_requires_paths(process_smiles_mod, monkeypatch: pytest.MonkeyPatch) -> None:
+    script = process_smiles_mod.__file__
+    monkeypatch.setattr(sys, "argv", [script])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(script, run_name="__main__")
+    assert exc.value.code == 2
 
 
 def test_validation_helpers(process_smiles_mod, tmp_path: Path) -> None:

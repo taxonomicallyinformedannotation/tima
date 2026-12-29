@@ -374,11 +374,6 @@ formula_charge <- function(formula) {
 #'     column renamed to `smiles_colname`.
 #' @noRd
 .process_smiles_run_rdkit <- function(table_smiles_to_process, smiles_colname) {
-  # Load Python Processor only when new SMILES actually require RDKit.
-  # This avoids repeated expensive Python startup for cached-only calls.
-  load_python_smiles_processor()
-
-  # Create temporary files for Python processing
   input_smi_file <- tempfile(fileext = ".smi")
   output_csv_file <- tempfile(fileext = ".csv.gz")
   on.exit(unlink(c(input_smi_file, output_csv_file)), add = TRUE)
@@ -477,9 +472,8 @@ formula_charge <- function(formula) {
 }
 
 
-#' Load Python SMILES processor
-#' @keywords internal
-load_python_smiles_processor <- function() {
+#' @noRd
+resolve_smiles_python <- function() {
   tryCatch(
     {
       if (is_windows_arm64()) {
@@ -488,8 +482,7 @@ load_python_smiles_processor <- function() {
         reticulate::py_require(
           packages = c("rdkit", "chembl_structure_pipeline")
         )
-        py_script <- system.file("python/process_smiles.py", package = "tima")
-        reticulate::source_python(file = py_script)
+        reticulate::py_config()$python
       }
     },
     error = function(e) {
@@ -771,12 +764,9 @@ resolve_win_arm64_python <- function() {
 
 #' @noRd
 run_python_smiles_processor <- function(input_smi_file, output_csv_file) {
-  if (!is_windows_arm64()) {
-    reticulate::py$process_smiles(input_smi_file, output_csv_file)
-    return(invisible(NULL))
-  }
-
-  exe <- resolve_win_arm64_python()
+  # Embedded RDKit can give distinct isotopologues the same InChIKey
+  # when native libraries are shared with R.
+  exe <- resolve_smiles_python()
   py_script <- system.file("python/process_smiles.py", package = "tima")
   res <- suppressWarnings(
     with_temp_envvar(
