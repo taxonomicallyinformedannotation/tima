@@ -29,6 +29,25 @@ structured_universe <- function(
   )
 }
 
+test_that("adducts cannot silently truncate multiplicities or charges", {
+  expect_error(
+    adduct_to_string(1.5, c(H = 1L), integer(), integer(), 1L),
+    "n_mer"
+  )
+  expect_error(
+    adduct_to_string(1L, c(H = 1L), integer(), integer(), -1.5),
+    "z must"
+  )
+  expect_error(
+    structured_universe(n_mer = c(1L, 1.5)),
+    class = "tima_validation_error"
+  )
+  expect_error(
+    structured_universe(charges = 1.5),
+    class = "tima_validation_error"
+  )
+})
+
 ## calculate_mz_from_lookup ----
 
 test_that("lookup m/z matches hand-computed values and recycles scalar M", {

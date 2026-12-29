@@ -66,6 +66,8 @@
 
 ## Bug fixes
 
+- Adduct generation rejects fractional molecular multiplicities and charges
+  instead of truncating them to different hypotheses.
 - Spectrum counts and Shiny ports reject fractional or out-of-range integers.
   Malformed numeric and logical CLI values raise a validation error. A numeric
   high-evidence threshold in the configuration retains its full precision.
