@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,10 @@ from chembl_structure_pipeline import standardizer
 from rdkit import rdBase
 from rdkit.Chem import (
     Mol,
+    MolFromSmiles,
     MolToInchiKey,
     MolToSmiles,
     RemoveStereochemistry,
-    SmilesMolSupplier,
 )
 from rdkit.Chem.rdMolDescriptors import (
     CalcCrippenDescriptors,
@@ -209,34 +210,21 @@ def open_output_file(output_file: Path):
     return open(output_file, "w", newline="", encoding="utf-8")
 
 
-def process_batch(
-    executor: ThreadPoolExecutor,
-    batch: list[Any],
-    original_smiles_list: list[str],
-    writer: Any,
-    current_count: int,
-    progress_interval: int,
-) -> int:
-    """Process a batch of molecules in the executor and write rows on the caller thread."""
-    batch_processed = 0
-    batch_failed = 0
-
-    for result in executor.map(process_molecule, batch, original_smiles_list):
-        if result:
-            writer.writerow(result)
-            batch_processed += 1
-            total = current_count + batch_processed
-            if total % progress_interval == 0:
-                logger.info(f"Processed {total} molecules")
+def _read_molecules(lines):
+    # Skip the title after comments and blank lines. Keep the original
+    # record with its molecule even when RDKit rejects an intervening row.
+    stripped = map(str.strip, lines)
+    records = (s for s in stripped if s and not s.startswith("#"))
+    next(records, None)
+    invalid = 0
+    for record in records:
+        mol = MolFromSmiles(record.split(maxsplit=1)[0])
+        if mol is None:
+            invalid += 1
         else:
-            batch_failed += 1
-
-    if batch_failed > 0:
-        logger.warning(
-            f"Batch processing: {batch_failed}/{len(batch)} molecules failed"
-        )
-
-    return batch_processed
+            yield mol, record
+    if invalid:
+        logger.warning("Skipped %d invalid SMILES record(s)", invalid)
 
 
 def process_smiles(
@@ -257,78 +245,32 @@ def process_smiles(
         num_workers, batch_size, progress_interval
     )
 
-    if input_path.stat().st_size == 0:
-        logger.warning("Input SMILES file is empty; writing header-only output")
-        with open_output_file(output_path) as f:
-            writer = csv.writer(f)
-            writer.writerow(OUTPUT_COLUMNS)
-        return 0
-
-    try:
-        supplier = SmilesMolSupplier(str(input_path), nameColumn=-1)
-        logger.info("SMILES supplier initialized")
-    except (OSError, RuntimeError, ValueError) as e:
-        raise SmilesProcessingError(f"Failed to load SMILES file: {e}") from e
+    if output_path.exists() and input_path.samefile(output_path):
+        raise FileValidationError("Input and output must be different files")
 
     molecules_processed = 0
-    molecules_invalid = 0
-
-    with open_output_file(output_path) as f:
-        writer = csv.writer(f)
+    with (
+        input_path.open(encoding="utf-8") as source,
+        open_output_file(output_path) as output,
+        ThreadPoolExecutor(max_workers=num_workers) as executor,
+    ):
+        writer = csv.writer(output)
         writer.writerow(OUTPUT_COLUMNS)
+        records = _read_molecules(source)
+        while batch := list(islice(records, batch_size)):
+            failures = 0
+            molecules, originals = zip(*batch)
+            for result in executor.map(process_molecule, molecules, originals):
+                if result is None:
+                    failures += 1
+                    continue
+                writer.writerow(result)
+                molecules_processed += 1
+                if molecules_processed % progress_interval == 0:
+                    logger.info("Processed %d molecules", molecules_processed)
+            if failures:
+                logger.warning("Batch processing: %d/%d molecules failed", failures, len(batch))
 
-        batch: list[Any] = []
-        originals: list[str] = []
-
-        with (
-            open(input_path, encoding="utf-8", errors="replace") as raw_f,
-            ThreadPoolExecutor(max_workers=num_workers) as executor,
-        ):
-            # Match RDKit SmilesMolSupplier default titleLine=True
-            raw_f.readline()
-            # and its handling of blank lines and of `#` comments (`#N/A`)
-            raw_lines = (
-                line for line in raw_f if line.strip() and not line.startswith("#")
-            )
-            try:
-                for mol in supplier:
-                    raw_line = next(raw_lines, "")
-                    if mol:
-                        batch.append(mol)
-                        originals.append(raw_line.strip())
-
-                        if len(batch) >= batch_size:
-                            molecules_processed += process_batch(
-                                executor,
-                                batch,
-                                originals,
-                                writer,
-                                molecules_processed,
-                                progress_interval,
-                            )
-                            batch.clear()
-                            originals.clear()
-                    else:
-                        molecules_invalid += 1
-            except RuntimeError as e:
-                if "ran out of lines" not in str(e):
-                    raise SmilesProcessingError(
-                        f"Failed while reading SMILES records: {e}"
-                    ) from e
-                logger.info("Input SMILES file contained no data rows")
-
-            if batch:
-                molecules_processed += process_batch(
-                    executor,
-                    batch,
-                    originals,
-                    writer,
-                    molecules_processed,
-                    progress_interval,
-                )
-
-    if molecules_invalid > 0:
-        logger.warning(f"Skipped {molecules_invalid} invalid SMILES record(s)")
     logger.info(
         f"Processing complete. Total molecules processed: {molecules_processed}"
     )

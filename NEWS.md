@@ -66,6 +66,9 @@
 
 ## Bug fixes
 
+- The Python SMILES processor keeps each input record paired with its
+  descriptors even when comments or blank lines precede the header.
+  It rejects an output path that would overwrite the input.
 - **Scientific consistency audit** (changed numeric outputs):
   - Automatic RT unit detection reads a 95th percentile above 240 as seconds and
     up to 60 as minutes, and aborts in between, where a long run in minutes and
