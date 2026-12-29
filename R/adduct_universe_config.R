@@ -72,6 +72,12 @@ adduct_to_string <- function(
       call = NULL
     )
   }
+  if (anyNA(.parse_integer_vector(c(carriers, clusters, losses)))) {
+    tima_abort(
+      problem = "Carrier, cluster and loss counts must be integers",
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
   n_mer <- multiplicity
   z <- charge
   carriers_neg <- carriers[carriers < 0L]

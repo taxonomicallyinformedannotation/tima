@@ -29,7 +29,7 @@ structured_universe <- function(
   )
 }
 
-test_that("adducts cannot silently truncate multiplicities or charges", {
+test_that("adducts reject fractional multiplicities, charges and modification counts", {
   expect_error(
     adduct_to_string(1.5, c(H = 1L), integer(), integer(), 1L),
     "n_mer"
@@ -38,6 +38,23 @@ test_that("adducts cannot silently truncate multiplicities or charges", {
     adduct_to_string(1L, c(H = 1L), integer(), integer(), -1.5),
     "z must"
   )
+  for (counts in list(
+    list(carriers = c(H = 1.5)),
+    list(clusters = c(NaCl = 1.5)),
+    list(losses = c(H2O = 2.5))
+  )) {
+    expect_error(
+      adduct_to_string(
+        1L,
+        counts$carriers %||% c(H = 1L),
+        counts$clusters %||% integer(),
+        counts$losses %||% integer(),
+        1L
+      ),
+      "counts must be integers",
+      class = "tima_validation_error"
+    )
+  }
   expect_error(
     structured_universe(n_mer = c(1L, 1.5)),
     class = "tima_validation_error"
