@@ -525,13 +525,19 @@ test_that("extract_unique_smiles keeps distinct non-NA rows", {
 
 test_that("load_smiles_cache sees replacements with unchanged size and timestamp", {
   cache_path <- temp_test_path("smiles_cache.tsv")
-  writeLines(c("structure_smiles_initial\tstructure_smiles", "C\tC"), cache_path)
+  writeLines(
+    c("structure_smiles_initial\tstructure_smiles", "C\tC"),
+    cache_path
+  )
   stamp <- file.mtime(cache_path)
   read_smiles <- function() {
     load_smiles_cache(cache_path, "structure_smiles_initial")$structure_smiles
   }
   expect_identical(read_smiles(), "C")
-  writeLines(c("structure_smiles_initial\tstructure_smiles", "N\tN"), cache_path)
+  writeLines(
+    c("structure_smiles_initial\tstructure_smiles", "N\tN"),
+    cache_path
+  )
   Sys.setFileTime(cache_path, stamp)
   expect_identical(read_smiles(), "N")
 })
