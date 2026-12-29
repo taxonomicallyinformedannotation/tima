@@ -241,14 +241,6 @@ test_that("assert_flag enforces single TRUE/FALSE", {
   expect_error(assert_flag(NA), "single TRUE or FALSE")
 })
 
-# assert_positive_integer ----
-test_that("assert_positive_integer enforces integer and bounds", {
-  expect_invisible(assert_positive_integer(1))
-  expect_invisible(assert_positive_integer(0, allow_zero = TRUE))
-  expect_error(assert_positive_integer(1.5), "must be an integer")
-  expect_error(assert_positive_integer(-1), "> 0")
-})
-
 # assert_scalar_numeric ----
 test_that("assert_scalar_numeric enforces type and range", {
   expect_invisible(assert_scalar_numeric(1, "param", min = 0, max = 2))

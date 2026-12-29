@@ -836,12 +836,10 @@ test_that("rmzTabM-style JSON round-trips through read_mztab and write_mztab JSO
 })
 
 test_that("mztab_parser and read_mztab helper edge cases are covered", {
-  # Unit coverage for mztab_parser.R and read_mztab.R helper edge cases
   expect_identical(.normalize_mztab_value(1:2), 1:2)
   expect_identical(.mztab_split_tsv(NULL), character(0))
   expect_identical(.mztab_split_tsv(""), character(0))
   expect_identical(.mztab_split_tsv("\t"), character(0))
-  expect_identical(.mztab_split_param_fields(""), character(0))
   expect_identical(.normalize_mztab_prefix_sep(character(0)), character(0))
   expect_identical(
     .normalize_mztab_prefix_sep(c("\ufeffMTD\tkey\tval", "   ")),

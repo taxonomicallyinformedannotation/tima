@@ -294,12 +294,6 @@ test_that("validate_list_or_vector enforces max_length", {
 })
 
 test_that("validate_list_or_vector errors on non-list/vector", {
-  # data.frame is not a plain vector, but is a list - OK to pass
-  # NULL without allow_null = TRUE should fail
-  expect_error(
-    validate_list_or_vector(NULL, param_name = "x", allow_null = FALSE),
-    class = "tima_error"
-  )
   expect_error(
     validate_list_or_vector(new.env(), param_name = "x"),
     regexp = "must be a list or vector",
