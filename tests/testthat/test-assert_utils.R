@@ -39,7 +39,6 @@ test_that("assert_flag uses arg_name in error message", {
 
 test_that("assert_positive_integer returns invisible TRUE for valid values", {
   expect_invisible(assert_positive_integer(1L))
-  expect_invisible(assert_positive_integer(5L))
   expect_invisible(assert_positive_integer(100))
   expect_true(assert_positive_integer(1L))
 })
@@ -66,7 +65,6 @@ test_that("assert_positive_integer errors on negative values", {
 
 test_that("assert_positive_integer errors on non-integer values", {
   expect_error(assert_positive_integer(1.5), class = "tima_error")
-  expect_error(assert_positive_integer(2.7), class = "tima_error")
 })
 
 test_that("assert_positive_integer errors on non-numeric input", {

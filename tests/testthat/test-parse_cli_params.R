@@ -10,12 +10,8 @@ test_that("parse_cli_params merges CLI arguments into parameters", {
 
   result <- parse_cli_params(arguments = arguments, parameters = params)
 
-  expect_type(result, "list")
-  expect_equal(
-    result$annotations$candidates$final,
-    666L,
-    info = "CLI argument should override parameter"
-  )
+  params$annotations$candidates$final <- 666L
+  expect_identical(result, params)
 })
 
 test_that("parse_cli_params handles empty arguments list", {
@@ -23,25 +19,7 @@ test_that("parse_cli_params handles empty arguments list", {
 
   result <- parse_cli_params(arguments = list(), parameters = params)
 
-  expect_type(result, "list")
-  expect_identical(
-    result,
-    params,
-    info = "Empty args should return original params"
-  )
-})
-
-test_that("parse_cli_params preserves unmodified parameters", {
-  params <- get_params(step = "prepare_params_advanced")
-
-  # Modify only one parameter
-  arguments <- list(ann_can_fin = 100L)
-
-  result <- parse_cli_params(arguments = arguments, parameters = params)
-
-  expect_type(result, "list")
-  # Other parameters should remain unchanged
-  expect_true(length(result) >= length(params))
+  expect_identical(result, params)
 })
 
 test_that("parse_cli_params maps SIRIUS analog mz-error CLI argument", {
