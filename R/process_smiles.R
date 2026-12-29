@@ -428,7 +428,7 @@ formula_charge <- function(formula) {
 #' Persist the updated SMILES cache
 #' @description Writes `combined_processed` to `cache` (gzip when the path
 #'     ends in .gz) when `cache` is a single non-empty path in an existing
-#'     directory, and invalidates the in-memory cache. Write failures are
+#'     directory. Write failures are
 #'     logged as warnings, not raised.
 #' @noRd
 .process_smiles_write_cache <- function(
@@ -467,7 +467,6 @@ formula_charge <- function(formula) {
           compress = compress_method,
           showProgress = FALSE
         )
-        .smiles_cache_store$invalidate()
       },
       error = function(e) {
         log_warn("Could not update SMILES cache %s: %s", cache, e$message)
@@ -816,50 +815,11 @@ extract_unique_smiles <- function(df, smiles_colname) {
   out
 }
 
-.smiles_cache_store <- local({
-  .env <- new.env(parent = emptyenv())
-  list(
-    get = function(key) {
-      if (exists(key, envir = .env, inherits = FALSE)) {
-        .env[[key]]
-      } else {
-        NULL
-      }
-    },
-    set = function(key, val) {
-      rm(list = ls(envir = .env, all.names = TRUE), envir = .env)
-      .env[[key]] <- val
-      invisible(val)
-    },
-    invalidate = function() {
-      rm(list = ls(envir = .env, all.names = TRUE), envir = .env)
-      invisible(NULL)
-    }
-  )
-})
-
 #' Load SMILES cache or create empty template
 #' @keywords internal
 load_smiles_cache <- function(cache, smiles_colname) {
   if (is.null(cache)) {
     return(create_empty_smiles_template(smiles_colname))
-  }
-
-  cache_key <- NULL
-  if (is.character(cache) && length(cache) == 1L && file.exists(cache)) {
-    fi <- file.info(cache)
-    cache_key <- paste(
-      normalizePath(cache, mustWork = FALSE),
-      as.character(fi$mtime),
-      as.character(fi$size),
-      smiles_colname,
-      sep = "|"
-    )
-    hit <- .smiles_cache_store$get(cache_key)
-    if (!is.null(hit)) {
-      log_debug("Loaded %d cached SMILES (in-memory)", nrow(hit))
-      return(hit)
-    }
   }
 
   tryCatch(
@@ -878,9 +838,6 @@ load_smiles_cache <- function(cache, smiles_colname) {
           smiles_colname
       }
       log_debug("Loaded %d cached SMILES", nrow(cached))
-      if (!is.null(cache_key)) {
-        .smiles_cache_store$set(cache_key, cached)
-      }
       cached
     },
     error = function(e) {

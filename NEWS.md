@@ -66,6 +66,8 @@
 
 ## Bug fixes
 
+- A SMILES cache replaced with a file of the same size and timestamp now
+  supplies the new records on the next read.
 - The Python SMILES processor keeps each input record paired with its
   descriptors even when comments or blank lines precede the header.
   It rejects an output path that would overwrite the input.
