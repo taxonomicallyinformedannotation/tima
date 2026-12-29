@@ -102,7 +102,21 @@ test_that("sanitize_spectra validates min_fragments parameter", {
   }
 })
 
-## Basic Functionality Tests ----
+test_that("the density cap counts both window boundaries in intensity order", {
+  mz <- c(100, 50, 150, seq(245, 1, by = -2))
+  ints <- c(1e5, 900, 900, rep(c(10, 50, 70), length.out = length(mz) - 3L))
+  major <- ints >= 1000
+  accepted <- rep(FALSE, length(mz))
+  for (idx in order(-ints, mz)) {
+    if (!major[idx] && sum(abs(mz[accepted] - mz[idx]) <= 50) < 10L) {
+      accepted[idx] <- TRUE
+    }
+  }
+  expect_identical(
+    .apply_minor_window_density_cap(mz, ints, max(ints)),
+    major | accepted
+  )
+})
 
 test_that("sanitize_spectra returns Spectra object", {
   spectra <- create_test_spectra_object(n_spectra = 2)

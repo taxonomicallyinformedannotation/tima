@@ -432,26 +432,26 @@ sanitize_spectra <- function(
   minor_idx <- which(!is_major)
   n_minor <- length(minor_idx)
   span <- if (length(mz) >= 2L) max(100, diff(range(mz))) else 100
-  cap_trigger <- max(
-    20L,
-    as.integer(ceiling(max_minor_per_window * span / 100))
-  )
+  cap_trigger <- max(20L, ceiling(max_minor_per_window * span / 100))
   if (n_minor <= cap_trigger) {
     return(rep.int(TRUE, length(ints)))
   }
 
   ord_minor <- minor_idx[order(-ints[minor_idx], mz[minor_idx])]
-  accepted_mz <- numeric(0L)
-  accepted_idx <- integer(0L)
+  # Each bin holds at most the cap. Only its two neighbors can overlap
+  # the inclusive window, even when peaks arrive in intensity order.
+  bins <- floor(mz / window_da)
+  bins <- bins - min(bins) + 2L
+  accepted <- vector("list", max(bins) + 1L)
+  keep <- is_major
   for (idx in ord_minor) {
-    mz_i <- mz[idx]
-    if (sum(abs(accepted_mz - mz_i) <= window_da) < max_minor_per_window) {
-      accepted_mz <- c(accepted_mz, mz_i)
-      accepted_idx <- c(accepted_idx, idx)
+    bin <- bins[idx]
+    nearby <- unlist(accepted[(bin - 1L):(bin + 1L)], use.names = FALSE)
+    if (sum(abs(nearby - mz[idx]) <= window_da) < max_minor_per_window) {
+      accepted[[bin]] <- c(accepted[[bin]], mz[idx])
+      keep[idx] <- TRUE
     }
   }
-  keep <- is_major
-  keep[accepted_idx] <- TRUE
   keep
 }
 
