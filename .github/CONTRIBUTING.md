@@ -60,8 +60,8 @@ pak::pak(c("lintr", "roxygen2"))
    - Check spelling and full package build:
      ```bash
      Rscript --vanilla -e 'spelling::spell_check_package(".")'
-     R CMD build . --no-build-vignettes
-     R CMD check tima_*.tar.gz --no-manual --no-build-vignettes --no-vignettes
+     R CMD build .
+     R CMD check tima_*.tar.gz --no-manual
      ```
 4. Add a concise bullet under `NEWS.md` for user-facing changes.
 

@@ -5,11 +5,6 @@ author:
   orcid: 0000-0003-0443-9902
 citation:
   url: https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html
-comments:
-  giscus:
-    repo: taxonomicallyinformedannotation/tima
-  hypothesis:
-    showHighlights: always
 creative_commons: CC BY
 date: today
 format:
