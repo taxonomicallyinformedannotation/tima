@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-4f30b5cb68d65993f15a2f9c080fdc2d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -769,6 +769,12 @@ ul.task-list li input[type="checkbox"] {
 <section id="bug-fixes" class="level2">
 <h2 class="anchored" data-anchor-id="bug-fixes">Bug fixes</h2>
 <ul>
+<li>Mini-tier taxonomy retains predicted classes when the reported structure table is empty and has no chemical score column.</li>
+<li><code>process_smiles()</code> runs RDKit in a separate process because embedded Python can return identical InChIKeys for distinct isotope labels. Rebuild affected SMILES caches to recompute stored keys.</li>
+<li>Adduct generation rejects fractional molecular multiplicities, charges, carrier counts, cluster additions and neutral losses.</li>
+<li>Spectrum counts and Shiny ports reject fractional or out-of-range integers. Malformed numeric and logical CLI values raise a validation error. A numeric high-evidence threshold in the configuration retains its full precision.</li>
+<li>A SMILES cache replaced with a file of the same size and timestamp now supplies the new records on the next read.</li>
+<li>The Python SMILES processor keeps each input record paired with its descriptors even when comments or blank lines precede the header. It rejects an output path that would overwrite the input.</li>
 <li><strong>Scientific consistency audit</strong> (changed numeric outputs):
 <ul>
 <li>Automatic RT unit detection reads a 95th percentile above 240 as seconds and up to 60 as minutes, and aborts in between, where a long run in minutes and a short run in seconds cannot be told apart: set <code>rt_unit</code> explicitly</li>
