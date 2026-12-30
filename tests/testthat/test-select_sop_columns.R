@@ -126,4 +126,8 @@ test_that(".standardize_sop_table keeps the references a source provides", {
     .standardize_sop_table(sop_row(), add_na_doi = TRUE)$reference_doi,
     "10.1234/example"
   )
+  unreferenced <- sop_row()
+  unreferenced$reference_doi <- NULL
+  result <- .standardize_sop_table(unreferenced, add_na_doi = TRUE)
+  expect_true(is.na(result$reference_doi[[1L]]))
 })

@@ -59,6 +59,12 @@ test_that("test-prepare_libraries_sop_ecmdb parses minimal valid zip", {
   expect_true(file.exists(out))
   df <- tidytable::fread(out)
   expect_true("organism_name" %in% names(df))
+  before <- readLines(out)
+  prepare_libraries_sop_ecmdb(
+    input = temp_test_path("missing.zip"),
+    output = out
+  )
+  expect_identical(readLines(out), before)
   expect_true(all(df$organism_name == "Escherichia coli"))
   expect_true(all(df$organism_taxonomy_08genus == "Escherichia"))
 })

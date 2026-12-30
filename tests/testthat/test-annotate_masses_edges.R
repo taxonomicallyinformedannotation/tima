@@ -1148,3 +1148,24 @@ test_that("13C peaks are no evidence and ions with two carriers are annotated", 
   expect_true(evidence_adduct_requires_pairwise_support("[M+C2H3N+H]+"))
   expect_true(evidence_adduct_requires_pairwise_support("[M+NaCl+H]+"))
 })
+
+test_that("empty mass annotations retain their schema through evidence filtering", {
+  empty <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    evidence_tier = character()
+  )
+  edges <- tidytable::tidytable()
+  kept <- enforce_non_conflicting_annotation_states(empty, edges)
+  out <- demote_uncertain_mass_evidence(
+    annotations = kept,
+    adduct_edges = edges,
+    modifier_edges = edges,
+    candidate_edges = edges,
+    features_table = data.frame(feature_id = character(), mz = numeric()),
+    adduct_lookup = NULL,
+    tolerance_ppm = 10,
+    tolerance_dalton = 0.0025
+  )
+  expect_identical(out, empty)
+})
