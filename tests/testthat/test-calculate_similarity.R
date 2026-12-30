@@ -761,7 +761,6 @@ test_that("entropy method normalizes integer matrices and guards matched-peak er
     lib_indices_sub = 1L,
     lib_precursors = 300,
     lib_spectra = list(t_int),
-    method = "entropy",
     dalton = 0.01,
     ppm = 10,
     threshold = 0.5,

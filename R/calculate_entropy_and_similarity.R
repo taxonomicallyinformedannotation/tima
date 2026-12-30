@@ -199,7 +199,6 @@ calculate_entropy_and_similarity <- function(
         lib_indices_sub = lib_indices_sub,
         lib_precursors = lib_precursors,
         lib_spectra = lib_spectra,
-        method = method,
         dalton = dalton,
         ppm = ppm,
         threshold = threshold,
@@ -537,7 +536,6 @@ calculate_entropy_and_similarity <- function(
   lib_indices_sub,
   lib_precursors,
   lib_spectra,
-  method,
   dalton,
   ppm,
   threshold,
@@ -559,52 +557,20 @@ calculate_entropy_and_similarity <- function(
 
       lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
       target_ion_precursor <- lib_precursors[[lib_idx]]
-      if (identical(method, "entropy")) {
-        sc_val <- as.numeric(calculate_similarity(
-          method = method,
-          query_spectrum = q_sp,
-          target_spectrum = lib_sp,
-          query_precursor = current_ion_precursor,
-          target_precursor = target_ion_precursor,
-          dalton = dalton,
-          ppm = ppm,
-          return_matched_peaks = FALSE
-        ))[[1L]]
-        if (is.na(sc_val) || sc_val < threshold) {
-          return(c(sc_val, 0, NA_real_, NA_real_))
-        }
-        matched_n <- tryCatch(
-          as.numeric(.gnps_chain_dp_call(
-            query_spectrum = q_sp,
-            target_spectrum = lib_sp,
-            query_precursor = NA_real_,
-            target_precursor = NA_real_,
-            dalton = dalton,
-            ppm = ppm
-          )[[2L]]),
-          error = function(e) {
-            log_warn("Matched-peak count failed: %s", e$message)
-            0
-          }
-        )
-        similarity <- c(sc_val, matched_n)
-      } else {
-        similarity <- as.numeric(calculate_similarity(
-          method = method,
-          query_spectrum = q_sp,
-          target_spectrum = lib_sp,
-          query_precursor = current_ion_precursor,
-          target_precursor = target_ion_precursor,
-          dalton = dalton,
-          ppm = ppm,
-          return_matched_peaks = TRUE
-        ))
-        sc_val <- similarity[[1L]]
-        if (is.na(sc_val) || sc_val < threshold) {
-          return(c(sc_val, 0, NA_real_, NA_real_))
-        }
+      sc_val <- as.numeric(calculate_similarity(
+        method = "entropy",
+        query_spectrum = q_sp,
+        target_spectrum = lib_sp,
+        query_precursor = current_ion_precursor,
+        target_precursor = target_ion_precursor,
+        dalton = dalton,
+        ppm = ppm,
+        return_matched_peaks = FALSE
+      ))[[1L]]
+      if (is.na(sc_val) || sc_val < threshold) {
+        return(c(sc_val, 0, NA_real_, NA_real_))
       }
-
+      matched_n <- .entropy_matched_peaks(q_sp, lib_sp, dalton, ppm)
       if (compute_forward_reverse) {
         fwd_rev <- gnps_chain_dp_wrapper(
           q_sp,
@@ -617,12 +583,12 @@ calculate_entropy_and_similarity <- function(
         )
         return(c(
           sc_val,
-          similarity[[2L]],
+          matched_n,
           as.numeric(fwd_rev[[3L]]),
           as.numeric(fwd_rev[[4L]])
         ))
       }
-      c(similarity[1:2], NA_real_, NA_real_)
+      c(sc_val, matched_n, NA_real_, NA_real_)
     },
     numeric(4L)
   )

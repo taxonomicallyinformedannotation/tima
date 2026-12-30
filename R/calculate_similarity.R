@@ -172,20 +172,11 @@ calculate_similarity <- function(
     if (!return_matched_peaks) {
       return(score)
     }
-    # msentropy reports no match count; count one-to-one unshifted matches
-    matched <- tryCatch(
-      .gnps_chain_dp_call(
-        query_spectrum = .normalize_spectrum_for_c(query_spectrum),
-        target_spectrum = .normalize_spectrum_for_c(target_spectrum),
-        query_precursor = NA_real_,
-        target_precursor = NA_real_,
-        dalton = dalton,
-        ppm = ppm
-      )[[2L]],
-      error = function(e) {
-        log_warn("Matched-peak count failed: %s", e$message)
-        0
-      }
+    matched <- .entropy_matched_peaks(
+      .normalize_spectrum_for_c(query_spectrum),
+      .normalize_spectrum_for_c(target_spectrum),
+      dalton,
+      ppm
     )
     return(c(score, matched))
   }
@@ -232,4 +223,28 @@ calculate_similarity <- function(
     }
   )
   if (return_matched_peaks) result else result[1L]
+}
+
+#' @noRd
+.entropy_matched_peaks <- function(
+  query_spectrum,
+  target_spectrum,
+  dalton,
+  ppm
+) {
+  # msentropy reports no match count; count one-to-one unshifted matches
+  tryCatch(
+    .gnps_chain_dp_call(
+      query_spectrum = query_spectrum,
+      target_spectrum = target_spectrum,
+      query_precursor = NA_real_,
+      target_precursor = NA_real_,
+      dalton = dalton,
+      ppm = ppm
+    )[[2L]],
+    error = function(e) {
+      log_warn("Matched-peak count failed: %s", e$message)
+      0
+    }
+  )
 }
