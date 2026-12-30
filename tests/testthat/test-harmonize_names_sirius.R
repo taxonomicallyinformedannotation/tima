@@ -72,24 +72,23 @@ test_that("harmonize_names_sirius is reasonably fast", {
 test_that("harmonize_names_sirius scales linearly", {
   skip_on_cran()
 
-  small <- replicate(1E4, paste0(sample(1:10, 1), "_name"))
-  large <- replicate(1E5, paste0(sample(1:10, 1), "_name"))
+  small <- rep(paste0(1:10, "_name"), 1000L)
+  large <- rep(small, 10L)
 
-  # Repeat enough times to clear Windows ~15ms clock granularity
-  time_small <- system.time(
-    for (i in seq_len(20L)) {
-      harmonize_names_sirius(small)
-    }
-  )
-  time_large <- system.time(
-    for (i in seq_len(20L)) {
-      harmonize_names_sirius(large)
-    }
-  )
-
-  # Should scale roughly linearly (within 20x for 10x data)
-  ratio <- unname(time_large["elapsed"]) /
-    max(unname(time_small["elapsed"]), 1e-2)
+  # Time the same mix of names above the Windows clock resolution. A
+  # single cold allocation can dominate the first large measurement.
+  elapsed <- function(x) {
+    timing <- system.time(
+      for (i in seq_len(100L)) {
+        harmonize_names_sirius(x)
+      }
+    )
+    timing[["elapsed"]]
+  }
+  ratio <- stats::median(replicate(3L, {
+    small_time <- elapsed(small)
+    elapsed(large) / max(small_time, 0.01)
+  }))
   expect_lt(ratio, 20)
 })
 
