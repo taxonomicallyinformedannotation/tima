@@ -1240,6 +1240,12 @@ test_that("build_mini_taxonomy_table keeps labels from highest-scoring structure
 
   out <- call_build_mini_taxonomy(df_percentile)
 
+  single <- df_percentile[2L, ]
+  single$score_weighted_chemo <- NULL
+  unscored <- call_build_mini_taxonomy(single)
+  expect_identical(unscored$label_classyfire, "ParentGood")
+  expect_true(is.na(unscored$score_classyfire))
+
   expect_equal(out$label_classyfire[[1L]], "ParentGood")
   expect_equal(out$label_npclassifier[[1L]], "NpcClaGood")
   expect_true(is.na(out$score_classyfire[[1L]]))
@@ -1334,6 +1340,13 @@ test_that("build_mini_taxonomy_table labels the reported structure", {
     c("Indoles", NA, "Predicted")
   )
   expect_identical(out$label_npclassifier, c("NpcB", NA, NA))
+
+  no_structures <- call_build_mini_taxonomy(
+    df_percentile,
+    score_chemical_cla_class = 1,
+    df_reported = data.frame(feature_id = character())
+  )
+  expect_identical(no_structures$label_classyfire, c(NA, NA, "Predicted"))
 })
 
 test_that("build_mini_taxonomy_table coerces factor taxonomy columns", {

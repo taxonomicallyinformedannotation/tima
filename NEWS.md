@@ -66,6 +66,8 @@
 
 ## Bug fixes
 
+- Mini-tier taxonomy retains predicted classes when the reported structure table
+  is empty and has no chemical score column.
 - `process_smiles()` runs RDKit in a separate process because embedded Python
   can return identical InChIKeys for distinct isotope labels. Rebuild affected
   SMILES caches to recompute stored keys.
