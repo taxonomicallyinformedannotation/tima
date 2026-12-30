@@ -55,6 +55,7 @@ run_app <- function(
   validate_logical(browser, param_name = "browser")
   validate_logical(reinstall, param_name = "reinstall")
 
+  assert_positive_integer(port)
   port <- as.integer(port)
 
   if (is_docker_env()) {

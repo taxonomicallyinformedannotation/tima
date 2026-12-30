@@ -1483,3 +1483,8 @@ test_that("filter_annotations keeps superseded MS1 annotations apart", {
   )
   expect_equal(out$candidate_structure_error_rt, c(NA, 0.1, 0.1))
 })
+
+test_that("adduct-only input survives filtering before library metadata is joined", {
+  ions <- data.frame(feature_id = "1", candidate_adduct = "[M+H]+")
+  expect_identical(.drop_annotations_without_structure(ions), ions)
+})

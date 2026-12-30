@@ -93,19 +93,30 @@ test_that("sanitize_spectra validates tolerance parameters", {
 test_that("sanitize_spectra validates min_fragments parameter", {
   spectra <- create_test_spectra_object(n_spectra = 1L)
 
-  expect_error(
-    sanitize_spectra(spectra, min_fragments = 0L),
-    "min_fragments",
-    class = "tima_validation_error"
-  )
-  expect_error(
-    sanitize_spectra(spectra, min_fragments = -1L),
-    "min_fragments",
-    class = "tima_validation_error"
-  )
+  for (bad in list(0L, -1L, 1.5, Inf, 2^31, c(1L, 2L))) {
+    expect_error(
+      sanitize_spectra(spectra, min_fragments = bad),
+      "min_fragments",
+      class = "tima_validation_error"
+    )
+  }
 })
 
-## Basic Functionality Tests ----
+test_that("the density cap counts both window boundaries in intensity order", {
+  mz <- c(100, 50, 150, seq(245, 1, by = -2))
+  ints <- c(1e5, 900, 900, rep(c(10, 50, 70), length.out = length(mz) - 3L))
+  major <- ints >= 1000
+  accepted <- rep(FALSE, length(mz))
+  for (idx in order(-ints, mz)) {
+    if (!major[idx] && sum(abs(mz[accepted] - mz[idx]) <= 50) < 10L) {
+      accepted[idx] <- TRUE
+    }
+  }
+  expect_identical(
+    .apply_minor_window_density_cap(mz, ints, max(ints)),
+    major | accepted
+  )
+})
 
 test_that("sanitize_spectra returns Spectra object", {
   spectra <- create_test_spectra_object(n_spectra = 2)
@@ -802,7 +813,7 @@ test_that("sanitize_spectra validates artifact parameters and handles boundary r
       class = "tima_validation_error"
     )
   }
-  for (bad_sp in list(0L, NA_integer_)) {
+  for (bad_sp in list(0L, NA_integer_, 1.5, Inf, 2^31, c(1L, 2L))) {
     expect_error(
       sanitize_spectra(sp_min, artifact_min_spectra = bad_sp),
       "artifact_min_spectra",

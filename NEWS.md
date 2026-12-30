@@ -66,6 +66,21 @@
 
 ## Bug fixes
 
+- Mini-tier taxonomy retains predicted classes when the reported structure table
+  is empty and has no chemical score column.
+- `process_smiles()` runs RDKit in a separate process because embedded Python
+  can return identical InChIKeys for distinct isotope labels. Rebuild affected
+  SMILES caches to recompute stored keys.
+- Adduct generation rejects fractional molecular multiplicities, charges,
+  carrier counts, cluster additions and neutral losses.
+- Spectrum counts and Shiny ports reject fractional or out-of-range integers.
+  Malformed numeric and logical CLI values raise a validation error. A numeric
+  high-evidence threshold in the configuration retains its full precision.
+- A SMILES cache replaced with a file of the same size and timestamp now
+  supplies the new records on the next read.
+- The Python SMILES processor keeps each input record paired with its
+  descriptors even when comments or blank lines precede the header. It rejects
+  an output path that would overwrite the input.
 - **Scientific consistency audit** (changed numeric outputs):
   - Automatic RT unit detection reads a 95th percentile above 240 as seconds and
     up to 60 as minutes, and aborts in between, where a long run in minutes and

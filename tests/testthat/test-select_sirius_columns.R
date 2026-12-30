@@ -427,3 +427,7 @@ test_that(".mass_of_adduct_losses divides neutral loss mass by charge", {
     tolerance = 1e-9
   )
 })
+
+test_that("a zero charge marker cannot turn a zero loss into NaN", {
+  expect_equal(.mass_of_adduct_losses("[M]0+"), 0)
+})

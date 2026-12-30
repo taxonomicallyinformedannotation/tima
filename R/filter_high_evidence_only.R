@@ -189,10 +189,6 @@ filter_high_evidence_only <- function(
   opt_val <- function(key, default) {
     if (key %in% names(cfg)) cfg[[key]] else default
   }
-  peaks_val <- opt_val("matched_peaks", DEFAULT_HE_SCORE_MIN_PEAKS)
-  if (!is.null(peaks_val)) {
-    peaks_val <- as.integer(peaks_val)
-  }
   list(
     score_bio_min = cfg$biological %||% DEFAULT_HE_SCORE_BIO_MIN,
     score_ini_min = cfg$initial %||% DEFAULT_HE_SCORE_INITIAL_MIN,
@@ -207,7 +203,7 @@ filter_high_evidence_only <- function(
       "directional",
       DEFAULT_HE_SCORE_DIRECTIONAL_MIN
     ),
-    matched_peaks_min = peaks_val,
+    matched_peaks_min = opt_val("matched_peaks", DEFAULT_HE_SCORE_MIN_PEAKS),
     spectral_entropy_min = opt_val(
       "spectral_entropy",
       DEFAULT_HE_SPECTRAL_ENTROPY_MIN

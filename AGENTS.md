@@ -27,9 +27,9 @@ Rscript --vanilla -e 'roxygen2::roxygenise(".")'
 Rscript --vanilla -e 'stopifnot(nrow(spelling::spell_check_package(".")) == 0L)'
 prek run --all-files
 
-# Build and check (the two inst/doc warnings are expected)
-R CMD build . --no-build-vignettes
-TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=false R CMD check tima_*.tar.gz --no-manual --no-build-vignettes --no-vignettes
+# Build and check
+R CMD build .
+TIMA_TESTS_OFFLINE=true _R_CHECK_FORCE_SUGGESTS_=false _R_CHECK_CRAN_INCOMING_=false R CMD check tima_*.tar.gz --no-manual
 ```
 
 `load_all()` and `roxygenise()` leave `src/*.o` and `src/*.so`: delete them.

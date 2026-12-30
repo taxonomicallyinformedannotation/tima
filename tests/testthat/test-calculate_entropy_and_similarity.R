@@ -223,6 +223,14 @@ test_that("mismatched lib_ids / lib_spectra length errors", {
   )
 })
 
+test_that("each query spectrum needs its own precursor", {
+  expect_error(
+    call_ces(query_pmz = c(61, 73)),
+    "query_ids, query_precursors, and query_spectra",
+    class = "tima_validation_error"
+  )
+})
+
 test_that("invalid method name errors", {
   expect_error(call_ces(method = "madeup"))
 })

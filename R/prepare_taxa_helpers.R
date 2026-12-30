@@ -839,37 +839,36 @@
     stringsAsFactors = FALSE
   ))
 
-  out_sp <- character(0L)
-  out_ge <- character(0L)
+  out_sp <- vector("list", nrow(raw_df))
+  out_ge <- vector("list", nrow(raw_df))
   for (i in seq_len(nrow(raw_df))) {
     sp_p <- .split_pipe_taxa(raw_df$sp[i])
     ge_p <- .split_pipe_taxa(raw_df$ge[i])
-    org_p <- .split_pipe_taxa(raw_df$org[i])
-    if (length(sp_p) == 0L && length(org_p) > 0L) {
-      sp_p <- org_p
+    if (length(sp_p) == 0L) {
+      sp_p <- .split_pipe_taxa(raw_df$org[i])
     }
     if (length(sp_p) > 0L) {
-      ge_aligned <- if (length(ge_p) == length(sp_p)) {
+      out_sp[[i]] <- sp_p
+      out_ge[[i]] <- if (length(ge_p) == length(sp_p)) {
         ge_p
       } else if (length(ge_p) == 1L) {
         rep.int(ge_p, length(sp_p))
       } else {
         sub("^([^ ]+).*$", "\\1", sp_p)
       }
-      out_sp <- c(out_sp, sp_p)
-      out_ge <- c(out_ge, ge_aligned)
     } else if (length(ge_p) > 0L) {
-      out_sp <- c(out_sp, ge_p)
-      out_ge <- c(out_ge, ge_p)
+      out_sp[[i]] <- ge_p
+      out_ge[[i]] <- ge_p
     }
   }
 
+  out_sp <- unlist(out_sp, use.names = FALSE)
   if (length(out_sp) == 0L) {
     return(empty_pairs)
   }
   pairs <- unique(data.frame(
     species = out_sp,
-    genus = out_ge,
+    genus = unlist(out_ge, use.names = FALSE),
     stringsAsFactors = FALSE
   ))
   rownames(pairs) <- NULL

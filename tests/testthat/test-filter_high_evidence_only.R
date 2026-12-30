@@ -850,6 +850,8 @@ test_that(".resolve_high_evidence_thresholds preserves explicit NULL and clean_c
   ))
   expect_null(resolved$spectral_entropy_min)
   expect_null(resolved$matched_peaks_min)
+  threshold <- .resolve_high_evidence_thresholds(list(matched_peaks = 2.5))
+  expect_identical(threshold$matched_peaks_min, 2.5)
   expect_equal(resolved$score_ini_min, 0.65)
   expect_equal(resolved$score_bio_min, DEFAULT_HE_SCORE_BIO_MIN)
 

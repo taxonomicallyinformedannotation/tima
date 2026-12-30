@@ -913,6 +913,19 @@ test_that(".normalize_enrichment_text handles sentinels and preserves valid n/e 
   )
   expect_equal(enr_df$candidate_structure_molecular_formula, "C2H6O")
 
+  repeated <- .apply_structure_enrichment_fast(
+    data.frame(candidate_structure_inchikey_connectivity_layer = c("A", "A")),
+    tidytable::tidytable(
+      .structure_key = c("A", "A"),
+      .enr_candidate_structure_tax_npc_03cla = c("Cholines", NA_character_)
+    ),
+    row_to_sk = 1:2
+  )
+  expect_identical(
+    repeated$candidate_structure_tax_npc_03cla,
+    rep("Cholines", 2L)
+  )
+
   # Two structures without no-stereo InChIKey are not the same one
   without_key <- .apply_structure_enrichment_fast(
     data.frame(candidate_structure_inchikey_connectivity_layer = c("A", "B")),

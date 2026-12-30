@@ -338,11 +338,7 @@ harmonize_spectra <- function(spectra, metad, mode, cols) {
 
   sm_vec <- spectra_harmonized$smiles
   u_sm <- smiles_harmonized$smiles
-  m_sm <- if (anyNA(u_sm) || anyNA(sm_vec)) {
-    match(sm_vec, u_sm)
-  } else {
-    fastmatch::fmatch(sm_vec, u_sm)
-  }
+  m_sm <- fastmatch::fmatch(sm_vec, u_sm)
   valid_m <- which(!is.na(m_sm))
   ord <- order(m_sm[valid_m], method = "radix")
   row_idx <- valid_m[ord]

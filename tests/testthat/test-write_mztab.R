@@ -1971,6 +1971,11 @@ test_that(".mztab_mark_utf8, .mztab_prepare_df_for_write, and .write_mztab_write
   utf8_out <- .mztab_mark_utf8(lat1)
   expect_identical(Encoding(utf8_out), "UTF-8")
   expect_identical(utf8_out, "caf\u00e9")
+  unmarked <- utf8_out
+  Encoding(unmarked) <- "unknown"
+  marked <- .mztab_mark_utf8(unmarked)
+  expect_identical(Encoding(marked), "UTF-8")
+  expect_identical(charToRaw(marked), charToRaw(utf8_out))
 
   expect_null(.mztab_prepare_df_for_write(data.frame(feature_id = "F1")))
   prep <- .mztab_prepare_df_for_write(data.frame(

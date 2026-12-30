@@ -402,7 +402,12 @@ test_that("every docopt flag is mapped in parse_cli_params or consumed by its sc
     for (fl in long_flags) {
       nm_dash <- sub("^--", "", fl)
       nm <- gsub("-", "_", nm_dash, fixed = TRUE)
-      mapped <- parse_cli_params(stats::setNames(list("1"), nm), list())
+      value <- if (isTRUE(endsWith(.CLI_PARAM_SPECS[nm], ":logical"))) {
+        "TRUE"
+      } else {
+        "1"
+      }
+      mapped <- parse_cli_params(stats::setNames(list(value), nm), list())
       if (length(mapped) > 0L) {
         p <- find_leaf_path(mapped)
         if (!any(vapply(yaml_trees, has_path, logical(1L), path = p))) {

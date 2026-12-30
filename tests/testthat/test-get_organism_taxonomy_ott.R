@@ -140,6 +140,7 @@ test_that("get_organism_taxonomy_ott handles API failures", {
   "gentiana lutea" = list(ott_id = 576855L, name = "Gentiana lutea"),
   # A synonym resolved to the accepted species
   "gentiana major" = list(
+    matches = 2L,
     ott_id = 576855L,
     name = "Gentiana lutea",
     synonym = TRUE
@@ -159,7 +160,7 @@ test_that("get_organism_taxonomy_ott handles API failures", {
       ott_id = if (is.null(hit)) NA_integer_ else hit$ott_id,
       is_synonym = if (is.null(hit)) NA else isTRUE(hit$synonym),
       flags = if (is.null(hit)) NA_character_ else "",
-      number_matches = if (is.null(hit)) NA_integer_ else 1L,
+      number_matches = if (is.null(hit)) NA_integer_ else hit$matches %||% 1L,
       stringsAsFactors = FALSE
     )
   })
@@ -359,6 +360,12 @@ test_that("get_organism_taxonomy_ott cleans, deduplicates and trims names", {
 test_that("get_organism_taxonomy_ott keeps the input name of synonyms", {
   calls <- local_fake_ott_api()
 
+  warnings <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    log_warn = function(msg, ...) {
+      warnings$text <- c(warnings$text, sprintf(msg, ...))
+    }
+  )
   result <- get_organism_taxonomy_ott(
     df = data.frame(organism = c("Gentiana lutea", "Gentiana major")),
     retry = FALSE
@@ -374,6 +381,11 @@ test_that("get_organism_taxonomy_ott keeps the input name of synonyms", {
   )
   # The shared id is looked up only once
   expect_equal(calls$taxon_info, list(576855L))
+  expect_true(any(grepl(
+    "gentiana major -> Gentiana lutea",
+    warnings$text,
+    fixed = TRUE
+  )))
 })
 
 test_that("get_organism_taxonomy_ott does not retry names that all matched", {

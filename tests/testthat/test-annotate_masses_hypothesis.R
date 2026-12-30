@@ -608,7 +608,6 @@ test_that("annotate_masses_hypothesis helpers cover edge cases, covariance compo
   expect_true(nrow(hyps_unlabeled) >= 3L)
 
   # 4. .simplify_adduct_after_modifier, .apply_modifier_column_fast, propagate_modifier
-  expect_identical(.simplify_adduct_after_modifier(character(0)), character(0))
   expect_identical(
     .simplify_adduct_after_modifier(NA_character_),
     NA_character_

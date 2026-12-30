@@ -57,7 +57,7 @@ assert_positive_integer <- function(
     )
   }
 
-  if (x != as.integer(x)) {
+  if (!is.finite(x) || abs(x) > .Machine$integer.max || x != trunc(x)) {
     tima_abort(
       problem = paste0(arg_name, " must be an integer, got: ", x),
       class = c("tima_validation_error", "tima_error")

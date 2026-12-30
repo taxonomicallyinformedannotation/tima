@@ -1,7 +1,7 @@
 .CLI_TYPE_CONVERTERS <- list(
   character = as.character,
-  integer = as.integer,
-  numeric = as.numeric,
+  integer = function(x) .parse_integer_vector(.parse_numeric_vector(x)),
+  numeric = .parse_numeric_vector,
   logical = as.logical,
   csv = function(x) {
     unique(trimws(unlist(strsplit(as.character(x), ",", fixed = TRUE))))
@@ -153,19 +153,12 @@
   sop_coverage_pseudocount = "weights.biological.sop_coverage_pseudocount:numeric",
   sop_coverage_min_rank = "weights.biological.sop_coverage_min_rank:character",
   sop_coverage_residual = "weights.biological.sop_coverage_residual:numeric",
-  wei_che11 = "weights.chemical.cla.kingdom:numeric",
   wei_che_11 = "weights.chemical.cla.kingdom:numeric",
-  wei_che12 = "weights.chemical.cla.superclass:numeric",
   wei_che_12 = "weights.chemical.cla.superclass:numeric",
-  wei_che13 = "weights.chemical.cla.class:numeric",
   wei_che_13 = "weights.chemical.cla.class:numeric",
-  wei_che14 = "weights.chemical.cla.parent:numeric",
   wei_che_14 = "weights.chemical.cla.parent:numeric",
-  wei_che21 = "weights.chemical.npc.pathway:numeric",
   wei_che_21 = "weights.chemical.npc.pathway:numeric",
-  wei_che22 = "weights.chemical.npc.superclass:numeric",
   wei_che_22 = "weights.chemical.npc.superclass:numeric",
-  wei_che23 = "weights.chemical.npc.class:numeric",
   wei_che_23 = "weights.chemical.npc.class:numeric",
   compounds_names = "options.compounds_names:logical",
   force = "options.force:logical",
@@ -243,7 +236,14 @@ parse_cli_params <- function(arguments, parameters) {
       parts <- strsplit(.CLI_PARAM_SPECS[[arg_name]], ":", fixed = TRUE)[[1L]]
       path <- strsplit(parts[[1L]], ".", fixed = TRUE)[[1L]]
       converter <- .CLI_TYPE_CONVERTERS[[parts[[2L]]]]
-      .modify_nested(cur_params, path, converter(val))
+      value <- converter(val)
+      if (anyNA(value)) {
+        tima_abort(
+          problem = paste0("Invalid ", parts[[2L]], " value for ", arg_name),
+          class = c("tima_validation_error", "tima_error")
+        )
+      }
+      .modify_nested(cur_params, path, value)
     },
     present,
     init = parameters

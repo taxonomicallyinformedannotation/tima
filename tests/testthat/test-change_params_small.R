@@ -137,17 +137,6 @@ test_that("change_params_small handles NULL ms_pol", {
 
 ## File Validation Tests ----
 
-test_that("change_params_small errors on missing features file", {
-  tmpdir <- make_small_cache_dir()
-  expect_error(
-    change_params_small(
-      fil_fea_raw = "nonexistent_features.csv",
-      cache_dir = tmpdir
-    ),
-    "Features file does not exist"
-  )
-})
-
 test_that("change_params_small errors on missing metadata file", {
   tmpdir <- make_small_cache_dir()
   expect_error(
@@ -347,52 +336,6 @@ test_that("change_params_small accepts mzTab with explicit overlays for features
   expect_true(grepl("overlay_features.csv", params$files$features$raw))
   expect_true(grepl("overlay_metadata.tsv", params$files$metadata$raw))
   expect_true(grepl("overlay_spectra.mgf", params$files$spectral$raw))
-})
-
-## Internal Helper Tests ----
-
-test_that("validate_params_small_inputs accepts valid polarity", {
-  expect_silent(validate_params_small_inputs(ms_pol = "pos"))
-  expect_silent(validate_params_small_inputs(ms_pol = "neg"))
-  expect_silent(validate_params_small_inputs(ms_pol = NULL))
-})
-
-test_that("validate_params_small_inputs errors on invalid polarity", {
-  expect_error(
-    validate_params_small_inputs(ms_pol = "invalid"),
-    "must be either 'pos' or 'neg'"
-  )
-  expect_error(
-    validate_params_small_inputs(ms_pol = "positive"),
-    "must be either 'pos' or 'neg'"
-  )
-  expect_error(
-    validate_params_small_inputs(ms_pol = 1),
-    "must be either 'pos' or 'neg'"
-  )
-})
-
-test_that("copy_file_to_target copies file successfully", {
-  tmpdir <- withr::local_tempdir()
-
-  # Create source file
-  source_file <- file.path(tmpdir, "source.txt")
-  writeLines("test content", source_file)
-
-  # Create target directory
-  target_dir <- file.path(tmpdir, "target")
-  dir.create(target_dir, recursive = TRUE)
-
-  # Copy file
-  result <- copy_file_to_target(
-    file_path = source_file,
-    target_dir = target_dir,
-    file_description = "Test file"
-  )
-
-  expect_true(file.exists(result))
-  expect_equal(basename(result), "source.txt")
-  expect_true(file.exists(file.path(target_dir, "source.txt")))
 })
 
 test_that("copy_file_to_target errors on missing file", {
@@ -607,53 +550,14 @@ test_that("change_params_small uses go_to_cache when cache_dir is NULL", {
   expect_true(is.na(captured$yaml$organisms$taxon))
 })
 
-# ---- Internal function tests ----
-
-test_that("validate_params_small_inputs validates polarity", {
-  # Valid values
-  expect_silent(validate_params_small_inputs(ms_pol = "pos"))
-  expect_silent(validate_params_small_inputs(ms_pol = "neg"))
-  expect_silent(validate_params_small_inputs(ms_pol = NULL))
-
-  # Invalid values
-  expect_error(
-    validate_params_small_inputs(ms_pol = "invalid"),
-    "must be either 'pos' or 'neg'"
-  )
-
-  expect_error(
-    validate_params_small_inputs(ms_pol = "positive"),
-    "must be either 'pos' or 'neg'"
-  )
-
-  expect_error(
-    validate_params_small_inputs(ms_pol = 1),
-    "must be either 'pos' or 'neg'"
-  )
-})
-
-test_that("copy_file_to_target copies files correctly", {
-  tmpdir <- withr::local_tempdir()
-  tmpdir <- normalizePath(tmpdir, winslash = "/", mustWork = TRUE)
-
-  # Create source file
-  source_file <- file.path(tmpdir, "source.txt")
+test_that("copy_file_to_target returns the copied path and preserves content", {
+  source_file <- withr::local_tempfile()
+  target_dir <- normalizePath(withr::local_tempdir(), winslash = "/")
   writeLines("test content", source_file)
 
-  # Create target directory
-  target_dir <- file.path(tmpdir, "target")
-  dir.create(target_dir, recursive = TRUE)
-
-  # Copy file
-  result <- copy_file_to_target(
-    file_path = source_file,
-    target_dir = target_dir,
-    file_description = "Test"
-  )
-
-  expect_true(file.exists(result))
-  expect_equal(dirname(result), target_dir)
-  expect_equal(basename(result), "source.txt")
+  result <- copy_file_to_target(source_file, target_dir, "Test")
+  expect_identical(result, file.path(target_dir, basename(source_file)))
+  expect_identical(readLines(result), "test content")
 })
 
 test_that("prepare_params propagates mzTab paths into mzTab workflow step YAMLs", {

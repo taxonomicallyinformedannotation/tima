@@ -130,35 +130,33 @@ test_that("library spectra keep their own adduct whatever the order of the match
 
 test_that("threshold filtering removes low similarity candidates", {
   withr::local_dir(new = temp_test_dir("ann_spe_threshold"))
-  paths <- get_default_paths()
-  stage_spectra_mini_fixture(paths$data$source$spectra)
-  lib_path <- file.path(
-    "data",
-    "interim",
-    "libraries",
-    "spectra",
-    "lib_pos.mgf"
+  query <- get_default_paths()$data$source$spectra
+  write_minimal_mgf(query, precursors = 300)
+  lib <- file.path("data", "interim", "libraries", "lib_pos.mgf")
+  write_test_mgf(
+    list(format_mgf_block(
+      pepmass = 300,
+      peaks = c("100 100", "150 100", "200 100"),
+      charge = "1+",
+      mslevel = "2",
+      extra_headers = c("SPECTRUM_ID=S1", "SMILES=CCC")
+    )),
+    lib
   )
-  write_minimal_mgf(lib_path, precursors = c(300))
-  expect_warning(
-    out_low <- annotate_spectra(
-      libraries = list(pos = lib_path),
+  hits <- function(threshold) {
+    safe_fread(annotate_spectra(
+      input = query,
+      libraries = list(pos = lib),
       polarity = "pos",
-      threshold = 0.0
-    ),
-    "Skipped.*MS1.*spectrum|cannot be annotated by spectral matching"
-  )
-  expect_warning(
-    out_high <- annotate_spectra(
-      libraries = list(pos = lib_path),
-      polarity = "pos",
-      threshold = 0.9
-    ),
-    "Skipped.*MS1.*spectrum|cannot be annotated by spectral matching"
-  )
-  df_low <- safe_fread(out_low)
-  df_high <- safe_fread(out_high)
-  expect_true(nrow(df_low) >= nrow(df_high))
+      threshold = threshold
+    ))
+  }
+  low <- hits(0)
+  expect_true(any(low$candidate_score_similarity > 0))
+  high <- hits(0.99)
+  expect_identical(nrow(high), 1L)
+  expect_true(all(is.na(high$feature_id)))
+  expect_true(all(is.na(high$candidate_score_similarity)))
 })
 
 # Approx vs strict precursor reduction ----
@@ -187,6 +185,7 @@ test_that("approx mode keeps more library spectra than strict mode", {
     dalton = 0.01,
     threshold = 0
   )
+  df_strict <- safe_fread(out_strict)
   out_approx <- annotate_spectra(
     input = query_path,
     libraries = list(pos = lib_path),
@@ -196,7 +195,6 @@ test_that("approx mode keeps more library spectra than strict mode", {
     dalton = 0.01,
     threshold = 0
   )
-  df_strict <- safe_fread(out_strict)
   df_approx <- safe_fread(out_approx)
   expect_true(nrow(df_strict) > 0L)
   expect_true(nrow(df_approx) >= nrow(df_strict))

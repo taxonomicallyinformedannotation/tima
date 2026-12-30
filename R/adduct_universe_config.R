@@ -56,23 +56,30 @@ adduct_to_string <- function(
   loss_inside_multimer = FALSE,
   cluster_inside_multimer = FALSE
 ) {
-  n_mer <- as.integer(n_mer)
-  z <- as.integer(z)
-  if (!is.finite(n_mer) || n_mer < 1L) {
+  multiplicity <- .parse_integer_vector(n_mer)
+  charge <- .parse_integer_vector(z)
+  if (length(multiplicity) != 1L || is.na(multiplicity) || multiplicity < 1L) {
     cli::cli_abort(
       "n_mer must be a positive integer, got: {.val {n_mer}}",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
   }
-  if (!is.finite(z) || z == 0L) {
+  if (length(charge) != 1L || is.na(charge) || charge == 0L) {
     cli::cli_abort(
       "z must be a non-zero integer, got: {.val {z}}",
       class = c("tima_validation_error", "tima_error"),
       call = NULL
     )
   }
-  # Split carriers into negative (deprotonations) and positive (cations)
+  if (anyNA(.parse_integer_vector(c(carriers, clusters, losses)))) {
+    tima_abort(
+      problem = "Carrier, cluster and loss counts must be integers",
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
+  n_mer <- multiplicity
+  z <- charge
   carriers_neg <- carriers[carriers < 0L]
   carriers_pos <- carriers[carriers > 0L]
 
@@ -190,9 +197,17 @@ generate_adduct_hypotheses <- function(
   max_losses_per_adduct = 1L,
   plausible_mz_range = c(50, 2000)
 ) {
-  m_vals <- as.integer(spec$M %||% c(1L, 2L, 3L))
+  m_vals <- .parse_integer_vector(spec$M %||% c(1L, 2L, 3L))
   carriers_polarity <- spec$charge_carriers[[polarity]] %||% character()
-  charges_polarity <- as.integer(spec$charges[[polarity]] %||% integer())
+  charges_polarity <- .parse_integer_vector(
+    spec$charges[[polarity]] %||% integer()
+  )
+  if (anyNA(m_vals) || any(m_vals < 1L) || anyNA(charges_polarity)) {
+    tima_abort(
+      problem = "Adduct multiplicities must be positive integers and charges must be integers",
+      class = c("tima_validation_error", "tima_error")
+    )
+  }
   if (length(carriers_polarity) == 0L || length(charges_polarity) == 0L) {
     cli::cli_abort(
       "generate_adduct_hypotheses(): empty charge_carriers/charges for {.val {polarity}}",

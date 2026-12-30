@@ -28,9 +28,6 @@ build_mini_taxonomy_table <- function(
   score_chemical_npc_class,
   df_reported = df_percentile
 ) {
-  if (!"score_weighted_chemo" %in% names(df_percentile)) {
-    df_percentile$score_weighted_chemo <- NA_real_
-  }
   required_tax_cols <- c(
     "candidate_structure_tax_cla_04dirpar",
     "candidate_structure_tax_cla_03cla",
@@ -118,7 +115,7 @@ build_mini_taxonomy_table <- function(
 
   structure_labels <- function(df) {
     if (!"score_weighted_chemo" %in% names(df)) {
-      df$score_weighted_chemo <- NA_real_
+      df$score_weighted_chemo <- rep.int(NA_real_, nrow(df))
     }
     df_cols <- names(df)
     list(
