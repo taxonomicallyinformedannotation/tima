@@ -836,9 +836,6 @@ annotate_masses <- function(
 
 #' @noRd
 .log_annotate_masses_summary <- function(annotations, coverage_audit) {
-  if (!is.list(coverage_audit)) {
-    coverage_audit <- attr(annotations, "coverage_audit")
-  }
   if (is.list(coverage_audit)) {
     log_info(
       paste0(
