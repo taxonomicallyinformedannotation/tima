@@ -989,6 +989,13 @@ test_that(".weight_bio_blank_homonyms ignores NA sample genera", {
     sample_organism_08_genus = c("Pieris", NA_character_),
     sample_organism_09_species = c("Pieris japonica", NA_character_)
   )
+  other <- tidytable::tidytable(
+    sample_organism_02_kingdom = "Archaeplastida",
+    sample_organism_08_genus = "Rosa",
+    sample_organism_09_species = "Rosa canina"
+  )
+  expect_identical(.weight_bio_blank_homonyms(sop, other), sop)
+
   out_mixed <- .weight_bio_blank_homonyms(sop, taxed_mixed)
   expect_identical(
     out_mixed$organism_taxonomy_09species[[1L]],

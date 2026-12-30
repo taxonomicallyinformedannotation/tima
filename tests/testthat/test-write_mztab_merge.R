@@ -1322,3 +1322,17 @@ test_that("tables added to a base have the columns it declares", {
   )
   expect_identical(merged$sme[["id_confidence_measure[1]"]], "null")
 })
+
+test_that("merging SML rows never ranks scores from different measures", {
+  base <- data.frame(
+    SMF_ID_REFS = "1",
+    best_id_confidence_measure = "cosine",
+    best_id_confidence_value = "0.6",
+    reliability = "2"
+  )
+  other <- base
+  other$best_id_confidence_measure <- "entropy"
+  other$best_id_confidence_value <- "0.9"
+  other$reliability <- "1"
+  expect_identical(.mztab_update_sml_confidence(base, other, 1L), base)
+})
