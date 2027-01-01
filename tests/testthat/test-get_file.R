@@ -304,8 +304,6 @@ test_that("get_file downloads file successfully", {
 ## Download Failure Handling ----
 
 test_that("get_file fails gracefully with invalid URL", {
-  # skip("Network test - too slow with retry logic")
-
   tmp <- temp_test_dir("get_file_invalid")
   withr::local_dir(new = tmp)
   paths <- get_default_paths()

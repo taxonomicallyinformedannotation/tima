@@ -402,18 +402,6 @@ test_that("run_tima reports cache navigation errors", {
   expect_warning(tima_full(), "deprecated")
 })
 
-# Error Recovery Tests ----
-
-## COMMENT: Too long for now
-# test_that("run_tima provides informative error messages", {
-#   # Error should mention pipeline failure
-#   expect_error(
-#     withr::local_dir(temp_test_dir("error_test"))
-#       suppressMessages(run_tima())
-#     }),
-#     "workflow pipeline failed|cache directory"
-#   )
-
 test_that("ensure_targets_backbone copies backbone only when missing", {
   withr::local_dir(new = temp_test_dir("ensure_backbone"))
   state <- new.env(parent = emptyenv())
