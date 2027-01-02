@@ -2,250 +2,250 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/NEWS.html</loc>
-    <lastmod>2027-01-01T12:10:12.484Z</lastmod>
+    <lastmod>2027-01-02T09:03:06.830Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_last_version_from_zenodo.html</loc>
-    <lastmod>2027-01-01T12:10:23.845Z</lastmod>
+    <lastmod>2027-01-02T09:03:16.233Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_rt.html</loc>
-    <lastmod>2027-01-01T12:10:28.910Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.624Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_taxa.html</loc>
-    <lastmod>2027-01-01T12:10:30.893Z</lastmod>
+    <lastmod>2027-01-02T09:03:22.504Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_file.html</loc>
-    <lastmod>2027-01-01T12:10:23.475Z</lastmod>
+    <lastmod>2027-01-02T09:03:15.874Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/filter_annotations.html</loc>
-    <lastmod>2027-01-01T12:10:22.492Z</lastmod>
+    <lastmod>2027-01-02T09:03:15.008Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/create_components.html</loc>
-    <lastmod>2027-01-01T12:10:17.577Z</lastmod>
+    <lastmod>2027-01-02T09:03:11.124Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/import_spectra.html</loc>
-    <lastmod>2027-01-01T12:10:24.947Z</lastmod>
+    <lastmod>2027-01-02T09:03:17.210Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/create_edges.html</loc>
-    <lastmod>2027-01-01T12:10:17.987Z</lastmod>
+    <lastmod>2027-01-02T09:03:11.526Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_organism_taxonomy_ott.html</loc>
-    <lastmod>2027-01-01T12:10:24.026Z</lastmod>
+    <lastmod>2027-01-02T09:03:16.415Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_params.html</loc>
-    <lastmod>2027-01-01T12:10:30.668Z</lastmod>
+    <lastmod>2027-01-02T09:03:22.303Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/create_edges_spectra.html</loc>
-    <lastmod>2027-01-01T12:10:17.789Z</lastmod>
+    <lastmod>2027-01-02T09:03:11.330Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/adduct_to_string.html</loc>
-    <lastmod>2027-01-01T12:10:13.293Z</lastmod>
+    <lastmod>2027-01-02T09:03:07.502Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/annotate_spectra.html</loc>
-    <lastmod>2027-01-01T12:10:14.326Z</lastmod>
+    <lastmod>2027-01-02T09:03:08.481Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_bigg.html</loc>
-    <lastmod>2027-01-01T12:10:29.104Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.804Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_closed.html</loc>
-    <lastmod>2027-01-01T12:10:29.297Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.988Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/calculate_mass_of_m.html</loc>
-    <lastmod>2027-01-01T12:10:15.762Z</lastmod>
+    <lastmod>2027-01-02T09:03:09.612Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/calculate_mz_from_mass.html</loc>
-    <lastmod>2027-01-01T12:10:16.040Z</lastmod>
+    <lastmod>2027-01-02T09:03:09.867Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_annotations_spectra.html</loc>
-    <lastmod>2027-01-01T12:10:28.089Z</lastmod>
+    <lastmod>2027-01-02T09:03:19.849Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_annotations_mzmine.html</loc>
-    <lastmod>2027-01-01T12:10:27.507Z</lastmod>
+    <lastmod>2027-01-02T09:03:19.292Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/parse_adduct.html</loc>
-    <lastmod>2027-01-01T12:10:26.871Z</lastmod>
+    <lastmod>2027-01-02T09:03:18.731Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_example_files.html</loc>
-    <lastmod>2027-01-01T12:10:23.294Z</lastmod>
+    <lastmod>2027-01-02T09:03:15.678Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/annotate_masses.html</loc>
-    <lastmod>2027-01-01T12:10:14.116Z</lastmod>
+    <lastmod>2027-01-02T09:03:08.282Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/change_params_small.html</loc>
-    <lastmod>2027-01-01T12:10:16.676Z</lastmod>
+    <lastmod>2027-01-02T09:03:10.424Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_gnps_tables.html</loc>
-    <lastmod>2027-01-01T12:10:23.658Z</lastmod>
+    <lastmod>2027-01-02T09:03:16.055Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_lotus.html</loc>
-    <lastmod>2027-01-01T12:10:29.886Z</lastmod>
+    <lastmod>2027-01-02T09:03:21.555Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/go_to_cache.html</loc>
-    <lastmod>2027-01-01T12:10:24.434Z</lastmod>
+    <lastmod>2027-01-02T09:03:16.754Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/tima.html</loc>
-    <lastmod>2027-01-01T12:10:35.369Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/0-validating.html</loc>
-    <lastmod>2027-01-01T12:10:35.368Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/II-preparing.html</loc>
-    <lastmod>2027-01-01T12:10:35.368Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/index.html</loc>
-    <lastmod>2027-01-01T12:10:12.515Z</lastmod>
+    <lastmod>2027-01-02T09:03:06.854Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/CITATION.html</loc>
-    <lastmod>2027-01-01T12:10:12.567Z</lastmod>
+    <lastmod>2027-01-02T09:03:06.891Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/III-processing.html</loc>
-    <lastmod>2027-01-01T12:10:35.368Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/I-gathering.html</loc>
-    <lastmod>2027-01-01T12:10:35.368Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/vignettes/articles/IV-benchmarking.html</loc>
-    <lastmod>2027-01-01T12:10:35.368Z</lastmod>
+    <lastmod>2027-01-02T09:03:26.128Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/LICENSE.html</loc>
-    <lastmod>2027-01-01T12:10:12.495Z</lastmod>
+    <lastmod>2027-01-02T09:03:06.838Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_ecmdb.html</loc>
-    <lastmod>2027-01-01T12:10:29.483Z</lastmod>
+    <lastmod>2027-01-02T09:03:21.165Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_spectra.html</loc>
-    <lastmod>2027-01-01T12:10:30.480Z</lastmod>
+    <lastmod>2027-01-02T09:03:22.119Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_annotations_sirius.html</loc>
-    <lastmod>2027-01-01T12:10:27.899Z</lastmod>
+    <lastmod>2027-01-02T09:03:19.661Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/read_mztab.html</loc>
-    <lastmod>2027-01-01T12:10:31.526Z</lastmod>
+    <lastmod>2027-01-02T09:03:23.049Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_merged.html</loc>
-    <lastmod>2027-01-01T12:10:30.089Z</lastmod>
+    <lastmod>2027-01-02T09:03:21.742Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/run_app.html</loc>
-    <lastmod>2027-01-01T12:10:32.135Z</lastmod>
+    <lastmod>2027-01-02T09:03:23.523Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/tima_full.html</loc>
-    <lastmod>2027-01-01T12:10:33.458Z</lastmod>
+    <lastmod>2027-01-02T09:03:24.545Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/write_mztab.html</loc>
-    <lastmod>2027-01-01T12:10:35.181Z</lastmod>
+    <lastmod>2027-01-02T09:03:25.950Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_annotations_mztab.html</loc>
-    <lastmod>2027-01-01T12:10:27.699Z</lastmod>
+    <lastmod>2027-01-02T09:03:19.474Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_features_components.html</loc>
-    <lastmod>2027-01-01T12:10:28.306Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.048Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/build_components_from_edges.html</loc>
-    <lastmod>2027-01-01T12:10:15.182Z</lastmod>
+    <lastmod>2027-01-02T09:03:09.147Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/install.html</loc>
-    <lastmod>2027-01-01T12:10:25.345Z</lastmod>
+    <lastmod>2027-01-02T09:03:17.590Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/run_tima.html</loc>
-    <lastmod>2027-01-01T12:10:32.326Z</lastmod>
+    <lastmod>2027-01-02T09:03:23.708Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_annotations_gnps.html</loc>
-    <lastmod>2027-01-01T12:10:27.315Z</lastmod>
+    <lastmod>2027-01-02T09:03:19.102Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/weight_annotations_params.html</loc>
-    <lastmod>2027-01-01T12:10:34.651Z</lastmod>
+    <lastmod>2027-01-02T09:03:25.482Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/validate_inputs.html</loc>
-    <lastmod>2027-01-01T12:10:34.089Z</lastmod>
+    <lastmod>2027-01-02T09:03:25.043Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_pubchemlite.html</loc>
-    <lastmod>2027-01-01T12:10:30.277Z</lastmod>
+    <lastmod>2027-01-02T09:03:21.929Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/calculate_similarity.html</loc>
-    <lastmod>2027-01-01T12:10:16.354Z</lastmod>
+    <lastmod>2027-01-02T09:03:10.146Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_libraries_sop_hmdb.html</loc>
-    <lastmod>2027-01-01T12:10:29.701Z</lastmod>
+    <lastmod>2027-01-02T09:03:21.378Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/install_tima.html</loc>
-    <lastmod>2027-01-01T12:10:25.156Z</lastmod>
+    <lastmod>2027-01-02T09:03:17.411Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/harmonize_adducts.html</loc>
-    <lastmod>2027-01-01T12:10:24.642Z</lastmod>
+    <lastmod>2027-01-02T09:03:16.950Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/process_smiles.html</loc>
-    <lastmod>2027-01-01T12:10:31.103Z</lastmod>
+    <lastmod>2027-01-02T09:03:22.703Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_features_tables.html</loc>
-    <lastmod>2027-01-01T12:10:28.717Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.431Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/weight_annotations.html</loc>
-    <lastmod>2027-01-01T12:10:34.847Z</lastmod>
+    <lastmod>2027-01-02T09:03:25.661Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/get_compounds_xrefs.html</loc>
-    <lastmod>2027-01-01T12:10:23.082Z</lastmod>
+    <lastmod>2027-01-02T09:03:15.481Z</lastmod>
   </url>
   <url>
     <loc>https://taxonomicallyinformedannotation.github.io/tima/man/prepare_features_edges.html</loc>
-    <lastmod>2027-01-01T12:10:28.493Z</lastmod>
+    <lastmod>2027-01-02T09:03:20.232Z</lastmod>
   </url>
 </urlset>
