@@ -215,7 +215,7 @@ load_structural_library <- function(
   }
   structures <- round_reals(structures)
 
-  u_em <- unique(structures$structure_exact_mass)
+  u_em <- sort(unique(structures$structure_exact_mass), method = "radix")
   u_em <- u_em[!is.na(u_em) & u_em > 0]
   tol_da <- if (is.null(tolerance_dalton)) 0 else as.numeric(tolerance_dalton)
   mass_tol <- pmax(1E-6 * tolerance_ppm * u_em, tol_da)

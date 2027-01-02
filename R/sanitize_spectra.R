@@ -157,10 +157,6 @@ sanitize_spectra <- function(
   artifacts_df <- art_res$artifacts
   rm(art_res)
 
-  spectra <- spectra |>
-    Spectra::scalePeaks() |>
-    Spectra::applyProcessing()
-
   n_before_noise <- length(spectra)
   noise_cleanup <- .remove_low_noise_and_normalize(spectra@backend@peaksData)
   spectra@backend@peaksData <- noise_cleanup$peaks

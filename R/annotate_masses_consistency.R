@@ -168,8 +168,13 @@ compute_feature_adduct_support <- function(df_add, covariance_edges = NULL) {
   nb_id <- .fast_match(nb_vec, u_f)
   a_id <- .fast_match(a_vec, u_a)
 
-  fa_id <- as.double(f_id - 1L) * n_a + a_id
-  fan_key <- (fa_id - 1) * n_f + nb_id
+  fa_id <- .make_composite_key(f_id, a_id, dims = c(n_f, max(1L, n_a)))
+  fan_key <- .make_composite_key(
+    f_id,
+    a_id,
+    nb_id,
+    dims = c(n_f, max(1L, n_a), max(1L, n_f))
+  )
   keep_fan <- !duplicated(fan_key)
 
   fa_u <- fa_id[keep_fan]
@@ -210,8 +215,12 @@ compute_feature_adduct_support <- function(df_add, covariance_edges = NULL) {
   lo_n <- pmin.int(f_u, nb_u)
   hi_n <- pmax.int(f_u, nb_u)
 
-  cov_keys <- unique(as.double(lo_c - 1L) * n_f + hi_c)
-  nb_keys <- as.double(lo_n - 1L) * n_f + hi_n
+  cov_keys <- unique(.make_composite_key(
+    lo_c,
+    hi_c,
+    dims = c(n_f, max(1L, n_f))
+  ))
+  nb_keys <- .make_composite_key(lo_n, hi_n, dims = c(n_f, max(1L, n_f)))
   is_cov <- !is.na(fastmatch::fmatch(nb_keys, cov_keys))
   cov_bonus <- if (any(is_cov)) {
     tabulate(fa_grp[is_cov], nbins = n_groups)
@@ -266,7 +275,7 @@ apply_adduct_consistency_filter <- function(
   }
 
   # Pair hypotheses count per (feature_id, feature_id_dest)
-  pair_k <- as.double(f1 - 1L) * n_f + f2
+  pair_k <- .make_composite_key(f1, f2, dims = c(n_f, max(1L, n_f)))
   u_pk <- unique(pair_k)
   pk_id <- fastmatch::fmatch(pair_k, u_pk)
   pair_hypotheses <- tabulate(pk_id, nbins = length(u_pk))[pk_id]
@@ -274,7 +283,7 @@ apply_adduct_consistency_filter <- function(
   # Feature degree (distinct undirected neighbors)
   nb_f <- c(f1, f2)
   nb_n <- c(f2, f1)
-  nb_k <- as.double(nb_f - 1L) * n_f + nb_n
+  nb_k <- .make_composite_key(nb_f, nb_n, dims = c(n_f, max(1L, n_f)))
   not_dup_nb <- !duplicated(nb_k)
   deg_lut <- tabulate(nb_f[not_dup_nb], nbins = n_f)
   src_degree <- deg_lut[f1]
@@ -282,8 +291,13 @@ apply_adduct_consistency_filter <- function(
 
   # Support per (feature, adduct)
   nb_a <- c(a1, a2)
-  fa_all <- as.double(nb_f - 1L) * n_a + nb_a
-  fan_k <- (fa_all - 1) * n_f + nb_n
+  fa_all <- .make_composite_key(nb_f, nb_a, dims = c(n_f, max(1L, n_a)))
+  fan_k <- .make_composite_key(
+    nb_f,
+    nb_a,
+    nb_n,
+    dims = c(n_f, max(1L, n_a), max(1L, n_f))
+  )
   not_dup_fan <- !duplicated(fan_k)
   fa_u <- fa_all[not_dup_fan]
   u_fa <- unique(fa_u)
@@ -292,11 +306,17 @@ apply_adduct_consistency_filter <- function(
     nbins = length(u_fa)
   )
   src_support <- fa_supp_lut[
-    fastmatch::fmatch(as.double(f1 - 1L) * n_a + a1, u_fa)
+    fastmatch::fmatch(
+      .make_composite_key(f1, a1, dims = c(n_f, max(1L, n_a))),
+      u_fa
+    )
   ]
   src_support[is.na(src_support)] <- 0L
   dest_support <- fa_supp_lut[
-    fastmatch::fmatch(as.double(f2 - 1L) * n_a + a2, u_fa)
+    fastmatch::fmatch(
+      .make_composite_key(f2, a2, dims = c(n_f, max(1L, n_a))),
+      u_fa
+    )
   ]
   dest_support[is.na(dest_support)] <- 0L
 
@@ -632,12 +652,19 @@ enforce_graph_adduct_consistency <- function(df_add) {
   n_a <- ix$n_a
   # Deduplicate input rows on (f1_id, a1_id, a2_id, f2_id) since edge_score and
   # edge_complexity are deterministic functions of (f1_id, a1_id, a2_id, f2_id).
-  pair_key <- as.double(f1_id - 1L) * ix$n_f + f2_id
+  pair_key <- .make_composite_key(
+    f1_id,
+    f2_id,
+    dims = c(ix$n_f, max(1L, ix$n_f))
+  )
   u_pairs <- unique(pair_key)
   pair_id <- fastmatch::fmatch(pair_key, u_pairs)
-  aa_id <- as.double(ix$a1_id - 1L) * n_a + ix$a2_id
-  n_aa <- as.double(n_a) * n_a
-  edge_key <- as.double(pair_id - 1L) * n_aa + aa_id
+  edge_key <- .make_composite_key(
+    pair_id,
+    ix$a1_id,
+    ix$a2_id,
+    dims = c(length(u_pairs), max(1L, n_a), max(1L, n_a))
+  )
   keep_u_edge <- !duplicated(edge_key)
 
   u_idx <- which(keep_u_edge)

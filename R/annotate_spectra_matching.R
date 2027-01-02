@@ -456,6 +456,39 @@ reduce_library_by_precursor <- function(
   lib_sp[keep]
 }
 
+#' Reuse Pass-1 all-pairs hits inside the neutral-mass window without rescoring
+#' @noRd
+.relabel_neutral_m_hits <- function(
+  raw_out,
+  query_ids,
+  query_neutral,
+  lib_neutral,
+  dalton,
+  ppm
+) {
+  if (nrow(raw_out) == 0L) {
+    return(tidytable::tidytable())
+  }
+  q_idx_r <- fastmatch::fmatch(raw_out$feature_id, query_ids)
+  l_idx_r <- as.integer(raw_out$target_id)
+  q_m_r <- query_neutral[q_idx_r]
+  l_m_r <- lib_neutral[l_idx_r]
+  lo_m <- pmin(q_m_r - dalton, q_m_r * (1 - (1E-6 * ppm)))
+  hi_m <- pmax(q_m_r + dalton, q_m_r * (1 + (1E-6 * ppm)))
+  in_m <- is.finite(q_m_r) &
+    is.finite(l_m_r) &
+    q_m_r > 0 &
+    l_m_r > 0 &
+    l_m_r >= lo_m &
+    l_m_r <= hi_m
+  if (!any(in_m)) {
+    return(tidytable::tidytable())
+  }
+  out <- tidytable::as_tidytable(lapply(as.list(raw_out), `[`, which(in_m)))
+  data.table::set(out, j = ".similarity_space", value = "neutral_M")
+  out
+}
+
 #' @keywords internal
 compute_similarity_safe <- function(
   lib_sp,
@@ -499,7 +532,8 @@ compute_similarity_safe <- function(
     space_label,
     approx,
     query_window_masses = NULL,
-    lib_window_masses = NULL
+    lib_window_masses = NULL,
+    exclude_precursor_windows = FALSE
   ) {
     out <- calculate_entropy_and_similarity(
       lib_ids = lib_ids,
@@ -514,7 +548,8 @@ compute_similarity_safe <- function(
       threshold = eff_threshold,
       approx = approx,
       query_window_masses = query_window_masses,
-      lib_window_masses = lib_window_masses
+      lib_window_masses = lib_window_masses,
+      exclude_precursor_windows = exclude_precursor_windows
     )
     if ("candidate_score_similarity" %in% names(out) && nrow(out) > 0L) {
       keep_pos <- !is.na(out$candidate_score_similarity) &
@@ -586,33 +621,45 @@ compute_similarity_safe <- function(
     )
     use_lib_m <- is.finite(lib_neutral) & lib_neutral > 0
     if (any(use_lib_m)) {
-      keep_neutral <- .match_precursor_windows(
-        library_precursors = lib_neutral,
-        query_precursors = query_neutral,
-        dalton = dalton,
-        ppm = ppm
-      )
-
-      neutral_lib_indices <- which(keep_neutral)
-      neutral_query_indices <- which(use_query_m)
-
-      if (
-        length(neutral_lib_indices) > 0L &&
-          length(neutral_query_indices) > 0L
-      ) {
-        neutral_out <- run_similarity(
-          lib_ids = neutral_lib_indices,
-          lib_precursors = lib_prec_match[neutral_lib_indices],
-          lib_spectra = lib_sp@backend@peaksData[neutral_lib_indices],
-          query_ids = query_ids[neutral_query_indices],
-          query_precursors = query_prec_match[neutral_query_indices],
-          query_spectra = query_sp@backend@peaksData[neutral_query_indices],
-          space_label = "neutral_M",
-          # An equal neutral mass is what this pass is about
-          approx = FALSE,
-          query_window_masses = query_neutral[neutral_query_indices],
-          lib_window_masses = lib_neutral[neutral_lib_indices]
+      if (isTRUE(approx)) {
+        neutral_out <- .relabel_neutral_m_hits(
+          raw_out = raw_out,
+          query_ids = query_ids,
+          query_neutral = query_neutral,
+          lib_neutral = lib_neutral,
+          dalton = dalton,
+          ppm = ppm
         )
+      } else {
+        keep_neutral <- .match_precursor_windows(
+          library_precursors = lib_neutral,
+          query_precursors = query_neutral,
+          dalton = dalton,
+          ppm = ppm
+        )
+
+        neutral_lib_indices <- which(keep_neutral)
+        neutral_query_indices <- which(use_query_m)
+
+        if (
+          length(neutral_lib_indices) > 0L &&
+            length(neutral_query_indices) > 0L
+        ) {
+          neutral_out <- run_similarity(
+            lib_ids = neutral_lib_indices,
+            lib_precursors = lib_prec_match[neutral_lib_indices],
+            lib_spectra = lib_sp@backend@peaksData[neutral_lib_indices],
+            query_ids = query_ids[neutral_query_indices],
+            query_precursors = query_prec_match[neutral_query_indices],
+            query_spectra = query_sp@backend@peaksData[neutral_query_indices],
+            space_label = "neutral_M",
+            # An equal neutral mass is what this pass is about
+            approx = FALSE,
+            query_window_masses = query_neutral[neutral_query_indices],
+            lib_window_masses = lib_neutral[neutral_lib_indices],
+            exclude_precursor_windows = TRUE
+          )
+        }
       }
     }
   }

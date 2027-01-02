@@ -272,6 +272,11 @@ typedef struct {
     size_t  dp_buf_cap;
     unsigned char *dp_take;
     size_t         dp_take_cap;
+
+    double *pre_x_tol_buf;    /* batch query tolerance cache for nx > 512 */
+    size_t  pre_x_tol_cap;
+    double *pre_scaled_x_buf; /* batch query scaled-intensity cache for nx > 512 */
+    size_t  pre_scaled_x_cap;
 } GnpsScratch;
 
 /** @brief The scratch instance itself - one per thread, see GNPS_TLS. */
@@ -292,6 +297,8 @@ void gnps_release_scratch(void) {
     free(g_scratch.edge_w);
     free(g_scratch.dp_buf);
     free(g_scratch.dp_take);
+    free(g_scratch.pre_x_tol_buf);
+    free(g_scratch.pre_scaled_x_buf);
     memset(&g_scratch, 0, sizeof(g_scratch));
 }
 /* # nocov end */
@@ -471,17 +478,10 @@ static double score_matched(
     GnpsScratch *sc = &g_scratch;
     const double eps_tol = sqrt(DBL_EPSILON);
 
-    size_t int_need = ((size_t) nx * 2u + (size_t) ny * 2u) * sizeof(int);
-    if (!scratch_ensure((void **) &sc->idx_buf, &sc->idx_buf_cap, int_need))
-        /* # nocov start: unreachable OOM guard */
-        return -1.0;
-        /* # nocov end */
-    int *dm_arr = sc->idx_buf;
-    int *sm_arr = dm_arr + nx;
-    int *bd_arr = sm_arr + nx;
-    int *bs_arr = bd_arr + ny;
-    memset(dm_arr, 0xFF, (size_t) nx * 2u * sizeof(int));
-    memset(bd_arr, 0xFF, (size_t) ny * 2u * sizeof(int));
+    *out_matched = 0;
+    *out_matched_xsum = 0.0;
+    *out_matched_ysum = 0.0;
+    if (nx == 0 || ny == 0) return 0.0;
 
     /* per-peak tolerance, computed once instead of on every window check */
     const double *x_tol = pre_x_tol;
@@ -496,8 +496,59 @@ static double score_matched(
         x_tol = x_tol_mut;
     }
 
+    /* O(1) disjoint bounding-interval check (exact when ppm * 1e-6 <= 1 and m/z >= 0) */
+    const int monotonic_lo = (ppm_val * 1e-6 <= 1.0);
+    int check_direct = 1;
+    if (monotonic_lo && x_mz[0] >= 0.0) {
+        if (x_mz[nx - 1] + x_tol[nx - 1] < y_mz[0] ||
+            x_mz[0] - x_tol[0] > y_mz[ny - 1]) {
+            check_direct = 0;
+        }
+    }
+    int check_shift = do_shift;
+    if (do_shift && monotonic_lo) {
+        double s0 = x_mz[0] + pdiff;
+        double sn = x_mz[nx - 1] + pdiff;
+        if (s0 >= 0.0) {
+            double t0 = tol + ppm_val * s0 * 1e-6 + eps_tol;
+            double tn = tol + ppm_val * sn * 1e-6 + eps_tol;
+            if (sn + tn < y_mz[0] || s0 - t0 > y_mz[ny - 1]) {
+                check_shift = 0;
+            }
+        }
+    }
+    if (!check_direct && !check_shift) {
+        return 0.0;
+    }
+
+    /* When !do_shift (cosine mode or precursor diff within tol), allocate and
+     * zero only dm_arr[nx] + bd_arr[ny], skipping sm_arr/bs_arr and conflict scan. */
+    size_t int_count = do_shift
+        ? ((size_t) nx * 2u + (size_t) ny * 2u)
+        : ((size_t) nx + (size_t) ny);
+    size_t int_need = int_count * sizeof(int);
+    if (!scratch_ensure((void **) &sc->idx_buf, &sc->idx_buf_cap, int_need))
+        /* # nocov start: unreachable OOM guard */
+        return -1.0;
+        /* # nocov end */
+    int *dm_arr = sc->idx_buf;
+    int *sm_arr = NULL;
+    int *bd_arr = NULL;
+    int *bs_arr = NULL;
+    if (do_shift) {
+        sm_arr = dm_arr + nx;
+        bd_arr = sm_arr + nx;
+        bs_arr = bd_arr + ny;
+        memset(dm_arr, 0xFF, int_need);
+    } else {
+        bd_arr = dm_arr + nx;
+        memset(dm_arr, 0xFF, int_need);
+    }
+
+    int any_match = 0;
+
     /* Step 1: direct matching, y-centric closest-match, sliding window */
-    {
+    if (check_direct) {
         int ilo = 0;
         for (int j = 0; j < ny; j++) {
             double ym = y_mz[j];
@@ -516,6 +567,7 @@ static double score_matched(
             if (best_i >= 0 && dm_arr[best_i] < 0) {
                 dm_arr[best_i] = j;
                 bd_arr[j] = best_i;
+                any_match = 1;
             } else if (best_i >= 0) {
                 int prev_j = dm_arr[best_i];
                 double prev_d = fabs(x_mz[best_i] - y_mz[prev_j]);
@@ -523,13 +575,14 @@ static double score_matched(
                     bd_arr[prev_j] = -1;
                     dm_arr[best_i] = j;
                     bd_arr[j] = best_i;
+                    any_match = 1;
                 }
             }
         }
     }
 
     /* Step 2: shifted matching, same idea on x+pdiff vs y */
-    if (do_shift) {
+    if (check_shift) {
         if (!scratch_ensure((void **) &sc->x_shift_val, &sc->x_shift_val_cap,
                             (size_t) nx * sizeof(double)))
             /* # nocov start: unreachable OOM guard */
@@ -565,6 +618,7 @@ static double score_matched(
             if (best_i >= 0 && sm_arr[best_i] < 0) {
                 sm_arr[best_i] = j;
                 bs_arr[j] = best_i;
+                any_match = 1;
             } else if (best_i >= 0) {
                 int prev_j = sm_arr[best_i];
                 double prev_d = fabs(shift_val[best_i] - y_mz[prev_j]);
@@ -572,14 +626,21 @@ static double score_matched(
                     bs_arr[prev_j] = -1;
                     sm_arr[best_i] = j;
                     bs_arr[j] = best_i;
+                    any_match = 1;
                 }
             }
         }
     }
 
+    /* Short-circuit before ny sqrt() calls, conflict scan, or DP. */
+    if (!any_match) {
+        return 0.0;
+    }
+
     /* scaled intensities: sqrt(x)*inv_sx and sqrt(y)*inv_sy computed once
      * each instead of per candidate pair - scoring a pair is now just one
-     * multiply, no sqrt in the loop at all */
+     * multiply, no sqrt in the loop at all. Callers already verified all
+     * intensities are finite and non-negative so these loops are branchless. */
     const double *scaled_x = pre_scaled_x;
     if (!scaled_x) {
         if (!scratch_ensure((void **) &sc->scaled_x, &sc->scaled_x_cap, (size_t) nx * sizeof(double)))
@@ -588,9 +649,7 @@ static double score_matched(
             /* # nocov end */
         double *scaled_x_mut = sc->scaled_x;
         for (int i = 0; i < nx; i++) {
-            scaled_x_mut[i] = (isfinite(x_int[i]) && x_int[i] > 0.0)
-                ? sqrt(x_int[i]) * inv_sx
-                : 0.0;
+            scaled_x_mut[i] = sqrt(x_int[i]) * inv_sx;
         }
         scaled_x = scaled_x_mut;
     }
@@ -602,9 +661,7 @@ static double score_matched(
             /* # nocov end */
         double *scaled_y_mut = sc->scaled_y;
         for (int j = 0; j < ny; j++) {
-            scaled_y_mut[j] = (isfinite(y_int[j]) && y_int[j] > 0.0)
-                ? sqrt(y_int[j]) * inv_sy
-                : 0.0;
+            scaled_y_mut[j] = sqrt(y_int[j]) * inv_sy;
         }
         scaled_y = scaled_y_mut;
     }
@@ -612,6 +669,25 @@ static double score_matched(
     double total = 0.0;
     int matched = 0;
     double matched_xsum = 0.0, matched_ysum = 0.0;
+
+    if (!check_shift) {
+        for (int i = 0; i < nx; i++) {
+            int dm = dm_arr[i];
+            if (dm < 0) continue;
+            double ds = scaled_x[i] * scaled_y[dm];
+            if (ds > 0.0) {
+                total += ds;
+                matched_xsum += x_int[i];
+                matched_ysum += y_int[dm];
+                matched++;
+            }
+        }
+        if (total > 1.0) total = 1.0;
+        *out_matched = matched;
+        *out_matched_xsum = matched_xsum;
+        *out_matched_ysum = matched_ysum;
+        return total;
+    }
 
     /* cheap, allocation-free check for whether a conflict exists at all -
      * the bitsets below only get built if one actually does (~1% of the
@@ -1006,14 +1082,19 @@ int gnps_chain_dp_batch_core_api(
     const double eps_tol = sqrt(DBL_EPSILON);
     double stack_x_tol[512];
     double stack_scaled_x[512];
-    double *heap_buf = NULL;
     double *pre_x_tol = stack_x_tol;
     double *pre_scaled_x = stack_scaled_x;
     if (nx > 512) {
-        heap_buf = (double *) xmalloc((size_t) nx * 2u * sizeof(double));
-        if (!heap_buf) return -1;
-        pre_x_tol = heap_buf;
-        pre_scaled_x = heap_buf + nx;
+        GnpsScratch *sc = &g_scratch;
+        size_t need = (size_t) nx * sizeof(double);
+        if (!scratch_ensure((void **) &sc->pre_x_tol_buf, &sc->pre_x_tol_cap, need) ||
+            !scratch_ensure((void **) &sc->pre_scaled_x_buf, &sc->pre_scaled_x_cap, need)) {
+            /* # nocov start: unreachable OOM guard */
+            return -1;
+            /* # nocov end */
+        }
+        pre_x_tol = sc->pre_x_tol_buf;
+        pre_scaled_x = sc->pre_scaled_x_buf;
     }
     for (int i = 0; i < nx; i++) {
         pre_x_tol[i] = tol + ppm_val * x_mz[i] * 1e-6 + eps_tol;
@@ -1022,7 +1103,7 @@ int gnps_chain_dp_batch_core_api(
 
     int failures = 0;
     #ifdef _OPENMP
-    #pragma omp parallel for schedule(dynamic) reduction(+:failures) if(n_lib > 1)
+    #pragma omp parallel for schedule(dynamic, 32) reduction(+:failures) if(n_lib >= 256)
     #endif
     for (int k = 0; k < n_lib; k++) {
         int rc = gnps_chain_dp_pair_prepared(
@@ -1034,7 +1115,6 @@ int gnps_chain_dp_batch_core_api(
             &out[k]);
         if (rc != 0) failures++;
     }
-    free(heap_buf);
     return failures ? -1 : 0;
 }
 
@@ -1694,8 +1774,6 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
     const double **y_int_arr = (const double **) R_alloc((size_t) n_sub, sizeof(double *));
     int *ny_arr = (int *) R_alloc((size_t) n_sub, sizeof(int));
     double *y_pre_sub = (double *) R_alloc((size_t) n_sub, sizeof(double));
-    unsigned char *checked = (unsigned char *) R_alloc((size_t) n_total, sizeof(unsigned char));
-    memset(checked, 0, (size_t) n_total);
 
     for (int k = 0; k < n_sub; k++) {
         if ((k & 4095) == 0) R_CheckUserInterrupt();
@@ -1708,10 +1786,7 @@ SEXP C_gnps_chain_dp_batch_indexed(SEXP x, SEXP xPrecursorMz,
         int nyk = check_spectrum_matrix_sexp_indexed(yk, "y_list", pos1);
         ny_arr[k] = nyk;
         y_mz_arr[k] = REAL(yk);
-        if (!checked[pos0]) {
-            check_mz_sorted_finite(y_mz_arr[k], nyk, "y_list", pos1);
-            checked[pos0] = 1u;
-        }
+        check_mz_sorted_finite(y_mz_arr[k], nyk, "y_list", pos1);
         y_int_arr[k] = y_mz_arr[k] + nyk;
         y_pre_sub[k] = y_pre_full[pos0];
     }

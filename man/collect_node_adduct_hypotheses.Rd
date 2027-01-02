@@ -15,7 +15,8 @@ collect_node_adduct_hypotheses(
   adduct_lookup = NULL,
   tolerance_ppm = 5,
   tolerance_dalton = 0.0025,
-  covariance_edges = NULL
+  covariance_edges = NULL,
+  consistency_result = NULL
 )
 }
 \description{

@@ -68,7 +68,8 @@ calculate_entropy_and_similarity <- function(
   compute_forward_reverse = TRUE,
   compute_entropy = TRUE,
   query_window_masses = NULL,
-  lib_window_masses = NULL
+  lib_window_masses = NULL,
+  exclude_precursor_windows = FALSE
 ) {
   ctx <- log_operation(
     "calculate_entropy_similarity",
@@ -141,6 +142,18 @@ calculate_entropy_and_similarity <- function(
     as.numeric(lib_precursors)
   }
 
+  # Optional exclusion of pairs already covered by a precursor-m/z pass
+  excl_lo <- NULL
+  excl_hi <- NULL
+  if (isTRUE(exclude_precursor_windows) && !approx) {
+    q_p_num <- as.numeric(query_precursors)
+    l_p_num <- as.numeric(lib_precursors)
+    excl_lo <- pmin(q_p_num - dalton, q_p_num * (1 - (1E-6 * ppm)))
+    excl_hi <- pmax(q_p_num + dalton, q_p_num * (1 + (1E-6 * ppm)))
+  } else {
+    l_p_num <- NULL
+  }
+
   results <- lapply(
     X = seq_along(query_spectra),
     FUN = function(spectrum_idx) {
@@ -157,6 +170,16 @@ calculate_entropy_and_similarity <- function(
         lib_indices_sub <- lib_precursors_sorted_idx[low_idx:high_idx]
       } else {
         lib_indices_sub <- windows$all_lib_indices
+      }
+      if (!is.null(excl_lo) && length(lib_indices_sub) > 0L) {
+        lp_sub <- l_p_num[lib_indices_sub]
+        in_p1 <- is.finite(lp_sub) &
+          is.finite(excl_lo[spectrum_idx]) &
+          lp_sub >= excl_lo[spectrum_idx] &
+          lp_sub <= excl_hi[spectrum_idx]
+        if (any(in_p1)) {
+          lib_indices_sub <- lib_indices_sub[!in_p1]
+        }
       }
       if (length(lib_indices_sub) == 0L) {
         return(NULL)
@@ -347,10 +370,24 @@ calculate_entropy_and_similarity <- function(
   list(low = low_indices_all, high = high_indices_all)
 }
 
+#' Prepare a spectrum matrix for the C GNPS kernels
+#'
+#' Ensures double storage, ascending m/z order, finite strictly positive
+#' intensities, and no duplicate peaks within tolerance when `dalton > 0` or
+#' `ppm > 0`.
 #' @noRd
-.normalize_spectrum_for_c <- function(sp) {
+.normalize_spectrum_for_c <- function(sp, dalton = 0, ppm = 0) {
   if (!is.double(sp)) {
     storage.mode(sp) <- "double"
+  }
+  if (nrow(sp) == 0L || ncol(sp) < 2L) {
+    return(sp)
+  }
+  if (dalton > 0 || ppm > 0) {
+    if (!is_spectrum_sanitized(sp, tolerance = dalton, ppm = ppm)) {
+      return(sanitize_spectrum_matrix(sp, tolerance = dalton, ppm = ppm))
+    }
+    return(sp)
   }
   if (nrow(sp) > 1L && isTRUE(is.unsorted(sp[, 1L]))) {
     sp <- sp[order(sp[, 1L]), , drop = FALSE]
@@ -471,7 +508,11 @@ calculate_entropy_and_similarity <- function(
     ))
   }
 
-  q_sp <- .normalize_spectrum_for_c(current_spectrum)
+  q_sp <- .normalize_spectrum_for_c(
+    current_spectrum,
+    dalton = dalton,
+    ppm = ppm
+  )
   fallback_mat <- vapply(
     seq_along(lib_indices_sub),
     function(pos_idx) {
@@ -484,7 +525,11 @@ calculate_entropy_and_similarity <- function(
       ) {
         return(c(NA_real_, 0, NA_real_, NA_real_))
       }
-      lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
+      lib_sp <- .normalize_spectrum_for_c(
+        lib_spectrum,
+        dalton = dalton,
+        ppm = ppm
+      )
       res <- gnps_chain_dp_wrapper(
         q_sp,
         lib_sp,
@@ -541,7 +586,16 @@ calculate_entropy_and_similarity <- function(
   threshold,
   compute_forward_reverse
 ) {
-  q_sp <- .normalize_spectrum_for_c(current_spectrum)
+  q_sp <- .normalize_spectrum_for_c(
+    current_spectrum,
+    dalton = dalton,
+    ppm = ppm
+  )
+  q_int_sum <- if (nrow(q_sp) > 0L) sum(q_sp[, 2L]) else 0
+  if (is.finite(q_int_sum) && q_int_sum > 0 && abs(q_int_sum - 1) > 1e-12) {
+    q_sp[, 2L] <- q_sp[, 2L] / q_int_sum
+  }
+  q_pre_fin <- is.finite(current_ion_precursor)
   pair_mat <- vapply(
     seq_along(lib_indices_sub),
     function(pos_idx) {
@@ -555,7 +609,11 @@ calculate_entropy_and_similarity <- function(
         return(c(NA_real_, 0, NA_real_, NA_real_))
       }
 
-      lib_sp <- .normalize_spectrum_for_c(lib_spectrum)
+      lib_sp <- .normalize_spectrum_for_c(
+        lib_spectrum,
+        dalton = dalton,
+        ppm = ppm
+      )
       target_ion_precursor <- lib_precursors[[lib_idx]]
       sc_val <- as.numeric(calculate_similarity(
         method = "entropy",
@@ -570,25 +628,51 @@ calculate_entropy_and_similarity <- function(
       if (is.na(sc_val) || sc_val < threshold) {
         return(c(sc_val, 0, NA_real_, NA_real_))
       }
-      matched_n <- .entropy_matched_peaks(q_sp, lib_sp, dalton, ppm)
-      if (compute_forward_reverse) {
-        fwd_rev <- gnps_chain_dp_wrapper(
+      if (!compute_forward_reverse) {
+        matched_n <- .entropy_matched_peaks(q_sp, lib_sp, dalton, ppm)
+        return(c(sc_val, matched_n, NA_real_, NA_real_))
+      }
+      # When precursor shift is absent or within tolerance, one C call gives
+      # identical unshifted matched count and forward/reverse cosine scores.
+      t_pre_fin <- is.finite(target_ion_precursor)
+      shift_active <- q_pre_fin &&
+        t_pre_fin &&
+        abs(target_ion_precursor - current_ion_precursor) >
+          (dalton +
+            ppm * abs(max(current_ion_precursor, target_ion_precursor)) * 1e-6)
+      if (!shift_active) {
+        unshifted_res <- gnps_chain_dp_wrapper(
           q_sp,
           lib_sp,
-          current_ion_precursor,
-          target_ion_precursor,
+          NA_real_,
+          NA_real_,
           dalton,
           ppm,
           matchedPeaksCount = TRUE
         )
         return(c(
           sc_val,
-          matched_n,
-          as.numeric(fwd_rev[[3L]]),
-          as.numeric(fwd_rev[[4L]])
+          as.numeric(unshifted_res[[2L]]),
+          as.numeric(unshifted_res[[3L]]),
+          as.numeric(unshifted_res[[4L]])
         ))
       }
-      c(sc_val, matched_n, NA_real_, NA_real_)
+      matched_n <- .entropy_matched_peaks(q_sp, lib_sp, dalton, ppm)
+      fwd_rev <- gnps_chain_dp_wrapper(
+        q_sp,
+        lib_sp,
+        current_ion_precursor,
+        target_ion_precursor,
+        dalton,
+        ppm,
+        matchedPeaksCount = TRUE
+      )
+      c(
+        sc_val,
+        matched_n,
+        as.numeric(fwd_rev[[3L]]),
+        as.numeric(fwd_rev[[4L]])
+      )
     },
     numeric(4L)
   )

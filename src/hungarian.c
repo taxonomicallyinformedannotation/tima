@@ -1,3 +1,15 @@
+/**
+ * @file hungarian.c
+ * @brief Dense and sparse maximum-weight rectangular bipartite assignment
+ *        solvers with exact optimal tie sensitivity.
+ *
+ * - C_hungarian_max_weight(): dense O(min(k,m)^2 * max(k,m)) shortest-
+ *   augmenting-path solver using implicit zero-weight unmatched potentials
+ *   (no explicit dummy columns) and automatic transposition when k > m.
+ * - C_sparse_bipartite_max_weight(): sparse CSR Jonker-Volgenant warm-start
+ *   plus binary-heap Dijkstra augmentation and Tarjan SCC tight-residual
+ *   analysis returning all edges participating in at least one optimum.
+ */
 #include "tima.h"
 
 #include <limits.h>
@@ -6,8 +18,9 @@
 
 /**
  * Solve minimum-cost / maximum-weight rectangular bipartite assignment
- * with optional unmatched dummy columns (zero dummy cost), returning
- * 1-based matched column indices plus reduced costs for tie sensitivity.
+ * with implicit zero-weight unmatched potentials (transposing when k > m to
+ * avoid materializing dummy columns), returning 1-based matched column
+ * indices plus reduced costs for tie sensitivity.
  */
 SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
     if (!Rf_isMatrix(weight_mat_sexp) || !Rf_isReal(weight_mat_sexp)) {
@@ -16,8 +29,8 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
 
     const int k = Rf_nrows(weight_mat_sexp);
     const int m = Rf_ncols(weight_mat_sexp);
-    if (k < 0 || m < 0 || m > INT_MAX - k) {
-        /* # nocov start: unreachable INT_MAX dimension overflow guard */
+    if (k < 0 || m < 0) {
+        /* # nocov start: unreachable negative dimension guard */
         Rf_error("weight_mat dimensions overflow");
         /* # nocov end */
     }
@@ -37,7 +50,10 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
         return out;
     }
 
-    const int n_cols = m + k;
+    const int transposed = (k > m);
+    const int nL = transposed ? m : k;
+    const int nR = transposed ? k : m;
+
     const double *w_ptr = REAL(weight_mat_sexp);
     double max_w = 0.0;
     const size_t n_entries = (size_t) k * (size_t) m;
@@ -54,78 +70,135 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
         big_cost = 1e300;
     }
 
-    double *cost_rm = (double *) R_alloc((size_t) k * (size_t) n_cols, sizeof(double));
-    double *u = (double *) R_alloc((size_t) (k + 1), sizeof(double));
-    double *v = (double *) R_alloc((size_t) (n_cols + 1), sizeof(double));
-    double *minv = (double *) R_alloc((size_t) (n_cols + 1), sizeof(double));
-    int *p = (int *) R_alloc((size_t) (n_cols + 1), sizeof(int));
-    int *way = (int *) R_alloc((size_t) (n_cols + 1), sizeof(int));
-    unsigned char *used =
-        (unsigned char *) R_alloc((size_t) (n_cols + 1), sizeof(unsigned char));
+    double *cost_rm = (double *) R_alloc(n_entries, sizeof(double));
+    double *u = (double *) R_alloc((size_t) nL, sizeof(double));
+    double *v = (double *) R_alloc((size_t) nR, sizeof(double));
+    double *dist_l = (double *) R_alloc((size_t) nL, sizeof(double));
+    double *minv = (double *) R_alloc((size_t) nR, sizeof(double));
+    int *match_l = (int *) R_alloc((size_t) nL, sizeof(int));
+    int *match_r = (int *) R_alloc((size_t) nR, sizeof(int));
+    int *prev_l = (int *) R_alloc((size_t) nR, sizeof(int));
+    unsigned char *settled_r =
+        (unsigned char *) R_alloc((size_t) nR, sizeof(unsigned char));
+    unsigned char *visited_l =
+        (unsigned char *) R_alloc((size_t) nL, sizeof(unsigned char));
 
-    memset(u, 0, (size_t) (k + 1) * sizeof(double));
-    memset(v, 0, (size_t) (n_cols + 1) * sizeof(double));
-    memset(p, 0, (size_t) (n_cols + 1) * sizeof(int));
-    memset(way, 0, (size_t) (n_cols + 1) * sizeof(int));
-
-    for (int r = 0; r < k; ++r) {
-        double *row = cost_rm + (size_t) r * (size_t) n_cols;
-        for (int c = 0; c < m; ++c) {
-            double w = w_ptr[r + (size_t) c * (size_t) k];
-            row[c] = R_FINITE(w) ? -w : big_cost;
+    if (!transposed) {
+        for (int r = 0; r < k; ++r) {
+            double *row = cost_rm + (size_t) r * (size_t) m;
+            for (int c = 0; c < m; ++c) {
+                double w = w_ptr[r + (size_t) c * (size_t) k];
+                row[c] = R_FINITE(w) ? -w : big_cost;
+            }
         }
-        for (int c = m; c < n_cols; ++c) {
-            row[c] = (c == m + r) ? 0.0 : big_cost;
+    } else {
+        for (int c = 0; c < m; ++c) {
+            double *row = cost_rm + (size_t) c * (size_t) k;
+            const double *src_col = w_ptr + (size_t) c * (size_t) k;
+            for (int r = 0; r < k; ++r) {
+                double w = src_col[r];
+                row[r] = R_FINITE(w) ? -w : big_cost;
+            }
         }
     }
 
-    for (int i = 1; i <= k; ++i) {
-        p[0] = i;
-        int j0 = 0;
-        for (int j = 0; j <= n_cols; ++j) {
-            minv[j] = R_PosInf;
-            used[j] = 0;
+    memset(u, 0, (size_t) nL * sizeof(double));
+    memset(v, 0, (size_t) nR * sizeof(double));
+    for (int i = 0; i < nL; ++i) {
+        match_l[i] = -1;
+    }
+    for (int j = 0; j < nR; ++j) {
+        match_r[j] = -1;
+    }
+
+    /* Shortest-augmenting-path loop with implicit dummy exit at dual -u[i]. */
+    for (int root = 0; root < nL; ++root) {
+        if ((root & 63) == 0) {
+            R_CheckUserInterrupt();
         }
+        memset(settled_r, 0, (size_t) nR * sizeof(unsigned char));
+        memset(visited_l, 0, (size_t) nL * sizeof(unsigned char));
+
+        visited_l[root] = 1;
+        dist_l[root] = 0.0;
+        double best_dummy_delta = -u[root];
+        int best_dummy_l = root;
+
+        const double *root_cost = cost_rm + (size_t) root * (size_t) nR;
+        const double u_root = u[root];
+        for (int j = 0; j < nR; ++j) {
+            minv[j] = root_cost[j] - u_root - v[j];
+            prev_l[j] = root;
+        }
+
+        double delta = best_dummy_delta;
+        int target_r = -1;
         for (;;) {
-            used[j0] = 1;
-            const int i0 = p[j0];
-            const double *row_cost = cost_rm + (size_t) (i0 - 1) * (size_t) n_cols;
-            const double u_i0 = u[i0];
-            double delta = R_PosInf;
-            int j1 = 0;
-            for (int j = 1; j <= n_cols; ++j) {
-                if (!used[j]) {
-                    double cur = row_cost[j - 1] - u_i0 - v[j];
-                    if (cur < minv[j]) {
-                        minv[j] = cur;
-                        way[j] = j0;
-                    }
-                    if (j1 == 0 || minv[j] < delta) {
-                        delta = minv[j];
-                        j1 = j;
+            int j1 = -1;
+            double min_d = best_dummy_delta;
+            for (int j = 0; j < nR; ++j) {
+                if (!settled_r[j] && minv[j] < min_d) {
+                    min_d = minv[j];
+                    j1 = j;
+                }
+            }
+            if (j1 == -1) {
+                delta = best_dummy_delta;
+                target_r = -1;
+                break;
+            }
+            settled_r[j1] = 1;
+            delta = min_d;
+
+            const int i2 = match_r[j1];
+            if (i2 == -1) {
+                target_r = j1;
+                break;
+            }
+            visited_l[i2] = 1;
+            dist_l[i2] = delta;
+            const double ui2 = u[i2];
+            if (delta - ui2 < best_dummy_delta) {
+                best_dummy_delta = delta - ui2;
+                best_dummy_l = i2;
+            }
+            const double *row_cost = cost_rm + (size_t) i2 * (size_t) nR;
+            for (int j = 0; j < nR; ++j) {
+                if (!settled_r[j]) {
+                    double cur = row_cost[j] - ui2 - v[j];
+                    double cand = delta + ((cur > 0.0) ? cur : 0.0);
+                    if (cand < minv[j]) {
+                        minv[j] = cand;
+                        prev_l[j] = i2;
                     }
                 }
             }
-            for (int j = 0; j <= n_cols; ++j) {
-                if (used[j]) {
-                    u[p[j]] += delta;
-                    v[j] -= delta;
-                } else {
-                    minv[j] -= delta;
-                }
-            }
-            j0 = j1;
-            if (p[j0] == 0) {
-                break;
+        }
+
+        for (int i = 0; i < nL; ++i) {
+            if (visited_l[i]) {
+                double nu = u[i] + (delta - dist_l[i]);
+                u[i] = (nu < 0.0) ? nu : 0.0;
             }
         }
-        for (;;) {
-            int j1 = way[j0];
-            p[j0] = p[j1];
-            j0 = j1;
-            if (j0 == 0) {
-                break;
+        for (int j = 0; j < nR; ++j) {
+            if (settled_r[j]) {
+                double nv = v[j] - (delta - minv[j]);
+                v[j] = (nv < 0.0) ? nv : 0.0;
             }
+        }
+
+        int cur_r = target_r;
+        if (cur_r == -1 && best_dummy_l != root) {
+            cur_r = match_l[best_dummy_l];
+            match_l[best_dummy_l] = -1;
+        }
+        while (cur_r != -1) {
+            const int p_l = prev_l[cur_r];
+            const int next_r = match_l[p_l];
+            match_l[p_l] = cur_r;
+            match_r[cur_r] = p_l;
+            cur_r = next_r;
         }
     }
 
@@ -134,30 +207,46 @@ SEXP C_hungarian_max_weight(SEXP weight_mat_sexp) {
     for (int r = 0; r < k; ++r) {
         mc_ptr[r] = NA_INTEGER;
     }
-    for (int j = 1; j <= m; ++j) {
-        int r1 = p[j];
-        if (r1 > 0) {
-            int r0 = r1 - 1;
-            double w = w_ptr[r0 + (size_t) (j - 1) * (size_t) k];
-            if (R_FINITE(w)) {
-                mc_ptr[r0] = j;
+    if (!transposed) {
+        for (int r = 0; r < k; ++r) {
+            int c = match_l[r];
+            if (c >= 0) {
+                double w = w_ptr[r + (size_t) c * (size_t) k];
+                if (R_FINITE(w)) {
+                    mc_ptr[r] = c + 1;
+                }
+            }
+        }
+    } else {
+        for (int r = 0; r < k; ++r) {
+            int c = match_r[r];
+            if (c >= 0) {
+                double w = w_ptr[r + (size_t) c * (size_t) k];
+                if (R_FINITE(w)) {
+                    mc_ptr[r] = c + 1;
+                }
             }
         }
     }
+
+    const double *u_orig = transposed ? v : u;
+    const double *v_orig = transposed ? u : v;
 
     SEXP rc_mat = PROTECT(Rf_allocMatrix(REALSXP, k, m));
     double *rc_ptr = REAL(rc_mat);
     for (int c = 0; c < m; ++c) {
         for (int r = 0; r < k; ++r) {
-            rc_ptr[r + (size_t) c * (size_t) k] =
-                cost_rm[(size_t) r * (size_t) n_cols + c] - (u[r + 1] + v[c + 1]);
+            double c_rc = transposed
+                ? cost_rm[(size_t) c * (size_t) k + (size_t) r]
+                : cost_rm[(size_t) r * (size_t) m + (size_t) c];
+            rc_ptr[r + (size_t) c * (size_t) k] = c_rc - (u_orig[r] + v_orig[c]);
         }
     }
 
     SEXP rc_dummy = PROTECT(Rf_allocVector(REALSXP, k));
     double *rcd_ptr = REAL(rc_dummy);
     for (int r = 0; r < k; ++r) {
-        rcd_ptr[r] = -u[r + 1] - v[m + r + 1];
+        rcd_ptr[r] = -u_orig[r];
     }
 
     SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
@@ -227,6 +316,42 @@ static int sbm_build_csr(
         }
     }
 
+    /* Sort CSR row neighbors by column index ascending for cache locality
+     * while preserving parallel edges so optimal tie sensitivity stays exact. */
+    for (int i = 0; i < nL; ++i) {
+        const int lo = row_ptr[i];
+        const int hi = row_ptr[i + 1];
+        if (hi - lo <= 1) {
+            continue;
+        }
+        int sorted = 1;
+        for (int p = lo + 1; p < hi; ++p) {
+            if (adj_col[p] < adj_col[p - 1]) {
+                sorted = 0;
+                break;
+            }
+        }
+        if (sorted) {
+            continue;
+        }
+        for (int p = lo + 1; p < hi; ++p) {
+            const int c_val = adj_col[p];
+            const double w_val = adj_w[p];
+            const int o_val = adj_orig[p];
+            int q = p - 1;
+            while (q >= lo && (adj_col[q] > c_val ||
+                   (adj_col[q] == c_val && adj_w[q] < w_val))) {
+                adj_col[q + 1] = adj_col[q];
+                adj_w[q + 1] = adj_w[q];
+                adj_orig[q + 1] = adj_orig[q];
+                q--;
+            }
+            adj_col[q + 1] = c_val;
+            adj_w[q + 1] = w_val;
+            adj_orig[q + 1] = o_val;
+        }
+    }
+
     *out_row_ptr = row_ptr;
     *out_adj_col = adj_col;
     *out_adj_w = adj_w;
@@ -293,7 +418,8 @@ static void sbm_jv_warmstart(
             int e1 = -1;
             for (int e = row_ptr[i]; e < row_ptr[i + 1]; ++e) {
                 const int j = adj_col[e];
-                const double sl = fmax(ui + v[j] - adj_w[e], 0.0);
+                const double raw = ui + v[j] - adj_w[e];
+                const double sl = (raw > 0.0) ? raw : 0.0;
                 if (sl < s1) {
                     s2 = s1;
                     s1 = sl;
@@ -377,7 +503,8 @@ static void sbm_dijkstra_augment(
         const double ur = u[root];
         for (int e = row_ptr[root]; e < row_ptr[root + 1]; ++e) {
             const int j = adj_col[e];
-            const double cand = fmax(ur + v[j] - adj_w[e], 0.0);
+            const double raw = ur + v[j] - adj_w[e];
+            const double cand = (raw > 0.0) ? raw : 0.0;
             if (cand < dist_r[j] && cand < best_dummy_delta) {
                 if (heap_pos[j] == -1) {
                     touched_r[n_tr++] = j;
@@ -462,7 +589,8 @@ static void sbm_dijkstra_augment(
                 if (settled_r[j2]) {
                     continue;
                 }
-                const double sl = fmax(ui2 + v[j2] - adj_w[e], 0.0);
+                const double raw = ui2 + v[j2] - adj_w[e];
+                const double sl = (raw > 0.0) ? raw : 0.0;
                 const double cand = d + sl;
                 if (cand < dist_r[j2] && cand < best_dummy_delta) {
                     if (heap_pos[j2] == -1) {

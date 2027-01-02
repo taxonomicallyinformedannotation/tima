@@ -330,13 +330,19 @@ process_smiles <- function(
 #' @keywords internal
 formula_charge <- function(formula) {
   formula <- as.character(formula)
-  charge <- integer(length(formula))
-  hit <- grep("[+-][0-9]*$", formula)
-  count <- sub("^.*[+-]", "", formula[hit])
-  count[!nzchar(count)] <- "1"
-  negative <- grepl("-[0-9]*$", formula[hit])
-  charge[hit] <- ifelse(negative, -1L, 1L) * as.integer(count)
-  charge
+  if (length(formula) == 0L) {
+    return(integer(0L))
+  }
+  u_fm <- unique(formula)
+  u_charge <- integer(length(u_fm))
+  hit <- grep("[+-][0-9]*$", u_fm)
+  if (length(hit) > 0L) {
+    count <- sub("^.*[+-]", "", u_fm[hit])
+    count[!nzchar(count)] <- "1"
+    negative <- grepl("-[0-9]*$", u_fm[hit])
+    u_charge[hit] <- ifelse(negative, -1L, 1L) * as.integer(count)
+  }
+  u_charge[fastmatch::fmatch(formula, u_fm)]
 }
 
 #' Assemble the result when every SMILES was found in the cache

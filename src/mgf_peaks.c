@@ -1,11 +1,69 @@
+/**
+ * @file mgf_peaks.c
+ * @brief MGF peak-line parser with fast ASCII decimal conversion and
+ *        stable pointer-swapping bottom-up merge sort.
+ */
 #include "tima.h"
 
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
+static const double POW10_TABLE[16] = {
+    1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
+    1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15
+};
+
 static int is_mgf_sep(char c) {
     return c == ' ' || c == '\t';
+}
+
+/* Fast parser for plain ASCII decimals with <= 15 total digits (no exponent).
+ * Returns 1 and writes *out on success; returns 0 to fall back to R_strtod. */
+static int try_parse_fast_decimal(const char *start, const char *end, double *out) {
+    const char *p = start;
+    int neg = 0;
+    if (*p == '-') {
+        neg = 1;
+        ++p;
+    } else if (*p == '+') {
+        ++p;
+    }
+    if (p >= end) {
+        return 0;
+    }
+    unsigned long long mant = 0ULL;
+    int digits = 0;
+    int frac_digits = 0;
+    int seen_dot = 0;
+    while (p < end) {
+        unsigned char c = (unsigned char) *p;
+        if (c >= '0' && c <= '9') {
+            if (digits >= 15) {
+                return 0;
+            }
+            mant = mant * 10ULL + (unsigned long long) (c - '0');
+            ++digits;
+            if (seen_dot) {
+                ++frac_digits;
+            }
+            ++p;
+        } else if (c == '.' && !seen_dot) {
+            seen_dot = 1;
+            ++p;
+        } else {
+            return 0;
+        }
+    }
+    if (digits == 0) {
+        return 0;
+    }
+    double val = (double) mant;
+    if (frac_digits > 0) {
+        val /= POW10_TABLE[frac_digits];
+    }
+    *out = neg ? -val : val;
+    return 1;
 }
 
 /* Parse an MGF numeric token matching R's as.double() semantics. */
@@ -13,6 +71,10 @@ static double parse_mgf_double(const char *start, const char *end, int *warn_na)
     size_t len = (size_t) (end - start);
     if (len == 2 && start[0] == 'N' && start[1] == 'A') {
         return NA_REAL;
+    }
+    double fast_val = 0.0;
+    if (try_parse_fast_decimal(start, end, &fast_val)) {
+        return fast_val;
     }
 
     char stack_buf[128];
@@ -41,7 +103,9 @@ static double parse_mgf_double(const char *start, const char *end, int *warn_na)
     return val;
 }
 
-/* Stable ascending sort of (mz, intensity) pairs (NA values placed last). */
+/* Stable ascending sort of (mz, intensity) pairs (NA values placed last).
+ * Swaps src/dst index buffers between bottom-up merge-sort passes instead of
+ * copying the entire index array on every pass. */
 static void sort_spectrum_peaks(
     double *mz, double *inten, int n,
     int *idx, int *tmp, double *mz_copy, double *int_copy) {
@@ -51,6 +115,8 @@ static void sort_spectrum_peaks(
         int_copy[i] = inten[i];
     }
 
+    int *src = idx;
+    int *dst = tmp;
     for (int width = 1; width < n; width *= 2) {
         for (int left = 0; left < n; left += 2 * width) {
             int mid = left + width;
@@ -65,8 +131,8 @@ static void sort_spectrum_peaks(
             int j = mid;
             int k = left;
             while (i < mid && j < right) {
-                double a = mz_copy[idx[i]];
-                double b = mz_copy[idx[j]];
+                double a = mz_copy[src[i]];
+                double b = mz_copy[src[j]];
                 int a_na = ISNAN(a);
                 int b_na = ISNAN(b);
                 int take_left;
@@ -80,24 +146,26 @@ static void sort_spectrum_peaks(
                     take_left = (a <= b);
                 }
                 if (take_left) {
-                    tmp[k++] = idx[i++];
+                    dst[k++] = src[i++];
                 } else {
-                    tmp[k++] = idx[j++];
+                    dst[k++] = src[j++];
                 }
             }
             while (i < mid) {
-                tmp[k++] = idx[i++];
+                dst[k++] = src[i++];
             }
             while (j < right) {
-                tmp[k++] = idx[j++];
+                dst[k++] = src[j++];
             }
         }
-        memcpy(idx, tmp, (size_t) n * sizeof(int));
+        int *swap = src;
+        src = dst;
+        dst = swap;
     }
 
     for (int i = 0; i < n; ++i) {
-        mz[i] = mz_copy[idx[i]];
-        inten[i] = int_copy[idx[i]];
+        mz[i] = mz_copy[src[i]];
+        inten[i] = int_copy[src[i]];
     }
 }
 
@@ -145,10 +213,14 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
         }
         const char *line = CHAR(s_elem);
         const char *p = line;
+        while (*p != '\0' && is_mgf_sep(*p)) {
+            ++p;
+        }
+        const char *mz_start = p;
         while (*p != '\0' && !is_mgf_sep(*p)) {
             ++p;
         }
-        if (p == line || *p == '\0') {
+        if (p == mz_start || *p == '\0') {
             continue;
         }
         const char *mz_end = p;
@@ -175,7 +247,7 @@ SEXP C_parse_mgf_peaks(SEXP pk_lines_sexp, SEXP pk_blocks_sexp, SEXP n_blocks_se
         }
         ++counts[b];
 
-        mz_buf[n_valid] = parse_mgf_double(line, mz_end, &warn_na);
+        mz_buf[n_valid] = parse_mgf_double(mz_start, mz_end, &warn_na);
         int_buf[n_valid] = parse_mgf_double(int_start, int_end, &warn_na);
         valid_blk_buf[n_valid] = b;
         ++n_valid;

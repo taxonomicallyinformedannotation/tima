@@ -2,41 +2,55 @@
 #' @include coerce_utils.R
 #' @keywords internal
 match_pairs_to_adduct_diffs <- function(pairs, adduct_diffs) {
+  empty_out <- tidytable::tidytable(
+    feature_id = character(),
+    adduct = character(),
+    adduct_dest = character(),
+    feature_id_dest = character()
+  )
   if (nrow(pairs) == 0L || nrow(adduct_diffs) == 0L) {
-    return(tidytable::tidytable(
-      feature_id = character(),
-      adduct = character(),
-      adduct_dest = character(),
-      feature_id_dest = character()
-    ))
+    return(empty_out)
   }
-  pairs_t <- tidytable::as_tidytable(pairs)[,
-    .(feature_id, feature_id_dest, delta_min, delta_max)
-  ]
+  p_dmin <- as.numeric(pairs$delta_min)
+  p_dmax <- as.numeric(pairs$delta_max)
   # A pair that could also be a 13C isotopologue is not adduct evidence
-  pairs_t <- pairs_t[
-    !(delta_min <= ISOTOPE_MASS_SHIFT_DALTONS &
-      delta_max >= ISOTOPE_MASS_SHIFT_DALTONS)
-  ]
-  diffs_t <- tidytable::as_tidytable(adduct_diffs)[,
-    .(Distance, Group1, Group2)
-  ]
-  diffs_t[
-    pairs_t,
-    on = .(Distance >= delta_min, Distance <= delta_max),
-    nomatch = NA_real_,
-    allow.cartesian = TRUE
-  ][,
-    .(
-      feature_id,
-      adduct = Group1,
-      adduct_dest = Group2,
-      feature_id_dest
-    )
-  ] |>
-    unique() |>
-    tidytable::as_tidytable() |>
-    tidytable::filter(!is.na(adduct))
+  keep_p <- is.finite(p_dmin) &
+    is.finite(p_dmax) &
+    !(p_dmin <= ISOTOPE_MASS_SHIFT_DALTONS &
+      p_dmax >= ISOTOPE_MASS_SHIFT_DALTONS)
+  if (!any(keep_p)) {
+    return(empty_out)
+  }
+  p_idx <- which(keep_p)
+  p_dmin <- p_dmin[p_idx]
+  p_dmax <- p_dmax[p_idx]
+
+  d_dist <- as.numeric(adduct_diffs$Distance)
+  d_dist[is.na(adduct_diffs$Group1)] <- NA_real_
+  ord_d <- order(d_dist, na.last = NA, method = "radix")
+  if (length(ord_d) == 0L) {
+    return(empty_out)
+  }
+  d_dist_s <- d_dist[ord_d]
+  d_g1_s <- adduct_diffs$Group1[ord_d]
+  d_g2_s <- adduct_diffs$Group2[ord_d]
+
+  lo <- findInterval(p_dmin, d_dist_s, left.open = TRUE) + 1L
+  hi <- findInterval(p_dmax, d_dist_s, left.open = FALSE)
+  valid <- which(lo <= hi)
+  if (length(valid) == 0L) {
+    return(empty_out)
+  }
+  cnt <- hi[valid] - lo[valid] + 1L
+  hit_p <- rep.int(p_idx[valid], cnt)
+  hit_d <- sequence(cnt, from = lo[valid])
+  tidytable::tidytable(
+    feature_id = pairs$feature_id[hit_p],
+    adduct = d_g1_s[hit_d],
+    adduct_dest = d_g2_s[hit_d],
+    feature_id_dest = pairs$feature_id_dest[hit_p]
+  ) |>
+    tidytable::distinct()
 }
 
 #' Match feature pairs against a single-mass diffs table (clusters or losses).
@@ -350,7 +364,12 @@ enforce_global_m_consistency <- function(
     first <- which(!duplicated(reading))
     first <- first[order(reading[first])]
     reading_f <- f_id[first]
-    n_ions <- tabulate(group[!duplicated(data.frame(group, reading_f))])
+    gr_key <- .make_composite_key(
+      group,
+      reading_f,
+      dims = c(max(group), max(reading_f))
+    )
+    n_ions <- tabulate(group[!duplicated(gr_key)])
     stated <- unique(reading[
       paste(feature_ids, adducts) %in%
         paste(preassigned$feature_id, preassigned$adduct)
@@ -409,21 +428,24 @@ collect_node_adduct_hypotheses <- function(
   adduct_lookup = NULL,
   tolerance_ppm = 5,
   tolerance_dalton = 0.0025,
-  covariance_edges = NULL
+  covariance_edges = NULL,
+  consistency_result = NULL
 ) {
   if (length(baseline_adducts) == 0L || all(is.na(baseline_adducts))) {
     baseline_adducts <- "[M+H]+"
   }
   baseline_adducts <- unique(stats::na.omit(as.character(baseline_adducts)))
 
-  consistency_result <- solve_consistent_adduct_assignments(
-    adduct_edges = adduct_edges,
-    features_table = features_table,
-    tolerance_ppm = tolerance_ppm,
-    tolerance_dalton = tolerance_dalton,
-    adduct_lookup = adduct_lookup,
-    preassigned = preassigned
-  )
+  if (is.null(consistency_result)) {
+    consistency_result <- solve_consistent_adduct_assignments(
+      adduct_edges = adduct_edges,
+      features_table = features_table,
+      tolerance_ppm = tolerance_ppm,
+      tolerance_dalton = tolerance_dalton,
+      adduct_lookup = adduct_lookup,
+      preassigned = preassigned
+    )
+  }
   consistent_edges <- consistency_result$consistent_edges
   feature_m_map <- consistency_result$feature_m_map
   component_membership <- consistency_result$component_membership

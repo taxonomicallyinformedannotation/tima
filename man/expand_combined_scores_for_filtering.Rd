@@ -24,7 +24,7 @@ original score columns + combined scores
 \description{
 Takes narrow combined score table and expands it with necessary
 columns from original wide tables for clean_chemo's filtering/ranking logic.
-Uses semi-join strategy to avoid cartesian products. Keeps original score
-columns AND adds combined scores as new columns.
+Dispatches across row-aligned, unique composite-key, and general
+semi-join paths to minimize intermediate memory copies.
 }
 \keyword{internal}

@@ -627,15 +627,23 @@ write_mztab <- function(
 #' @keywords internal
 .mztab_mark_utf8 <- function(x) {
   x <- if (is.character(x)) x else as.character(x)
-  is_lat1 <- !is.na(x) & Encoding(x) == "latin1"
-  if (any(is_lat1)) {
-    x[is_lat1] <- enc2utf8(x[is_lat1])
+  if (length(x) == 0L) {
+    return(x)
   }
-  is_unk <- !is.na(x) &
-    Encoding(x) == "unknown" &
-    grepl("[^\x01-\x7f]", x, useBytes = TRUE)
+  u_orig <- unique(x)
+  u <- u_orig
+  is_lat1 <- !is.na(u) & Encoding(u) == "latin1"
+  if (any(is_lat1)) {
+    u[is_lat1] <- enc2utf8(u[is_lat1])
+  }
+  is_unk <- !is.na(u) &
+    Encoding(u) == "unknown" &
+    grepl("[^\x01-\x7f]", u, useBytes = TRUE)
   if (any(is_unk)) {
-    Encoding(x[is_unk]) <- "UTF-8"
+    Encoding(u[is_unk]) <- "UTF-8"
+  }
+  if (any(is_lat1) || any(is_unk)) {
+    return(u[fastmatch::fmatch(x, u_orig)])
   }
   x
 }

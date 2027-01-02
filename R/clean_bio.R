@@ -343,6 +343,7 @@ clean_bio <- function(
     c(
       "feature_id",
       "candidate_structure_inchikey_connectivity_layer",
+      "candidate_structure_inchikey_no_stereo",
       "candidate_structure_tax_cla_01kin",
       "candidate_structure_tax_npc_01pat",
       "candidate_structure_tax_cla_02sup",
@@ -369,8 +370,24 @@ clean_bio <- function(
     uk <- unique(k)
     fid <- .fast_match(f, uf)
     kid <- .fast_match(k, uk)
-    nk <- max(1L, length(uk))
-    pk <- as.double(fid - 1L) * nk + kid
+    has_ns <- "candidate_structure_inchikey_no_stereo" %in% tax_cols
+    if (has_ns) {
+      ns <- annot_table$candidate_structure_inchikey_no_stereo
+      u_ns <- unique(ns)
+      ns_id <- .fast_match(ns, u_ns)
+      pk <- .make_composite_key(
+        fid,
+        kid,
+        ns_id,
+        dims = c(length(uf), max(1L, length(uk)), max(1L, length(u_ns)))
+      )
+    } else {
+      pk <- .make_composite_key(
+        fid,
+        kid,
+        dims = c(length(uf), max(1L, length(uk)))
+      )
+    }
     if (anyDuplicated(pk) == 0L) {
       attr(annot_table, ".unique_feature_ik") <- TRUE
       return(annot_table)

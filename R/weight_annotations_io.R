@@ -492,11 +492,12 @@ load_edges_table <- function(edges, candidates_neighbors) {
         sep = "\r"
       ))
     ]
-    rank_in_source <- stats::ave(
-      seq_along(ord),
-      edges_table$feature_source[ord],
-      FUN = seq_along
-    )
+    n_ord <- length(ord)
+    fs_ord <- edges_table$feature_source[ord]
+    is_start <- c(TRUE, fs_ord[-1L] != fs_ord[-n_ord])
+    rank_in_source <- seq_len(n_ord) -
+      cummax(ifelse(is_start, seq_len(n_ord), 1L)) +
+      1L
     edges_table <- edges_table[
       ord[rank_in_source <= as.integer(candidates_neighbors)],
       ,

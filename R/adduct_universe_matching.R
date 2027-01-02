@@ -29,7 +29,7 @@ calculate_neutral_mass_from_lookup <- function(
   out <- rep(NA_real_, length(adducts))
 
   if (!is.null(adduct_lookup) && nrow(adduct_lookup) > 0L) {
-    idx <- match(adducts, adduct_lookup$adduct)
+    idx <- fastmatch::fmatch(adducts, adduct_lookup$adduct)
     matched <- !is.na(idx)
     if (any(matched)) {
       m_idx <- idx[matched]
@@ -77,7 +77,7 @@ calculate_mz_from_lookup <- function(
 
   if (!is.null(adduct_lookup) && nrow(adduct_lookup) > 0L) {
     isotope_shift <- ISOTOPE_MASS_SHIFT_DALTONS
-    idx <- match(adducts, adduct_lookup$adduct)
+    idx <- fastmatch::fmatch(adducts, adduct_lookup$adduct)
     matched <- !is.na(idx)
     if (any(matched)) {
       m_idx <- idx[matched]

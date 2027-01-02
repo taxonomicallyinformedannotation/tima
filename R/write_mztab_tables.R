@@ -868,20 +868,11 @@
     })
 
     collapse_vec <- function(v) {
-      out_v <- character(length(u_m_fid))
-      u_v <- unique(v)
-      if (length(u_v) == 1L) {
-        val1 <- u_v[[1L]]
-        return(paste0(strrep(paste0(val1, "|"), grp_len - 1L), val1))
-      }
-      Reduce(
-        function(cur_v, b) {
-          cols_b <- lapply(b$row_offsets, function(idx) v[idx])
-          cur_v[b$f_pos] <- do.call(paste, c(cols_b, list(sep = "|")))
-          cur_v
-        },
-        len_buckets,
-        init = out_v
+      .collapse_pipe_by_group(
+        v = v,
+        idx1 = idx1,
+        grp_len = grp_len,
+        len_buckets = len_buckets
       )
     }
 

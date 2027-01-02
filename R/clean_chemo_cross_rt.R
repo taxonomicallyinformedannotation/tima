@@ -841,32 +841,63 @@ resolve_cross_rt_duplicate_candidates <- function(
 #' Is a newly first structure also the first one of another peak?
 #' @noRd
 .cross_rt_promoted_twice <- function(before, after, rt_tolerance) {
-  first <- function(df) {
-    df <- df[
-      which(
-        df$rank_final == 1L &
-          !is.na(df$candidate_structure_inchikey_connectivity_layer)
-      ),
-    ]
-    tidytable::distinct(tidytable::tidytable(
-      fid = as.character(df$feature_id),
-      ik = df$candidate_structure_inchikey_connectivity_layer,
-      rt = .parse_numeric_vector(df$rt %||% df$feature_rt)
-    ))
-  }
   if (identical(before, after)) {
     return(FALSE)
   }
-  now <- first(after)
-  moved_up <- tidytable::anti_join(now, first(before), by = c("fid", "ik"))
-  pairs <- tidytable::inner_join(
-    moved_up,
-    now,
-    by = "ik",
-    suffix = c("", "_other"),
-    relationship = "many-to-many"
+  r1_mask <- function(df) {
+    which(
+      df$rank_final == 1L &
+        !is.na(df$candidate_structure_inchikey_connectivity_layer)
+    )
+  }
+  b_idx <- r1_mask(before)
+  a_idx <- r1_mask(after)
+  if (length(a_idx) == 0L) {
+    return(FALSE)
+  }
+  a_fid <- as.character(after$feature_id[a_idx])
+  a_ik <- after$candidate_structure_inchikey_connectivity_layer[a_idx]
+  a_rt <- .parse_numeric_vector((after$rt %||% after$feature_rt)[a_idx])
+  b_fid <- as.character(before$feature_id[b_idx])
+  b_ik <- before$candidate_structure_inchikey_connectivity_layer[b_idx]
+
+  # Identify rank-1 (fid, ik) pairs newly added in `after` using composite keys
+  u_f <- unique(c(a_fid, b_fid))
+  u_k <- unique(c(a_ik, b_ik))
+  dims_fk <- c(max(1L, length(u_f)), max(1L, length(u_k)))
+  a_key <- .make_composite_key(
+    fastmatch::fmatch(a_fid, u_f),
+    fastmatch::fmatch(a_ik, u_k),
+    dims = dims_fk
   )
-  any(abs(pairs$rt - pairs$rt_other) > rt_tolerance + 1e-12, na.rm = TRUE)
+  b_key <- if (length(b_idx) > 0L) {
+    .make_composite_key(
+      fastmatch::fmatch(b_fid, u_f),
+      fastmatch::fmatch(b_ik, u_k),
+      dims = dims_fk
+    )
+  } else {
+    numeric(0L)
+  }
+  moved_idx <- which(is.na(fastmatch::fmatch(a_key, b_key)))
+  if (length(moved_idx) == 0L) {
+    return(FALSE)
+  }
+  moved_iks <- unique(a_ik[moved_idx])
+  # O(|P|) RT-span check over rank-1 rows sharing a newly promoted InChIKey
+  in_moved <- which(
+    !is.na(fastmatch::fmatch(a_ik, moved_iks)) & is.finite(a_rt)
+  )
+  if (length(in_moved) < 2L) {
+    return(FALSE)
+  }
+  m_ik <- a_ik[in_moved]
+  m_rt <- a_rt[in_moved]
+  ord_min <- order(m_ik, m_rt, method = "radix")
+  ord_max <- order(m_ik, -m_rt, method = "radix")
+  u_min <- !duplicated(m_ik[ord_min])
+  u_max <- !duplicated(m_ik[ord_max])
+  any((m_rt[ord_max][u_max] - m_rt[ord_min][u_min]) > rt_tolerance + 1e-12)
 }
 
 #' One pass of the cross-RT resolver
@@ -889,9 +920,6 @@ resolve_cross_rt_duplicate_candidates <- function(
     rt_tolerance = rt_tolerance,
     row_tiers = inp$row_tiers
   )
-  if (is.null(opt)) {
-    return(df_ranked)
-  }
 
   lkp <- .build_cross_rt_lookup(opt)
   act <- .resolve_cross_rt_active_rows(inp = inp, opt = opt, lkp = lkp)
@@ -994,6 +1022,21 @@ resolve_cross_rt_duplicate_candidates <- function(
 
   r1_check <- which(col_rk == 1L & valid_ik & !is.na(rt_cid))
   if (length(r1_check) < 2L || anyDuplicated(iks[r1_check]) == 0L) {
+    return(NULL)
+  }
+  has_row_rt <- any(is.finite(row_rt[r1_check]))
+  if (
+    length(
+      .find_cross_rt_conflict_iks(
+        r1_iks = iks[r1_check],
+        r1_cids = rt_cid[r1_check],
+        r1_rts = if (has_row_rt) row_rt[r1_check] else NULL,
+        has_row_rt = has_row_rt,
+        rt_tolerance = rt_tolerance
+      )
+    ) ==
+      0L
+  ) {
     return(NULL)
   }
 
@@ -1409,9 +1452,6 @@ drop_cross_rt_duplicate_final_candidates <- function(
     rt_tolerance = rt_tolerance,
     row_tiers = inp$row_tiers
   )
-  if (is.null(opt)) {
-    return(df_filtered)
-  }
 
   lkp <- .build_cross_rt_lookup(opt)
 
@@ -1516,10 +1556,45 @@ drop_cross_rt_duplicate_final_candidates <- function(
   iks <- as.character(
     df_filtered$candidate_structure_inchikey_connectivity_layer
   )
+  valid_ik <- !is.na(iks) & nzchar(iks)
   fid_id <- fastmatch::fmatch(fids, unique(fids))
   # The high-evidence filter may have removed the first ranks of a feature
+  raw_rk <- as.integer(df_filtered$rank_final)
+  # Early O(N_r1) exit before frankv/priority scoring when no cross-RT conflict exists
+  min_rk_by_f <- rep.int(.Machine$integer.max, max(fid_id))
+  ok_rk <- which(!is.na(raw_rk))
+  if (length(ok_rk) > 0L) {
+    ord_mr <- ok_rk[order(raw_rk[ok_rk], method = "radix")]
+    first_mr <- ord_mr[!duplicated(fid_id[ord_mr])]
+    min_rk_by_f[fid_id[first_mr]] <- raw_rk[first_mr]
+  }
+  r1_fast <- which(
+    !is.na(raw_rk) &
+      raw_rk == min_rk_by_f[fid_id] &
+      valid_ik &
+      !is.na(rt_cid)
+  )
+  if (length(r1_fast) < 2L || anyDuplicated(iks[r1_fast]) == 0L) {
+    return(NULL)
+  }
+  has_row_rt <- any(is.finite(row_rt[r1_fast]))
+  if (
+    length(
+      .find_cross_rt_conflict_iks(
+        r1_iks = iks[r1_fast],
+        r1_cids = rt_cid[r1_fast],
+        r1_rts = if (has_row_rt) row_rt[r1_fast] else NULL,
+        has_row_rt = has_row_rt,
+        rt_tolerance = rt_tolerance
+      )
+    ) ==
+      0L
+  ) {
+    return(NULL)
+  }
+
   col_rk <- data.table::frankv(
-    list(fid_id, as.integer(df_filtered$rank_final)),
+    list(fid_id, raw_rk),
     ties.method = "min"
   ) -
     data.table::frankv(fid_id, ties.method = "min") +
@@ -1531,7 +1606,7 @@ drop_cross_rt_duplicate_final_candidates <- function(
     fids = fids,
     rt_cid = rt_cid,
     iks = iks,
-    valid_ik = !is.na(iks) & nzchar(iks),
+    valid_ik = valid_ik,
     col_rk = col_rk,
     row_rt = row_rt,
     row_prio_rank = pw$prio_rank,

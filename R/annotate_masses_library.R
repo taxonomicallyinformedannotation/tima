@@ -474,49 +474,106 @@ match_candidates_to_library <- function(
       tidytable::mutate(loss_term = NA_character_)
   }
 
-  cand_t <- tidytable::as_tidytable(candidates)[,
-    .(
-      src_feature_id = feature_id,
-      src_rt = rt,
-      src_mz = mz,
-      src_adduct = adduct,
-      src_mass = mass,
-      src_mass_out = mass,
-      src_source = source,
-      src_is_preassigned = is_preassigned,
-      src_origin = candidate_adduct_origin,
-      src_support = adduct_support,
-      src_loss_term = loss_term
-    )
-  ]
+  # Fast O((N + M) log M + K) sorted monotonic findInterval() windowing.
+  # Both value_min and value_max are non-decreasing for tolerance_ppm < 1e6.
+  em_em <- as.numeric(library_em$exact_mass)
+  em_min <- as.numeric(library_em$value_min)
+  em_max <- as.numeric(library_em$value_max)
+  valid_em <- is.finite(em_em) & is.finite(em_min) & is.finite(em_max)
+  if (!all(valid_em)) {
+    v_idx <- which(valid_em)
+    em_em <- em_em[v_idx]
+    em_min <- em_min[v_idx]
+    em_max <- em_max[v_idx]
+  }
+  if (length(em_em) > 1L && is.unsorted(em_em)) {
+    ord_em <- order(em_em, method = "radix")
+    em_em <- em_em[ord_em]
+    em_min <- em_min[ord_em]
+    em_max <- em_max[ord_em]
+  }
 
-  em_t <- tidytable::as_tidytable(library_em)[,
-    .(value_min, value_max, exact_mass)
-  ]
-
-  # Single efficient non-equi join with direct output formatting
-  em_t[
-    cand_t,
-    on = .(value_min <= src_mass, value_max >= src_mass),
-    nomatch = NA_real_,
-    allow.cartesian = TRUE
-  ][
-    !is.na(exact_mass),
-    .(
-      feature_id = src_feature_id,
-      rt = src_rt,
-      mz = src_mz,
-      adduct = src_adduct,
-      mass = src_mass_out,
-      source = src_source,
-      is_preassigned = src_is_preassigned,
-      candidate_adduct_origin = src_origin,
-      adduct_support = src_support,
-      loss_term = src_loss_term,
-      structure_exact_mass = exact_mass
+  c_mass <- as.numeric(candidates$mass)
+  if (
+    length(em_em) > 0L &&
+      !is.unsorted(em_min) &&
+      !is.unsorted(em_max)
+  ) {
+    fin_c <- which(is.finite(c_mass))
+    if (length(fin_c) == 0L) {
+      return(empty_out)
+    }
+    qm <- c_mass[fin_c]
+    lo <- findInterval(qm, em_max, left.open = TRUE) + 1L
+    hi <- findInterval(qm, em_min, left.open = FALSE)
+    valid_q <- which(lo <= hi)
+    if (length(valid_q) == 0L) {
+      return(empty_out)
+    }
+    cnt <- hi[valid_q] - lo[valid_q] + 1L
+    hit_c <- rep.int(fin_c[valid_q], cnt)
+    hit_e <- sequence(cnt, from = lo[valid_q])
+    hit_dt <- tidytable::tidytable(
+      feature_id = candidates$feature_id[hit_c],
+      rt = candidates$rt[hit_c],
+      mz = candidates$mz[hit_c],
+      adduct = candidates$adduct[hit_c],
+      mass = c_mass[hit_c],
+      source = candidates$source[hit_c],
+      is_preassigned = candidates$is_preassigned[hit_c],
+      candidate_adduct_origin = candidates$candidate_adduct_origin[hit_c],
+      adduct_support = candidates$adduct_support[hit_c],
+      loss_term = candidates$loss_term[hit_c],
+      structure_exact_mass = em_em[hit_e]
     )
-  ] |>
-    tidytable::as_tidytable() |>
+  } else {
+    cand_t <- tidytable::as_tidytable(candidates)[,
+      .(
+        src_feature_id = feature_id,
+        src_rt = rt,
+        src_mz = mz,
+        src_adduct = adduct,
+        src_mass = mass,
+        src_mass_out = mass,
+        src_source = source,
+        src_is_preassigned = is_preassigned,
+        src_origin = candidate_adduct_origin,
+        src_support = adduct_support,
+        src_loss_term = loss_term
+      )
+    ]
+    em_t <- tidytable::as_tidytable(library_em)[,
+      .(value_min, value_max, exact_mass)
+    ]
+    hit_dt <- em_t[
+      cand_t,
+      on = .(value_min <= src_mass, value_max >= src_mass),
+      nomatch = NA_real_,
+      allow.cartesian = TRUE
+    ][
+      !is.na(exact_mass),
+      .(
+        feature_id = src_feature_id,
+        rt = src_rt,
+        mz = src_mz,
+        adduct = src_adduct,
+        mass = src_mass_out,
+        source = src_source,
+        is_preassigned = src_is_preassigned,
+        candidate_adduct_origin = src_origin,
+        adduct_support = src_support,
+        loss_term = src_loss_term,
+        structure_exact_mass = exact_mass
+      )
+    ] |>
+      tidytable::as_tidytable()
+  }
+
+  if (nrow(hit_dt) == 0L) {
+    return(empty_out)
+  }
+
+  hit_dt |>
     tidytable::mutate(
       # Tolerances apply to the neutral mass, the reported error to the ion m/z
       error_mz = as.numeric(mz) -

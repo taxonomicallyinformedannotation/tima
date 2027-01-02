@@ -261,6 +261,25 @@ clean_chemo <- function(
     n_keep = candidates_final
   )
 
+  shared_org_lookup <- if (
+    nrow(structure_organism_pairs_table) > 0L &&
+      nrow(df_ranked) > 0L &&
+      all(
+        c(
+          "candidate_structure_inchikey_connectivity_layer",
+          "candidate_structure_organism_occurrence_closest"
+        ) %in%
+          names(df_ranked)
+      )
+  ) {
+    .build_organism_lookup(
+      structure_organism_pairs_table = structure_organism_pairs_table,
+      df = df_ranked
+    )
+  } else {
+    NULL
+  }
+
   finalize_tier <- function(df) {
     if (!is.null(xrefs_table) && nrow(xrefs_table) > 0L) {
       df <- .add_xrefs_to_df(df, xrefs_table)
@@ -271,6 +290,7 @@ clean_chemo <- function(
         components_table = components_table,
         structure_organism_pairs_table = structure_organism_pairs_table,
         feature_consensus_table = feature_consensus_table,
+        organism_lookup = shared_org_lookup,
         remove_ties = remove_ties,
         summarize = summarize,
         annotation_notes_lookup = annotation_notes_lookup
@@ -359,25 +379,29 @@ clean_chemo <- function(
 #' @keywords internal
 .slice_top_n_by_feature <- function(df, n_keep) {
   n <- nrow(df)
+  if (n <= 1L || n_keep >= n) {
+    return(df)
+  }
   tie_key <- function(col) {
     if (col %in% names(df)) as.character(df[[col]]) else rep.int("", n)
   }
-  ord1 <- order(
+  u_fids <- unique(df$feature_id)
+  fid_id <- fastmatch::fmatch(df$feature_id, u_fids)
+  if (max(tabulate(fid_id, nbins = length(u_fids))) <= n_keep) {
+    return(df)
+  }
+  ord <- order(
+    fid_id,
     df$rank_final,
     tie_key("candidate_structure_inchikey_connectivity_layer"),
     tie_key("candidate_adduct"),
     na.last = TRUE,
     method = "radix"
   )
-  fids_ord1 <- df$feature_id[ord1]
-  u_fids <- unique(fids_ord1)
-  fid_id <- fastmatch::fmatch(fids_ord1, u_fids)
-  ord2 <- order(fid_id, method = "radix")
-  g_sorted <- fid_id[ord2]
-  new_g <- c(rep.int(TRUE, min(n, 1L)), g_sorted[-1L] != g_sorted[-n])
+  g_sorted <- fid_id[ord]
+  new_g <- c(TRUE, g_sorted[-1L] != g_sorted[-n])
   pos_in_g <- seq_len(n) - cummax(ifelse(new_g, seq_len(n), 1L)) + 1L
-  keep_idx <- ord1[ord2[pos_in_g <= n_keep]]
-  df[keep_idx, , drop = FALSE]
+  df[ord[pos_in_g <= n_keep], , drop = FALSE]
 }
 
 .attach_candidate_counts <- function(results, results_candidates) {

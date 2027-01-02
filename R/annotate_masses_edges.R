@@ -1198,9 +1198,12 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     loss_edges$adduct_dest
   ))
   n_a <- length(u_a)
-  nh_key <- as.double(fastmatch::fmatch(node_hypotheses$feature_id, u_f) - 1L) *
-    n_a +
-    fastmatch::fmatch(node_hypotheses$adduct, u_a)
+  dims_fa <- c(length(u_f), max(1L, n_a))
+  nh_key <- .make_composite_key(
+    fastmatch::fmatch(node_hypotheses$feature_id, u_f),
+    fastmatch::fmatch(node_hypotheses$adduct, u_a),
+    dims = dims_fa
+  )
   ord_nh <- order(-nh_rw, na.last = TRUE, method = "radix")
   nh_key_ord <- nh_key[ord_nh]
   keep_nh <- !duplicated(nh_key_ord)
@@ -1209,11 +1212,11 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
 
   score_edge_vec <- function(f_src_id, f_dest_id, a_src_id, a_dest_id) {
     s_sc <- u_nh_rw[fastmatch::fmatch(
-      as.double(f_src_id - 1L) * n_a + a_src_id,
+      .make_composite_key(f_src_id, a_src_id, dims = dims_fa),
       u_nh_key
     )]
     d_sc <- u_nh_rw[fastmatch::fmatch(
-      as.double(f_dest_id - 1L) * n_a + a_dest_id,
+      .make_composite_key(f_dest_id, a_dest_id, dims = dims_fa),
       u_nh_key
     )]
     s_sc[is.na(s_sc)] <- 0L
@@ -1242,22 +1245,33 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
   c_mod_key <- normalize_modifier_formula_terms(cluster_edges$cluster)
   l_mod_key <- normalize_modifier_formula_terms(loss_edges$loss)
   u_m <- unique(c(c_mod_key, l_mod_key))
-  n_m <- length(u_m)
-  n_f <- length(u_f)
-  c_key <- (as.double(c_fs - 1L) * n_f + (c_fd - 1L)) *
-    n_m +
-    fastmatch::fmatch(c_mod_key, u_m)
-  l_key <- (as.double(l_fs - 1L) * n_f + (l_fd - 1L)) *
-    n_m +
-    fastmatch::fmatch(l_mod_key, u_m)
+  dims_ffm <- c(length(u_f), length(u_f), max(1L, length(u_m)))
+  c_key <- .make_composite_key(
+    c_fs,
+    c_fd,
+    fastmatch::fmatch(c_mod_key, u_m),
+    dims = dims_ffm
+  )
+  l_key <- .make_composite_key(
+    l_fs,
+    l_fd,
+    fastmatch::fmatch(l_mod_key, u_m),
+    dims = dims_ffm
+  )
 
-  first_c <- !duplicated(c_key)
-  u_c_key <- c_key[first_c]
-  u_c_sc <- c_edge_score[first_c]
+  # Sort by descending edge score before deduplicating so row order cannot
+  # change which score represents a competing (src, dest, modifier) triple.
+  ord_c <- order(-c_edge_score, na.last = TRUE, method = "radix")
+  c_key_ord <- c_key[ord_c]
+  first_c <- !duplicated(c_key_ord)
+  u_c_key <- c_key_ord[first_c]
+  u_c_sc <- c_edge_score[ord_c[first_c]]
 
-  first_l <- !duplicated(l_key)
-  u_l_key <- l_key[first_l]
-  u_l_sc <- l_edge_score[first_l]
+  ord_l <- order(-l_edge_score, na.last = TRUE, method = "radix")
+  l_key_ord <- l_key[ord_l]
+  first_l <- !duplicated(l_key_ord)
+  u_l_key <- l_key_ord[first_l]
+  u_l_sc <- l_edge_score[ord_l[first_l]]
 
   m_cl <- fastmatch::fmatch(u_c_key, u_l_key)
   l_sc_for_c <- ifelse(is.na(m_cl), 0L, u_l_sc[m_cl])
@@ -1373,34 +1387,104 @@ resolve_competing_cluster_loss_edges_by_hypotheses <- function(
     candidate_adduct_origin = hyp_sub$candidate_adduct_origin,
     adduct_support = hyp_sub$adduct_support
   )
-  hyp_by_feature <- split(hyp_sub, hyp_sub$feature_id)
-  hyp_f_names <- names(hyp_by_feature)
-  n_ambig <- nrow(ambiguous_pairs)
   amb_src <- ambiguous_pairs$feature_id
   amb_dest <- ambiguous_pairs$feature_id_dest
   amb_mod <- ambiguous_pairs$.modifier_key
-  # Append an empty table so features without hypotheses map to it by index
+  u_mods <- unique(amb_mod)
+  u_adds <- unique(hyp_sub$adduct)
+  n_ambig <- nrow(ambiguous_pairs)
+
+  # Precompute explicit modifier flags and canonical state keys once per
+  # unique (adduct, modifier) pair instead of re-parsing per ambiguous edge.
+  u_am_a <- rep(u_adds, times = length(u_mods))
+  u_am_m <- rep(u_mods, each = length(u_adds))
+  am_dims <- c(max(1L, length(u_adds)), max(1L, length(u_mods)))
+  has_c_lut <- vapply(
+    seq_along(u_am_a),
+    function(k) adduct_has_explicit_cluster(u_am_a[[k]], u_am_m[[k]]),
+    logical(1L)
+  )
+  has_l_lut <- vapply(
+    seq_along(u_am_a),
+    function(k) adduct_has_explicit_loss(u_am_a[[k]], u_am_m[[k]]),
+    logical(1L)
+  )
+  exp_c_lut <- apply_modifier_to_adducts(u_am_a, u_am_m, "+")
+  exp_l_lut <- apply_modifier_to_adducts(u_am_a, u_am_m, "-")
+  all_sk_map <- build_adduct_state_key_map(unique(c(
+    u_adds,
+    exp_c_lut,
+    exp_l_lut
+  )))
+  sk_for_add <- all_sk_map$state_key[fastmatch::fmatch(
+    u_adds,
+    all_sk_map$adduct
+  )]
+  sk_exp_c <- all_sk_map$state_key[fastmatch::fmatch(
+    exp_c_lut,
+    all_sk_map$adduct
+  )]
+  sk_exp_l <- all_sk_map$state_key[fastmatch::fmatch(
+    exp_l_lut,
+    all_sk_map$adduct
+  )]
+
+  hyp_sub$.add_id <- fastmatch::fmatch(hyp_sub$adduct, u_adds)
+  hyp_by_feature <- split(hyp_sub, hyp_sub$feature_id)
+  hyp_f_names <- names(hyp_by_feature)
   hyp_by_feature[[length(hyp_f_names) + 1L]] <- hyp_sub[0L, ]
   empty_pos <- length(hyp_by_feature)
   src_pos <- fastmatch::fmatch(amb_src, hyp_f_names, nomatch = empty_pos)
   dest_pos <- fastmatch::fmatch(amb_dest, hyp_f_names, nomatch = empty_pos)
+  mod_pos <- fastmatch::fmatch(amb_mod, u_mods)
 
-  score_rel <- function(rel) {
-    vapply(
-      seq_len(n_ambig),
-      function(i) {
-        score_modifier_relation_from_hypotheses(
-          src_hypotheses = hyp_by_feature[[src_pos[[i]]]],
-          dest_hypotheses = hyp_by_feature[[dest_pos[[i]]]],
-          modifier = amb_mod[[i]],
-          relation = rel
-        )
-      },
-      integer(1L)
-    )
+  max_w_by_key <- function(keys, weights) {
+    ord <- order(-weights, na.last = TRUE, method = "radix")
+    k_o <- keys[ord]
+    keep <- !duplicated(k_o)
+    list(keys = k_o[keep], w = as.integer(weights[ord[keep]]))
   }
-  c_scores <- score_rel("cluster")
-  l_scores <- score_rel("loss")
+
+  score_pair_fast <- function(i, rel) {
+    sh <- hyp_by_feature[[src_pos[[i]]]]
+    dh <- hyp_by_feature[[dest_pos[[i]]]]
+    if (nrow(sh) == 0L || nrow(dh) == 0L) {
+      return(0L)
+    }
+    mi <- mod_pos[[i]]
+    s_lut <- (mi - 1L) * am_dims[[1L]] + sh$.add_id
+    d_lut <- (mi - 1L) * am_dims[[1L]] + dh$.add_id
+    if (identical(rel, "cluster")) {
+      keep_d <- which(has_c_lut[d_lut])
+      if (length(keep_d) == 0L) {
+        return(0L)
+      }
+      ms <- max_w_by_key(sk_exp_c[s_lut], sh$.row_weight)
+      md <- max_w_by_key(
+        sk_for_add[dh$.add_id[keep_d]],
+        dh$.row_weight[keep_d]
+      )
+    } else {
+      keep_s <- which(has_l_lut[s_lut])
+      if (length(keep_s) == 0L) {
+        return(0L)
+      }
+      ms <- max_w_by_key(
+        sk_for_add[sh$.add_id[keep_s]],
+        sh$.row_weight[keep_s]
+      )
+      md <- max_w_by_key(sk_exp_l[d_lut], dh$.row_weight)
+    }
+    m_common <- fastmatch::fmatch(ms$keys, md$keys)
+    hit <- which(!is.na(m_common))
+    if (length(hit) == 0L) {
+      return(0L)
+    }
+    as.integer(sum(ms$w[hit] + md$w[m_common[hit]]))
+  }
+
+  c_scores <- vapply(seq_len(n_ambig), score_pair_fast, integer(1L), "cluster")
+  l_scores <- vapply(seq_len(n_ambig), score_pair_fast, integer(1L), "loss")
   keep_c_vec <- c_scores >= l_scores
   keep_l_vec <- l_scores >= c_scores
 

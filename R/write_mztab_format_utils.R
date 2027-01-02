@@ -348,6 +348,45 @@
   sub("^chembl\\.compound$", "chembl.compound", x)
 }
 
+#' Collapse a character vector by contiguous sorted group via length buckets
+#'
+#' @description For groups already arranged contiguously at `idx1` with lengths
+#'   `grp_len`, builds pipe-separated strings bucketed by group length so each
+#'   distinct length requires a single vectorized `paste()` call.
+#' @noRd
+.collapse_pipe_by_group <- function(v, idx1, grp_len, len_buckets = NULL) {
+  n_grp <- length(idx1)
+  if (n_grp == 0L) {
+    return(character(0L))
+  }
+  u_v <- unique(v)
+  if (length(u_v) == 1L) {
+    val1 <- u_v[[1L]]
+    return(paste0(strrep(paste0(val1, "|"), grp_len - 1L), val1))
+  }
+  if (is.null(len_buckets)) {
+    u_lens <- sort(unique(grp_len))
+    len_buckets <- lapply(u_lens, function(L) {
+      f_pos <- which(grp_len == L)
+      list(
+        L = L,
+        f_pos = f_pos,
+        row_offsets = lapply(0L:(L - 1L), function(off) idx1[f_pos] + off)
+      )
+    })
+  }
+  out_v <- character(n_grp)
+  Reduce(
+    function(cur_v, b) {
+      cols_b <- lapply(b$row_offsets, function(idx) v[idx])
+      cur_v[b$f_pos] <- do.call(paste, c(cols_b, list(sep = "|")))
+      cur_v
+    },
+    len_buckets,
+    init = out_v
+  )
+}
+
 #' Build a named list (InChIKey -> data.frame) for fast xrefs look-up.
 #' @description Candidates have no stereochemistry, so a database with entries
 #'   for several stereoisomers of a candidate has no identifier for it.
@@ -401,12 +440,10 @@
     ,
     drop = FALSE
   ]
+  if (nrow(xrefs_df) == 0L) {
+    return(NULL)
+  }
   xrefs_df$ik14 <- .mztab_connectivity_layer_key(xrefs_df$inchikey)
-  xrefs_df <- xrefs_df[
-    !is.na(xrefs_df$ik14) & nzchar(xrefs_df$ik14),
-    ,
-    drop = FALSE
-  ]
   xrefs_df <- xrefs_df[
     !duplicated(paste(xrefs_df$ik14, xrefs_df$prefix, xrefs_df$id, sep = "\r")),
     ,
@@ -416,8 +453,63 @@
   first <- fastmatch::fmatch(database, database)
   stereoisomers <- database[xrefs_df$inchikey != xrefs_df$inchikey[first]]
   xrefs_df <- xrefs_df[!database %in% stereoisomers, , drop = FALSE]
+  if (nrow(xrefs_df) == 0L) {
+    return(NULL)
+  }
 
-  split(xrefs_df, xrefs_df$ik14)
+  known_names <- names(.XREF_KNOWN_PREFIXES)
+  uri_prio <- intersect(.MZTAB_XREF_PRIORITY_PREFIXES, known_names)
+  db_prio <- c(setdiff(uri_prio, "wikidata"), "wikidata")
+  uri_bases <- vapply(
+    uri_prio,
+    function(p) .XREF_KNOWN_PREFIXES[[p]]$uri,
+    character(1L)
+  )
+  db_pfxs <- vapply(
+    db_prio,
+    function(p) .XREF_KNOWN_PREFIXES[[p]]$prefix,
+    character(1L)
+  )
+
+  u_ik14 <- sort(unique(xrefs_df$ik14), method = "radix")
+  n_ik <- length(u_ik14)
+  ik_id <- fastmatch::fmatch(xrefs_df$ik14, u_ik14)
+  uri_rank <- match(xrefs_df$prefix, uri_prio, nomatch = length(uri_prio) + 1L)
+  db_rank <- match(xrefs_df$prefix, db_prio, nomatch = length(db_prio) + 1L)
+  ok_id <- !is.na(xrefs_df$id) & nzchar(xrefs_df$id)
+
+  best_uri <- rep.int("null", n_ik)
+  u_ok <- which(uri_rank <= length(uri_prio))
+  if (length(u_ok) > 0L) {
+    ord_u <- u_ok[order(ik_id[u_ok], uri_rank[u_ok], method = "radix")]
+    win_u <- ord_u[!duplicated(ik_id[ord_u])]
+    best_uri[ik_id[win_u]] <- paste0(
+      uri_bases[uri_rank[win_u]],
+      xrefs_df$id[win_u]
+    )
+  }
+
+  best_db <- rep.int("null", n_ik)
+  d_ok <- which(ok_id & db_rank <= length(db_prio))
+  if (length(d_ok) > 0L) {
+    ord_d <- d_ok[order(ik_id[d_ok], db_rank[d_ok], method = "radix")]
+    win_d <- ord_d[!duplicated(ik_id[ord_d])]
+    best_db[ik_id[win_d]] <- paste0(
+      db_pfxs[db_rank[win_d]],
+      ":",
+      xrefs_df$id[win_d]
+    )
+  }
+
+  structure(
+    list(
+      keys = u_ik14,
+      uri = best_uri,
+      db_id = best_db,
+      prefixes = unique(xrefs_df$prefix)
+    ),
+    class = "tima_xrefs_index"
+  )
 }
 
 #' Resolve xref-derived URI and database identifier values for a vector of InChIKeys.
@@ -453,32 +545,44 @@
 
   keys <- .mztab_connectivity_layer_key(inchikeys)
   unique_keys <- unique(keys[valid_idx])
-  first_key_idx <- fastmatch::fmatch(unique_keys, keys)
-  idx_match <- fastmatch::fmatch(unique_keys, names(xrefs_index))
-  uri_lookup <- rep("null", length(unique_keys))
-  db_lookup <- rep("null", length(unique_keys))
 
-  hit_i <- which(!is.na(idx_match))
-  if (length(hit_i) > 0L) {
-    rows_list <- xrefs_index[idx_match[hit_i]]
-    non_empty <- vapply(
-      rows_list,
-      function(r) !is.null(r) && nrow(r) > 0L,
-      logical(1L)
-    )
-    ok_i <- hit_i[non_empty]
-    if (length(ok_i) > 0L) {
-      ok_rows <- rows_list[non_empty]
-      row_idx <- first_key_idx[ok_i]
-      fb_vals <- ifelse(!is.na(row_idx), fallback[row_idx], "null")
-      uri_lookup[ok_i] <- vapply(ok_rows, .mztab_pick_best_uri, character(1L))
-      db_lookup[ok_i] <- mapply(
-        .mztab_pick_best_database_identifier,
-        ok_rows,
-        fb_vals,
-        SIMPLIFY = TRUE,
-        USE.NAMES = FALSE
+  if (inherits(xrefs_index, "tima_xrefs_index")) {
+    idx_match <- fastmatch::fmatch(unique_keys, xrefs_index$keys)
+    hit_i <- which(!is.na(idx_match))
+    uri_lookup <- rep("null", length(unique_keys))
+    db_lookup <- rep("null", length(unique_keys))
+    if (length(hit_i) > 0L) {
+      uri_lookup[hit_i] <- xrefs_index$uri[idx_match[hit_i]]
+      db_lookup[hit_i] <- xrefs_index$db_id[idx_match[hit_i]]
+    }
+  } else {
+    first_key_idx <- fastmatch::fmatch(unique_keys, keys)
+    idx_match <- fastmatch::fmatch(unique_keys, names(xrefs_index))
+    uri_lookup <- rep("null", length(unique_keys))
+    db_lookup <- rep("null", length(unique_keys))
+
+    hit_i <- which(!is.na(idx_match))
+    if (length(hit_i) > 0L) {
+      rows_list <- xrefs_index[idx_match[hit_i]]
+      non_empty <- vapply(
+        rows_list,
+        function(r) !is.null(r) && nrow(r) > 0L,
+        logical(1L)
       )
+      ok_i <- hit_i[non_empty]
+      if (length(ok_i) > 0L) {
+        ok_rows <- rows_list[non_empty]
+        row_idx <- first_key_idx[ok_i]
+        fb_vals <- ifelse(!is.na(row_idx), fallback[row_idx], "null")
+        uri_lookup[ok_i] <- vapply(ok_rows, .mztab_pick_best_uri, character(1L))
+        db_lookup[ok_i] <- mapply(
+          .mztab_pick_best_database_identifier,
+          ok_rows,
+          fb_vals,
+          SIMPLIFY = TRUE,
+          USE.NAMES = FALSE
+        )
+      }
     }
   }
 
@@ -539,9 +643,13 @@
   if (is.null(xrefs_index) || length(xrefs_index) == 0L) {
     return(list())
   }
-  all_prefixes <- unique(unlist(lapply(xrefs_index, function(df) {
-    as.character(df$prefix)
-  })))
+  all_prefixes <- if (inherits(xrefs_index, "tima_xrefs_index")) {
+    xrefs_index$prefixes
+  } else {
+    unique(unlist(lapply(xrefs_index, function(df) {
+      as.character(df$prefix)
+    })))
+  }
   selected <- intersect(.MZTAB_XREF_PRIORITY_PREFIXES, all_prefixes)
   lapply(selected, function(pfx) {
     info <- .XREF_KNOWN_PREFIXES[[pfx]]

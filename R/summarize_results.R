@@ -56,7 +56,8 @@ summarize_results <- function(
   # calls) can build this once and pass it in both times, instead of this
   # function rebuilding an identical table from scratch on every call.
   # When supplied, annot_table_wei_chemo is not needed for this purpose.
-  feature_consensus_table = NULL
+  feature_consensus_table = NULL,
+  organism_lookup = NULL
 ) {
   validate_dataframe(df, param_name = "df")
   validate_dataframe(features_table, param_name = "features_table")
@@ -95,35 +96,36 @@ summarize_results <- function(
       tidytable::mutate(reference_doi = NA_character_)
   }
 
-  organism_lookup <- if (
-    nrow(structure_organism_pairs_table) > 0L &&
-      nrow(df) > 0L &&
-      "candidate_structure_inchikey_connectivity_layer" %in% names(df) &&
-      any(
-        c(
-          "candidate_structure_inchikey_connectivity_layer",
-          "candidate_structure_organism_occurrence_closest"
-        ) %in%
-          names(df)
+  if (is.null(organism_lookup)) {
+    organism_lookup <- if (
+      nrow(structure_organism_pairs_table) > 0L &&
+        nrow(df) > 0L &&
+        "candidate_structure_inchikey_connectivity_layer" %in% names(df) &&
+        any(
+          c(
+            "candidate_structure_inchikey_connectivity_layer",
+            "candidate_structure_organism_occurrence_closest"
+          ) %in%
+            names(df)
+        )
+    ) {
+      .build_organism_lookup(
+        structure_organism_pairs_table = structure_organism_pairs_table,
+        df = df
       )
-  ) {
-    .build_organism_lookup(
-      structure_organism_pairs_table = structure_organism_pairs_table,
-      df = df
-    )
-  } else {
-    structure_organism_pairs_table[0L, ] |>
-      tidytable::select(
-        candidate_structure_inchikey_connectivity_layer = structure_inchikey_connectivity_layer,
-        reference_doi,
-        tidyselect::contains(match = "organism_taxonomy_"),
-        -tidyselect::any_of("organism_taxonomy_ottid")
-      ) |>
-      tidytable::mutate(
-        feature_id = character(),
-        candidate_structure_organism_occurrence_closest = character(),
-        candidate_structure_organism_occurrence_reference = character()
-      )
+    } else {
+      structure_organism_pairs_table[0L, ] |>
+        tidytable::select(
+          candidate_structure_inchikey_connectivity_layer = structure_inchikey_connectivity_layer,
+          reference_doi,
+          tidyselect::contains(match = "organism_taxonomy_"),
+          -tidyselect::any_of("organism_taxonomy_ottid")
+        ) |>
+        tidytable::mutate(
+          candidate_structure_organism_occurrence_closest = character(),
+          candidate_structure_organism_occurrence_reference = character()
+        )
+    }
   }
 
   select_cols <- c(
@@ -282,16 +284,25 @@ summarize_results <- function(
     )
   }
 
-  org_join_by <- c(
-    "feature_id",
-    "candidate_structure_inchikey_connectivity_layer",
-    "candidate_structure_organism_occurrence_closest"
+  org_join_by <- intersect(
+    c(
+      "feature_id",
+      "candidate_structure_inchikey_connectivity_layer",
+      "candidate_structure_organism_occurrence_closest"
+    ),
+    names(organism_lookup)
   )
   org_add_cols <- setdiff(names(organism_lookup), names(df_joined))
   if (
     length(org_add_cols) > 0L &&
-      all(org_join_by %in% names(df_joined)) &&
-      all(org_join_by %in% names(organism_lookup))
+      all(
+        c(
+          "candidate_structure_inchikey_connectivity_layer",
+          "candidate_structure_organism_occurrence_closest"
+        ) %in%
+          org_join_by
+      ) &&
+      all(org_join_by %in% names(df_joined))
   ) {
     if (nrow(organism_lookup) == 0L) {
       n_df_j <- nrow(df_joined)
@@ -422,7 +433,11 @@ summarize_results <- function(
       key_rt <- as.double(f_id_rt - 1L) * max(1L, length(u_r_rt)) + r_id_rt
       ord_rt <- do.call(
         order,
-        c(list(key_rt), unname(as.list(df_joined)[tie_cols]))
+        c(
+          list(key_rt),
+          unname(as.list(df_joined)[tie_cols]),
+          list(method = "radix")
+        )
       )
       keep_rt <- sort(ord_rt[!duplicated(key_rt[ord_rt])])
       df_joined <- df_joined[keep_rt, , drop = FALSE]
@@ -653,7 +668,6 @@ summarize_results <- function(
       "candidate_structure_inchikey_connectivity_layer",
       "reference_doi",
       tax_cols,
-      "feature_id",
       "candidate_structure_organism_occurrence_closest",
       "candidate_structure_organism_occurrence_reference"
     )
@@ -707,7 +721,6 @@ summarize_results <- function(
 
   ik_sub <- ik_df[valid_df]
   occ_sub <- occ_df[valid_df]
-  fid_sub <- as.character(df$feature_id[valid_df])
 
   u_ik <- unique(ik_sub)
   u_occ <- unique(occ_sub)
@@ -724,7 +737,11 @@ summarize_results <- function(
 
   ik_id <- fastmatch::fmatch(ik_sub, u_ik)
   occ_id <- fastmatch::fmatch(occ_sub, u_occ)
-  pair_id_df <- (as.numeric(ik_id - 1L) * n_occ) + occ_id
+  pair_id_df <- .make_composite_key(
+    ik_id,
+    occ_id,
+    dims = c(length(u_ik), max(1L, n_occ))
+  )
   u_pair_ids <- unique(pair_id_df)
 
   # Scan taxonomy columns one at a time against u_pair_ids without unlisting all columns
@@ -743,7 +760,11 @@ summarize_results <- function(
     occ_m <- fastmatch::fmatch(col_vals, u_occ)
     keep_ti <- which(!is.na(occ_m))
     if (length(keep_ti) > 0L) {
-      pid_ti <- (as.double(ik_sop[keep_ti] - 1L) * n_occ) + occ_m[keep_ti]
+      pid_ti <- .make_composite_key(
+        ik_sop[keep_ti],
+        occ_m[keep_ti],
+        dims = c(length(u_ik), max(1L, n_occ))
+      )
       in_df_ti <- which(!is.na(fastmatch::fmatch(pid_ti, u_pair_ids)))
       if (length(in_df_ti) > 0L) {
         all_pids_list[[ti]] <- pid_ti[in_df_ti]
@@ -758,14 +779,18 @@ summarize_results <- function(
   }
 
   # Collapse reference_doi ONCE per unique (inchikey, occurrence) pair,
-  # BEFORE expanding across feature_id.
+  # without expanding across feature_id.
   u_matched_pids <- unique(all_pids)
   pid_grp <- fastmatch::fmatch(all_pids, u_matched_pids)
 
   u_dois <- unique(all_dois)
   doi_id <- fastmatch::fmatch(all_dois, u_dois)
   n_u_dois <- max(1L, length(u_dois))
-  pd_code <- as.double(pid_grp - 1L) * n_u_dois + doi_id
+  pd_code <- .make_composite_key(
+    pid_grp,
+    doi_id,
+    dims = c(length(u_matched_pids), n_u_dois)
+  )
   first_pd <- !duplicated(pd_code)
 
   pid_grp_u <- pid_grp[first_pd]
@@ -805,25 +830,11 @@ summarize_results <- function(
     }
   }
 
-  # Match distinct (feature_id, inchikey, occurrence) triples to u_matched_pids
-  in_matched <- fastmatch::fmatch(pair_id_df, u_matched_pids)
-  has_m <- which(!is.na(in_matched))
-
-  f_m <- fid_sub[has_m]
-  g_m <- in_matched[has_m]
-  u_fids <- unique(f_m)
-  f_id <- fastmatch::fmatch(f_m, u_fids)
-  n_g <- max(1L, length(u_matched_pids))
-  fg_code <- as.double(f_id - 1L) * n_g + g_m
-  first_fg <- !duplicated(fg_code)
-  keep_fg <- has_m[first_fg]
-  g_final <- in_matched[keep_fg]
-
+  rep_pos <- fastmatch::fmatch(u_matched_pids, pair_id_df)
   tidytable::tidytable(
-    candidate_structure_inchikey_connectivity_layer = ik_sub[keep_fg],
-    feature_id = fid_sub[keep_fg],
-    candidate_structure_organism_occurrence_closest = occ_sub[keep_fg],
-    candidate_structure_organism_occurrence_reference = collapsed_doi[g_final]
+    candidate_structure_inchikey_connectivity_layer = ik_sub[rep_pos],
+    candidate_structure_organism_occurrence_closest = occ_sub[rep_pos],
+    candidate_structure_organism_occurrence_reference = collapsed_doi
   )
 }
 

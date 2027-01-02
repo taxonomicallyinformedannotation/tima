@@ -16,7 +16,8 @@ build_annotate_masses_candidate_hypotheses(
   adduct_lookup,
   tolerance_ppm,
   tolerance_dalton,
-  covariance_edges = NULL
+  covariance_edges = NULL,
+  consistency_result = NULL
 )
 }
 \description{

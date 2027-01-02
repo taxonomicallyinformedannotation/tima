@@ -173,8 +173,8 @@ calculate_similarity <- function(
       return(score)
     }
     matched <- .entropy_matched_peaks(
-      .normalize_spectrum_for_c(query_spectrum),
-      .normalize_spectrum_for_c(target_spectrum),
+      .normalize_spectrum_for_c(query_spectrum, dalton = dalton, ppm = ppm),
+      .normalize_spectrum_for_c(target_spectrum, dalton = dalton, ppm = ppm),
       dalton,
       ppm
     )

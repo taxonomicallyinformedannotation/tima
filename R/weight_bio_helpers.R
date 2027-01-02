@@ -460,18 +460,30 @@
   if (!genus %in% sop_cols) {
     return(structure_organism_pairs_table)
   }
-  samples <- unique(as.data.frame(as.list(annotation_table_taxed)[samp_cols]))
+  samp_df <- if ("sample_organism_name" %in% names(annotation_table_taxed)) {
+    so_vec <- annotation_table_taxed$sample_organism_name
+    first_so <- which(!duplicated(so_vec))
+    lapply(as.list(annotation_table_taxed)[samp_cols], `[`, first_so)
+  } else {
+    as.list(annotation_table_taxed)[samp_cols]
+  }
+  samples <- unique(as.data.frame(samp_df))
   sample_genera <- unlist(strsplit(
     as.character(samples$sample_organism_08_genus),
     " $ ",
     fixed = TRUE
   ))
-  sample_genera <- sample_genera[!is.na(sample_genera) & nzchar(sample_genera)]
+  sample_genera <- unique(sample_genera[
+    !is.na(sample_genera) & nzchar(sample_genera)
+  ])
   if (length(sample_genera) == 0L) {
     return(structure_organism_pairs_table)
   }
   same_genus <- which(
-    structure_organism_pairs_table[[genus]] %in% sample_genera
+    !is.na(fastmatch::fmatch(
+      structure_organism_pairs_table[[genus]],
+      sample_genera
+    ))
   )
   if (length(same_genus) == 0L) {
     return(structure_organism_pairs_table)
@@ -485,13 +497,17 @@
   for (i in seq_len(nrow(samples))) {
     homonym <- homonym &
       .weight_bio_is_homonym(as.list(samples[i, ]), lineages, specs)
+    if (!any(homonym)) {
+      return(structure_organism_pairs_table)
+    }
   }
   below_family <- vapply(specs, `[[`, numeric(1L), "ord") >= 8
+  drop_rows <- same_genus[homonym]
   tidytable::mutate(
     structure_organism_pairs_table,
     tidytable::across(
       tidyselect::all_of(sop_cols[below_family]),
-      function(x) replace(x, same_genus[homonym], NA)
+      function(x) replace(x, drop_rows, NA)
     )
   )
 }
@@ -646,10 +662,13 @@
   if (length(c_ok) == 0L) {
     return(state)
   }
-  hit_rel <- .weight_bio_detect_token(str = s_val, pattern = cand_vec[c_ok])
-  if (!any(hit_rel)) {
+  c_sub <- cand_vec[c_ok]
+  u_c <- unique(c_sub)
+  u_hit <- .weight_bio_detect_token(str = s_val, pattern = u_c)
+  if (!any(u_hit)) {
     return(state)
   }
+  hit_rel <- u_hit[fastmatch::fmatch(c_sub, u_c)]
   hit_pos <- c_ok[hit_rel]
   # Order-independent tie-breaking: higher score wins; ties prefer finer rank
   better <- w_val > state$best_sc[hit_pos] |
@@ -1272,6 +1291,27 @@
   conf_num <- .parse_numeric_vector(
     annot_table_wei_bio$candidate_score_sirius_confidence
   )
+  f_id_cache <- NULL
+  n_f_cache <- 0L
+  group_max <- function(x, fill_val = NA_real_) {
+    ok <- which(!is.na(x))
+    out <- rep.int(fill_val, n_f_cache)
+    if (length(ok) > 0L) {
+      ord_x <- ok[order(-x[ok], na.last = TRUE, method = "radix")]
+      win_x <- ord_x[!duplicated(f_id_cache[ord_x])]
+      out[f_id_cache[win_x]] <- x[win_x]
+    }
+    out[f_id_cache]
+  }
+  need_group <- !all(is.na(conf_num)) ||
+    (isTRUE(use_zodiac) &&
+      "candidate_score_sirius_zodiac" %in% names(annot_table_wei_bio))
+  if (need_group) {
+    feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
+    u_f <- unique(feature)
+    f_id_cache <- fastmatch::fmatch(feature, u_f)
+    n_f_cache <- length(u_f)
+  }
   if (!all(is.na(conf_num))) {
     # COSMIC confidence is the probability that the best CSI:FingerID hit of a
     # feature in the structure database is correct: it sets that hit's score,
@@ -1280,16 +1320,11 @@
     # can be above: they have no confidence. SIRIUS repeats the confidence on all
     # candidates from the database; it is only kept for the best, as evidence for
     # that one.
-    feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
-    best_hit <- function(x) {
-      x[is.na(conf_num)] <- NA_real_
-      stats::ave(x, feature, FUN = function(v) {
-        if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
-      })
-    }
-    best_csi <- best_hit(sirius_tmp)
+    sirius_masked <- sirius_tmp
+    sirius_masked[is.na(conf_num)] <- NA_real_
+    best_csi <- group_max(sirius_masked, fill_val = NA_real_)
     conf_num[which(sirius_tmp < best_csi)] <- NA_real_
-    conf_hit <- best_hit(conf_num)
+    conf_hit <- group_max(conf_num, fill_val = NA_real_)
     below <- which(sirius_tmp < best_csi)
     above <- which(sirius_tmp >= best_csi)
     denom <- 1 - best_csi
@@ -1318,11 +1353,7 @@
     zodiac_num <- pmin(pmax(zodiac_num, 0), 1)
     # ZODIAC is a probability over the formulas of a feature: a formula without
     # score cannot exceed what the best scored one leaves
-    feature <- annot_table_wei_bio$feature_id %||% seq_len(n_ann)
-    left <- 1 -
-      stats::ave(zodiac_num, feature, FUN = function(v) {
-        if (all(is.na(v))) 0 else max(v, na.rm = TRUE)
-      })
+    left <- 1 - group_max(zodiac_num, fill_val = 0)
     sirius_tmp <- sirius_tmp * tidytable::coalesce(zodiac_num, left)
   }
   sim_num <- .parse_numeric_vector(

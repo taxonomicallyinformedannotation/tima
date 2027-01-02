@@ -21,7 +21,8 @@ calculate_entropy_and_similarity(
   compute_forward_reverse = TRUE,
   compute_entropy = TRUE,
   query_window_masses = NULL,
-  lib_window_masses = NULL
+  lib_window_masses = NULL,
+  exclude_precursor_windows = FALSE
 )
 }
 \arguments{

@@ -557,14 +557,15 @@ annotate_masses <- function(
   tolerance_dalton
 ) {
   # Edges of another mass than the one kept for their ions support nothing
-  adduct_edges <- solve_consistent_adduct_assignments(
+  consistency_result <- solve_consistent_adduct_assignments(
     adduct_edges = network$adduct_edges_combined,
     features_table = inputs$features_table,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
     adduct_lookup = network$adduct_lookup,
     preassigned = network$already_assigned
-  )$consistent_edges
+  )
+  adduct_edges <- consistency_result$consistent_edges
 
   hyp_res <- .refine_annotate_masses_hypotheses(
     adduct_edges_combined = adduct_edges,
@@ -581,7 +582,8 @@ annotate_masses <- function(
     ms_mode = ms_mode,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    covariance_edges = network$covariance_edges
+    covariance_edges = network$covariance_edges,
+    consistency_result = consistency_result
   )
   node_hypotheses <- hyp_res$node_hypotheses
 
@@ -751,7 +753,8 @@ annotate_masses <- function(
   ms_mode,
   tolerance_ppm,
   tolerance_dalton,
-  covariance_edges
+  covariance_edges,
+  consistency_result = NULL
 ) {
   node_hypotheses <- build_annotate_masses_candidate_hypotheses(
     adduct_edges = adduct_edges_combined,
@@ -765,7 +768,8 @@ annotate_masses <- function(
     adduct_lookup = adduct_lookup,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    covariance_edges = covariance_edges
+    covariance_edges = covariance_edges,
+    consistency_result = consistency_result
   )
 
   node_hypotheses <- append_component_weak_hypotheses(
@@ -804,7 +808,8 @@ annotate_masses <- function(
       adduct_lookup = adduct_lookup,
       tolerance_ppm = tolerance_ppm,
       tolerance_dalton = tolerance_dalton,
-      covariance_edges = covariance_edges
+      covariance_edges = covariance_edges,
+      consistency_result = consistency_result
     )
     node_hypotheses <- append_component_weak_hypotheses(
       node_hypotheses = node_hypotheses,
@@ -1086,7 +1091,8 @@ build_annotate_masses_candidate_hypotheses <- function(
   adduct_lookup,
   tolerance_ppm,
   tolerance_dalton,
-  covariance_edges = NULL
+  covariance_edges = NULL,
+  consistency_result = NULL
 ) {
   node_hypotheses <- collect_node_adduct_hypotheses(
     adduct_edges = adduct_edges,
@@ -1099,7 +1105,8 @@ build_annotate_masses_candidate_hypotheses <- function(
     adduct_lookup = adduct_lookup,
     tolerance_ppm = tolerance_ppm,
     tolerance_dalton = tolerance_dalton,
-    covariance_edges = covariance_edges
+    covariance_edges = covariance_edges,
+    consistency_result = consistency_result
   )
 
   # Save attributes before chaining (tidytable operations drop custom attrs)
@@ -1284,17 +1291,37 @@ build_annotate_masses_annotations <- function(
     adduct_edges$adduct,
     adduct_edges$adduct_dest
   )))
+  u_f <- unique(c(
+    annotations$feature_id,
+    adduct_edges$feature_id,
+    adduct_edges$feature_id_dest
+  ))
+  u_s <- unique(c(
+    states$state_key,
+    annotations$adduct,
+    adduct_edges$adduct,
+    adduct_edges$adduct_dest
+  ))
+  dims_fs <- c(max(1L, length(u_f)), max(1L, length(u_s)))
   ion_key <- function(feature_id, adduct) {
-    key <- states$state_key[match(adduct, states$adduct)]
-    paste(feature_id, tidytable::coalesce(key, adduct), sep = "\r")
+    key <- states$state_key[fastmatch::fmatch(adduct, states$adduct)]
+    key <- tidytable::coalesce(key, adduct)
+    .make_composite_key(
+      fastmatch::fmatch(feature_id, u_f),
+      fastmatch::fmatch(key, u_s),
+      dims = dims_fs
+    )
   }
-  annotated <- ion_key(annotations$feature_id, annotations$adduct)
-  adduct_edges[
-    ion_key(adduct_edges$feature_id, adduct_edges$adduct) %in%
-      annotated &
-      ion_key(adduct_edges$feature_id_dest, adduct_edges$adduct_dest) %in%
-        annotated,
-  ]
+  annotated <- unique(ion_key(annotations$feature_id, annotations$adduct))
+  src_ok <- !is.na(fastmatch::fmatch(
+    ion_key(adduct_edges$feature_id, adduct_edges$adduct),
+    annotated
+  ))
+  dst_ok <- !is.na(fastmatch::fmatch(
+    ion_key(adduct_edges$feature_id_dest, adduct_edges$adduct_dest),
+    annotated
+  ))
+  adduct_edges[which(src_ok & dst_ok), , drop = FALSE]
 }
 
 #' Enforce globally non-conflicting annotation states where graph evidence exists

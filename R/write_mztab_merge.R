@@ -678,17 +678,21 @@
     rem_df <- new_df[rem_idx, , drop = FALSE]
     base_keys <- if (nrow(sml_df) > 0L) .mztab_sml_key(sml_df) else character(0)
     new_keys <- .mztab_sml_key(rem_df)
-    match_idx <- match(new_keys, base_keys)
+    match_idx <- fastmatch::fmatch(new_keys, base_keys)
     repeated <- unique(base_keys[duplicated(base_keys)])
-    for (i in which(new_keys %in% repeated)) {
-      rows <- which(base_keys == new_keys[[i]])
-      refs <- .mztab_split_ref_ids(rem_df$SMF_ID_REFS[[i]])
-      shares <- vapply(
-        sml_df$SMF_ID_REFS[rows],
-        function(x) any(.mztab_split_ref_ids(x) %in% refs),
-        logical(1L)
-      )
-      match_idx[[i]] <- c(rows[shares], match_idx[[i]])[[1L]]
+    rep_pos <- which(!is.na(fastmatch::fmatch(new_keys, repeated)))
+    if (length(rep_pos) > 0L) {
+      rows_by_key <- split(seq_along(base_keys), base_keys)
+      for (i in rep_pos) {
+        rows <- rows_by_key[[new_keys[[i]]]]
+        refs <- .mztab_split_ref_ids(rem_df$SMF_ID_REFS[[i]])
+        shares <- vapply(
+          sml_df$SMF_ID_REFS[rows],
+          function(x) any(.mztab_split_ref_ids(x) %in% refs),
+          logical(1L)
+        )
+        match_idx[[i]] <- c(rows[shares], match_idx[[i]])[[1L]]
+      }
     }
 
     add_idx <- which(is.na(match_idx))
@@ -747,8 +751,10 @@
 .mztab_update_sml_confidence <- function(sml_base, sml_dup, base_idx) {
   measure <- "best_id_confidence_measure"
   value <- "best_id_confidence_value"
-  for (i in unique(base_idx)) {
-    dup <- sml_dup[base_idx == i, , drop = FALSE]
+  idx_by_base <- split(seq_along(base_idx), base_idx)
+  for (key_i in names(idx_by_base)) {
+    i <- as.integer(key_i)
+    dup <- sml_dup[idx_by_base[[key_i]], , drop = FALSE]
     score <- .parse_numeric_vector(dup[[value]])
     comparable <- !is.na(score) & dup[[measure]] == sml_base[[measure]][[i]]
     if (!any(comparable)) {
@@ -863,11 +869,14 @@
   code[many_methods & many_molecules] <- "3"
   code[tabulate(group, nlevels(group)) == 1L] <- "null"
 
-  smf_df$SME_ID_REFS[row] <- vapply(
-    split(links$SME_ID, group),
-    paste,
-    character(1L),
-    collapse = "|"
+  l_smf <- links$smf
+  n_l <- length(l_smf)
+  idx1 <- which(c(TRUE, l_smf[-1L] != l_smf[-n_l]))
+  grp_len <- tabulate(group, nlevels(group))
+  smf_df$SME_ID_REFS[row] <- .collapse_pipe_by_group(
+    as.character(links$SME_ID),
+    idx1 = idx1,
+    grp_len = grp_len
   )
   smf_df$SME_ID_REF_ambiguity_code[row] <- code
   smf_df[, setdiff(names(smf_df), extra), with = FALSE]

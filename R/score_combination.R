@@ -191,12 +191,166 @@ combine_weighted_scores <- function(
   result
 }
 
+#' @noRd
+.expand_scores_aligned <- function(
+  wide_bio_table,
+  wide_chemo_table,
+  combined_scores,
+  chemo_cols_to_add
+) {
+  result <- tidytable::as_tidytable(as.list(
+    select_clean_chemo_working_columns(wide_bio_table)
+  ))
+  if (length(chemo_cols_to_add) > 0L) {
+    data.table::set(
+      result,
+      j = chemo_cols_to_add,
+      value = as.list(wide_chemo_table)[chemo_cols_to_add]
+    )
+  }
+  if ("score_final" %in% names(combined_scores)) {
+    data.table::set(
+      result,
+      j = "score_weighted_chemo",
+      value = combined_scores$score_final
+    )
+  }
+  result
+}
+
+#' @noRd
+.expand_scores_unique_fk <- function(
+  wide_bio_table,
+  wide_chemo_table,
+  combined_scores,
+  chemo_cols_to_add
+) {
+  u_f <- unique(c(
+    wide_bio_table$feature_id,
+    wide_chemo_table$feature_id,
+    combined_scores$feature_id
+  ))
+  u_k <- unique(c(
+    wide_bio_table$candidate_structure_inchikey_connectivity_layer,
+    wide_chemo_table$candidate_structure_inchikey_connectivity_layer,
+    combined_scores$candidate_structure_inchikey_connectivity_layer
+  ))
+  dims_fk <- c(length(u_f), max(1L, length(u_k)))
+  make_fk <- function(tbl) {
+    .make_composite_key(
+      fastmatch::fmatch(tbl$feature_id, u_f),
+      fastmatch::fmatch(
+        tbl$candidate_structure_inchikey_connectivity_layer,
+        u_k
+      ),
+      dims = dims_fk
+    )
+  }
+  fk_bio <- make_fk(wide_bio_table)
+  fk_cs <- make_fk(combined_scores)
+  m_cs <- fastmatch::fmatch(fk_bio, fk_cs)
+  keep_bio <- which(!is.na(m_cs))
+  if (length(keep_bio) == 0L) {
+    return(NULL)
+  }
+  fk_chemo <- make_fk(wide_chemo_table)
+  m_chemo <- fastmatch::fmatch(fk_bio[keep_bio], fk_chemo)
+  m_cs_keep <- m_cs[keep_bio]
+  bio_narrow <- select_clean_chemo_working_columns(wide_bio_table)
+  if (length(keep_bio) < nrow(bio_narrow)) {
+    src_list <- as.list(bio_narrow)
+    rm(bio_narrow)
+    dst_list <- vector("list", length(src_list))
+    names(dst_list) <- names(src_list)
+    for (ii in seq_along(src_list)) {
+      dst_list[[ii]] <- src_list[[ii]][keep_bio]
+      src_list[ii] <- list(NULL)
+    }
+    result <- tidytable::as_tidytable(dst_list)
+  } else {
+    result <- tidytable::as_tidytable(as.list(bio_narrow))
+  }
+  if (length(chemo_cols_to_add) > 0L) {
+    data.table::set(
+      result,
+      j = chemo_cols_to_add,
+      value = lapply(
+        as.list(wide_chemo_table)[chemo_cols_to_add],
+        `[`,
+        m_chemo
+      )
+    )
+  }
+  if ("score_final" %in% names(combined_scores)) {
+    data.table::set(
+      result,
+      j = "score_weighted_chemo",
+      value = combined_scores$score_final[m_cs_keep]
+    )
+  }
+  result
+}
+
+#' @noRd
+.expand_scores_join_fallback <- function(
+  wide_bio_table,
+  wide_chemo_table,
+  combined_scores,
+  chemo_cols_to_add,
+  is_predicted_class
+) {
+  key <- .candidate_key(wide_bio_table, wide_chemo_table, combined_scores)
+  candidates_needed <- combined_scores |>
+    tidytable::select(tidyselect::all_of(key))
+
+  chemo_lookup <- tidytable::select(
+    wide_chemo_table,
+    tidyselect::all_of(c(key, chemo_cols_to_add))
+  )
+  if ("score_final" %in% names(combined_scores)) {
+    chemo_lookup <- chemo_lookup |>
+      tidytable::left_join(
+        y = tidytable::select(
+          combined_scores,
+          tidyselect::all_of(key),
+          score_final
+        ),
+        by = key
+      )
+  }
+
+  result <- wide_bio_table |>
+    tidytable::semi_join(candidates_needed, by = key) |>
+    select_clean_chemo_working_columns() |>
+    tidytable::select(
+      -tidyselect::any_of(Filter(is_predicted_class, chemo_cols_to_add))
+    ) |>
+    tidytable::left_join(
+      y = chemo_lookup |>
+        tidytable::semi_join(candidates_needed, by = key),
+      by = key
+    )
+
+  if ("score_final" %in% names(result)) {
+    result$score_weighted_chemo <- result$score_final
+    result$score_final <- NULL
+  }
+  result
+}
+
+#' @noRd
+.has_non_na_fk <- function(tbl) {
+  nrow(tbl) > 0L &&
+    !anyNA(tbl$feature_id) &&
+    !anyNA(tbl$candidate_structure_inchikey_connectivity_layer)
+}
+
 #' @title Expand narrow combined scores with minimal metadata for filtering
 #'
 #' @description Takes narrow combined score table and expands it with necessary
 #'     columns from original wide tables for clean_chemo's filtering/ranking logic.
-#'     Uses semi-join strategy to avoid cartesian products. Keeps original score
-#'     columns AND adds combined scores as new columns.
+#'     Dispatches across row-aligned, unique composite-key, and general
+#'     semi-join paths to minimize intermediate memory copies.
 #'
 #' @param combined_scores Narrow combined score table from combine_weighted_scores()
 #' @param wide_bio_table Full output from weight_bio() (wide metadata)
@@ -223,7 +377,6 @@ expand_combined_scores_for_filtering <- function(
       !names(wide_chemo_table) %in% names(wide_bio_table)
   ]
 
-  # Fast path when all three tables are row-aligned with unique keys
   aligned <- nrow(wide_bio_table) == nrow(wide_chemo_table) &&
     nrow(wide_bio_table) == nrow(combined_scores) &&
     identical(wide_bio_table$feature_id, wide_chemo_table$feature_id) &&
@@ -240,174 +393,38 @@ expand_combined_scores_for_filtering <- function(
       .has_unique_feature_ik(wide_bio_table))
 
   if (aligned) {
-    result <- tidytable::as_tidytable(as.list(
-      select_clean_chemo_working_columns(wide_bio_table)
+    return(.expand_scores_aligned(
+      wide_bio_table = wide_bio_table,
+      wide_chemo_table = wide_chemo_table,
+      combined_scores = combined_scores,
+      chemo_cols_to_add = chemo_cols_to_add
     ))
-    if (length(chemo_cols_to_add) > 0L) {
-      data.table::set(
-        result,
-        j = chemo_cols_to_add,
-        value = as.list(wide_chemo_table)[chemo_cols_to_add]
-      )
-    }
-    if ("score_final" %in% names(combined_scores)) {
-      data.table::set(
-        result,
-        j = "score_weighted_chemo",
-        value = combined_scores$score_final
-      )
-    }
-    return(result)
   }
 
-  # Fast path when all three tables have unique non-NA (feature_id, inchikey)
-  # keys even if row counts or ordering differ (e.g. after clean_bio).
-  has_non_na_fk <- function(tbl) {
-    nrow(tbl) > 0L &&
-      !anyNA(tbl$feature_id) &&
-      !anyNA(tbl$candidate_structure_inchikey_connectivity_layer)
-  }
-  unique_key_path <- has_non_na_fk(wide_bio_table) &&
-    has_non_na_fk(wide_chemo_table) &&
-    has_non_na_fk(combined_scores) &&
+  unique_key_path <- .has_non_na_fk(wide_bio_table) &&
+    .has_non_na_fk(wide_chemo_table) &&
+    .has_non_na_fk(combined_scores) &&
     .has_unique_feature_ik(wide_bio_table) &&
     .has_unique_feature_ik(wide_chemo_table) &&
     .has_unique_feature_ik(combined_scores)
 
   if (unique_key_path) {
-    u_f <- unique(c(
-      wide_bio_table$feature_id,
-      wide_chemo_table$feature_id,
-      combined_scores$feature_id
-    ))
-    u_k <- unique(c(
-      wide_bio_table$candidate_structure_inchikey_connectivity_layer,
-      wide_chemo_table$candidate_structure_inchikey_connectivity_layer,
-      combined_scores$candidate_structure_inchikey_connectivity_layer
-    ))
-    n_k <- max(1L, length(u_k))
-    fk_bio <- as.double(
-      fastmatch::fmatch(wide_bio_table$feature_id, u_f) - 1L
-    ) *
-      n_k +
-      fastmatch::fmatch(
-        wide_bio_table$candidate_structure_inchikey_connectivity_layer,
-        u_k
-      )
-    fk_chemo <- as.double(
-      fastmatch::fmatch(wide_chemo_table$feature_id, u_f) - 1L
-    ) *
-      n_k +
-      fastmatch::fmatch(
-        wide_chemo_table$candidate_structure_inchikey_connectivity_layer,
-        u_k
-      )
-    fk_cs <- as.double(
-      fastmatch::fmatch(combined_scores$feature_id, u_f) - 1L
-    ) *
-      n_k +
-      fastmatch::fmatch(
-        combined_scores$candidate_structure_inchikey_connectivity_layer,
-        u_k
-      )
-
-    m_cs <- fastmatch::fmatch(fk_bio, fk_cs)
-    keep_bio <- which(!is.na(m_cs))
-    if (length(keep_bio) > 0L) {
-      fk_keep <- fk_bio[keep_bio]
-      m_chemo <- fastmatch::fmatch(fk_keep, fk_chemo)
-      m_cs_keep <- m_cs[keep_bio]
-      bio_narrow <- select_clean_chemo_working_columns(wide_bio_table)
-      if (length(keep_bio) < nrow(bio_narrow)) {
-        src_list <- as.list(bio_narrow)
-        rm(bio_narrow)
-        nms_b <- names(src_list)
-        dst_list <- vector("list", length(nms_b))
-        names(dst_list) <- nms_b
-        for (ii in seq_along(nms_b)) {
-          dst_list[[ii]] <- src_list[[ii]][keep_bio]
-          src_list[ii] <- list(NULL)
-        }
-        result <- tidytable::as_tidytable(dst_list)
-      } else {
-        result <- tidytable::as_tidytable(as.list(bio_narrow))
-      }
-      if (length(chemo_cols_to_add) > 0L) {
-        data.table::set(
-          result,
-          j = chemo_cols_to_add,
-          value = lapply(
-            as.list(wide_chemo_table)[chemo_cols_to_add],
-            `[`,
-            m_chemo
-          )
-        )
-      }
-      if ("score_final" %in% names(combined_scores)) {
-        data.table::set(
-          result,
-          j = "score_weighted_chemo",
-          value = combined_scores$score_final[m_cs_keep]
-        )
-      }
-      return(result)
+    fast_res <- .expand_scores_unique_fk(
+      wide_bio_table = wide_bio_table,
+      wide_chemo_table = wide_chemo_table,
+      combined_scores = combined_scores,
+      chemo_cols_to_add = chemo_cols_to_add
+    )
+    if (!is.null(fast_res)) {
+      return(fast_res)
     }
   }
 
-  # Get the candidate keys we need from combined_scores
-  key <- .candidate_key(wide_bio_table, wide_chemo_table, combined_scores)
-  candidates_needed <- combined_scores |>
-    tidytable::select(tidyselect::all_of(key))
-
-  # OPTIMIZATION: Combine chemo column addition and score_final into a
-  # single left_join instead of two separate joins. Each left_join on a
-  # millions-row table creates a full copy, so merging the join inputs
-  # into one reduces intermediate memory by ~50% for this step.
-  # score_final comes from combined_scores (not the wide tables), so we
-  # extract it here and merge it into the chemo lookup table.
-  chemo_lookup <- tidytable::select(
-    wide_chemo_table,
-    tidyselect::all_of(c(key, chemo_cols_to_add))
+  .expand_scores_join_fallback(
+    wide_bio_table = wide_bio_table,
+    wide_chemo_table = wide_chemo_table,
+    combined_scores = combined_scores,
+    chemo_cols_to_add = chemo_cols_to_add,
+    is_predicted_class = is_predicted_class
   )
-  # Merge score_final from combined_scores into the single lookup table
-  if ("score_final" %in% names(combined_scores)) {
-    chemo_lookup <- chemo_lookup |>
-      tidytable::left_join(
-        y = tidytable::select(
-          combined_scores,
-          tidyselect::all_of(key),
-          score_final
-        ),
-        by = key
-      )
-  }
-
-  # Semi-join to filter to only relevant rows, then single left_join
-  result <- wide_bio_table |>
-    tidytable::semi_join(candidates_needed, by = key) |>
-    select_clean_chemo_working_columns() |>
-    tidytable::select(
-      -tidyselect::any_of(Filter(is_predicted_class, chemo_cols_to_add))
-    ) |>
-    tidytable::left_join(
-      y = chemo_lookup |>
-        tidytable::semi_join(candidates_needed, by = key),
-      by = key
-    )
-
-  # Replace score_weighted_chemo with score_final for ranking
-  if ("score_final" %in% names(result)) {
-    result$score_weighted_chemo <- result$score_final
-    result$score_final <- NULL
-  }
-
-  rm(
-    chemo_lookup,
-    candidates_needed,
-    wide_bio_table,
-    wide_chemo_table,
-    combined_scores
-  )
-
-  result
 }
